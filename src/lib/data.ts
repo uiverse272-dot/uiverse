@@ -32,7 +32,7 @@ export type Item = {
   industry: string;
   style: string;
   platform: string;
-  device: "desktop" | "tablet" | "mobile";
+  device: "desktop" | "tablet" | "mobile" | "watch";
   tech: string[];
   componentType?: string;
   parentSlug?: string;

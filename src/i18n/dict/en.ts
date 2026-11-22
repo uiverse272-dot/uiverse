@@ -174,7 +174,7 @@ const en = {
     apps: {
       title: "Mobile & app UI",
       titleWith: "{label} apps",
-      sub: "Screens from shipped mobile products. Open one to see it at phone, tablet and laptop sizes.",
+      sub: "App screens for phone, iPad, Apple Watch and desktop. Filter by platform, or open one to see it at other sizes.",
     },
     components: {
       title: "Components",

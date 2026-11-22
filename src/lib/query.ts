@@ -58,6 +58,7 @@ export function applyFilters(items: Item[], f: Filters): Item[] {
   if (f.tier) out = out.filter((i) => i.tier === f.tier);
   if (f.responsive === "true") out = out.filter((i) => i.responsive);
   if (f.threed === "true") out = out.filter((i) => i.has3d);
+  if (f.app === "true") out = out.filter((i) => i.platform !== "web");
   if (f.dir) out = out.filter((i) => dirOf(i) === f.dir);
   if (f.q) {
     const terms = f.q.toLowerCase().split(/\s+/).filter(Boolean).map(arNorm);

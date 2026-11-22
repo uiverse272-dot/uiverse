@@ -1,0 +1,597 @@
+<!doctype html>
+<!-- Smart home app — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A warm home-control app for a phone: rooms as tabs, light sliders that relight a drawn room as you drag,
+     a thermostat dial you turn, scenes that glide every control to its value, an energy chart and a hold-to-unlock door. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hearthly</title>
+<style>
+  :root {
+    --bg: #ebe3d5; --card: #f7f2e9; --card2: #f1e9dc; --ink: #2a221d; --soft: #6c6056; --line: rgba(42,34,29,.12);
+    --clay: #b85a32; --clay-ink: #fff8ef; --ember: #e39a4e; --cool: #6d8fa3; --moss: #5d7a52;
+    --sans: "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.2,.7,.2,1);
+    --lift: 0 1px 0 rgba(255,255,255,.7) inset, 0 1px 2px rgba(60,40,25,.08), 0 6px 16px -8px rgba(60,40,25,.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--sans); font-variant-numeric: tabular-nums; overflow: hidden; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--clay); outline-offset: 2px; border-radius: 10px; }
+  [hidden] { display: none !important; }
+
+  .app { position: relative; max-width: 430px; height: 100svh; margin: 0 auto; display: flex; flex-direction: column; overflow: clip; background: var(--bg); }
+  .status { flex: none; display: flex; justify-content: space-between; align-items: center; height: 46px; padding: 0 24px; font: 600 15px/1 system-ui, -apple-system, sans-serif; }
+  .status span { display: flex; gap: 6px; align-items: center; }
+  .status svg { display: block; fill: currentColor; }
+  .view { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px 24px; scrollbar-width: none; }
+  .view::-webkit-scrollbar, .rooms::-webkit-scrollbar { display: none; }
+
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 4px 14px; }
+  header h1 { font-size: 24px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+  header p { font-size: 13.5px; color: var(--soft); }
+  .door-chip { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 36px; padding: 0 12px 0 10px; border-radius: 18px; background: var(--card); box-shadow: var(--lift); font-size: 13px; font-weight: 600; transition: background-color .2s ease-out, color .2s ease-out; }
+  .door-chip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .door-chip.open { background: var(--clay); color: var(--clay-ink); }
+
+  .scenes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .scene { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-height: 76px; padding: 12px; border-radius: 18px; background: var(--card); box-shadow: var(--lift); text-align: left; font-size: 14px; font-weight: 600; line-height: 1.2; transition: background-color .25s ease-out, color .25s ease-out, transform .15s ease-out; }
+  .scene:active { transform: scale(.97); }
+  .scene svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .scene[aria-pressed="true"] { background: var(--ink); color: #f7f2e9; }
+
+  .rooms { display: flex; gap: 4px; margin: 18px -16px 0; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+  .room-tab { flex: none; height: 38px; padding: 0 14px; border-radius: 19px; font-size: 14px; font-weight: 600; color: var(--soft); transition: background-color .2s ease-out, color .2s ease-out; }
+  .room-tab:hover { color: var(--ink); }
+  .room-tab[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: var(--lift); }
+
+  .stage { position: relative; margin-top: 12px; border-radius: 22px; overflow: hidden; background: #2a201a; aspect-ratio: 358 / 210; box-shadow: 0 1px 2px rgba(60,40,25,.1), 0 10px 24px -12px rgba(60,40,25,.4); }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage .read { position: absolute; left: 14px; bottom: 12px; display: flex; gap: 6px; }
+  .stage .read span { height: 28px; padding: 0 10px; border-radius: 14px; background: rgba(28,21,17,.6); color: #f7f2e9; font-size: 12.5px; font-weight: 600; line-height: 28px; }
+
+  .sec { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 4px 10px; }
+  .sec h2 { font-size: 17px; font-weight: 600; }
+  .sec span { font-size: 13px; color: var(--soft); }
+
+  .lights { display: grid; gap: 8px; }
+  .light { padding: 14px 14px 10px; border-radius: 20px; background: var(--card); box-shadow: var(--lift); transition: background-color .3s ease-out; }
+  .light .row { display: flex; align-items: center; gap: 12px; }
+  .bulb { width: 40px; height: 40px; flex: none; border-radius: 14px; display: grid; place-items: center; background: var(--card2); color: var(--soft); transition: background-color .2s ease-out, color .2s ease-out; }
+  .bulb svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .light.on .bulb { background: color-mix(in srgb, var(--ember) calc(var(--b, 0) * 70% + 20%), var(--card2)); color: #4a2a12; }
+  .light .nm { flex: 1; min-width: 0; }
+  .light b { display: block; font-weight: 600; font-size: 15px; }
+  .light small { font-size: 13px; color: var(--soft); }
+  .switch { position: relative; width: 50px; height: 30px; flex: none; border-radius: 15px; background: #d6cbbb; box-shadow: inset 0 1px 2px rgba(60,40,25,.2); transition: background-color .2s ease-out; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fffdf8; box-shadow: 0 1px 3px rgba(60,40,25,.3); transition: transform .2s var(--ease); }
+  .switch[aria-checked="true"] { background: var(--clay); }
+  .switch[aria-checked="true"]::after { transform: translateX(20px); }
+  .slider { --v: .5; position: relative; height: 36px; margin-top: 6px; touch-action: pan-y; cursor: pointer; outline: none; }
+  .slider::before { content: ""; position: absolute; left: 0; right: 0; top: 15px; height: 6px; border-radius: 3px; background: #ddd2c2; box-shadow: inset 0 1px 1px rgba(60,40,25,.15); }
+  .slider i { position: absolute; left: 0; top: 15px; height: 6px; width: calc(var(--v) * 100%); border-radius: 3px; background: linear-gradient(90deg, #d58b4a, #b85a32); }
+  .slider em { position: absolute; top: 6px; left: calc(var(--v) * (100% - 24px)); width: 24px; height: 24px; border-radius: 50%; background: #fffdf8; box-shadow: 0 1px 3px rgba(60,40,25,.35), inset 0 -2px 0 rgba(60,40,25,.06); }
+  .slider:focus-visible em { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--clay); }
+  .light:not(.on) .slider i { background: #b9ad9d; }
+
+  .climate { padding: 16px; border-radius: 22px; background: var(--card); box-shadow: var(--lift); }
+  .dialbox { position: relative; width: min(100%, 264px); aspect-ratio: 1; margin: 0 auto; }
+  #dial { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; border-radius: 50%; }
+  #dial:focus-visible { outline-offset: 0; }
+  .dial-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; text-align: center; }
+  .dial-mid small { font-size: 12.5px; color: var(--soft); font-weight: 600; letter-spacing: .02em; }
+  .dial-mid b { font-size: 50px; font-weight: 500; letter-spacing: -.03em; line-height: 1.05; }
+  .dial-mid b sup { font-size: 22px; vertical-align: 22px; margin-left: 1px; }
+  .dial-mid span { font-size: 13px; color: var(--soft); }
+  .climate .ctl { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+  .step { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--card2); box-shadow: var(--lift); transition: transform .15s ease-out; }
+  .step:active { transform: scale(.94); }
+  .step:disabled { opacity: .45; cursor: not-allowed; }
+  .step svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .climate .meta { display: flex; gap: 16px; font-size: 13px; color: var(--soft); }
+  .climate .meta b { color: var(--ink); font-weight: 600; }
+
+  /* energy */
+  .page-h { padding: 4px 4px 12px; font-size: 28px; font-weight: 600; letter-spacing: -.01em; }
+  .card { padding: 16px; border-radius: 22px; background: var(--card); box-shadow: var(--lift); }
+  .card + .card { margin-top: 10px; }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .kpis span { display: block; font-size: 12.5px; color: var(--soft); }
+  .kpis b { font-size: 21px; font-weight: 600; letter-spacing: -.01em; }
+  .kpis b small { font-size: 13px; font-weight: 500; color: var(--soft); margin-left: 2px; }
+  .e-read { display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px; min-height: 22px; font-size: 13.5px; color: var(--soft); }
+  .e-read b { color: var(--ink); font-weight: 600; }
+  .bars { position: relative; height: 150px; margin-top: 10px; display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; align-items: end; touch-action: pan-y; cursor: pointer; outline: none; }
+  .bars i { display: block; border-radius: 3px 3px 1px 1px; background: #d9cdbb; transition: background-color .15s ease-out, height .35s var(--ease); }
+  .bars i.past { background: #c9a689; }
+  .bars i.now { background: var(--clay); }
+  .bars i.sel { background: var(--ink); }
+  .bars i.future { background: repeating-linear-gradient(135deg, #e0d6c6 0 3px, #ece4d6 3px 6px); }
+  .bars:focus-visible { box-shadow: 0 0 0 2px var(--clay); border-radius: 6px; }
+  .axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.5px; color: var(--soft); }
+  .split li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 8px 0; list-style: none; font-size: 14px; }
+  .split li + li { border-top: 1px solid var(--line); }
+  .split li span { color: var(--soft); }
+  .split li i { grid-column: 1 / -1; display: block; height: 5px; border-radius: 3px; background: #e2d8c9; overflow: hidden; }
+  .split li i u { display: block; height: 100%; background: var(--clay); border-radius: 3px; transition: width .35s var(--ease); }
+  .tip { margin-top: 10px; font-size: 13px; color: var(--soft); }
+
+  /* access */
+  .lockcard { display: flex; flex-direction: column; align-items: center; padding: 22px 16px 18px; text-align: center; }
+  .lockcard h2 { font-size: 18px; font-weight: 600; }
+  .lockcard p { font-size: 13.5px; color: var(--soft); min-height: 20px; }
+  .lockbtn { position: relative; width: 180px; height: 180px; margin: 18px 0 12px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, #fbf7f0, #ece2d2 70%); box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 -3px 8px rgba(60,40,25,.08) inset, 0 12px 28px -12px rgba(60,40,25,.45); touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .15s ease-out; }
+  .lockbtn.press { transform: scale(.97); }
+  .lockbtn svg.ring { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); transform: rotate(-90deg); pointer-events: none; }
+  .lockbtn svg.glyph { width: 46px; height: 46px; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .lockbtn .shackle { transition: transform .3s var(--ease); transform-origin: 15px 10px; }
+  .lockbtn.open .shackle { transform: translateY(-3px) rotate(-28deg); }
+  .lockbtn.open { background: radial-gradient(circle at 50% 35%, #f5d9c4, #e8b996 70%); }
+  .lockbtn b { position: absolute; bottom: 38px; font-size: 13px; font-weight: 600; color: var(--soft); }
+  .lockcard .ghost { min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--card2); box-shadow: var(--lift); font-weight: 600; font-size: 14px; }
+  .log li { display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center; min-height: 56px; list-style: none; }
+  .log li + li { border-top: 1px solid var(--line); }
+  .log .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--card2); font-size: 13px; font-weight: 600; }
+  .log b { display: block; font-weight: 600; font-size: 14.5px; }
+  .log small { font-size: 13px; color: var(--soft); }
+  .log time { font-size: 13px; color: var(--soft); }
+  .log li.new { animation: rise .3s var(--ease); }
+  @keyframes rise { from { opacity: 0; transform: translateY(-4px); } }
+
+  .tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 16px 18px; background: var(--bg); border-top: 1px solid var(--line); }
+  .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; font-size: 12px; font-weight: 600; color: var(--soft); border-radius: 12px; transition: color .15s ease-out; }
+  .tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .tab:hover, .tab[aria-current="page"] { color: var(--ink); }
+  .tab[aria-current="page"] svg { stroke: var(--clay); }
+
+  .toast { position: absolute; left: 16px; right: 16px; bottom: 86px; z-index: 9; padding: 12px 16px; border-radius: 16px; background: var(--ink); color: #f7f2e9; font-size: 14px; font-weight: 500; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s ease-out, transform .2s var(--ease); }
+  .toast.on { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="status" aria-hidden="true"><span>18:40</span><span><svg width="18" height="11" viewBox="0 0 18 11"><rect y="7" width="3" height="4" rx=".6"/><rect x="5" y="5" width="3" height="6" rx=".6"/><rect x="10" y="2.5" width="3" height="8.5" rx=".6"/><rect x="15" width="3" height="11" rx=".6"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="13" height="8" rx="1.6"/><rect x="24" y="4" width="2" height="4" rx="1" opacity=".6"/></svg></span></div>
+
+  <main class="view" id="v-home">
+    <header>
+      <div><h1>Good evening, Ines</h1><p>14 Alder Row · 9° and clear outside</p></div>
+      <button class="door-chip" id="doorChip"></button>
+    </header>
+    <div class="scenes" role="group" aria-label="Scenes" id="scenes"></div>
+    <div class="rooms" role="tablist" aria-label="Rooms" id="rooms"></div>
+    <section id="roomPanel" role="tabpanel">
+      <div class="stage" id="stage"><svg id="roomSvg" viewBox="0 0 358 210" role="img"></svg><div class="read" aria-hidden="true"><span id="rTemp"></span><span id="rHum"></span></div></div>
+      <div class="sec"><h2>Lights</h2><span id="lCount"></span></div>
+      <div class="lights" id="lights"></div>
+      <div class="sec"><h2>Climate</h2><span id="cState"></span></div>
+      <div class="climate">
+        <div class="dialbox">
+          <svg id="dial" viewBox="0 0 264 264" role="slider" tabindex="0" aria-label="Target temperature" aria-valuemin="10" aria-valuemax="30"></svg>
+          <div class="dial-mid"><small>SET TO</small><b id="tTarget"></b><span id="tNow"></span></div>
+        </div>
+        <div class="ctl"><button class="step" id="tDown" aria-label="Cooler by half a degree"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><div class="meta"><span>Humidity <b id="hum2"></b></span><span>Heating <b id="heat"></b></span></div><button class="step" id="tUp" aria-label="Warmer by half a degree"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>
+      </div>
+    </section>
+  </main>
+
+  <main class="view" id="v-energy" hidden>
+    <h1 class="page-h">Energy</h1>
+    <section class="card">
+      <div class="kpis"><div><span>Today</span><b id="eToday"></b></div><div><span>Cost so far</span><b id="eCost"></b></div><div><span>Right now</span><b id="eNow"></b></div></div>
+    </section>
+    <section class="card">
+      <div class="e-read"><span id="eLab">Hourly use, today</span><b id="eVal"></b></div>
+      <div class="bars" id="bars" role="slider" tabindex="0" aria-label="Hourly energy use. Use the arrow keys to read each hour." aria-valuemin="0" aria-valuemax="23"></div>
+      <div class="axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+    </section>
+    <section class="card">
+      <h2 style="font-size:17px;font-weight:600">Where it's going now</h2>
+      <ul class="split" id="split"></ul>
+      <p class="tip" id="eTip"></p>
+    </section>
+  </main>
+
+  <main class="view" id="v-access" hidden>
+    <h1 class="page-h">Access</h1>
+    <section class="card lockcard">
+      <h2>Front door</h2>
+      <p id="lockMsg"></p>
+      <button class="lockbtn" id="lockBtn">
+        <svg class="ring" viewBox="0 0 196 196" aria-hidden="true"><circle cx="98" cy="98" r="94" fill="none" stroke="rgba(42,34,29,.1)" stroke-width="4"/><circle id="ringFill" cx="98" cy="98" r="94" fill="none" stroke="#b85a32" stroke-width="4" stroke-linecap="round" stroke-dasharray="590.6" stroke-dashoffset="590.6"/></svg>
+        <svg class="glyph" viewBox="0 0 30 30" aria-hidden="true"><path class="shackle" d="M9 13V9a6 6 0 0 1 12 0v4"/><rect x="5.5" y="13" width="19" height="13" rx="3"/><path d="M15 18v3"/></svg>
+        <b id="lockHint"></b>
+      </button>
+      <button class="ghost" id="lockNow" hidden>Lock now</button>
+    </section>
+    <section class="card">
+      <h2 style="font-size:17px;font-weight:600">Today</h2>
+      <ul class="log" id="log"></ul>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Sections">
+    <button class="tab" data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>Home</button>
+    <button class="tab" data-tab="energy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>Energy</button>
+    <button class="tab" data-tab="access"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>Access</button>
+  </nav>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  const ROOMS = [
+    { id: 'living', n: 'Living room', cur: 20.4, hum: 46, target: 21, lights: [{ id: 'pend', n: 'Pendant', w: 40, on: true, b: .72 }, { id: 'floor', n: 'Floor lamp', w: 25, on: true, b: .55 }, { id: 'shelf', n: 'Shelf strip', w: 12, on: false, b: .4 }] },
+    { id: 'kitchen', n: 'Kitchen', cur: 19.6, hum: 52, target: 19.5, lights: [{ id: 'island', n: 'Island pendants', w: 50, on: true, b: .8 }, { id: 'under', n: 'Under-cabinet', w: 18, on: true, b: .45 }] },
+    { id: 'bedroom', n: 'Bedroom', cur: 18.2, hum: 49, target: 18.5, lights: [{ id: 'bedside', n: 'Bedside lamps', w: 20, on: false, b: .35 }, { id: 'ceil', n: 'Ceiling light', w: 45, on: false, b: .8 }] },
+    { id: 'study', n: 'Study', cur: 19.1, hum: 44, target: 20, lights: [{ id: 'desk', n: 'Desk lamp', w: 12, on: true, b: .9 }, { id: 'sceil', n: 'Ceiling light', w: 40, on: false, b: .6 }] },
+  ];
+  const SCENES = [
+    { id: 'morning', n: 'Morning', ic: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 9V6M4.5 12 6 13.5M19.5 12 18 13.5"/>',
+      set: { living: { t: 21, l: { pend: [1, .9], floor: [0, .5], shelf: [1, .6] } }, kitchen: { t: 20.5, l: { island: [1, 1], under: [1, .8] } }, bedroom: { t: 19.5, l: { bedside: [1, .5], ceil: [1, .7] } }, study: { t: 20, l: { desk: [0, .9], sceil: [1, .8] } } }, lock: null },
+    { id: 'away', n: 'Away', ic: '<path d="M4 11 12 4l8 7v9H4z"/><path d="M9.5 15.5h5"/>',
+      set: { living: { t: 16, l: { pend: [0, .72], floor: [0, .55], shelf: [0, .4] } }, kitchen: { t: 16, l: { island: [0, .8], under: [0, .45] } }, bedroom: { t: 16, l: { bedside: [0, .35], ceil: [0, .8] } }, study: { t: 16, l: { desk: [0, .9], sceil: [0, .6] } } }, lock: true },
+    { id: 'film', n: 'Film night', ic: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M10.5 9l4 2-4 2z"/>',
+      set: { living: { t: 21.5, l: { pend: [0, .1], floor: [1, .18], shelf: [1, .3] } }, kitchen: { t: 19, l: { island: [0, .8], under: [1, .15] } }, bedroom: { t: 18.5, l: { bedside: [0, .35], ceil: [0, .8] } }, study: { t: 18, l: { desk: [0, .9], sceil: [0, .6] } } }, lock: true },
+  ];
+  const state = { room: 0, scene: null, tab: 'home', locked: true, relockAt: 0, sel: null };
+  const log = [
+    { av: 'TB', n: 'Tomasz Brandt', s: 'Unlocked with phone', t: '17:52' },
+    { av: 'IR', n: 'Ines Rocha', s: 'Locked from the app', t: '08:14' },
+    { av: 'AO', n: 'Amara Osei', s: 'Unlocked with code', t: '07:58' },
+  ];
+
+  /* ---------- the drawn rooms ---------- */
+  const glowDefs = `<defs>
+    <radialGradient id="warm"><stop offset="0" stop-color="#ffd59a" stop-opacity=".95"/><stop offset=".35" stop-color="#ffb866" stop-opacity=".42"/><stop offset="1" stop-color="#ff9e4a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="strip" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffcf8f" stop-opacity=".9"/><stop offset="1" stop-color="#ffb866" stop-opacity="0"/></linearGradient>
+    <linearGradient id="night" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1d2a3a"/><stop offset="1" stop-color="#3b4658"/></linearGradient>
+  </defs>`;
+  const win = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="url(#night)"/><circle cx="${x + w * .72}" cy="${y + h * .28}" r="5" fill="#e9e3cf" opacity=".85"/><path d="M${x + w / 2} ${y}V${y + h}M${x} ${y + h / 2}H${x + w}" stroke="#8a7766" stroke-width="3"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="none" stroke="#8a7766" stroke-width="4"/>`;
+  const SCENE_ART = {
+    living: {
+      base: `<rect width="358" height="210" fill="#d8c2a6"/><rect y="160" width="358" height="50" fill="#a9825f"/><path d="M0 160h358" stroke="#8e6b4e" stroke-width="2"/>${win(250, 34, 74, 92)}
+        <rect x="18" y="62" width="64" height="5" fill="#8e6b4e"/><rect x="18" y="94" width="64" height="5" fill="#8e6b4e"/><rect x="24" y="44" width="10" height="18" fill="#6d8fa3"/><rect x="36" y="48" width="8" height="14" fill="#c9a24f"/><rect x="46" y="40" width="12" height="22" fill="#a5543a"/><path d="M60 62c4-12 14-12 18 0" fill="#6f8a5f"/><rect x="28" y="78" width="22" height="16" rx="2" fill="#efe5d4"/><rect x="58" y="76" width="9" height="18" fill="#3d4c5c"/>
+        <ellipse cx="170" cy="188" rx="120" ry="12" fill="#c7a585"/><rect x="102" y="118" width="150" height="40" rx="12" fill="#7a5a49"/><rect x="96" y="132" width="162" height="36" rx="12" fill="#8c6a57"/><rect x="110" y="122" width="40" height="22" rx="8" fill="#c2965d"/><rect x="104" y="166" width="6" height="10" fill="#4a362b"/><rect x="244" y="166" width="6" height="10" fill="#4a362b"/>
+        <rect x="140" y="176" width="80" height="6" rx="3" fill="#5a4234"/><rect x="154" y="182" width="4" height="12" fill="#5a4234"/><rect x="202" y="182" width="4" height="12" fill="#5a4234"/><rect x="170" y="168" width="18" height="8" rx="2" fill="#e5d8c3"/>
+        <path d="M178 0V40" stroke="#3a2c24" stroke-width="1.5"/><path d="M162 52h32l-6-12h-20z" fill="#3a2c24"/>
+        <path d="M62 196V112" stroke="#3a2c24" stroke-width="3"/><path d="M48 112h28l-5-22H53z" fill="#ead9bd"/><ellipse cx="62" cy="198" rx="12" ry="3" fill="#3a2c24"/>`,
+      lights: { pend: { x: 178, y: 56, r: 150, fx: '<path d="M164 52h28" stroke="#ffe2b0" stroke-width="3"/>' }, floor: { x: 62, y: 104, r: 120, fx: '<path d="M48 112h28l-5-22H53z" fill="#ffd9a0"/>' }, shelf: { strip: [18, 66, 64, 26] } },
+    },
+    kitchen: {
+      base: `<rect width="358" height="210" fill="#dbcbb4"/><rect y="168" width="358" height="42" fill="#9c7b62"/>${win(146, 30, 66, 70)}
+        <rect x="14" y="26" width="110" height="52" rx="3" fill="#7b8f7a"/><path d="M69 26v52" stroke="#5f725f" stroke-width="2"/><rect x="236" y="26" width="110" height="52" rx="3" fill="#7b8f7a"/><path d="M291 26v52" stroke="#5f725f" stroke-width="2"/>
+        <rect x="14" y="112" width="332" height="10" fill="#e9e1d3"/><rect x="14" y="122" width="332" height="46" fill="#7b8f7a"/><path d="M97 122v46M180 122v46M263 122v46" stroke="#5f725f" stroke-width="2"/>
+        <rect x="96" y="150" width="166" height="12" rx="2" fill="#efe7da"/><rect x="104" y="162" width="150" height="40" fill="#b07b55"/><rect x="226" y="98" width="8" height="14" fill="#5a4234"/><path d="M40 112c0-10 14-10 14 0" fill="#c9a24f"/><rect x="300" y="96" width="22" height="16" rx="3" fill="#3d4c5c"/>
+        <path d="M150 0v30M208 0v30" stroke="#3a2c24" stroke-width="1.5"/><path d="M140 40h20l-4-10h-12zM198 40h20l-4-10h-12z" fill="#3a2c24"/>`,
+      lights: { island: { x: 179, y: 44, r: 160, fx: '<path d="M142 39h16M200 39h16" stroke="#ffe2b0" stroke-width="3"/>', dual: [150, 208] }, under: { strip: [14, 78, 332, 34] } },
+    },
+    bedroom: {
+      base: `<rect width="358" height="210" fill="#cdb8a8"/><rect y="164" width="358" height="46" fill="#94735c"/>${win(26, 30, 60, 84)}
+        <rect x="114" y="74" width="132" height="70" rx="10" fill="#6f5a6a"/><rect x="104" y="128" width="152" height="44" rx="8" fill="#ece3d6"/><rect x="104" y="148" width="152" height="26" rx="6" fill="#8e9e8a"/><rect x="122" y="116" width="48" height="18" rx="8" fill="#f6efe4"/><rect x="190" y="116" width="48" height="18" rx="8" fill="#f6efe4"/>
+        <rect x="64" y="138" width="30" height="34" rx="3" fill="#7a5a49"/><rect x="266" y="138" width="30" height="34" rx="3" fill="#7a5a49"/><path d="M72 138v-14h14v14M274 138v-14h14v14" fill="none" stroke="#3a2c24" stroke-width="2"/><path d="M68 124h22l-4-14H72zM270 124h22l-4-14h-14z" fill="#ead9bd"/>
+        <circle cx="180" cy="10" r="0"/><ellipse cx="180" cy="8" rx="34" ry="6" fill="#efe5d4"/>`,
+      lights: { bedside: { x: 79, y: 118, r: 90, fx: '<path d="M68 124h22l-4-14H72zM270 124h22l-4-14h-14z" fill="#ffd9a0"/>', dual: [79, 281] }, ceil: { x: 180, y: 10, r: 210, fx: '<ellipse cx="180" cy="8" rx="34" ry="6" fill="#fff0d2"/>' } },
+    },
+    study: {
+      base: `<rect width="358" height="210" fill="#d2c6ae"/><rect y="166" width="358" height="44" fill="#8e7058"/>${win(216, 28, 70, 80)}
+        <rect x="20" y="30" width="96" height="136" fill="#7a5a49"/><path d="M20 62h96M20 96h96M20 130h96" stroke="#5a4234" stroke-width="4"/><rect x="28" y="40" width="8" height="22" fill="#6d8fa3"/><rect x="38" y="44" width="10" height="18" fill="#c9a24f"/><rect x="50" y="38" width="7" height="24" fill="#a5543a"/><rect x="30" y="74" width="12" height="22" fill="#e9e1d3"/><rect x="44" y="78" width="9" height="18" fill="#6f8a5f"/><rect x="74" y="72" width="10" height="24" fill="#3d4c5c"/><rect x="86" y="108" width="20" height="22" fill="#a5543a"/><rect x="30" y="112" width="40" height="18" fill="#c9a24f"/>
+        <rect x="150" y="122" width="170" height="8" rx="2" fill="#6b4f3e"/><rect x="160" y="130" width="6" height="44" fill="#6b4f3e"/><rect x="304" y="130" width="6" height="44" fill="#6b4f3e"/><rect x="214" y="92" width="52" height="30" rx="3" fill="#2e3640"/><rect x="236" y="118" width="8" height="4" fill="#2e3640"/>
+        <path d="M176 122v-24l14-12" fill="none" stroke="#3a2c24" stroke-width="3"/><path d="M182 84l14-6 6 12-14 4z" fill="#3a2c24"/><rect x="190" y="148" width="40" height="8" rx="4" fill="#4a362b"/><rect x="206" y="156" width="6" height="18" fill="#4a362b"/>
+        <rect x="150" y="6" width="60" height="5" rx="2" fill="#efe5d4"/>`,
+      lights: { desk: { x: 196, y: 96, r: 110, fx: '<path d="M188 92l12-4 2 4z" fill="#ffe2b0"/>' }, sceil: { x: 180, y: 10, r: 200, fx: '<rect x="150" y="6" width="60" height="5" rx="2" fill="#fff0d2"/>' } },
+    },
+  };
+  function drawRoom() {
+    const r = ROOMS[state.room], art = SCENE_ART[r.id];
+    let lit = 0, glows = '', fx = '';
+    for (const L of r.lights) {
+      const k = L.on ? L.b : 0, spec = art.lights[L.id];
+      lit += k * L.w;
+      if (!k) continue;
+      if (spec.strip) { const [x, y, w, h] = spec.strip; glows += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#strip)" opacity="${(.25 + k * .75).toFixed(3)}"/>`; fx += `<rect x="${x}" y="${y - 1}" width="${w}" height="2" fill="#ffe2b0" opacity="${(.4 + k * .6).toFixed(3)}"/>`; continue; }
+      const xs = spec.dual || [spec.x];
+      for (const x of xs) glows += `<circle cx="${x}" cy="${spec.y}" r="${(spec.r * (.55 + k * .6)).toFixed(1)}" fill="url(#warm)" opacity="${(.2 + k * .8).toFixed(3)}" style="mix-blend-mode:screen"/>`;
+      fx += `<g opacity="${(.4 + k * .6).toFixed(3)}">${spec.fx}</g>`;
+    }
+    const maxW = r.lights.reduce((a, L) => a + L.w, 0), dark = clamp(.8 - Math.sqrt(lit / maxW) * .66, .1, .8);
+    $('roomSvg').innerHTML = glowDefs + art.base + `<rect width="358" height="210" fill="#140d09" opacity="${dark.toFixed(3)}"/>` + glows + fx;
+    const on = r.lights.filter((L) => L.on);
+    $('roomSvg').setAttribute('aria-label', `${r.n}: ${on.length ? on.map((L) => `${L.n} at ${Math.round(L.b * 100)}%`).join(', ') : 'all lights off'}`);
+  }
+
+  /* ---------- controls ---------- */
+  const ICON_L = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></svg>';
+  function renderScenes() {
+    $('scenes').innerHTML = SCENES.map((s) => `<button class="scene" data-scene="${s.id}" aria-pressed="${state.scene === s.id}"><svg viewBox="0 0 24 24" aria-hidden="true">${s.ic}</svg>${s.n}</button>`).join('');
+  }
+  function renderRooms() {
+    $('rooms').innerHTML = ROOMS.map((r, i) => `<button class="room-tab" role="tab" id="tab-${r.id}" aria-controls="roomPanel" aria-selected="${i === state.room}" tabindex="${i === state.room ? 0 : -1}" data-room="${i}">${r.n}</button>`).join('');
+    $('roomPanel').setAttribute('aria-labelledby', `tab-${ROOMS[state.room].id}`);
+  }
+  function renderLights() {
+    const r = ROOMS[state.room];
+    $('lights').innerHTML = r.lights.map((L, i) => `<div class="light" data-l="${i}"><div class="row"><span class="bulb">${ICON_L}</span><span class="nm"><b>${L.n}</b><small></small></span><button class="switch" role="switch" data-sw="${i}" aria-label="${L.n}"></button></div>
+      <div class="slider" role="slider" tabindex="0" data-sl="${i}" aria-label="${L.n} brightness" aria-valuemin="0" aria-valuemax="100"><i></i><em></em></div></div>`).join('');
+    syncLights();
+  }
+  function syncLights() {
+    const r = ROOMS[state.room];
+    r.lights.forEach((L, i) => {
+      const el = $('lights').querySelector(`[data-l="${i}"]`); if (!el) return;
+      const pct = Math.round(L.b * 100);
+      el.classList.toggle('on', L.on); el.style.setProperty('--b', L.b);
+      el.querySelector('small').textContent = L.on ? `${pct}%` : 'Off';
+      el.querySelector('.switch').setAttribute('aria-checked', L.on);
+      const s = el.querySelector('.slider'); s.style.setProperty('--v', L.b); s.setAttribute('aria-valuenow', pct); s.setAttribute('aria-valuetext', L.on ? `${pct}%` : `${pct}%, off`);
+    });
+    const n = r.lights.filter((L) => L.on).length;
+    $('lCount').textContent = n ? `${n} of ${r.lights.length} on` : 'All off';
+    drawRoom();
+  }
+
+  /* thermostat: a 270° sweep from 10° to 30° */
+  const T0 = 10, T1 = 30, A0 = 135, SW = 270, CX = 132, R = 106;
+  const angOf = (t) => A0 + (t - T0) / (T1 - T0) * SW;
+  const pt = (a, r = R) => [CX + r * Math.cos(a * Math.PI / 180), CX + r * Math.sin(a * Math.PI / 180)];
+  const arc = (a1, a2, r = R) => { const [x1, y1] = pt(a1, r), [x2, y2] = pt(a2, r); return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 ${a2 - a1 > 180 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`; };
+  function drawDial() {
+    const r = ROOMS[state.room], a = angOf(r.target), ac = angOf(clamp(r.cur, T0, T1));
+    let ticks = '';
+    for (let t = T0; t <= T1; t += .5) { const g = angOf(t), [x1, y1] = pt(g, R + 14), [x2, y2] = pt(g, R + (t % 5 ? 18 : 22)); ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#2a221d" stroke-opacity="${t % 5 ? .18 : .45}" stroke-width="${t % 5 ? 1 : 1.5}"/>`; }
+    const heating = r.target > r.cur + .2;
+    const [hx, hy] = pt(a), [cx2, cy2] = pt(ac);
+    $('dial').innerHTML = `<defs><linearGradient id="dg" x1="0" x2="1" y1="1" y2="0"><stop offset="0" stop-color="#6d8fa3"/><stop offset=".5" stop-color="#e39a4e"/><stop offset="1" stop-color="#b85a32"/></linearGradient>
+      <radialGradient id="knob" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#fffdf8"/><stop offset=".8" stop-color="#efe6d7"/><stop offset="1" stop-color="#e3d7c5"/></radialGradient></defs>
+      ${ticks}
+      <path d="${arc(A0, A0 + SW)}" fill="none" stroke="#e2d8c9" stroke-width="12" stroke-linecap="round"/>
+      <path d="${arc(A0, Math.max(A0 + .01, a))}" fill="none" stroke="url(#dg)" stroke-width="12" stroke-linecap="round"/>
+      <circle cx="${CX}" cy="${CX}" r="84" fill="url(#knob)" stroke="rgba(42,34,29,.08)"/>
+      <circle cx="${CX}" cy="${CX}" r="84" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1" transform="translate(0 1)"/>
+      <circle cx="${cx2.toFixed(1)}" cy="${cy2.toFixed(1)}" r="3.5" fill="#2a221d" opacity=".55"/>
+      <circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="13" fill="#fffdf8" stroke="rgba(42,34,29,.12)"/><circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="5" fill="${heating ? '#b85a32' : '#6c6056'}"/>`;
+    const v = r.target.toFixed(1).split('.');
+    $('tTarget').innerHTML = `${v[0]}<sup>.${v[1]}°</sup>`;
+    $('tNow').textContent = `Now ${r.cur.toFixed(1)}°`;
+    $('rTemp').textContent = `${r.cur.toFixed(1)}° now`; $('rHum').textContent = `${r.hum}% humidity`;
+    $('hum2').textContent = `${r.hum}%`; $('heat').textContent = heating ? 'On' : 'Idle';
+    $('cState').textContent = heating ? `Warming to ${r.target.toFixed(1)}°` : 'Holding steady';
+    $('dial').setAttribute('aria-valuenow', r.target); $('dial').setAttribute('aria-valuetext', `${r.target.toFixed(1)} degrees, room is ${r.cur.toFixed(1)}`);
+    $('tDown').disabled = r.target <= T0; $('tUp').disabled = r.target >= T1;
+  }
+  function setTarget(t, manual) {
+    const r = ROOMS[state.room]; const v = clamp(Math.round(t * 2) / 2, T0, T1);
+    if (v === r.target) return; r.target = v; drawDial(); if (manual) clearScene();
+  }
+  (function dialDrag() {
+    const d = $('dial'); let drag = false;
+    const toT = (e) => {
+      const b = d.getBoundingClientRect(); let a = Math.atan2(e.clientY - (b.top + b.height / 2), e.clientX - (b.left + b.width / 2)) * 180 / Math.PI;
+      a = (a + 360) % 360; let rel = a - A0; if (rel < 0) rel += 360;
+      if (rel > SW) rel = rel - SW < (360 - SW) / 2 ? SW : 0;
+      return T0 + rel / SW * (T1 - T0);
+    };
+    d.addEventListener('pointerdown', (e) => { drag = true; d.setPointerCapture(e.pointerId); d.style.cursor = 'grabbing'; setTarget(toT(e), true); });
+    d.addEventListener('pointermove', (e) => { if (drag) setTarget(toT(e), true); });
+    const end = () => { drag = false; d.style.cursor = ''; };
+    d.addEventListener('pointerup', end); d.addEventListener('pointercancel', end);
+    d.addEventListener('keydown', (e) => {
+      const k = { ArrowUp: .5, ArrowRight: .5, ArrowDown: -.5, ArrowLeft: -.5, PageUp: 2, PageDown: -2 }[e.key];
+      const r = ROOMS[state.room];
+      if (k) { e.preventDefault(); setTarget(r.target + k, true); }
+      else if (e.key === 'Home') { e.preventDefault(); setTarget(T0, true); }
+      else if (e.key === 'End') { e.preventDefault(); setTarget(T1, true); }
+    });
+  })();
+  $('tUp').addEventListener('click', () => setTarget(ROOMS[state.room].target + .5, true));
+  $('tDown').addEventListener('click', () => setTarget(ROOMS[state.room].target - .5, true));
+
+  /* light sliders and switches */
+  function setLight(i, b, on, manual) {
+    const L = ROOMS[state.room].lights[i];
+    if (b !== undefined) L.b = clamp(Math.round(b * 100) / 100, .01, 1);
+    if (on !== undefined) L.on = on;
+    syncLights(); if (manual) clearScene(); energyLive();
+  }
+  $('lights').addEventListener('click', (e) => { const s = e.target.closest('[data-sw]'); if (s) { const i = +s.dataset.sw; setLight(i, undefined, !ROOMS[state.room].lights[i].on, true); } });
+  (function sliders() {
+    let cur = null;
+    const val = (el, e) => { const b = el.getBoundingClientRect(); return clamp((e.clientX - b.left - 12) / (b.width - 24), 0, 1); };
+    $('lights').addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('[data-sl]'); if (!el) return;
+      cur = el; el.setPointerCapture(e.pointerId);
+      const v = val(el, e); setLight(+el.dataset.sl, Math.max(.01, v), v > .005, true);
+    });
+    $('lights').addEventListener('pointermove', (e) => { if (!cur) return; const v = val(cur, e); setLight(+cur.dataset.sl, Math.max(.01, v), v > .005, true); });
+    const end = () => { cur = null; };
+    $('lights').addEventListener('pointerup', end); $('lights').addEventListener('pointercancel', end);
+    $('lights').addEventListener('keydown', (e) => {
+      const el = e.target.closest('[data-sl]'); if (!el) return;
+      const i = +el.dataset.sl, L = ROOMS[state.room].lights[i];
+      const k = { ArrowRight: .05, ArrowUp: .05, ArrowLeft: -.05, ArrowDown: -.05, PageUp: .2, PageDown: -.2 }[e.key];
+      if (k) { e.preventDefault(); const v = clamp(L.b + k, 0, 1); setLight(i, Math.max(.01, v), v > .005, true); }
+      else if (e.key === 'Home') { e.preventDefault(); setLight(i, .01, false, true); }
+      else if (e.key === 'End') { e.preventDefault(); setLight(i, 1, true, true); }
+    });
+  })();
+
+  /* room tabs */
+  function pickRoom(i, focus) {
+    state.room = (i + ROOMS.length) % ROOMS.length;
+    renderRooms(); renderLights(); drawDial();
+    const t = $('rooms').querySelector(`[data-room="${state.room}"]`);
+    t.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    if (focus) t.focus({ preventScroll: true });
+  }
+  $('rooms').addEventListener('click', (e) => { const t = e.target.closest('[data-room]'); if (t) pickRoom(+t.dataset.room); });
+  $('rooms').addEventListener('keydown', (e) => {
+    const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (k) { e.preventDefault(); pickRoom(state.room + k, true); }
+    else if (e.key === 'Home') { e.preventDefault(); pickRoom(0, true); }
+    else if (e.key === 'End') { e.preventDefault(); pickRoom(ROOMS.length - 1, true); }
+  });
+
+  /* scenes: every control glides to its value */
+  let sceneAnim = 0;
+  function clearScene() { if (state.scene) { state.scene = null; renderScenes(); } }
+  function runScene(id) {
+    const s = SCENES.find((x) => x.id === id);
+    cancelAnimationFrame(sceneAnim);
+    const from = ROOMS.map((r) => ({ t: r.target, l: r.lights.map((L) => ({ b: L.on ? L.b : 0, keep: L.b })) }));
+    const to = ROOMS.map((r) => ({ t: s.set[r.id].t, l: r.lights.map((L) => { const [on, b] = s.set[r.id].l[L.id]; return { on: !!on, b }; }) }));
+    state.scene = id; renderScenes();
+    const apply = (e) => {
+      ROOMS.forEach((r, ri) => {
+        r.target = Math.round((from[ri].t + (to[ri].t - from[ri].t) * e) * 2) / 2;
+        r.lights.forEach((L, li) => {
+          const a = from[ri].l[li], z = to[ri].l[li];
+          const end = z.on ? z.b : 0, v = a.b + (end - a.b) * e;
+          if (e >= 1) { L.on = z.on; L.b = z.on ? z.b : (a.keep); }
+          else { L.on = v > .005; L.b = Math.max(.01, v); }
+        });
+      });
+      syncLights(); drawDial(); energyLive();
+    };
+    if (s.lock !== null) setLock(s.lock, 'scene');
+    if (reduced) { apply(1); done(); return; }
+    const t0 = performance.now(), dur = 700;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); apply(e); if (k < 1) sceneAnim = requestAnimationFrame(step); else done(); };
+    sceneAnim = requestAnimationFrame(step);
+    function done() { toast(s.id === 'away' ? 'Away: lights off, heating at 16°, front door locked' : s.id === 'film' ? 'Film night: living room dimmed, door locked' : 'Morning: lights up and heating on'); }
+  }
+  $('scenes').addEventListener('click', (e) => { const b = e.target.closest('[data-scene]'); if (b) runScene(b.dataset.scene); });
+
+  /* ---------- energy ---------- */
+  const HOUR = 18, MIN = 40, RATE = .28;
+  let seed = 61126; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const base = Array.from({ length: 24 }, (_, h) => {
+    const shape = h < 6 ? .28 : h < 9 ? .9 + (h - 6) * .25 : h < 17 ? .55 : h < 22 ? 1.35 : .6;
+    return +(shape * (.85 + rnd() * .3)).toFixed(2);
+  });
+  function nowKw() {
+    let w = 160; /* fridge, router, standby */
+    for (const r of ROOMS) { for (const L of r.lights) if (L.on) w += L.w * L.b; if (r.target > r.cur + .2) w += 420 + (r.target - r.cur) * 180; }
+    return w / 1000;
+  }
+  function hours() { const k = nowKw(); return base.map((v, h) => (h < HOUR ? v : h === HOUR ? +(v * .4 + k * MIN / 60).toFixed(2) : 0)); }
+  function energyLive() {
+    if (state.tab !== 'energy') return;
+    const hs = hours(), tot = hs.reduce((a, b) => a + b, 0), k = nowKw();
+    $('eToday').innerHTML = `${tot.toFixed(1)}<small>kWh</small>`;
+    $('eCost').innerHTML = `£${(tot * RATE).toFixed(2)}`;
+    $('eNow').innerHTML = `${k.toFixed(2)}<small>kW</small>`;
+    const mx = Math.max(...base, ...hs) * 1.08;
+    $('bars').innerHTML = base.map((v, h) => { const val = h <= HOUR ? hs[h] : v; return `<i class="${h === state.sel ? 'sel' : h < HOUR ? 'past' : h === HOUR ? 'now' : 'future'}" style="height:${(val / mx * 100).toFixed(1)}%"></i>`; }).join('');
+    readBar();
+    const parts = ROOMS.map((r) => ({ n: r.n, w: r.lights.reduce((a, L) => a + (L.on ? L.w * L.b : 0), 0) + (r.target > r.cur + .2 ? 420 + (r.target - r.cur) * 180 : 0) }));
+    parts.push({ n: 'Always on', w: 160 });
+    const big = Math.max(...parts.map((p) => p.w), 1);
+    $('split').innerHTML = parts.map((p) => `<li><b style="font-weight:600">${p.n}</b><span>${Math.round(p.w)} W</span><i><u style="width:${(p.w / big * 100).toFixed(1)}%"></u></i></li>`).join('');
+    const heat = ROOMS.filter((r) => r.target > r.cur + .2);
+    $('eTip').textContent = heat.length ? `Heating is on in ${heat.map((r) => r.n.toLowerCase()).join(' and ')}. Each degree lower saves roughly 8% on heating.` : 'Heating is idle everywhere. Most of what you use now is lights and appliances on standby.';
+  }
+  function readBar() {
+    const h = state.sel, hs = hours();
+    if (h === null) { $('eLab').textContent = 'Hourly use, today'; $('eVal').textContent = `${hs[HOUR].toFixed(2)} kWh so far this hour`; $('bars').setAttribute('aria-valuetext', 'Today'); return; }
+    const label = `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00`;
+    $('eLab').textContent = label;
+    $('eVal').textContent = h < HOUR ? `${hs[h].toFixed(2)} kWh · £${(hs[h] * RATE).toFixed(2)}` : h === HOUR ? `${hs[h].toFixed(2)} kWh so far` : `about ${base[h].toFixed(1)} kWh usual`;
+    $('bars').setAttribute('aria-valuenow', h); $('bars').setAttribute('aria-valuetext', `${label}: ${$('eVal').textContent}`);
+  }
+  function selBar(h) { state.sel = h; $('bars').querySelectorAll('i').forEach((b, i) => { b.className = i === h ? 'sel' : i < HOUR ? 'past' : i === HOUR ? 'now' : 'future'; }); readBar(); }
+  (function barsInput() {
+    const el = $('bars'); let down = false;
+    const at = (e) => { const b = el.getBoundingClientRect(); return clamp(Math.floor((e.clientX - b.left) / b.width * 24), 0, 23); };
+    el.addEventListener('pointerdown', (e) => { down = true; el.setPointerCapture(e.pointerId); selBar(at(e)); });
+    el.addEventListener('pointermove', (e) => { if (down || e.pointerType === 'mouse') selBar(at(e)); });
+    el.addEventListener('pointerup', () => { down = false; });
+    el.addEventListener('pointerleave', () => { if (!down) selBar(null); });
+    el.addEventListener('keydown', (e) => {
+      const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (k) { e.preventDefault(); selBar(clamp((state.sel === null ? HOUR : state.sel) + k, 0, 23)); }
+      else if (e.key === 'Escape') selBar(null);
+    });
+    el.addEventListener('blur', () => selBar(null));
+  })();
+
+  /* ---------- door ---------- */
+  let relockT = 0;
+  const T_START = performance.now();
+  function setLock(locked, how) {
+    if (state.locked === locked) return;
+    state.locked = locked;
+    const t = '18:' + String(Math.min(59, 40 + Math.floor((performance.now() - T_START) / 6e4))).padStart(2, '0');
+    log.unshift({ av: 'IR', n: 'Ines Rocha', s: locked ? (how === 'scene' ? 'Locked by a scene' : how === 'auto' ? 'Locked again automatically' : 'Locked from the app') : 'Unlocked from the app', t, fresh: true });
+    clearInterval(relockT);
+    if (!locked) { state.relockAt = Date.now() + 30000; relockT = setInterval(tickLock, 500); }
+    renderDoor();
+  }
+  function tickLock() {
+    const left = Math.ceil((state.relockAt - Date.now()) / 1000);
+    if (left <= 0) { setLock(true, 'auto'); toast('Front door locked again'); return; }
+    $('lockMsg').textContent = `Unlocked · locks again in ${left}s`;
+  }
+  function renderDoor() {
+    const c = $('doorChip');
+    c.className = 'door-chip' + (state.locked ? '' : ' open');
+    c.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="${state.locked ? 'M8 10.5V8a4 4 0 0 1 8 0v2.5' : 'M8 10.5V8a4 4 0 0 1 7.5-2'}"/></svg>${state.locked ? 'Locked' : 'Unlocked'}`;
+    c.setAttribute('aria-label', `Front door ${state.locked ? 'locked' : 'unlocked'}. Open access`);
+    const b = $('lockBtn');
+    b.classList.toggle('open', !state.locked);
+    $('lockHint').textContent = state.locked ? 'Hold to unlock' : 'Unlocked';
+    b.setAttribute('aria-label', state.locked ? 'Front door locked. Press and hold to unlock' : 'Front door unlocked');
+    b.disabled = !state.locked;
+    $('lockNow').hidden = state.locked;
+    if (state.locked) $('lockMsg').textContent = 'Locked · all windows shut'; else tickLock();
+    $('log').innerHTML = log.slice(0, 6).map((x) => `<li class="${x.fresh ? 'new' : ''}"><span class="av" aria-hidden="true">${x.av}</span><div><b>${x.n}</b><small>${x.s}</small></div><time>${x.t}</time></li>`).join('');
+    log.forEach((x) => { x.fresh = false; });
+    $('ringFill').style.strokeDashoffset = 590.6;
+  }
+  (function hold() {
+    const b = $('lockBtn'), ring = $('ringFill'); let on = false, p = 0, last = 0, raf = 0;
+    const frame = (t) => {
+      const dt = t - last; last = t;
+      p = clamp(p + (on ? dt / 1000 : -dt / 250), 0, 1);
+      ring.style.strokeDashoffset = (590.6 * (1 - p)).toFixed(1);
+      if (p >= 1 && on) { on = false; p = 0; b.classList.remove('press'); setLock(false, 'app'); toast('Front door unlocked'); $('lockNow').focus({ preventScroll: true }); return; }
+      if (on || p > 0) raf = requestAnimationFrame(frame);
+    };
+    const start = () => { if (!state.locked || on) return; on = true; b.classList.add('press'); $('lockHint').textContent = 'Keep holding'; cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); };
+    const stop = () => { if (!on) return; on = false; b.classList.remove('press'); if (state.locked) $('lockHint').textContent = 'Hold to unlock'; };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); start(); });
+    b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop);
+    b.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) start(); } });
+    b.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') stop(); });
+    b.addEventListener('blur', stop);
+  })();
+  $('lockNow').addEventListener('click', () => { setLock(true, 'app'); toast('Front door locked'); $('lockBtn').focus({ preventScroll: true }); });
+  $('doorChip').addEventListener('click', () => go('access'));
+
+  /* ---------- tabs ---------- */
+  function go(tab) {
+    state.tab = tab;
+    ['home', 'energy', 'access'].forEach((t) => { $(`v-${t}`).hidden = t !== tab; });
+    document.querySelectorAll('.tab').forEach((t) => { if (t.dataset.tab === tab) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+    if (tab === 'energy') { state.sel = null; energyLive(); }
+    if (tab === 'access') renderDoor();
+    $(`v-${tab}`).scrollTop = 0;
+  }
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => go(t.dataset.tab)));
+
+  let toastT;
+  function toast(m) { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2600); }
+
+  renderScenes(); renderRooms(); renderLights(); drawDial(); renderDoor();
+})();
+</script>
+</body>
+</html>

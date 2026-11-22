@@ -1,0 +1,444 @@
+<!doctype html>
+<!-- Medication reminder — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A calm, very legible phone app called Dosara: today's doses on a morning / noon / night timeline,
+     tap to mark a dose taken (with undo), a refill warning that counts down, and an add-medicine sheet with steppers. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dosara — Today</title>
+<style>
+  :root {
+    --bg: #eef5f8; --card: #ffffff; --ink: #0f2a3d; --soft: #4b6577; --line: #d9e6ed; --line-2: #bfd2dd;
+    --blue: #1764c0; --blue-2: #0f56ab; --blue-wash: #e4eefb;
+    --teal: #0b7f73; --teal-wash: #ddf3ef;
+    --amber: #9a4a00; --amber-wash: #fff3e1; --amber-line: #f5d3a3;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.2,.8,.2,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 400 17px/1.45 var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  ul { list-style: none; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 10px; }
+  svg.i { width: 22px; height: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .phone { position: relative; height: 100%; max-width: 430px; margin: 0 auto; overflow: hidden; overflow: clip; background: var(--bg); }
+  @media (min-width: 431px) { .phone { box-shadow: 0 0 0 1px var(--line); } }
+
+  .status { position: absolute; inset: 0 0 auto; z-index: 8; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 6px 24px 0; font-size: 15px; font-weight: 600; background: var(--bg); }
+  .status svg { display: block; fill: currentColor; }
+  .status span { display: flex; align-items: center; gap: 6px; }
+
+  .scroll { position: absolute; inset: 44px 0 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding: 4px 16px 120px; }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  /* header */
+  .brand { display: flex; align-items: center; justify-content: space-between; height: 36px; }
+  .mark { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--teal); letter-spacing: .01em; }
+  .mark svg { width: 24px; height: 24px; }
+  .date { font-size: 15px; color: var(--soft); font-weight: 500; }
+  h1 { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -.01em; margin-top: 6px; }
+
+  /* progress */
+  .prog { margin-top: 14px; display: grid; grid-template-columns: 84px 1fr; gap: 16px; align-items: center; padding: 16px; background: var(--card); border-radius: 20px; box-shadow: 0 1px 2px rgba(15,42,61,.05); }
+  .ring { position: relative; width: 84px; height: 84px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); display: block; }
+  .ring circle { fill: none; stroke-width: 9; }
+  .ring .trk { stroke: var(--teal-wash); }
+  .ring .val { stroke: var(--teal); stroke-linecap: round; transition: stroke-dashoffset .5s var(--ease); }
+  .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; font-weight: 700; }
+  .ring b small { font-size: 14px; color: var(--soft); font-weight: 500; }
+  .prog h2 { font-size: 18px; line-height: 24px; font-weight: 700; }
+  .prog p { font-size: 15px; line-height: 21px; color: var(--soft); margin-top: 2px; }
+  .week { display: flex; gap: 6px; margin-top: 10px; }
+  .week span { display: grid; justify-items: center; gap: 3px; font-size: 12px; line-height: 14px; color: var(--soft); font-weight: 600; width: 22px; }
+  .week i { width: 10px; height: 10px; border-radius: 50%; background: var(--teal); }
+  .week i.miss { background: var(--card); box-shadow: inset 0 0 0 2px var(--line-2); }
+  .week i.part { background: linear-gradient(90deg, var(--teal) 50%, var(--teal-wash) 50%); }
+  .week .today { color: var(--ink); }
+  .week .today i { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--teal); }
+
+  /* refill */
+  .refill { margin-top: 12px; display: grid; grid-template-columns: 40px 1fr; gap: 4px 12px; padding: 14px 16px; background: var(--amber-wash); border: 1px solid var(--amber-line); border-radius: 20px; }
+  .refill .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #ffe2b8; color: var(--amber); grid-row: 1 / 3; }
+  .refill b { display: block; font-size: 16px; line-height: 22px; font-weight: 700; color: #5c2d00; }
+  .refill p { font-size: 15px; line-height: 21px; color: #6e3a07; }
+  .refill .meter { grid-column: 2; height: 6px; border-radius: 3px; background: #f7dcb5; overflow: hidden; margin-top: 4px; }
+  .refill .meter i { display: block; height: 100%; background: #d97706; border-radius: 3px; transition: width .3s var(--ease); }
+  .refill button { grid-column: 2; justify-self: start; margin-top: 8px; height: 40px; padding: 0 16px; border-radius: 20px; background: var(--card); color: #5c2d00; font-size: 15px; font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--amber-line); display: inline-flex; align-items: center; gap: 6px; transition: background .15s ease-out; }
+  .refill button:hover { background: #fffaf2; }
+  .refill.done { background: var(--teal-wash); border-color: #b5e2da; }
+  .refill.done .ico { background: #c4ebe3; color: var(--teal); }
+  .refill.done b { color: #064b44; }
+  .refill.done p { color: #145a52; }
+  .refill.done .meter i { background: var(--teal); }
+  .refill.done .meter { background: #c4ebe3; }
+  .refill.done button { display: none; }
+
+  /* timeline */
+  .slot { position: relative; margin-top: 20px; padding-left: 36px; }
+  .slot::before { content: ""; position: absolute; left: 15px; top: 34px; bottom: -22px; width: 2px; background: var(--line-2); }
+  .slot:last-child::before { display: none; }
+  .slot-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+  .slot-h .node { position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--soft); box-shadow: inset 0 0 0 2px var(--line-2); }
+  .slot-h .node svg { width: 18px; height: 18px; }
+  .slot.done .node { background: var(--teal); color: #fff; box-shadow: none; }
+  .slot.now .node { background: var(--blue); color: #fff; box-shadow: 0 0 0 5px rgba(23,100,192,.16); }
+  .slot-h h2 { margin-left: 4px; font-size: 19px; line-height: 24px; font-weight: 700; }
+  .slot-h h2 span { font-weight: 500; color: var(--soft); font-size: 16px; margin-left: 6px; }
+  .badge { font-size: 13px; line-height: 26px; height: 26px; padding: 0 10px; border-radius: 13px; font-weight: 700; white-space: nowrap; background: var(--card); color: var(--soft); box-shadow: inset 0 0 0 1px var(--line); }
+  .slot.done .badge { background: var(--teal-wash); color: #075f56; box-shadow: none; }
+  .tg { display: inline-flex; align-items: center; gap: 4px; height: 36px; line-height: 36px; border-radius: 18px; padding: 0 10px 0 14px; font-size: 14px; }
+  .tg svg { width: 18px; height: 18px; transition: transform .2s var(--ease); }
+  .tg[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .tg:hover { background: #c9ece5 !important; }
+  .doses[hidden] { display: none; }
+  .slot.now .badge { background: var(--blue-wash); color: var(--blue-2); box-shadow: none; }
+  .doses { margin-top: 10px; display: grid; gap: 8px; }
+
+  .dose { display: grid; grid-template-columns: 46px 1fr auto; gap: 10px; align-items: center; padding: 12px 10px; background: var(--card); border-radius: 18px; box-shadow: 0 1px 2px rgba(15,42,61,.05); transition: background .2s ease-out; }
+  .dose.new { animation: rise .35s var(--ease); }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .pill { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: #e4edf2; }
+  .pill svg { width: 36px; height: 36px; display: block; }
+  .dose b { display: block; font-size: 17px; line-height: 22px; font-weight: 700; }
+  .dose b span { font-weight: 500; color: var(--soft); white-space: nowrap; }
+  .dose small { display: block; font-size: 15px; line-height: 20px; color: var(--soft); margin-top: 2px; }
+  .dose.taken { background: #f6fbfa; }
+  .dose.taken b { color: #2f4a5b; }
+  .dose.taken small { color: #075f56; font-weight: 600; }
+  .take { min-width: 64px; height: 44px; padding: 0 12px; border-radius: 22px; font-size: 16px; font-weight: 700; background: var(--blue); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .15s ease-out, transform .12s ease-out; }
+  .take:hover { background: var(--blue-2); }
+  .take:active { transform: scale(.97); }
+  .take.later { background: var(--card); color: var(--blue-2); box-shadow: inset 0 0 0 1.5px var(--line-2); }
+  .take.later:hover { background: var(--blue-wash); }
+  .take[aria-pressed="true"] { min-width: 44px; width: 44px; padding: 0; background: var(--teal); }
+  .take[aria-pressed="true"]:hover { background: #096d63; }
+  .take[aria-pressed="true"] svg { width: 22px; height: 22px; stroke-width: 3; }
+  .take.pop { animation: pop .3s var(--ease); }
+  @keyframes pop { 0% { transform: scale(.75); } 60% { transform: scale(1.08); } }
+
+  /* dock */
+  .dock { position: absolute; inset: auto 0 0; z-index: 5; padding: 12px 16px calc(20px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(238,245,248,0), var(--bg) 30%); }
+  .add { width: 100%; height: 56px; border-radius: 28px; background: var(--ink); color: #fff; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 6px 18px rgba(15,42,61,.18); transition: background .15s ease-out, transform .12s ease-out; }
+  .add:hover { background: #18394f; }
+  .add:active { transform: scale(.985); }
+
+  .snack { position: absolute; left: 16px; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 6px 6px 16px; border-radius: 16px; background: #10334a; color: #fff; font-size: 15px; font-weight: 500; box-shadow: 0 8px 24px rgba(15,42,61,.25); opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .2s ease-out, transform .2s var(--ease), visibility 0s .2s; }
+  .snack.on { opacity: 1; visibility: visible; transform: none; transition: opacity .2s ease-out, transform .2s var(--ease); }
+  .snack button { height: 40px; padding: 0 14px; border-radius: 12px; font-weight: 700; color: #9fe3d7; flex: none; }
+  .snack button:hover { background: rgba(255,255,255,.08); }
+  .snack button[hidden] { display: none; }
+
+  /* add sheet */
+  .scrim { position: absolute; inset: 0; z-index: 10; background: rgba(15,42,61,.4); opacity: 0; visibility: hidden; transition: opacity .2s ease-out, visibility 0s .2s; }
+  .scrim.on { opacity: 1; visibility: visible; transition: opacity .2s ease-out; }
+  .sheet { position: absolute; inset: auto 0 0; z-index: 11; max-height: 92%; overflow: hidden auto; scrollbar-width: none; padding: 10px 16px calc(20px + env(safe-area-inset-bottom)); background: var(--card); border-radius: 24px 24px 0 0; transform: translateY(102%); visibility: hidden; transition: transform .28s var(--ease), visibility 0s .28s; }
+  .sheet.on { transform: none; visibility: visible; transition: transform .28s var(--ease); }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--line-2); margin: 0 auto 10px; }
+  .sheet-t { display: flex; align-items: center; justify-content: space-between; }
+  .sheet-t h2 { font-size: 22px; font-weight: 700; }
+  .x { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--soft); background: var(--bg); }
+  .lbl { display: block; font-size: 15px; font-weight: 700; margin-top: 16px; }
+  .lbl small { font-weight: 500; color: var(--soft); }
+  .name { width: 100%; height: 52px; margin-top: 6px; padding: 0 14px; border-radius: 14px; border: 1.5px solid var(--line-2); background: var(--card); font-size: 17px; outline: 0; }
+  .name:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(23,100,192,.15); }
+  .looks { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+  .shape { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: var(--bg); box-shadow: inset 0 0 0 1.5px transparent; }
+  .shape svg { width: 36px; height: 36px; }
+  .shape[aria-checked="true"] { background: var(--blue-wash); box-shadow: inset 0 0 0 2px var(--blue); }
+  .sw { width: 32px; height: 32px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(15,42,61,.18); }
+  .sw[aria-checked="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--blue); }
+  .swatches { display: flex; gap: 12px; padding-left: 4px; }
+  .steps2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .stepper { border-radius: 16px; background: var(--bg); padding: 10px 8px 8px; text-align: center; }
+  .stepper .k { font-size: 13px; color: var(--soft); font-weight: 600; }
+  .stepper .row { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; margin-top: 2px; }
+  .stepper output { font-size: 20px; line-height: 26px; font-weight: 700; white-space: nowrap; }
+  .stepper output small { display: block; font-size: 13px; line-height: 16px; color: var(--soft); font-weight: 500; }
+  .st { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--blue-2); box-shadow: 0 1px 2px rgba(15,42,61,.08); }
+  .st:hover { background: var(--blue-wash); }
+  .st[disabled] { color: var(--line-2); cursor: default; background: var(--card); }
+  .when { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .when span { height: 32px; padding: 0 12px; border-radius: 16px; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; background: var(--bg); color: var(--soft); }
+  .when span.on { background: var(--blue-wash); color: var(--blue-2); }
+  .when svg { width: 16px; height: 16px; }
+  .food { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; margin-top: 12px; padding: 0 2px; font-size: 16px; font-weight: 600; text-align: left; }
+  .switch { width: 52px; height: 32px; border-radius: 16px; background: var(--line-2); position: relative; transition: background .2s ease-out; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .2s var(--ease); }
+  .food[aria-checked="true"] .switch { background: var(--teal); }
+  .food[aria-checked="true"] .switch::after { transform: translateX(20px); }
+  .save { width: 100%; height: 56px; margin-top: 12px; border-radius: 28px; background: var(--blue); color: #fff; font-size: 17px; font-weight: 700; transition: background .15s ease-out; }
+  .save:hover { background: var(--blue-2); }
+  .save[disabled] { background: var(--line); color: #6a8394; cursor: default; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status" aria-hidden="true"><span>1:12</span><span><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx=".5"/><rect x="5" y="5.5" width="3" height="6.5" rx=".5"/><rect x="10" y="3" width="3" height="9" rx=".5"/><rect x="15" y="0" width="3" height="12" rx=".5"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="2.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="13" height="8" rx="1"/><rect x="24" y="4" width="2" height="4" rx="1"/></svg></span></div>
+
+  <main class="scroll" id="scroll">
+    <div class="brand">
+      <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="5" fill="#0b7f73"/><path d="M12 7h5a5 5 0 0 1 0 10h-5z" fill="#7fd3c6"/></svg>Dosara</span>
+      <span class="date">Sunday, 22 November</span>
+    </div>
+    <h1>Good afternoon, Mariam</h1>
+
+    <section class="prog" aria-label="Today's progress">
+      <div class="ring"><svg viewBox="0 0 84 84" aria-hidden="true"><circle class="trk" cx="42" cy="42" r="36"/><circle class="val" id="ring" cx="42" cy="42" r="36" stroke-dasharray="226.2" stroke-dashoffset="226.2"/></svg><b id="ring-n"></b></div>
+      <div>
+        <h2 id="p-title"></h2>
+        <p id="p-next"></p>
+        <div class="week" aria-label="This week: 5 full days, 1 partly missed">
+          <span><i></i>M</span><span><i></i>T</span><span><i class="part"></i>W</span><span><i></i>T</span><span><i></i>F</span><span><i></i>S</span><span class="today"><i class="part" id="today-dot"></i>S</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="refill" id="refill" aria-live="polite">
+      <span class="ico" id="r-ico"></span>
+      <div><b id="r-title">Metformin is running low</b><p id="r-text"></p></div>
+      <div class="meter" aria-hidden="true"><i id="r-bar"></i></div>
+      <button type="button" id="r-btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg>Request refill</button>
+    </section>
+
+    <div id="timeline"></div>
+  </main>
+
+  <div class="snack" id="snack" role="status" aria-live="polite"><span id="snack-t"></span><button type="button" id="undo">Undo</button></div>
+
+  <div class="dock">
+    <button class="add" id="add" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add medicine</button>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="sheet-t"><h2 id="sh-t">Add a medicine</h2><button class="x" id="sh-x" type="button" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+
+    <label class="lbl" for="m-name">Name and strength</label>
+    <input class="name" id="m-name" type="text" placeholder="e.g. Ibuprofen 200 mg" autocomplete="off">
+
+    <span class="lbl" id="look-l">How it looks <small>(helps you check the right one)</small></span>
+    <div class="looks">
+      <div role="radiogroup" aria-labelledby="look-l" style="display:flex;gap:8px" id="shapes"></div>
+      <div class="swatches" role="radiogroup" aria-label="Colour" id="swatches"></div>
+    </div>
+
+    <div class="steps2">
+      <div class="stepper"><span class="k" id="dose-k">Dose</span>
+        <div class="row"><button class="st" type="button" id="d-minus" aria-label="Less per dose"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><output id="d-val" aria-labelledby="dose-k" aria-live="polite"></output><button class="st" type="button" id="d-plus" aria-label="More per dose"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      </div>
+      <div class="stepper"><span class="k" id="freq-k">How often</span>
+        <div class="row"><button class="st" type="button" id="f-minus" aria-label="Fewer times a day"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><output id="f-val" aria-labelledby="freq-k" aria-live="polite"></output><button class="st" type="button" id="f-plus" aria-label="More times a day"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      </div>
+    </div>
+    <div class="when" id="when" aria-label="Reminder times"></div>
+
+    <button class="food" id="food" type="button" role="switch" aria-checked="true">Take with food<span class="switch" aria-hidden="true"></span></button>
+    <button class="save" id="save" type="button" disabled>Add to today</button>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var NOW = 13 * 60 + 12;
+
+  /* the pill drawings: shape + two colours */
+  function pill(shape, c1, c2) {
+    var o = '<svg viewBox="0 0 40 40" aria-hidden="true">';
+    if (shape === "capsule") o += '<g transform="rotate(-35 20 20)"><rect x="4" y="13" width="32" height="14" rx="7" fill="' + c2 + '"/><path d="M11 13h9v14h-9a7 7 0 0 1 0-14z" fill="' + c1 + '"/><rect x="8" y="16" width="10" height="2.6" rx="1.3" fill="#fff" opacity=".55"/></g>';
+    else if (shape === "oval") o += '<g transform="rotate(-20 20 20)"><ellipse cx="20" cy="20" rx="15" ry="9.5" fill="' + c1 + '" stroke="' + c2 + '" stroke-width="1.5"/><path d="M20 11v18" stroke="' + c2 + '" stroke-width="1.6"/><ellipse cx="14" cy="16" rx="5" ry="2" fill="#fff" opacity=".5"/></g>';
+    else if (shape === "softgel") o += '<ellipse cx="20" cy="20" rx="10" ry="14" fill="' + c1 + '" transform="rotate(30 20 20)"/><ellipse cx="16" cy="14" rx="3" ry="5" fill="#fff" opacity=".55" transform="rotate(30 16 14)"/>';
+    else o += '<circle cx="20" cy="20" r="13" fill="' + c1 + '"/><circle cx="20" cy="20" r="13" fill="none" stroke="' + c2 + '" stroke-width="1.5"/><path d="M11 20h18" stroke="' + c2 + '" stroke-width="1.6"/><circle cx="15" cy="15" r="3" fill="#fff" opacity=".5"/>';
+    return o + "</svg>";
+  }
+
+  var MEDS = {
+    lis: { name: "Lisinopril", str: "10 mg", shape: "round", c1: "#f4b6c2", c2: "#d98a9b" },
+    met: { name: "Metformin", str: "500 mg", shape: "oval", c1: "#ffffff", c2: "#9fb2bf", left: 7, pack: 60 },
+    vit: { name: "Vitamin D3", str: "1000 IU", shape: "softgel", c1: "#f6c445", c2: "#d9a21b" },
+    amx: { name: "Amoxicillin", str: "500 mg", shape: "capsule", c1: "#3b7dd8", c2: "#c9d6df" },
+    ato: { name: "Atorvastatin", str: "20 mg", shape: "oval", c1: "#f6c9a8", c2: "#d79d74" }
+  };
+  var SLOTS = [
+    { id: "morning", name: "Morning", at: 8 * 60, icon: '<path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 4v3M5.6 7.6l1.6 1.6M18.4 7.6l-1.6 1.6"/>' },
+    { id: "noon", name: "Midday", at: 13 * 60, icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' },
+    { id: "night", name: "Night", at: 21 * 60, icon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>' }
+  ];
+  var doses = [
+    { id: 1, med: "lis", slot: "morning", qty: 1, note: "", taken: 8 * 60 + 4 },
+    { id: 2, med: "met", slot: "morning", qty: 1, note: "With breakfast", taken: 8 * 60 + 4 },
+    { id: 3, med: "vit", slot: "morning", qty: 1, note: "", taken: 8 * 60 + 6 },
+    { id: 4, med: "met", slot: "noon", qty: 1, note: "With lunch", taken: null },
+    { id: 5, med: "amx", slot: "noon", qty: 1, note: "Day 4 of 7", taken: null },
+    { id: 6, med: "ato", slot: "night", qty: 1, note: "Before bed", taken: null },
+    { id: 7, med: "amx", slot: "night", qty: 1, note: "Day 4 of 7", taken: null }
+  ];
+  var CHEV = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  var expanded = {}, nextId = 8, lastNew = null, undoFn = null, snackT = 0, refilled = false;
+
+  function hm(m) { var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ":" + (mm < 10 ? "0" : "") + mm + (h < 12 ? " AM" : " PM"); }
+  function qtyTxt(q, shape) {
+    var unit = shape === "capsule" ? "capsule" : shape === "softgel" ? "softgel" : "tablet";
+    var n = q === 0.5 ? "½" : q % 1 ? Math.floor(q) + "½" : String(q);
+    return n + " " + unit + (q > 1 ? "s" : "");
+  }
+  function inTime(m) { var d = m - NOW, h = Math.floor(d / 60), r = d % 60; return "In " + (h ? h + " h " : "") + (r ? r + " min" : ""); }
+
+  function render() {
+    var html = "";
+    SLOTS.forEach(function (s) {
+      var list = doses.filter(function (d) { return d.slot === s.id; });
+      if (!list.length) return;
+      var left = list.filter(function (d) { return d.taken === null; }).length;
+      var state = !left ? "done" : s.at <= NOW ? "now" : "later";
+      var badge = !left ? "All taken" : state === "now" ? (left === 1 ? "1 due now" : left + " due now") : inTime(s.at);
+      var open = state !== "done" || expanded[s.id];
+      var tag = state === "done"
+        ? '<button class="badge tg" type="button" data-slot="' + s.id + '" aria-expanded="' + !!open + '" aria-controls="l-' + s.id + '">' + list.length + " taken" + CHEV + "</button>"
+        : '<span class="badge">' + badge + "</span>";
+      html += '<section class="slot ' + state + '" aria-labelledby="h-' + s.id + '"><div class="slot-h"><span class="node"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + s.icon + '</svg></span><h2 id="h-' + s.id + '">' + s.name + "<span>" + hm(s.at) + "</span></h2>" + tag + '</div><ul class="doses" id="l-' + s.id + '"' + (open ? "" : " hidden") + ">";
+      list.forEach(function (d) {
+        var m = MEDS[d.med], label = m.name + " " + m.str;
+        var sub = d.taken !== null ? "Taken at " + hm(d.taken) : qtyTxt(d.qty, m.shape) + (d.note ? " · " + d.note : "");
+        html += '<li class="dose' + (d.taken !== null ? " taken" : "") + (d.id === lastNew ? " new" : "") + '"><span class="pill">' + pill(m.shape, m.c1, m.c2) + "</span><div><b>" + m.name + " <span>" + m.str + "</span></b><small>" + sub + "</small></div>" +
+          (d.taken !== null
+            ? '<button class="take" type="button" data-id="' + d.id + '" aria-pressed="true" aria-label="' + label + ' taken. Tap to undo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>'
+            : '<button class="take' + (state === "later" ? " later" : "") + '" type="button" data-id="' + d.id + '" aria-pressed="false" aria-label="Take ' + label + '">Take</button>') + "</li>";
+      });
+      html += "</ul></section>";
+    });
+    $("timeline").innerHTML = html;
+    lastNew = null;
+    renderProgress();
+    renderRefill();
+  }
+
+  function renderProgress() {
+    var n = doses.length, t = doses.filter(function (d) { return d.taken !== null; }).length;
+    $("ring").style.strokeDashoffset = (226.2 * (1 - t / n)).toFixed(1);
+    $("ring-n").innerHTML = "<span>" + t + "<small>/" + n + "</small></span>";
+    $("p-title").textContent = t === n ? "All doses taken today" : t + " of " + n + " doses taken";
+    var due = doses.filter(function (d) { return d.taken === null; }).map(function (d) { return SLOTS.filter(function (s) { return s.id === d.slot; })[0]; })
+      .sort(function (a, b) { return a.at - b.at; })[0];
+    $("p-next").textContent = !due ? "Nice work. See you tomorrow at 8:00 AM." : due.at <= NOW ? "Your " + due.name.toLowerCase() + " doses are due now." : "Next: " + due.name.toLowerCase() + " at " + hm(due.at) + ".";
+    $("today-dot").className = t === n ? "" : "part";
+  }
+
+  function renderRefill() {
+    var m = MEDS.met, days = Math.floor(m.left / 2);
+    $("refill").classList.toggle("done", refilled);
+    $("r-ico").innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (refilled ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>') + "</svg>";
+    if (refilled) {
+      $("r-title").textContent = "Refill requested";
+      $("r-text").textContent = "Greenleaf Pharmacy will have 60 tablets of Metformin ready on Tuesday.";
+      $("r-bar").style.width = "100%";
+    } else {
+      $("r-title").textContent = "Metformin is running low";
+      $("r-text").textContent = m.left + " tablet" + (m.left === 1 ? "" : "s") + " left · about " + days + " day" + (days === 1 ? "" : "s") + " at 2 a day.";
+      $("r-bar").style.width = Math.max(4, m.left / m.pack * 100) + "%";
+    }
+  }
+
+  function setTaken(id, on) {
+    var d = doses.filter(function (x) { return x.id === id; })[0];
+    d.taken = on ? NOW : null;
+    expanded[d.slot] = true;
+    if (d.med === "met" && !refilled) MEDS.met.left += on ? -d.qty : d.qty;
+    render();
+    var b = document.querySelector('.take[data-id="' + id + '"]');
+    if (b) { b.focus({ preventScroll: true }); if (on && !reduced) b.classList.add("pop"); }
+    return d;
+  }
+
+  function snack(text, undo) {
+    $("snack-t").textContent = text;
+    undoFn = undo || null;
+    $("undo").hidden = !undo;
+    $("snack").classList.add("on");
+    clearTimeout(snackT);
+    snackT = setTimeout(hideSnack, 5000);
+  }
+  function hideSnack() { $("snack").classList.remove("on"); undoFn = null; }
+
+  $("timeline").addEventListener("click", function (e) {
+    var t = e.target.closest(".tg");
+    if (t) { expanded[t.dataset.slot] = t.getAttribute("aria-expanded") !== "true"; render(); document.querySelector('.tg[data-slot="' + t.dataset.slot + '"]').focus({ preventScroll: true }); return; }
+    var b = e.target.closest(".take"); if (!b) return;
+    var id = +b.dataset.id, on = b.getAttribute("aria-pressed") !== "true";
+    var d = setTaken(id, on), name = MEDS[d.med].name;
+    snack(on ? name + " marked as taken" : name + " marked as not taken", function () { setTaken(id, !on); snack(on ? "Undone. " + name + " is still to take" : name + " is marked taken again"); });
+  });
+  $("undo").addEventListener("click", function () { if (undoFn) undoFn(); });
+  $("r-btn").addEventListener("click", function () { refilled = true; renderRefill(); snack("Refill sent to Greenleaf Pharmacy"); });
+
+  /* add-medicine sheet */
+  var SHAPES = ["round", "oval", "capsule", "softgel"];
+  var COLOURS = [["#ffffff", "#9fb2bf", "White"], ["#f4b6c2", "#d98a9b", "Pink"], ["#f6c445", "#d9a21b", "Yellow"], ["#3b7dd8", "#c9d6df", "Blue"], ["#8fd1a8", "#5aa97a", "Green"]];
+  var form = { shape: "round", col: 0, qty: 1, freq: 2, food: true };
+  var FREQ = { 1: ["morning"], 2: ["morning", "night"], 3: ["morning", "noon", "night"] };
+
+  function renderSheet() {
+    var c = COLOURS[form.col];
+    $("shapes").innerHTML = SHAPES.map(function (s) { return '<button class="shape" type="button" role="radio" data-shape="' + s + '" aria-checked="' + (s === form.shape) + '" aria-label="' + s + '">' + pill(s, c[0], c[1]) + "</button>"; }).join("");
+    $("swatches").innerHTML = COLOURS.map(function (k, i) { return '<button class="sw" type="button" role="radio" data-col="' + i + '" aria-checked="' + (i === form.col) + '" aria-label="' + k[2] + '" style="--c:' + k[0] + '"></button>'; }).join("");
+    $("d-val").innerHTML = (form.qty === 0.5 ? "½" : form.qty % 1 ? Math.floor(form.qty) + "½" : form.qty) + "<small>" + qtyTxt(form.qty, form.shape).replace(/^\S+ /, "") + " each</small>";
+    $("f-val").innerHTML = form.freq + "×<small>a day</small>";
+    $("d-minus").disabled = form.qty <= 0.5; $("d-plus").disabled = form.qty >= 4;
+    $("f-minus").disabled = form.freq <= 1; $("f-plus").disabled = form.freq >= 3;
+    $("when").innerHTML = SLOTS.map(function (s) { return '<span class="' + (FREQ[form.freq].indexOf(s.id) > -1 ? "on" : "") + '"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + s.icon + "</svg>" + s.name + " " + hm(s.at).replace(":00", "") + "</span>"; }).join("");
+  }
+  function openSheet() {
+    form = { shape: "round", col: 0, qty: 1, freq: 2, food: true };
+    $("m-name").value = ""; $("save").disabled = true; $("food").setAttribute("aria-checked", "true");
+    renderSheet();
+    $("scrim").classList.add("on"); $("sheet").classList.add("on");
+    setTimeout(function () { $("m-name").focus({ preventScroll: true }); }, reduced ? 0 : 280);
+  }
+  function closeSheet() { $("scrim").classList.remove("on"); $("sheet").classList.remove("on"); $("add").focus({ preventScroll: true }); }
+
+  $("add").addEventListener("click", openSheet);
+  $("sh-x").addEventListener("click", closeSheet);
+  $("scrim").addEventListener("click", closeSheet);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("sheet").classList.contains("on")) closeSheet(); });
+  $("m-name").addEventListener("input", function () { $("save").disabled = !this.value.trim(); });
+  $("m-name").addEventListener("keydown", function (e) { if (e.key === "Enter" && !$("save").disabled) $("save").click(); });
+  $("shapes").addEventListener("click", function (e) { var b = e.target.closest(".shape"); if (b) { form.shape = b.dataset.shape; renderSheet(); $("shapes").querySelector('[data-shape="' + form.shape + '"]').focus({ preventScroll: true }); } });
+  $("swatches").addEventListener("click", function (e) { var b = e.target.closest(".sw"); if (b) { form.col = +b.dataset.col; renderSheet(); $("swatches").querySelector('[data-col="' + form.col + '"]').focus({ preventScroll: true }); } });
+  $("d-minus").addEventListener("click", function () { form.qty = Math.max(0.5, form.qty - 0.5); renderSheet(); });
+  $("d-plus").addEventListener("click", function () { form.qty = Math.min(4, form.qty + 0.5); renderSheet(); });
+  $("f-minus").addEventListener("click", function () { form.freq = Math.max(1, form.freq - 1); renderSheet(); });
+  $("f-plus").addEventListener("click", function () { form.freq = Math.min(3, form.freq + 1); renderSheet(); });
+  $("food").addEventListener("click", function () { form.food = !form.food; this.setAttribute("aria-checked", form.food); });
+  $("save").addEventListener("click", function () {
+    var raw = $("m-name").value.trim(), m = raw.match(/^(.*?)\s+(\d[\d.,]*\s*(?:mg|mcg|g|ml|iu|IU)\b.*)$/i);
+    var key = "m" + nextId, c = COLOURS[form.col];
+    MEDS[key] = { name: m ? m[1] : raw, str: m ? m[2] : "", shape: form.shape, c1: c[0], c2: c[1] };
+    var first = null;
+    FREQ[form.freq].forEach(function (slot) {
+      var d = { id: nextId++, med: key, slot: slot, qty: form.qty, note: form.food ? "With food" : "", taken: null };
+      doses.push(d); if (!first) first = d;
+    });
+    lastNew = first.id;
+    closeSheet();
+    render();
+    snack(MEDS[key].name + " added to " + form.freq + " daily reminder" + (form.freq > 1 ? "s" : ""));
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

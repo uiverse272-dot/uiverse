@@ -1,0 +1,404 @@
+<!doctype html>
+<!-- Breathing coach — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A calm phone app called Saltmoon: pick a pattern (box, 4-7-8, coherent) and a length, then follow
+     an orb that swells and settles with inhale, hold and exhale cues, and check in on your mood at the end. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Saltmoon — Breathe</title>
+<style>
+  :root {
+    --ink: #2b2748; --soft: #6c6690; --faint: #a7a1c4; --line: rgba(43, 39, 72, .1);
+    --lilac: #8a78ee; --lilac-2: #d9d1ff; --peach: #f4a88c; --mint: #8fd3c2; --card: rgba(255, 255, 255, .55);
+    --glow: var(--lilac-2);
+    --serif: "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --round: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --ease: cubic-bezier(.4, 0, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: #efe9fb; color: var(--ink); font: 500 15px/20px var(--round); overflow: hidden; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--lilac); outline-offset: 3px; }
+  svg.i { width: 22px; height: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .phone { position: relative; height: 100%; max-width: 430px; margin: 0 auto; overflow: hidden; overflow: clip; display: flex; flex-direction: column;
+    background: radial-gradient(120% 60% at 85% 0%, #fde3ea 0%, transparent 60%), radial-gradient(90% 50% at 0% 100%, #dff2ec 0%, transparent 70%), linear-gradient(175deg, #eee8fc 0%, #f5e9f3 50%, #fdeadf 100%); }
+  .phone::before { content: ""; position: absolute; inset: 0; background: linear-gradient(175deg, #e3dcfb, #f0e1f1 55%, #fbdccd); opacity: 0; transition: opacity 1.2s var(--ease); pointer-events: none; }
+  .phone.running::before { opacity: 1; }
+
+  .status { position: relative; z-index: 3; height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0; font-size: 15px; font-weight: 650; }
+  .status svg { display: block; fill: currentColor; }
+  .sig { display: flex; align-items: center; gap: 6px; }
+
+  .top { position: relative; z-index: 2; flex: none; display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 20px; }
+  .brand { display: flex; align-items: center; gap: 8px; font: 600 19px/1 var(--serif); letter-spacing: -.01em; }
+  .brand svg { width: 22px; height: 22px; }
+  .streak { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 10px; border-radius: 99px; background: var(--card); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); font-size: 13px; font-weight: 650; color: var(--soft); transition: opacity .4s var(--ease); }
+  .streak b { color: var(--ink); font-weight: 700; }
+  .streak svg { width: 16px; height: 16px; color: var(--lilac); }
+  .running .streak { opacity: 0; }
+  .round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--card); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); }
+
+  /* things that fold away while you breathe */
+  .fold { position: relative; z-index: 2; flex: none; overflow: hidden; max-height: 400px; transition: max-height .7s var(--ease), opacity .45s var(--ease), transform .7s var(--ease); }
+  .running .fold { max-height: 0; opacity: 0; transform: translateY(16px); pointer-events: none; }
+  .hello { padding: 4px 24px 0; }
+  .hello small { color: var(--soft); font-size: 14px; }
+  h1 { font: 400 30px/34px var(--serif); letter-spacing: -.02em; margin-top: 2px; }
+  h1 em { font-style: italic; color: var(--lilac); }
+
+  /* the orb */
+  .stage { position: relative; z-index: 1; flex: 1; min-height: 260px; display: grid; place-items: center; }
+  .orb-wrap { position: relative; width: 330px; height: 330px; display: grid; place-items: center; transition: transform .9s var(--ease); transform: scale(.86); }
+  .running .orb-wrap { transform: none; }
+  .ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); opacity: 0; transition: opacity .6s var(--ease); }
+  .running .ring { opacity: 1; }
+  .ring circle { fill: none; stroke-width: 3; stroke-linecap: round; }
+  .ring .track { stroke: rgba(255, 255, 255, .6); }
+  .ring .prog { stroke: var(--lilac); stroke-dasharray: 1012; stroke-dashoffset: 1012; transition: stroke-dashoffset .2s linear; }
+  .halo { position: absolute; width: 280px; height: 280px; border-radius: 50%; background: radial-gradient(circle, var(--glow) 0%, transparent 68%); transform: scale(var(--s, .62)); opacity: .9; transition: transform var(--d, 4s) var(--ease), background 1.2s var(--ease); }
+  .halo.h2 { width: 246px; height: 246px; background: none; box-shadow: 0 0 0 1px rgba(255,255,255,.8); transform: scale(calc(var(--s, .62) * 1.08)); transition-delay: .08s; }
+  .orb { position: relative; width: 224px; height: 224px; border-radius: 50%; display: grid; place-items: center; text-align: center;
+    background: radial-gradient(circle at 34% 28%, #fff 0%, #ece7ff 18%, #b9aef6 52%, #a08fef 70%, #f2ad94 100%);
+    box-shadow: 0 30px 60px -20px rgba(110, 90, 200, .45), inset 0 -16px 40px rgba(242, 160, 140, .45), inset 0 10px 30px rgba(255, 255, 255, .7);
+    transform: scale(var(--s, .62)); transition: transform var(--d, 4s) var(--ease); }
+  .idle .orb, .idle .halo { animation: idle 8s var(--ease) infinite; }
+  .idle .halo.h2 { animation-delay: .15s; }
+  @keyframes idle { 0%, 100% { transform: scale(.8); } 50% { transform: scale(.94); } }
+  .orb-in { display: grid; gap: 2px; color: #fff; text-shadow: 0 1px 12px rgba(80, 60, 170, .35); }
+  .count { font: 300 64px/1 var(--round); letter-spacing: -.03em; transform: scale(calc(1 / var(--s, .62) * .62)); transition: transform var(--d, 4s) var(--ease); }
+  .orb-in small { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
+  .idle .count { transform: none; font-size: 30px; font-weight: 500; letter-spacing: .04em; }
+
+  .cue { position: relative; z-index: 2; flex: none; height: 0; opacity: 0; text-align: center; transition: opacity .5s var(--ease), height .7s var(--ease); overflow: hidden; }
+  .running .cue { height: 92px; opacity: 1; }
+  .cue b { display: block; font: 400 34px/40px var(--serif); font-style: italic; letter-spacing: -.02em; }
+  .cue span { display: block; color: var(--soft); margin-top: 2px; }
+  .cue b.swap { animation: swap .5s var(--ease); }
+  @keyframes swap { from { opacity: 0; transform: translateY(8px); } }
+
+  /* pattern + length */
+  .panel { padding: 0 20px; }
+  .lab { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 700; color: var(--soft); letter-spacing: .02em; margin: 14px 4px 8px; }
+  .lab span { font-weight: 600; color: var(--faint); }
+  .pats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pat { text-align: left; padding: 12px 10px 10px 12px; border-radius: 20px; background: var(--card); box-shadow: inset 0 0 0 1px rgba(255,255,255,.75); transition: background .25s var(--ease), box-shadow .25s var(--ease), transform .2s var(--ease); }
+  .pat:hover { background: rgba(255,255,255,.75); }
+  .pat:active { transform: scale(.97); }
+  .pat[aria-checked="true"] { background: #fff; box-shadow: inset 0 0 0 1.5px var(--lilac), 0 10px 24px -14px rgba(110, 90, 200, .6); }
+  .pat svg { width: 100%; height: 26px; display: block; fill: none; stroke: var(--faint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke .25s; }
+  .pat[aria-checked="true"] svg { stroke: var(--lilac); }
+  .pat b { display: block; font-size: 15px; font-weight: 700; margin-top: 8px; }
+  .pat small { display: block; font-size: 12px; line-height: 16px; color: var(--soft); }
+  .seg { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); height: 48px; padding: 4px; border-radius: 99px; background: var(--card); box-shadow: inset 0 0 0 1px rgba(255,255,255,.75); }
+  .seg i { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 99px; background: #fff; box-shadow: 0 6px 14px -8px rgba(110, 90, 200, .7); transform: translateX(calc(var(--n, 2) * 100%)); transition: transform .35s var(--ease); }
+  .seg button { position: relative; border-radius: 99px; font-size: 14px; font-weight: 650; color: var(--soft); transition: color .2s; }
+  .seg button[aria-checked="true"] { color: var(--ink); }
+  .seg button small { font-size: 12px; font-weight: 600; }
+
+  /* bottom actions */
+  .acts { position: relative; z-index: 2; flex: none; padding: 18px 20px calc(26px + env(safe-area-inset-bottom)); }
+  .begin { width: 100%; height: 58px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 16px 30px -16px rgba(43, 39, 72, .8); transition: transform .2s var(--ease), background .2s; }
+  .begin:hover { background: #3a3560; }
+  .begin:active { transform: scale(.98); }
+  .begin small { font-weight: 600; opacity: .65; }
+  .run { display: none; align-items: center; justify-content: space-between; height: 64px; }
+  .running .acts .begin { display: none; }
+  .running .run { display: flex; animation: swap .6s var(--ease); }
+  .run .meta { width: 96px; font-size: 13px; line-height: 17px; color: var(--soft); }
+  .run .meta b { display: block; color: var(--ink); font-size: 17px; font-weight: 700; }
+  .pp { width: 68px; height: 68px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; box-shadow: 0 16px 30px -14px rgba(43, 39, 72, .8); transition: transform .2s var(--ease); }
+  .pp:active { transform: scale(.95); }
+  .pp svg { width: 26px; height: 26px; fill: currentColor; stroke: none; }
+  .end { width: 96px; height: 44px; border-radius: 99px; background: var(--card); box-shadow: inset 0 0 0 1px rgba(255,255,255,.8); font-size: 14px; font-weight: 700; }
+  .paused .orb, .paused .halo { filter: saturate(.5); }
+
+  /* check-in sheet */
+  .scrim { position: absolute; inset: 0; z-index: 8; background: rgba(43, 39, 72, .28); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); opacity: 0; visibility: hidden; transition: opacity .35s var(--ease), visibility 0s .35s; }
+  .scrim.on { opacity: 1; visibility: visible; transition: opacity .35s var(--ease); }
+  .sheet { position: absolute; inset: auto 0 0; z-index: 9; padding: 10px 20px calc(26px + env(safe-area-inset-bottom)); border-radius: 32px 32px 0 0; background: linear-gradient(180deg, #fff 0%, #fbf8ff 100%); box-shadow: 0 -20px 50px -20px rgba(80, 60, 170, .4); transform: translateY(105%); visibility: hidden; transition: transform .5s var(--ease), visibility 0s .5s; }
+  .sheet.on { transform: none; visibility: visible; transition: transform .5s var(--ease); }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: #e2ddf2; margin: 0 auto 18px; }
+  .kick { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--lilac); }
+  .sheet h2 { font: 400 30px/34px var(--serif); letter-spacing: -.02em; margin-top: 4px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 16px; border-radius: 18px; background: #f3effd; }
+  .stats div { padding: 12px 14px; }
+  .stats div + div { box-shadow: inset 1px 0 0 #e4def6; }
+  .stats b { display: block; font-size: 20px; line-height: 24px; font-weight: 700; }
+  .stats small { font-size: 12px; color: var(--soft); }
+  .q { margin-top: 20px; font-weight: 700; }
+  .moods { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+  .mood { display: grid; justify-items: center; gap: 6px; padding: 10px 0 8px; border-radius: 18px; font-size: 12px; font-weight: 650; color: var(--soft); transition: background .2s, color .2s, transform .2s var(--ease); }
+  .mood:hover { background: #f6f3fe; }
+  .mood svg { width: 40px; height: 40px; fill: var(--f); stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; transition: transform .3s var(--ease); }
+  .mood[aria-checked="true"] { background: #efeafd; color: var(--ink); }
+  .mood[aria-checked="true"] svg { transform: scale(1.14); }
+  .note { min-height: 20px; margin-top: 10px; font-size: 13px; color: var(--soft); text-align: center; }
+  .save { margin-top: 12px; }
+  .save:disabled { background: #d9d4ea; box-shadow: none; cursor: default; }
+  .skip { display: block; margin: 6px auto 0; height: 40px; padding: 0 16px; font-size: 14px; font-weight: 650; color: var(--soft); border-radius: 99px; }
+
+  .toast { position: absolute; left: 50%; top: 56px; z-index: 12; translate: -50% 0; padding: 10px 16px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 650; opacity: 0; transform: translateY(-8px); transition: opacity .3s var(--ease), transform .3s var(--ease); pointer-events: none; white-space: nowrap; }
+  .toast.on { opacity: 1; transform: none; }
+
+  @media (max-height: 760px) { .stage { min-height: 220px; } .orb-wrap { transform: scale(.72); } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition-duration: .01s !important; }
+    .count { transform: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="phone idle" id="phone">
+  <div class="status" aria-hidden="true"><span>9:41</span><span class="sig"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx=".5"/><rect x="5" y="5.5" width="3" height="6.5" rx=".5"/><rect x="10" y="3" width="3" height="9" rx=".5"/><rect x="15" y="0" width="3" height="12" rx=".5"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="2.5" fill="none" stroke="currentColor"/><rect x="2" y="2" width="15" height="8" rx="1"/><rect x="24" y="4" width="2" height="4" rx="1"/></svg></span></div>
+
+  <header class="top">
+    <span class="brand"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="#d9d1ff" stroke="#8a78ee"/></svg>Saltmoon</span>
+    <span class="streak" id="streak"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-1.6.6-2.6 1.5-3.5.2 1.5 1 2.3 2 2.5-.5-2.7-.3-5 .5-7.5z"/></svg><span><b id="streak-n">6</b>-day streak</span></span>
+  </header>
+
+  <div class="fold">
+    <div class="hello"><small>Tuesday evening, Noor</small><h1>Let the day <em>settle</em> out of you.</h1></div>
+  </div>
+
+  <div class="stage">
+    <div class="orb-wrap">
+      <svg class="ring" viewBox="0 0 330 330" aria-hidden="true"><circle class="track" cx="165" cy="165" r="161"/><circle class="prog" id="prog" cx="165" cy="165" r="161"/></svg>
+      <span class="halo" id="halo" aria-hidden="true"></span>
+      <span class="halo h2" id="halo2" aria-hidden="true"></span>
+      <div class="orb" id="orb"><div class="orb-in"><span class="count" id="count">4·4·4·4</span><small id="orb-sub">Box breathing</small></div></div>
+    </div>
+  </div>
+
+  <div class="cue" aria-live="polite"><b id="cue">Breathe in</b><span id="cue-sub">slowly, through your nose</span></div>
+
+  <div class="fold">
+    <div class="panel">
+      <div class="lab" id="pat-lab"><span style="color:inherit;font-weight:inherit">Pattern</span><span id="pat-hint">Inhale · hold · exhale · hold</span></div>
+      <div class="pats" id="pats" role="radiogroup" aria-labelledby="pat-lab"></div>
+      <div class="lab" id="len-lab"><span style="color:inherit;font-weight:inherit">Session length</span><span id="len-hint">About 19 breaths</span></div>
+      <div class="seg" id="seg" role="radiogroup" aria-labelledby="len-lab"><i aria-hidden="true"></i></div>
+    </div>
+  </div>
+
+  <div class="acts">
+    <button type="button" class="begin" id="begin">Begin<small id="begin-len">· 5 min</small></button>
+    <div class="run">
+      <button type="button" class="end" id="end">End</button>
+      <button type="button" class="pp" id="pp" aria-label="Pause"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" id="pp-i"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+      <div class="meta" style="text-align:right"><b id="left">5:00</b>left</div>
+    </div>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-h">
+    <div class="grab" aria-hidden="true"></div>
+    <p class="kick">Session complete</p>
+    <h2 id="sh-h" tabindex="-1">Five quiet minutes.</h2>
+    <div class="stats"><div><b id="st-time">5:00</b><small>Breathing</small></div><div><b id="st-br">19</b><small>Breaths</small></div><div><b id="st-pat">Box</b><small>Pattern</small></div></div>
+    <p class="q" id="q">How do you feel now?</p>
+    <div class="moods" id="moods" role="radiogroup" aria-labelledby="q"></div>
+    <p class="note" id="note" aria-live="polite">Pick the one that fits. There's no wrong answer.</p>
+    <button type="button" class="begin save" id="save" disabled>Save check-in</button>
+    <button type="button" class="skip" id="skip">Skip for now</button>
+  </section>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var CUES = {
+    in: ["Breathe in", "slowly, through your nose"],
+    hold: ["Hold", "soft shoulders, easy jaw"],
+    out: ["Breathe out", "long and unhurried"],
+    rest: ["Rest", "empty, still, waiting"]
+  };
+  var PATTERNS = [
+    { id: "box", name: "Box", use: "Focus", phases: [["in", 4], ["hold", 4], ["out", 4], ["rest", 4]], label: "4·4·4·4", hint: "Inhale · hold · exhale · hold", line: "M2 24 L18 4 L34 4 L50 24 L66 24" },
+    { id: "478", name: "4-7-8", use: "Sleep", phases: [["in", 4], ["hold", 7], ["out", 8]], label: "4·7·8", hint: "Inhale 4 · hold 7 · exhale 8", line: "M2 24 L12 4 L30 4 L66 24" },
+    { id: "coh", name: "Coherent", use: "Balance", phases: [["in", 5.5], ["out", 5.5]], label: "5.5·5.5", hint: "Even in and out, no holds", line: "M2 24 C10 24 10 4 18 4 S26 24 34 24 S42 4 50 4 S58 24 66 24" }
+  ];
+  var LENGTHS = [1, 3, 5, 10];
+  var MOODS = [
+    { id: "tense", name: "Tense", f: "#f6c3b0", mouth: "M14 27 q6 -4 12 0" },
+    { id: "uneasy", name: "Uneasy", f: "#f8d9c4", mouth: "M14 26 q6 -1.5 12 0" },
+    { id: "okay", name: "Okay", f: "#ece6fb", mouth: "M14 25.5 h12" },
+    { id: "calm", name: "Calm", f: "#d6e9f6", mouth: "M14 25 q6 3 12 0" },
+    { id: "light", name: "Light", f: "#c9ecdf", mouth: "M13 24 q7 6 14 0" }
+  ];
+
+  var pat = PATTERNS[0], len = 5, mood = null, streak = 6;
+  var state = "idle", elapsed = 0, inPhase = 0, phaseIx = 0, breaths = 0, last = 0, timer = 0;
+
+  /* presets */
+  $("pats").innerHTML = PATTERNS.map(function (p, i) {
+    return '<button type="button" class="pat" role="radio" aria-checked="' + (i === 0) + '" data-i="' + i + '"><svg viewBox="0 0 68 28" aria-hidden="true"><path d="' + p.line + '"/></svg><b>' + p.name + "</b><small>" + p.use + "</small></button>";
+  }).join("");
+  $("seg").insertAdjacentHTML("beforeend", LENGTHS.map(function (m) {
+    return '<button type="button" role="radio" aria-checked="' + (m === len) + '" data-m="' + m + '">' + m + " <small>min</small></button>";
+  }).join(""));
+  $("moods").innerHTML = MOODS.map(function (m, i) {
+    return '<button type="button" class="mood" role="radio" aria-checked="false" data-i="' + i + '" style="--f:' + m.f + '"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle cx="14.5" cy="17" r="1.4" fill="#2b2748" stroke="none"/><circle cx="25.5" cy="17" r="1.4" fill="#2b2748" stroke="none"/><path d="' + m.mouth + '" fill="none"/></svg>' + m.name + "</button>";
+  }).join("");
+
+  function cycleLen(p) { return p.phases.reduce(function (a, ph) { return a + ph[1]; }, 0); }
+  function mmss(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  function word(n) { return ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"][n] || String(n); }
+
+  function renderSetup() {
+    $("count").textContent = pat.label;
+    $("orb-sub").textContent = pat.name + (pat.id === "box" ? " breathing" : "");
+    $("pat-hint").textContent = pat.hint;
+    $("len-hint").textContent = "About " + Math.round(len * 60 / cycleLen(pat)) + " breaths";
+    $("begin-len").textContent = "· " + len + " min";
+    $("seg").style.setProperty("--n", LENGTHS.indexOf(len));
+  }
+  function radio(group, btn) { [].forEach.call(group.querySelectorAll('[role="radio"]'), function (b) { b.setAttribute("aria-checked", String(b === btn)); }); }
+  function arrows(group) {
+    group.addEventListener("keydown", function (e) {
+      var d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+      if (!d) return;
+      var all = [].slice.call(group.querySelectorAll('[role="radio"]')), i = all.indexOf(document.activeElement);
+      var n = all[(i + d + all.length) % all.length]; n.focus(); n.click(); e.preventDefault();
+    });
+  }
+  $("pats").addEventListener("click", function (e) {
+    var b = e.target.closest(".pat"); if (!b) return;
+    pat = PATTERNS[+b.dataset.i]; radio(this, b); renderSetup();
+  });
+  $("seg").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    len = +b.dataset.m; radio(this, b); renderSetup();
+  });
+  arrows($("pats")); arrows($("seg")); arrows($("moods"));
+
+  /* the orb: one CSS transition per phase, sized to the phase's length */
+  var SIZE = { in: 1, hold: 1, out: .62, rest: .62 };
+  var GLOW = { in: "#cdeee4", hold: "#ddd5ff", out: "#fbd8c9", rest: "#ece6fb" };
+  function setOrb(scale, secs) {
+    [$("orb"), $("halo"), $("halo2"), $("count")].forEach(function (el) {
+      el.style.setProperty("--d", (reduced ? 0 : secs) + "s");
+      el.style.setProperty("--s", scale);
+    });
+  }
+  function enterPhase(i, fresh) {
+    phaseIx = i;
+    var ph = pat.phases[i], c = CUES[ph[0]];
+    if (fresh) inPhase = 0;
+    if (ph[0] === "in" && fresh) breaths++;
+    setOrb(SIZE[ph[0]], ph[1] - inPhase);
+    $("phone").style.setProperty("--glow", GLOW[ph[0]]);
+    var cue = $("cue");
+    if (cue.textContent !== c[0]) { cue.textContent = c[0]; cue.classList.remove("swap"); void cue.offsetWidth; cue.classList.add("swap"); }
+    $("cue-sub").textContent = c[1];
+    $("orb-sub").textContent = ph[0] === "rest" ? "hold" : ph[0] === "in" ? "inhale" : ph[0] === "out" ? "exhale" : "hold";
+  }
+  function tick() {
+    var now = performance.now(), dt = (now - last) / 1000;
+    last = now; elapsed += dt; inPhase += dt;
+    var total = len * 60;
+    if (elapsed >= total) { finish(); return; }
+    var ph = pat.phases[phaseIx];
+    if (inPhase >= ph[1]) { enterPhase((phaseIx + 1) % pat.phases.length, true); ph = pat.phases[phaseIx]; }
+    $("count").textContent = Math.max(1, Math.ceil(ph[1] - inPhase));
+    $("left").textContent = mmss(total - elapsed);
+    $("prog").style.strokeDashoffset = (1012 * (1 - elapsed / total)).toFixed(1);
+  }
+
+  function start() {
+    state = "run"; elapsed = 0; breaths = 0; mood = null;
+    $("phone").classList.remove("idle", "paused"); $("phone").classList.add("running");
+    $("prog").style.strokeDashoffset = 1012;
+    setOrb(.62, 0);
+    // let the orb settle at its smallest before the first inhale
+    void $("orb").offsetWidth;
+    enterPhase(0, true);
+    $("count").textContent = Math.ceil(pat.phases[0][1]);
+    $("left").textContent = mmss(len * 60);
+    last = performance.now();
+    clearInterval(timer); timer = setInterval(tick, 100);
+    $("pp").focus({ preventScroll: true });
+  }
+  function pause() {
+    if (state === "run") {
+      state = "paused"; clearInterval(timer);
+      [$("orb"), $("halo"), $("halo2"), $("count")].forEach(function (el) {
+        var m = getComputedStyle(el).transform, k = m && m !== "none" ? parseFloat(m.split("(")[1]) : 1;
+        el.style.setProperty("--d", "0s");
+        if (el.id !== "count") el.style.setProperty("--s", el.id === "halo2" ? k / 1.08 : k);
+      });
+      $("phone").classList.add("paused");
+      $("cue").textContent = "Paused"; $("cue-sub").textContent = "pick it up when you're ready";
+      $("pp").setAttribute("aria-label", "Resume");
+      $("pp-i").innerHTML = '<path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/>';
+    } else if (state === "paused") {
+      state = "run"; $("phone").classList.remove("paused");
+      enterPhase(phaseIx, false);
+      last = performance.now(); timer = setInterval(tick, 100);
+      $("pp").setAttribute("aria-label", "Pause");
+      $("pp-i").innerHTML = '<rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/>';
+    }
+  }
+  function finish() {
+    clearInterval(timer); state = "done";
+    var secs = Math.min(elapsed, len * 60), mins = Math.round(secs / 60);
+    $("prog").style.strokeDashoffset = (1012 * (1 - secs / (len * 60))).toFixed(1);
+    setOrb(.62, 1.2);
+    $("cue").textContent = "Well done"; $("cue-sub").textContent = "notice how you feel";
+    $("st-time").textContent = mmss(secs);
+    $("st-br").textContent = breaths;
+    $("st-pat").textContent = pat.name;
+    $("sh-h").textContent = secs >= 60 ? word(mins) + " quiet minute" + (mins === 1 ? "." : "s.") : "A short pause still counts.";
+    radio($("moods"), null); $("save").disabled = true;
+    $("note").textContent = "Pick the one that fits. There's no wrong answer.";
+    $("scrim").classList.add("on"); $("sheet").classList.add("on");
+    $("sh-h").focus({ preventScroll: true });
+  }
+  function reset() {
+    state = "idle";
+    $("scrim").classList.remove("on"); $("sheet").classList.remove("on");
+    $("phone").classList.remove("running", "paused"); $("phone").classList.add("idle");
+    $("phone").style.removeProperty("--glow");
+    [$("orb"), $("halo"), $("halo2"), $("count")].forEach(function (el) { el.style.removeProperty("--d"); el.style.removeProperty("--s"); });
+    $("pp").setAttribute("aria-label", "Pause");
+    $("pp-i").innerHTML = '<rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/>';
+    renderSetup();
+    $("begin").focus({ preventScroll: true });
+  }
+
+  $("begin").addEventListener("click", start);
+  $("pp").addEventListener("click", pause);
+  $("end").addEventListener("click", function () { if (state === "run" || state === "paused") finish(); });
+  $("moods").addEventListener("click", function (e) {
+    var b = e.target.closest(".mood"); if (!b) return;
+    mood = MOODS[+b.dataset.i]; radio(this, b);
+    $("save").disabled = false;
+    $("note").textContent = mood.id === "tense" || mood.id === "uneasy" ? "Thanks for being honest. 4-7-8 before bed may help tonight." : mood.id === "okay" ? "Steady is good. Same time tomorrow?" : "Lovely. That's " + (mood.id === "light" ? "the lightest" : "the calmest") + " you've logged this week.";
+  });
+  $("save").addEventListener("click", function () {
+    streak++; $("streak-n").textContent = streak;
+    reset(); toast(mood.name + " logged · " + streak + "-day streak");
+  });
+  $("skip").addEventListener("click", reset);
+  $("scrim").addEventListener("click", reset);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && state === "done") reset();
+    if (e.key === " " && (state === "run" || state === "paused") && e.target === document.body) { e.preventDefault(); pause(); }
+  });
+
+  var toastT = 0;
+  function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove("on"); }, 1800); }
+
+  renderSetup();
+})();
+</script>
+</body>
+</html>

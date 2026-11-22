@@ -1,0 +1,488 @@
+<!doctype html>
+<!-- Arabic metro journey planner — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A right-to-left phone app called Sayr for the invented city of Al-Waha: pick a start and a destination,
+     swap them, and the line map lights up the fastest route with its steps, transfer and a live next-train countdown. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>سَيْر — مخطط الرحلات</title>
+<style>
+  :root {
+    --bg: #f3f5f8; --card: #ffffff; --ink: #0d1b2a; --soft: #586577; --line: #e3e7ee; --line-2: #cdd3dd;
+    --navy: #0b2d55; --navy-2: #123d70; --on-navy: #ffffff; --on-navy-soft: #b7c6db;
+    --red: #d7262e; --blue: #1b5fd1; --green: #0b8f4d; --orange: #e57200;
+    --ar: "SF Arabic", "Geeza Pro", "Noto Kufi Arabic", "Noto Sans Arabic", Tahoma, sans-serif;
+    --num: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.2,.8,.2,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--ar); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  ul, ol { list-style: none; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+  svg.i { width: 22px; height: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .phone { position: relative; height: 100%; max-width: 430px; margin: 0 auto; overflow: hidden; overflow: clip; background: var(--bg); }
+  @media (min-width: 431px) { .phone { box-shadow: 0 0 0 1px var(--line); } }
+
+  .status { position: absolute; inset: 0 0 auto; z-index: 8; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 6px 24px 0; direction: ltr; font: 600 15px/1 var(--num); background: var(--bg); }
+  .status svg { display: block; fill: currentColor; }
+  .status span { display: flex; align-items: center; gap: 6px; }
+
+  .scroll { position: absolute; inset: 44px 0 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0 16px 112px; }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  /* masthead */
+  .top { display: flex; align-items: center; justify-content: space-between; height: 44px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 800; color: var(--navy); }
+  .brand svg { width: 28px; height: 28px; }
+  .city { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 700; color: var(--soft); }
+  .city i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(11,143,77,.15); }
+
+  /* from / to */
+  .od { position: relative; margin-top: 8px; background: var(--card); border-radius: 16px; box-shadow: 0 1px 2px rgba(13,27,42,.06), inset 0 0 0 1px var(--line); padding: 6px 12px 6px 60px; }
+  .field { width: 100%; display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 10px; min-height: 54px; text-align: start; border-radius: 10px; padding-inline-start: 2px; }
+  .field + .field { border-top: 1px solid var(--line); }
+  .field small { display: block; font-size: 12px; line-height: 16px; color: var(--soft); font-weight: 600; }
+  .field b { display: block; font-size: 17px; line-height: 24px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .field:hover b { color: var(--navy-2); }
+  .pin { width: 14px; height: 14px; border-radius: 50%; justify-self: center; position: relative; }
+  .pin.a { border: 3px solid var(--navy); background: var(--card); }
+  .pin.z { background: var(--navy); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+  .pin.z::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--card); }
+  .od .rail { position: absolute; inset-inline-start: 26px; top: 46px; bottom: 46px; border-inline-start: 2px dotted var(--line-2); }
+  .swap { position: absolute; inset-inline-end: 10px; top: 50%; margin-top: -22px; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--bg); color: var(--navy); box-shadow: inset 0 0 0 1px var(--line); transition: background .15s ease-out, transform .3s var(--ease); }
+  .swap:hover { background: #e8edf4; }
+  .swap.spin { transform: rotate(180deg); }
+
+  /* map */
+  .card { margin-top: 12px; background: var(--card); border-radius: 16px; box-shadow: 0 1px 2px rgba(13,27,42,.06), inset 0 0 0 1px var(--line); }
+  .map { padding: 8px 8px 0; }
+  .map svg { display: block; width: 100%; height: auto; direction: ltr; }
+  .map .base { transition: opacity .3s ease-out; }
+  .map.routed .base { opacity: .16; }
+  .map text { font-family: var(--ar); font-size: 10.5px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 3.5px; stroke-linejoin: round; }
+  .map .hl polyline { animation: draw .6s var(--ease) both; }
+  @keyframes draw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+  .map .me { animation: pulse 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes pulse { 0% { opacity: .55; transform: scale(1); } 100% { opacity: 0; transform: scale(3.2); } }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 14px 12px; font-size: 12px; font-weight: 700; color: var(--soft); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 16px; height: 5px; border-radius: 3px; background: var(--c); }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
+  .facts div { padding: 10px 12px; }
+  .facts div + div { border-inline-start: 1px solid var(--line); }
+  .facts b { display: block; font-size: 18px; line-height: 24px; font-weight: 800; color: var(--navy); white-space: nowrap; }
+  .facts small { display: block; font-size: 11.5px; line-height: 16px; color: var(--soft); font-weight: 600; white-space: nowrap; }
+
+  /* next train */
+  .next { margin-top: 12px; padding: 14px 16px 16px; border-radius: 16px; background: var(--navy); color: var(--on-navy); display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+  .next h2 { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--on-navy-soft); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12.5px; font-weight: 800; color: #fff; background: var(--c); white-space: nowrap; }
+  .next .dir { font-size: 15px; line-height: 22px; font-weight: 700; margin-top: 6px; }
+  .next .then { font-size: 12.5px; line-height: 18px; color: var(--on-navy-soft); margin-top: 2px; }
+  .count { grid-row: 1 / 4; grid-column: 2; text-align: center; }
+  .count b { display: block; font-size: 40px; line-height: 44px; font-weight: 800; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+  .count small { font-size: 12px; color: var(--on-navy-soft); font-weight: 600; }
+  .next.soon .count b { color: #ffd166; }
+  .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.16); margin-top: 10px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; background: #fff; border-radius: 2px; transform-origin: right; transition: transform 1s linear; }
+
+  /* steps */
+  .steps-h { display: flex; align-items: baseline; justify-content: space-between; margin: 20px 4px 8px; }
+  .steps-h h2 { font-size: 17px; font-weight: 800; }
+  .steps-h span { font-size: 13px; color: var(--soft); font-weight: 600; }
+  .steps { padding: 6px 14px; }
+  .step { position: relative; display: grid; grid-template-columns: 28px 1fr; gap: 0 12px; padding: 10px 0; }
+  .step::before { content: ""; position: absolute; inset-inline-start: 12px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--c, transparent); }
+  .step.end-a::before { top: 50%; }
+  .step.end-z::before { bottom: 50%; }
+  .step.walk::before { width: 0; inset-inline-start: 13px; border-inline-start: 3px dotted var(--line-2); background: none; }
+  .node { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; align-self: start; background: var(--card); }
+  .node.st { width: 18px; height: 18px; margin: 5px; border: 4px solid var(--navy); }
+  .node.walk { color: var(--soft); background: var(--card); box-shadow: 0 0 0 1px var(--line-2); }
+  .node.walk svg { width: 16px; height: 16px; }
+  .node.ride { width: 14px; height: 14px; margin: 7px; border: 3px solid var(--c); }
+  .step b { font-weight: 800; }
+  .step p { font-size: 15.5px; line-height: 24px; }
+  .step .meta { font-size: 13px; line-height: 20px; color: var(--soft); }
+  .step.here .node.st { border-color: var(--blue); box-shadow: 0 0 0 5px rgba(27,95,209,.18); }
+  .here-tag { display: inline-block; margin-inline-start: 6px; padding: 0 8px; border-radius: 10px; font-size: 11.5px; line-height: 20px; font-weight: 800; background: #e5eefc; color: var(--blue); vertical-align: 1px; }
+  .leg-h { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; text-align: start; border-radius: 10px; padding: 2px 0; }
+  .leg-h .chev { color: var(--soft); width: 18px; height: 18px; transition: transform .2s var(--ease); grid-row: 1 / 3; grid-column: 2; }
+  .leg-h[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .leg-h .meta { grid-column: 1; }
+  .leg-h .dir { font-size: 14.5px; line-height: 22px; font-weight: 700; margin-inline-start: 6px; }
+  .stops { display: none; margin-top: 6px; }
+  .stops.on { display: block; animation: rise .2s var(--ease); }
+  @keyframes rise { from { opacity: 0; transform: translateY(-4px); } }
+  .stops li { position: relative; font-size: 13.5px; line-height: 26px; color: var(--soft); }
+  .stops li::before { content: ""; position: absolute; inset-inline-start: -29px; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--card); border: 2px solid var(--c); }
+
+  /* dock */
+  .dock { position: absolute; inset: auto 0 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 12px 16px calc(18px + env(safe-area-inset-bottom)); background: rgba(243,245,248,.94); border-top: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .dock .fare { flex: none; }
+  .dock .fare small { display: block; font-size: 12px; line-height: 16px; color: var(--soft); font-weight: 600; }
+  .dock .fare b { display: block; font-size: 18px; line-height: 24px; font-weight: 800; white-space: nowrap; }
+  .go { flex: 1; height: 52px; border-radius: 14px; background: var(--navy); color: var(--on-navy); font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s ease-out, transform .12s ease-out; }
+  .go:hover { background: var(--navy-2); }
+  .go:active { transform: scale(.985); }
+  .go.live { background: var(--card); color: var(--red); box-shadow: inset 0 0 0 1.5px var(--line-2); }
+
+  /* station picker */
+  .scrim { position: absolute; inset: 0; z-index: 10; background: rgba(13,27,42,.45); opacity: 0; visibility: hidden; transition: opacity .2s ease-out, visibility 0s .2s; }
+  .scrim.on { opacity: 1; visibility: visible; transition: opacity .2s ease-out; }
+  .sheet { position: absolute; inset: auto 0 0; z-index: 11; max-height: 78%; display: flex; flex-direction: column; background: var(--card); border-radius: 20px 20px 0 0; transform: translateY(102%); visibility: hidden; transition: transform .28s var(--ease), visibility 0s .28s; }
+  .sheet.on { transform: none; visibility: visible; transition: transform .28s var(--ease); }
+  .sheet-h { padding: 10px 16px 12px; border-bottom: 1px solid var(--line); }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--line-2); margin: 0 auto 10px; }
+  .sheet-t { display: flex; align-items: center; justify-content: space-between; }
+  .sheet-t h2 { font-size: 18px; font-weight: 800; }
+  .x { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--soft); background: var(--bg); }
+  .search { display: flex; align-items: center; gap: 8px; height: 44px; margin-top: 10px; padding: 0 12px; border-radius: 12px; background: var(--bg); color: var(--soft); }
+  .search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: 0; color: var(--ink); font-size: 16px; }
+  .search:focus-within { box-shadow: 0 0 0 2px var(--blue); }
+  .list { overflow: auto; padding: 4px 8px calc(16px + env(safe-area-inset-bottom)); }
+  .opt { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 10px; border-radius: 10px; text-align: start; font-size: 16px; font-weight: 700; }
+  .opt:hover { background: var(--bg); }
+  .opt[aria-current="true"] { background: #e5eefc; color: var(--navy); }
+  .dots { display: flex; gap: 4px; }
+  .dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+  .empty { padding: 24px 10px; color: var(--soft); text-align: center; }
+
+  .toast { position: absolute; left: 16px; right: 16px; top: 52px; z-index: 20; padding: 12px 14px; background: var(--ink); color: #fff; font-weight: 700; font-size: 14px; line-height: 20px; border-radius: 12px; opacity: 0; transform: translateY(-6px); transition: opacity .18s ease-out, transform .18s var(--ease); pointer-events: none; }
+  .toast.on { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status" aria-hidden="true"><span>9:41</span><span><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx=".5"/><rect x="5" y="5.5" width="3" height="6.5" rx=".5"/><rect x="10" y="3" width="3" height="9" rx=".5"/><rect x="15" y="0" width="3" height="12" rx=".5"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="2.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="16" height="8" rx="1"/><rect x="24" y="4" width="2" height="4" rx="1"/></svg></span></div>
+
+  <main class="scroll" id="scroll">
+    <div class="top">
+      <span class="brand"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#0b2d55"/><path d="M7 19c4 0 4-10 8-10s3 10 6 10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="7" cy="19" r="2.2" fill="#e57200"/><circle cx="21" cy="19" r="2.2" fill="#fff"/></svg>سَيْر</span>
+      <span class="city"><i aria-hidden="true"></i>مترو الواحة · الخدمة منتظمة</span>
+    </div>
+
+    <section class="od" aria-label="نقطتا الرحلة">
+      <span class="rail" aria-hidden="true"></span>
+      <button class="field" id="f-a" type="button"><span class="pin a" aria-hidden="true"></span><span><small>من</small><b id="a-name"></b></span></button>
+      <button class="field" id="f-z" type="button"><span class="pin z" aria-hidden="true"></span><span><small>إلى</small><b id="z-name"></b></span></button>
+      <button class="swap" id="swap" type="button" aria-label="بدّل الانطلاق والوجهة"><svg class="i" viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>
+    </section>
+
+    <section class="card" aria-label="خريطة الخطوط">
+      <div class="map routed" id="map">
+        <svg viewBox="0 0 340 234" role="img" aria-labelledby="map-t"><title id="map-t">خريطة المترو مع المسار المقترح</title><g class="base" id="base"></g><g class="hl" id="hl"></g></svg>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="facts" aria-live="polite">
+        <div><b id="k-min"></b><small>مدة الرحلة</small></div>
+        <div><b id="k-stops"></b><small>المحطات</small></div>
+        <div><b id="k-x"></b><small>التبديل</small></div>
+        <div><b id="k-arr"></b><small>الوصول</small></div>
+      </div>
+    </section>
+
+    <section class="next" id="next" aria-label="القطار التالي">
+      <h2>القطار التالي من <span id="n-from"></span></h2>
+      <div><span class="chip" id="n-chip"></span></div>
+      <p class="dir" id="n-dir"></p>
+      <div class="count" role="timer" aria-live="off"><b id="n-count">٠٢:٤٧</b><small>دقيقة : ثانية</small></div>
+      <p class="then" id="n-then"></p>
+      <div class="bar" aria-hidden="true"><i id="n-bar"></i></div>
+    </section>
+
+    <div class="steps-h"><h2>خطوات الرحلة</h2><span id="s-sum"></span></div>
+    <ol class="card steps" id="steps"></ol>
+  </main>
+
+  <div class="dock">
+    <div class="fare"><small>الأجرة</small><b id="fare"></b></div>
+    <button class="go" id="go" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8 3-8z"/></svg><span>ابدأ الرحلة</span></button>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+    <div class="sheet-h">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="sheet-t"><h2 id="sh-t">اختر محطة</h2><button class="x" id="sh-x" type="button" aria-label="إغلاق"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="sr">ابحث عن محطة</span><input id="q" type="search" placeholder="ابحث عن محطة" autocomplete="off"></label>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* the network: [name, x, y] on a 340 × 234 map */
+  var ST = {
+    airport: ["المطار", 22, 112], yasmin: ["حي الياسمين", 70, 112], souq: ["السوق القديم", 120, 112],
+    midan: ["الميدان", 170, 112], uni: ["الجامعة", 222, 112], port: ["المرفأ", 272, 112], corniche: ["الكورنيش", 318, 112],
+    north: ["الضاحية الشمالية", 170, 22], hospital: ["مستشفى الواحة", 170, 66], opera: ["دار الأوبرا", 170, 160], sports: ["المدينة الرياضية", 170, 206],
+    gardens: ["الحدائق", 40, 30], clock: ["برج الساعة", 80, 71], palms: ["حي النخيل", 120, 160], southgate: ["البوابة الجنوبية", 120, 206],
+    tech: ["واحة التقنية", 224, 206], embassy: ["حي السفارات", 272, 160], pearl: ["جزيرة اللؤلؤ", 312, 48]
+  };
+  var LINES = {
+    r: { name: "الخط الأحمر", short: "الأحمر", sign: "الحمراء", c: "var(--red)", every: 4, st: ["airport", "yasmin", "souq", "midan", "uni", "port", "corniche"] },
+    b: { name: "الخط الأزرق", short: "الأزرق", sign: "الزرقاء", c: "var(--blue)", every: 6, st: ["north", "hospital", "midan", "opera", "sports"] },
+    g: { name: "الخط الأخضر", short: "الأخضر", sign: "الخضراء", c: "var(--green)", every: 5, st: ["gardens", "clock", "souq", "palms", "southgate"] },
+    o: { name: "الخط البرتقالي", short: "البرتقالي", sign: "البرتقالية", c: "var(--orange)", every: 7, st: ["southgate", "sports", "tech", "embassy", "port", "pearl"] }
+  };
+  var WALK = 4, NOW = 9 * 60 + 41;
+  var from = "gardens", to = "uni", legs = [], openLegs = {}, picking = null, live = false, secs = 167, cycle = 300, tick = 0;
+
+  var DIG = "٠١٢٣٤٥٦٧٨٩";
+  function ar(n) { return String(n).replace(/\d/g, function (d) { return DIG[d]; }); }
+  function clock(m) { m = ((m % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60; return ar((h % 12 || 12) + ":" + (mm < 10 ? "0" : "") + mm) + (h < 12 ? " ص" : " م"); }
+  function stops(n) { return n === 1 ? "محطة واحدة" : n === 2 ? "محطتان" : n <= 10 ? ar(n) + " محطات" : ar(n) + " محطة"; }
+  function linesAt(s) { return Object.keys(LINES).filter(function (l) { return LINES[l].st.indexOf(s) > -1; }); }
+  function ride(a, b) { return Math.round(Math.hypot(ST[a][1] - ST[b][1], ST[a][2] - ST[b][2]) / 18) + 1; }
+
+  /* Dijkstra over (station, line) so a change of line costs a walk */
+  function plan(a, z) {
+    var dist = {}, prev = {}, done = {}, q = [];
+    linesAt(a).forEach(function (l) { var k = a + "|" + l; dist[k] = 0; q.push(k); });
+    var end = null;
+    while (q.length) {
+      q.sort(function (x, y) { return dist[x] - dist[y]; });
+      var k = q.shift();
+      if (done[k]) continue;
+      done[k] = true;
+      var p = k.split("|"), s = p[0], l = p[1];
+      if (s === z) { end = k; break; }
+      var line = LINES[l].st, i = line.indexOf(s), next = [];
+      if (i > 0) next.push([line[i - 1] + "|" + l, ride(s, line[i - 1])]);
+      if (i < line.length - 1) next.push([line[i + 1] + "|" + l, ride(s, line[i + 1])]);
+      linesAt(s).forEach(function (m) { if (m !== l) next.push([s + "|" + m, WALK]); });
+      next.forEach(function (n) {
+        var d = dist[k] + n[1];
+        if (!done[n[0]] && (dist[n[0]] === undefined || d < dist[n[0]])) { dist[n[0]] = d; prev[n[0]] = k; q.push(n[0]); }
+      });
+    }
+    var path = [];
+    for (var c = end; c; c = prev[c]) path.unshift(c.split("|"));
+    /* group the path into legs on one line */
+    var out = [];
+    path.forEach(function (p) {
+      var leg = out[out.length - 1];
+      if (!leg || leg.line !== p[1]) out.push({ line: p[1], st: [p[0]] });
+      else leg.st.push(p[0]);
+    });
+    out = out.filter(function (l) { return l.st.length > 1; });
+    out.forEach(function (leg) {
+      var line = LINES[leg.line].st, fwd = line.indexOf(leg.st[1]) > line.indexOf(leg.st[0]);
+      leg.toward = fwd ? line[line.length - 1] : line[0];
+      leg.min = 0;
+      for (var i = 1; i < leg.st.length; i++) leg.min += ride(leg.st[i - 1], leg.st[i]);
+    });
+    return out;
+  }
+
+  /* map */
+  var NS = document.querySelector("#map svg").namespaceURI;
+  function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function pts(list) { return list.map(function (s) { return ST[s][1] + "," + ST[s][2]; }).join(" "); }
+  function drawBase() {
+    var g = $("base");
+    Object.keys(LINES).forEach(function (l) { el("polyline", { points: pts(LINES[l].st), fill: "none", stroke: LINES[l].c, "stroke-width": 6, "stroke-linecap": "round", "stroke-linejoin": "round" }, g); });
+    Object.keys(ST).forEach(function (s) {
+      var x = linesAt(s).length > 1;
+      el("circle", { cx: ST[s][1], cy: ST[s][2], r: x ? 6 : 4, fill: "#fff", stroke: x ? "#0d1b2a" : LINES[linesAt(s)[0]].c, "stroke-width": x ? 2.5 : 2.2 }, g);
+    });
+    $("legend").innerHTML = Object.keys(LINES).map(function (l) { return '<span style="--c:' + LINES[l].c + '"><i></i>' + LINES[l].short + "</span>"; }).join("");
+  }
+  /* where each name sits next to its dot: [dx, dy, anchor] */
+  var LBL = {
+    airport: [0, 24, "middle"], yasmin: [0, 24, "middle"], souq: [-9, 25, "end"], midan: [9, 25, "start"], uni: [0, -12, "middle"],
+    port: [-9, 25, "end"], corniche: [8, 25, "end"], north: [10, 4, "start"], hospital: [10, 4, "start"], opera: [10, 4, "start"],
+    sports: [-6, 25, "end"], gardens: [-6, -12, "start"], clock: [-10, 4, "end"], palms: [-10, 4, "end"], southgate: [-11, 4, "end"],
+    tech: [6, 25, "start"], embassy: [10, 4, "start"], pearl: [-13, 4, "end"]
+  };
+  function label(s, g, strong) {
+    var l = LBL[s];
+    var t = el("text", { x: ST[s][1] + l[0], y: ST[s][2] + l[1], "text-anchor": l[2] }, g);
+    if (strong) t.setAttribute("style", "font-size:11.5px;font-weight:800");
+    t.textContent = ST[s][0];
+  }
+  function drawRoute() {
+    var g = $("hl"); g.innerHTML = "";
+    legs.forEach(function (leg) {
+      var len = 0;
+      for (var i = 1; i < leg.st.length; i++) len += Math.hypot(ST[leg.st[i]][1] - ST[leg.st[i - 1]][1], ST[leg.st[i]][2] - ST[leg.st[i - 1]][2]);
+      el("polyline", { points: pts(leg.st), fill: "none", stroke: LINES[leg.line].c, "stroke-width": 8, "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-dasharray": Math.ceil(len), style: "--len:" + Math.ceil(len) }, g);
+      leg.st.forEach(function (s, i) { if (i && i < leg.st.length - 1) el("circle", { cx: ST[s][1], cy: ST[s][2], r: 3, fill: "#fff" }, g); });
+    });
+    legs.slice(1).forEach(function (leg) { var s = leg.st[0]; el("circle", { cx: ST[s][1], cy: ST[s][2], r: 7, fill: "#fff", stroke: "#0d1b2a", "stroke-width": 3 }, g); label(s, g); });
+    var a = ST[from], z = ST[to];
+    el("circle", { class: "me", cx: a[1], cy: a[2], r: 8, fill: "#0b2d55" }, g);
+    el("circle", { cx: a[1], cy: a[2], r: 8, fill: "#fff", stroke: "#0b2d55", "stroke-width": 4 }, g);
+    el("circle", { cx: z[1], cy: z[2], r: 9, fill: "#0b2d55", stroke: "#fff", "stroke-width": 2.5 }, g);
+    el("circle", { cx: z[1], cy: z[2], r: 3, fill: "#fff" }, g);
+    label(from, g, true); label(to, g, true);
+  }
+
+  /* steps */
+  var ICON_WALK = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="M10 21l2-6 3 3v3M9 11l3-3 3 3 3 1M12 8l-1 5"/></svg>';
+  var ICON_CHEV = '<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  function renderSteps() {
+    var wait = Math.ceil(secs / 60), t = NOW + wait, h = "";
+    var first = legs[0];
+    h += '<li class="step end-a' + (live ? " here" : "") + '" style="--c:' + LINES[first.line].c + '"><span class="node st"></span><div><p>انطلق من <b>' + ST[from][0] + "</b>" + (live ? '<span class="here-tag">أنت هنا</span>' : "") + '</p><p class="meta">الرصيف ' + ar(LINES[first.line].st.indexOf(first.toward) ? 1 : 2) + " · يغادر " + clock(t) + "</p></div></li>";
+    legs.forEach(function (leg, i) {
+      var mid = leg.st.slice(1, -1), id = "stops-" + i;
+      if (i) {
+        h += '<li class="step walk"><span class="node walk">' + ICON_WALK + '</span><div><p>بدّل إلى <b>' + LINES[leg.line].name + "</b> في " + ST[leg.st[0]][0] + '</p><p class="meta">مشي ' + ar(WALK) + " د · اتبع اللافتات " + LINES[leg.line].sign + "</p></div></li>";
+        t += WALK;
+      }
+      t += leg.min;
+      h += '<li class="step" style="--c:' + LINES[leg.line].c + '"><span class="node ride"></span><div>' +
+        '<button class="leg-h" type="button" aria-expanded="' + !!openLegs[i] + '" aria-controls="' + id + '"' + (mid.length ? "" : " disabled") + '><span><span class="chip">' + LINES[leg.line].name + '</span><span class="dir">باتجاه ' + ST[leg.toward][0] + "</span></span>" + (mid.length ? ICON_CHEV : "") +
+        '<span class="meta">' + stops(leg.st.length - 1) + " · " + ar(leg.min) + " د" + (mid.length ? " · عرض المحطات" : "") + "</span></button>" +
+        '<ul class="stops' + (openLegs[i] ? " on" : "") + '" id="' + id + '">' + mid.map(function (s) { return "<li>" + ST[s][0] + "</li>"; }).join("") + "</ul></div></li>";
+    });
+    h += '<li class="step end-z" style="--c:' + LINES[legs[legs.length - 1].line].c + '"><span class="node st"></span><div><p>الوصول إلى <b>' + ST[to][0] + '</b></p><p class="meta">' + clock(t) + " · المخرج ٢</p></div></li>";
+    $("steps").innerHTML = h;
+    return t;
+  }
+
+  function totals() {
+    var min = 0, n = 0;
+    legs.forEach(function (l) { min += l.min; n += l.st.length - 1; });
+    min += WALK * (legs.length - 1);
+    return { min: min, n: n, x: legs.length - 1 };
+  }
+
+  function render(fresh) {
+    legs = plan(from, to);
+    if (fresh) openLegs = {};
+    $("a-name").textContent = ST[from][0];
+    $("z-name").textContent = ST[to][0];
+    if (fresh) {
+      var every = LINES[legs[0].line].every * 60;
+      cycle = every; secs = 40 + (Object.keys(ST).indexOf(from) * 53) % (every - 40);
+    }
+    var k = totals(), arrive = renderSteps();
+    $("k-min").textContent = ar(k.min) + " د";
+    $("k-stops").textContent = ar(k.n);
+    $("k-x").textContent = k.x ? ar(k.x) : "بدون";
+    $("k-arr").textContent = clock(arrive).replace(/ [صم]$/, "");
+    $("s-sum").textContent = ar(k.min) + " دقيقة · " + (k.x === 0 ? "مباشر" : k.x === 1 ? "تبديل واحد" : ar(k.x) + " تبديلات");
+    $("fare").textContent = ar(3 + k.x) + " دراهم";
+    drawRoute();
+    renderNext();
+  }
+
+  function renderNext() {
+    var leg = legs[0], line = LINES[leg.line], m = Math.floor(secs / 60), s = secs % 60;
+    $("n-from").textContent = ST[from][0];
+    var chip = $("n-chip"); chip.textContent = line.name; chip.style.setProperty("--c", line.c);
+    $("n-dir").textContent = "باتجاه " + ST[leg.toward][0];
+    $("n-count").textContent = ar((m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s);
+    $("n-count").setAttribute("aria-label", ar(m) + " دقيقة و" + ar(s) + " ثانية");
+    var a = Math.ceil(secs / 60) + line.every, b = a + line.every;
+    $("n-then").textContent = "ثم بعد " + ar(a) + " د و" + ar(b) + " د · كل " + ar(line.every) + " دقائق";
+    $("n-bar").style.transform = "scaleX(" + (secs / cycle).toFixed(3) + ")";
+    $("next").classList.toggle("soon", secs <= 60);
+  }
+
+  function startTick() {
+    clearInterval(tick);
+    tick = setInterval(function () {
+      secs--;
+      if (secs < 0) {
+        secs = cycle = LINES[legs[0].line].every * 60;
+        toast("وصل القطار إلى " + ST[from][0] + " — القطار التالي بعد " + ar(LINES[legs[0].line].every) + " دقائق");
+        renderSteps();
+      }
+      renderNext();
+    }, 1000);
+  }
+
+  /* picker */
+  function openPicker(which) {
+    picking = which;
+    $("sh-t").textContent = which === "a" ? "من أين تنطلق؟" : "إلى أين تذهب؟";
+    $("q").value = "";
+    fillList("");
+    $("scrim").classList.add("on"); $("sheet").classList.add("on");
+    setTimeout(function () { $("q").focus({ preventScroll: true }); }, reduced ? 0 : 280);
+  }
+  function closePicker() {
+    $("scrim").classList.remove("on"); $("sheet").classList.remove("on");
+    var back = picking === "a" ? "f-a" : "f-z"; picking = null;
+    $(back).focus({ preventScroll: true });
+  }
+  function fillList(q) {
+    var cur = picking === "a" ? from : to;
+    var keys = Object.keys(ST).filter(function (s) { return ST[s][0].indexOf(q.trim()) > -1; })
+      .sort(function (a, b) { return ST[a][0].localeCompare(ST[b][0], "ar"); });
+    $("list").innerHTML = keys.length ? keys.map(function (s) {
+      return '<button class="opt" type="button" data-s="' + s + '"' + (s === cur ? ' aria-current="true"' : "") + "><span>" + ST[s][0] + '</span><span class="dots" aria-label="' + linesAt(s).map(function (l) { return LINES[l].name; }).join("، ") + '">' + linesAt(s).map(function (l) { return '<i style="--c:' + LINES[l].c + '"></i>'; }).join("") + "</span></button>";
+    }).join("") : '<p class="empty">لا توجد محطة بهذا الاسم</p>';
+  }
+  function pick(s) {
+    if (picking === "a") { if (s === to) to = from; from = s; }
+    else { if (s === from) from = to; to = s; }
+    live = false; setGo();
+    render(true);
+    closePicker();
+  }
+
+  function setGo() {
+    var b = $("go");
+    b.classList.toggle("live", live);
+    b.lastElementChild.textContent = live ? "إنهاء الرحلة" : "ابدأ الرحلة";
+  }
+
+  var toastT = 0;
+  function toast(t) { var e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function () { e.classList.remove("on"); }, 2400); }
+
+  /* events */
+  $("f-a").addEventListener("click", function () { openPicker("a"); });
+  $("f-z").addEventListener("click", function () { openPicker("z"); });
+  $("swap").addEventListener("click", function () {
+    var t = from; from = to; to = t;
+    this.classList.toggle("spin");
+    live = false; setGo();
+    render(true);
+  });
+  $("q").addEventListener("input", function () { fillList(this.value); });
+  $("list").addEventListener("click", function (e) { var b = e.target.closest(".opt"); if (b) pick(b.dataset.s); });
+  $("sh-x").addEventListener("click", closePicker);
+  $("scrim").addEventListener("click", closePicker);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && picking) closePicker(); });
+  $("steps").addEventListener("click", function (e) {
+    var b = e.target.closest(".leg-h"); if (!b) return;
+    var open = b.getAttribute("aria-expanded") !== "true";
+    b.setAttribute("aria-expanded", open);
+    openLegs[b.getAttribute("aria-controls").slice(6)] = open;
+    $(b.getAttribute("aria-controls")).classList.toggle("on", open);
+  });
+  $("go").addEventListener("click", function () {
+    live = !live; setGo(); renderSteps();
+    var x = legs.length > 1 ? "سننبّهك قبل " + ST[legs[1].st[0]][0] + " للتبديل" : "سننبّهك قبل محطة الوصول";
+    toast(live ? "بدأت الرحلة · " + x : "أُنهيت الرحلة");
+  });
+
+  drawBase();
+  render(false);
+  startTick();
+})();
+</script>
+</body>
+</html>

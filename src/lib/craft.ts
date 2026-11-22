@@ -30,8 +30,13 @@ export type Live = {
 type CraftRecord = {
   slug: string;
   kind: "component" | "screen";
-  /** a phone app's screen: drawn at a phone's size and filed under Apps. Otherwise a desktop page */
-  device?: "mobile";
+  /**
+   * An app screen, filed under Apps: a phone's (390 × 844), an iPad's in landscape (1194 × 834), or
+   * an Apple Watch's (the 208 × 248 screen in its case on a backdrop, 400 × 480). Otherwise a desktop page.
+   */
+  device?: "mobile" | "tablet" | "watch";
+  /** "macos" files a desktop app window under Apps rather than Web */
+  platform?: "macos";
   componentType?: string;
   archetype?: string;
   category: string;
@@ -63,12 +68,16 @@ export const ORIGINALS: Source = {
   about: "Interactive pieces made by Uiverse: one HTML file each, no dependencies, free to use and adapt under MIT.",
 };
 
-/* a hero is drawn at a laptop's width, a phone app at a phone's; a widget in a frame its size */
+const DEVICE_FRAME = { mobile: [390, 844], tablet: [1194, 834], watch: [400, 480] } satisfies Record<string, [number, number]>;
+const PLATFORM = { mobile: "ios", tablet: "ipad", watch: "watchos" };
+
+/* a hero is drawn at a laptop's width, an app at its device's; a widget in a frame its size */
 export const craftViewport = (r: CraftRecord): [number, number] =>
-  r.poster.viewport ?? (r.kind === "component" ? [800, 600] : r.device === "mobile" ? [390, 844] : [1440, 900]);
+  r.poster.viewport ?? (r.kind === "component" ? [800, 600] : r.device ? DEVICE_FRAME[r.device] : [1440, 900]);
 /* a portrait card (3:4) shows a desktop page's top 1920px, as a capture's card shows its page's top */
 export const TALL_H = 1920;
-export const hasTall = (r: CraftRecord) => r.kind === "screen" && r.device !== "mobile" && !r.poster.viewport;
+/* web pages only: an app screen (a desktop app's window too) is one screen, not a page to scroll */
+export const hasTall = (r: CraftRecord) => r.kind === "screen" && !r.device && !r.platform && !r.poster.viewport;
 /* posters are sharp at a card's width: small frames are taken at 1.5×, a phone's at 2× */
 export const craftScale = (r: CraftRecord) => {
   const w = craftViewport(r)[0];
@@ -99,7 +108,7 @@ export function craftItems(): Item[] {
       category: r.category,
       industry: r.industry,
       style: r.style,
-      platform: r.device === "mobile" ? "ios" : "web",
+      platform: r.device ? PLATFORM[r.device] : (r.platform ?? "web"),
       device: r.device ?? "desktop",
       tech: ["html"],
       componentType: r.componentType,

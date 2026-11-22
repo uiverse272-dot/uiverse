@@ -1,0 +1,707 @@
+<!doctype html>
+<!-- Crypto portfolio app — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A sober dark portfolio for a phone: scrub the chart with a finger and the value follows, switch ranges, open an asset,
+     and swap between holdings with amounts worked out as you type and a button you hold to confirm. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultline</title>
+<style>
+  :root {
+    --bg: #0c0d0e; --surface: #141617; --raise: #1c1f21; --line: rgba(236,235,230,.09); --line2: rgba(236,235,230,.16);
+    --text: #ecebe6; --muted: #929591; --faint: #6b6e6b; --bone: #e4dccb; --up: #8dc2a0; --down: #e0907f; --warn: #d9b26a;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --num: "Helvetica Neue", Arial, system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --ease: cubic-bezier(.2,.7,.2,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.45 var(--sans); font-variant-numeric: tabular-nums; overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  input { font: inherit; color: inherit; }
+  ul, ol { list-style: none; }
+  :focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; border-radius: 8px; }
+  [hidden] { display: none !important; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .app { position: relative; max-width: 430px; height: 100svh; margin: 0 auto; display: flex; flex-direction: column; overflow: clip; background: var(--bg); }
+  .status { flex: none; display: flex; justify-content: space-between; align-items: center; height: 46px; padding: 0 24px; font: 600 15px/1 var(--sans); }
+  .status span { display: flex; gap: 6px; align-items: center; }
+  .status svg { display: block; fill: currentColor; }
+  .view { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+  .view::-webkit-scrollbar { display: none; }
+
+  .ic { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 12px; color: var(--muted); transition: background-color .15s ease-out, color .15s ease-out; }
+  .ic:hover { background: var(--surface); color: var(--text); }
+  .ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 4px 16px 0 20px; height: 52px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: .01em; }
+  .brand svg { width: 22px; height: 22px; }
+  .top .r { display: flex; gap: 2px; }
+
+  .value { padding: 10px 20px 0; }
+  .value .lab { font-size: 13px; color: var(--muted); min-height: 19px; }
+  .value .big { font: 500 40px/1.12 var(--num); letter-spacing: -.02em; margin-top: 2px; }
+  .value .big small { font-size: 26px; color: var(--muted); letter-spacing: -.01em; }
+  .value .delta { margin-top: 4px; font: 500 14px/1.4 var(--num); min-height: 20px; }
+  .value .delta span { color: var(--muted); font-family: var(--sans); font-weight: 400; }
+
+  .chart { position: relative; height: 196px; margin-top: 12px; touch-action: pan-y; cursor: crosshair; outline: none; user-select: none; -webkit-user-select: none; }
+  .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+  .chart:focus-visible { box-shadow: inset 0 0 0 2px var(--bone); border-radius: 4px; }
+  .chart .tip { position: absolute; top: 0; font: 500 12px/1 var(--sans); color: var(--muted); white-space: nowrap; transform: translateX(-50%); pointer-events: none; opacity: 0; transition: opacity .15s ease-out; }
+  .chart.scrub .tip { opacity: 1; }
+  .hi-lo { position: absolute; font: 500 11.5px/1 var(--num); color: var(--faint); pointer-events: none; transform: translateX(-50%); white-space: nowrap; transition: opacity .15s ease-out; }
+  .chart.scrub .hi-lo { opacity: 0; }
+  .ranges { display: flex; justify-content: space-between; padding: 8px 16px 0; }
+  .ranges button { flex: 1; height: 36px; border-radius: 10px; font: 600 13px var(--sans); color: var(--muted); transition: background-color .15s ease-out, color .15s ease-out; }
+  .ranges button:hover { color: var(--text); }
+  .ranges button[aria-pressed="true"] { background: var(--raise); color: var(--text); }
+
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 16px 20px 0; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 14px; font-weight: 600; font-size: 15px; background: var(--raise); transition: background-color .15s ease-out, transform .15s ease-out; }
+  .btn:hover { background: #24282a; }
+  .btn:active { transform: scale(.98); }
+  .btn.pri { background: var(--bone); color: #141310; }
+  .btn.pri:hover { background: #efe8d9; }
+  .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .alloc { margin: 24px 20px 0; }
+  .alloc .bar { display: flex; height: 6px; gap: 2px; border-radius: 3px; overflow: hidden; }
+  .alloc .bar i { display: block; height: 100%; }
+  .h2 { display: flex; justify-content: space-between; align-items: baseline; padding: 24px 20px 6px; }
+  .h2 h2 { font-size: 17px; font-weight: 600; }
+  .h2 span { font-size: 13px; color: var(--muted); }
+
+  .assets { padding: 0 8px; }
+  .asset { display: grid; grid-template-columns: 36px 1fr 64px auto; gap: 12px; align-items: center; width: 100%; min-height: 64px; padding: 8px 12px; border-radius: 14px; text-align: left; transition: background-color .15s ease-out; }
+  .asset:hover { background: var(--surface); }
+  .asset { position: relative; }
+  .asset + .asset::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: var(--line); }
+  .asset:hover::before, .asset:hover + .asset::before { display: none; }
+  .asset .v small.up { color: var(--up); } .asset .v small.down { color: var(--down); }
+  .glyph { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--raise); }
+  .glyph svg { width: 20px; height: 20px; }
+  .asset b { display: block; font-weight: 600; font-size: 15px; }
+  .asset small { display: block; font: 13px var(--num); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .asset .nm { min-width: 0; }
+  .asset .spark { width: 64px; height: 28px; }
+  .asset .v { text-align: right; font: 500 15px var(--num); }
+  .asset .v small { font-size: 13px; }
+
+  .risk { display: flex; gap: 10px; margin: 20px 20px 28px; padding: 14px; border: 1px solid var(--line2); border-radius: 14px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+  .risk svg { flex: none; width: 18px; height: 18px; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .risk b { color: var(--text); font-weight: 600; }
+
+  .tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; padding: 6px 24px 18px; border-top: 1px solid var(--line); background: var(--bg); }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 48px; justify-content: center; font-size: 12px; font-weight: 600; color: var(--faint); border-radius: 10px; transition: color .15s ease-out; }
+  .tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .tab:hover { color: var(--text); }
+  .tab[aria-current="page"] { color: var(--text); }
+
+  /* activity */
+  .page-h { padding: 8px 20px 4px; font-size: 28px; font-weight: 600; letter-spacing: -.01em; }
+  .day { padding: 18px 20px 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .act { display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center; min-height: 60px; margin: 0 20px; }
+  .act + .act { box-shadow: 0 -1px 0 var(--line); }
+  .act .glyph svg { stroke: var(--muted); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .act b { display: block; font-weight: 600; font-size: 15px; }
+  .act small { font-size: 13px; color: var(--muted); }
+  .act .v { text-align: right; font: 500 14px var(--num); }
+  .act .v small { display: block; font-family: var(--sans); }
+  .act.new { animation: rise .35s var(--ease); }
+  @keyframes rise { from { opacity: 0; transform: translateY(-6px); } }
+
+  /* asset detail */
+  .detail { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; background: var(--bg); transform: translateX(100%); visibility: hidden; transition: transform .3s var(--ease), visibility 0s linear .3s; }
+  .detail.on { transform: none; visibility: visible; transition: transform .3s var(--ease); }
+  .d-top { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 52px; }
+  .d-top .t { flex: 1; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .d-top .t small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 20px 20px 0; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .stats div { padding: 12px 14px; background: var(--bg); }
+  .stats span { display: block; font-size: 12.5px; color: var(--muted); }
+  .stats b { font: 500 16px var(--num); }
+  .about { margin: 20px 20px 0; font-size: 14px; color: var(--muted); line-height: 1.6; }
+  .about b { display: block; color: var(--text); font-size: 15px; margin-bottom: 4px; }
+
+  /* sheets */
+  .scrim { position: absolute; inset: 0; z-index: 10; background: rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .25s ease-out; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .sheet { position: absolute; inset-inline: 0; bottom: 0; z-index: 11; max-height: 92%; display: flex; flex-direction: column; padding: 0 16px 20px; background: var(--surface); border-radius: 22px 22px 0 0; border-top: 1px solid var(--line2); transform: translateY(102%); visibility: hidden; transition: transform .3s var(--ease), visibility 0s linear .3s; }
+  .sheet.on { transform: none; visibility: visible; transition: transform .3s var(--ease); }
+  .grab { width: 36px; height: 4px; margin: 8px auto 4px; border-radius: 2px; background: var(--line2); }
+  .s-h { display: flex; align-items: center; justify-content: space-between; height: 48px; }
+  .s-h h2 { font-size: 18px; font-weight: 600; }
+  .s-b { overflow-y: auto; scrollbar-width: none; }
+
+  .leg { position: relative; padding: 14px; border-radius: 16px; background: var(--bg); border: 1px solid var(--line); }
+  .leg + .leg { margin-top: 6px; }
+  .leg .row1 { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); min-height: 24px; }
+  .leg .row2 { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .pick { display: flex; align-items: center; gap: 8px; flex: none; height: 40px; padding: 0 10px 0 4px; border-radius: 20px; background: var(--raise); font-weight: 600; transition: background-color .15s ease-out; }
+  .pick:hover { background: #24282a; }
+  .pick .glyph { width: 32px; height: 32px; background: var(--surface); }
+  .pick .glyph svg { width: 17px; height: 17px; }
+  .pick > svg { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .amt { flex: 1; min-width: 0; height: 44px; border: 0; background: none; text-align: right; font: 500 28px var(--num); letter-spacing: -.01em; }
+  .amt::placeholder { color: var(--faint); }
+  .amt:focus-visible { outline: none; }
+  .leg:focus-within { border-color: var(--line2); }
+  .amt.out { color: var(--text); }
+  .row3 { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font: 13px var(--num); color: var(--muted); min-height: 28px; }
+  .chips { display: flex; gap: 4px; }
+  .chips button { height: 28px; padding: 0 9px; border-radius: 8px; background: var(--raise); font: 600 12px var(--sans); color: var(--text); transition: background-color .15s ease-out; }
+  .chips button:hover { background: #24282a; }
+  .flip { position: absolute; left: 50%; top: -21px; z-index: 1; width: 36px; height: 36px; margin-left: -18px; display: grid; place-items: center; border-radius: 12px; background: var(--raise); border: 3px solid var(--surface); transition: transform .25s var(--ease), background-color .15s ease-out; }
+  .flip:hover { background: #2a2e31; }
+  .flip.turn { transform: rotate(180deg); }
+  .flip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .quote { margin-top: 12px; padding: 4px 4px 0; font-size: 13.5px; }
+  .quote div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; color: var(--muted); }
+  .quote div b { color: var(--text); font: 500 13.5px var(--num); text-align: right; }
+  .quote .warn b { color: var(--warn); }
+  .slip { display: flex; gap: 4px; }
+  .slip button { height: 26px; padding: 0 8px; border-radius: 7px; font: 600 12px var(--num); color: var(--muted); transition: background-color .15s ease-out, color .15s ease-out; }
+  .slip button[aria-pressed="true"] { background: var(--raise); color: var(--text); }
+  .err { min-height: 20px; margin-top: 8px; font-size: 13px; color: var(--down); }
+  .hold { position: relative; width: 100%; height: 54px; margin-top: 8px; border-radius: 16px; overflow: hidden; background: var(--bone); color: #141310; font-weight: 600; font-size: 15px; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity .15s ease-out; }
+  .hold .fill { position: absolute; inset: 0; background: #b9ad93; transform-origin: left; transform: scaleX(0); }
+  .hold span { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+  .hold span svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .hold:disabled { background: var(--raise); color: var(--faint); cursor: not-allowed; }
+  .fine { margin-top: 10px; font-size: 12px; line-height: 1.5; color: var(--faint); text-align: center; }
+  .plist button { display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center; width: 100%; min-height: 56px; padding: 6px 8px; border-radius: 12px; text-align: left; transition: background-color .15s ease-out; }
+  .plist button:hover { background: var(--raise); }
+  .plist button[aria-current="true"] { background: var(--raise); }
+  .plist b { display: block; font-weight: 600; }
+  .plist small { color: var(--muted); font-size: 13px; }
+  .plist .v { text-align: right; font: 500 14px var(--num); }
+  .done { padding: 12px 4px 4px; text-align: center; }
+  .done .tick { width: 56px; height: 56px; margin: 8px auto 12px; border-radius: 50%; display: grid; place-items: center; background: var(--raise); }
+  .done .tick svg { width: 26px; height: 26px; fill: none; stroke: var(--up); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .done h3 { font-size: 20px; font-weight: 600; }
+  .done p { margin-top: 4px; color: var(--muted); font: 14px/1.5 var(--num); }
+  .done .btn { width: 100%; margin-top: 20px; }
+  .addr { margin-top: 4px; padding: 16px; border-radius: 16px; background: var(--bg); border: 1px solid var(--line); text-align: center; }
+  .addr svg.qr { width: 168px; height: 168px; margin: 4px auto 12px; display: block; background: var(--bone); border-radius: 10px; padding: 10px; }
+  .addr code { display: block; font: 14px/1.6 var(--mono); word-break: break-all; color: var(--text); }
+  .addr p { margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+  .toast { position: absolute; left: 16px; right: 16px; bottom: 84px; z-index: 12; padding: 12px 16px; border-radius: 14px; background: var(--bone); color: #141310; font-size: 14px; font-weight: 500; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s ease-out, transform .2s var(--ease); }
+  .toast.on { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="status" aria-hidden="true"><span>9:41</span><span><svg width="18" height="11" viewBox="0 0 18 11"><rect y="7" width="3" height="4" rx=".6"/><rect x="5" y="5" width="3" height="6" rx=".6"/><rect x="10" y="2.5" width="3" height="8.5" rx=".6"/><rect x="15" width="3" height="11" rx=".6"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="1.6"/><rect x="24" y="4" width="2" height="4" rx="1" opacity=".6"/></svg></span></div>
+
+  <main class="view" id="v-home">
+    <header class="top">
+      <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16L12 20z" fill="none" stroke="#e4dccb" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 9h8" stroke="#e4dccb" stroke-width="1.6" stroke-linecap="round"/></svg>Vaultline</div>
+      <div class="r">
+        <button class="ic" id="eye" aria-pressed="false" aria-label="Hide balances"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/><path id="eyeX" d="M4 4l16 16" style="display:none"/></svg></button>
+        <button class="ic" id="bell" aria-label="Price alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></button>
+      </div>
+    </header>
+    <section class="value" aria-live="off">
+      <p class="lab" id="vLab">Portfolio value</p>
+      <p class="big" id="vBig"></p>
+      <p class="delta" id="vDelta"></p>
+    </section>
+    <div class="chart" id="chart" role="slider" tabindex="0" aria-label="Portfolio value over time. Use the arrow keys to read earlier values." aria-valuemin="0"><svg id="cSvg" aria-hidden="true"></svg><span class="tip" id="tip"></span><span class="hi-lo" id="hi"></span><span class="hi-lo" id="lo"></span></div>
+    <div class="ranges" id="ranges" role="group" aria-label="Chart range"></div>
+    <div class="acts">
+      <button class="btn pri" data-swap=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>Swap</button>
+      <button class="btn" data-receive=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v13M6 11l6 6 6-6M5 20h14"/></svg>Receive</button>
+    </div>
+    <div class="alloc"><div class="bar" id="alloc" role="img"></div></div>
+    <div class="h2"><h2>Holdings</h2><span id="hCount"></span></div>
+    <div class="assets" id="assets"></div>
+    <p class="risk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.1"/></svg><span><b>Prices can fall as fast as they rise.</b> Digital assets are volatile and not protected like a bank deposit. Swaps are final once confirmed. Only hold what you could afford to lose. The figures here are illustrative.</span></p>
+  </main>
+
+  <main class="view" id="v-activity" hidden>
+    <h1 class="page-h">Activity</h1>
+    <div id="acts"></div>
+  </main>
+
+  <nav class="tabs" aria-label="Sections">
+    <button class="tab" data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 9.5 12l4 3.5L20 6"/><path d="M15 6h5v5"/></svg>Portfolio</button>
+    <button class="tab" data-tab="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Activity</button>
+  </nav>
+
+  <section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="dName"></section>
+
+  <div class="toast" id="toast" role="status"></div>
+  <div class="scrim" id="scrim"></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle"><div class="grab" aria-hidden="true"></div><div class="s-h"><h2 id="sTitle"></h2><button class="ic" id="sClose" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="s-b" id="sBody"></div></section>
+</div>
+
+<script>
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (id) => document.getElementById(id);
+  const NOW = Date.UTC(2026, 10, 6, 14, 24);
+
+  /* invented assets; glyphs are plain geometry */
+  const A = [
+    { s: 'MRD', n: 'Meridian', p: 3412.8, h: 6.42, vol: .022, drift: .0009, c: '#e4dccb', g: '<circle cx="10" cy="10" r="6.5" fill="none" stroke="C" stroke-width="1.6"/><path d="M10 3.5v13" stroke="C" stroke-width="1.6"/>', about: 'A settlement network that batches transfers between regional ledgers. Its token pays the fees for each batch.' },
+    { s: 'HLC', n: 'Halcyon', p: 184.26, h: 48.5, vol: .03, drift: .0012, c: '#a9c4d6', g: '<path d="M3 13c2.5-5 5-5 7 0s4.5 5 7 0" fill="none" stroke="C" stroke-width="1.6" stroke-linecap="round"/><path d="M3 8c2.5-5 5-5 7 0s4.5 5 7 0" fill="none" stroke="C" stroke-width="1.6" stroke-linecap="round" opacity=".5"/>', about: 'A smart-contract platform with short block times. The token is staked to secure the chain and earns a share of fees.' },
+    { s: 'OST', n: 'Ostra', p: .8421, h: 6200, vol: .038, drift: -.0004, c: '#cdb3d9', g: '<path d="M10 3 17 10 10 17 3 10Z" fill="none" stroke="C" stroke-width="1.6" stroke-linejoin="round"/><circle cx="10" cy="10" r="2" fill="C"/>', about: 'A data-availability layer that other networks rent space from. Usage has grown but the token has lagged.' },
+    { s: 'TRN', n: 'Tern', p: 12.74, h: 310, vol: .045, drift: .0016, c: '#9fc9b2', g: '<path d="M3 14 10 5l7 9" fill="none" stroke="C" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M6.5 14h7" stroke="C" stroke-width="1.6" stroke-linecap="round"/>', about: 'A cross-chain messaging protocol. Small and young, so its price moves sharply in both directions.' },
+    { s: 'LMN', n: 'Lumen', p: .0612, h: 42000, vol: .06, drift: -.0011, c: '#e3c08a', g: '<circle cx="10" cy="10" r="3" fill="C"/><path d="M10 2.5v2.5M10 15v2.5M2.5 10H5M15 10h2.5" stroke="C" stroke-width="1.6" stroke-linecap="round"/>', about: 'A payments token for small online purchases. Highly speculative: most of its trading is short term.' },
+    { s: 'AUSD', n: 'Anchor Dollar', p: 1, h: 4150, vol: .0004, drift: 0, stable: true, c: '#b9bdb8', g: '<rect x="4" y="4" width="12" height="12" rx="2" fill="none" stroke="C" stroke-width="1.6"/><path d="M7 10h6" stroke="C" stroke-width="1.6" stroke-linecap="round"/>', about: 'A dollar-pegged token held as cash inside the wallet. A peg can break, so it is not risk free.' },
+  ];
+  const glyph = (a, size = 20) => `<span class="glyph" aria-hidden="true"><svg viewBox="0 0 20 20" style="width:${size}px;height:${size}px">${a.g.replace(/C/g, a.c)}</svg></span>`;
+  const bySym = (s) => A.find((a) => a.s === s);
+
+  /* seeded walks ending at today's price */
+  const RANGES = [
+    { k: '1D', n: 96, step: 15 * 6e4, f: (t) => `${new Date(t).getUTCDate() === new Date(NOW).getUTCDate() ? 'Today' : 'Yesterday'}, ${fmtT(t)}`, span: 'today' },
+    { k: '1W', n: 84, step: 2 * 36e5, f: (t) => fmtDH(t), span: 'past week' },
+    { k: '1M', n: 90, step: 8 * 36e5, f: (t) => fmtD(t), span: 'past month' },
+    { k: '1Y', n: 104, step: 7 * 864e5 * 365 / 364, f: (t) => fmtD(t, true), span: 'past year' },
+    { k: 'All', n: 120, step: 30 * 864e5 * 1.04, f: (t) => fmtD(t, true), span: 'all time' },
+  ];
+  const scaleVol = [1, 2.4, 4.2, 11, 16];
+  let seed = 20261106;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gauss = () => { let s = 0; for (let i = 0; i < 4; i++) s += rnd(); return (s - 2) / .58; };
+  for (const a of A) {
+    a.hist = RANGES.map((r, ri) => {
+      const out = new Array(r.n); let v = 1, m = 0;
+      const vol = a.vol * scaleVol[ri] / Math.sqrt(r.n) * 1.5, dr = a.drift * scaleVol[ri] * 3 / r.n * 10;
+      for (let i = r.n - 1; i >= 0; i--) {
+        out[i] = v; m = .72 * m + .28 * gauss() * 1.6;
+        v = v / (1 + dr + vol * m); if (a.stable) v = 1 + (rnd() - .5) * .002;
+      }
+      const sm = out.map((x, i) => i === r.n - 1 || i === 0 ? x : (out[i - 1] + 2 * x + out[i + 1]) / 4);
+      return sm.map((x) => x * a.p);
+    });
+  }
+  const fmtT = (t) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+  const fmtD = (t, y) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}), timeZone: 'UTC' });
+  const fmtDH = (t) => `${new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })}, ${fmtT(t)}`;
+
+  const usd = (v, dp = 2) => '$' + v.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const priceFmt = (p) => usd(p, p < 1 ? 4 : 2);
+  const qty = (q) => { const dp = q >= 1000 ? 2 : q >= 1 ? 4 : 6; return (+q.toFixed(dp)).toLocaleString('en-US', { maximumFractionDigits: dp }); };
+  const pct = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(2)}%`;
+  const signed = (v) => `${v >= 0 ? '+' : '−'}${usd(Math.abs(v))}`;
+
+  const state = { range: 0, hide: false, scrub: null, tab: 'home', detail: null, dRange: 0 };
+  const activity = [
+    { day: 'Yesterday', kind: 'swap', t: 'Swapped HLC for MRD', sub: '17:42', a: '+0.5200 MRD', b: '−9.640 HLC' },
+    { day: 'Yesterday', kind: 'in', t: 'Received AUSD', sub: 'From Adaeze Okafor · 09:15', a: '+1,200.00 AUSD', b: '$1,200.00' },
+    { day: '2 Nov', kind: 'out', t: 'Sent TRN', sub: 'To Kenji Watanabe · 20:03', a: '−45.00 TRN', b: '$569.70' },
+    { day: '28 Oct', kind: 'swap', t: 'Swapped AUSD for OST', sub: '11:20', a: '+2,400.00 OST', b: '−2,016.00 AUSD' },
+    { day: '28 Oct', kind: 'in', t: 'Received MRD', sub: 'From your Ledgerhouse account · 08:51', a: '+1.0000 MRD', b: '$3,380.10' },
+  ];
+
+  /* ---------- portfolio series ---------- */
+  const total = () => A.reduce((s, a) => s + a.h * a.p, 0);
+  function series(ri, only) {
+    const list = only ? [only] : A, n = RANGES[ri].n, out = new Array(n).fill(0);
+    for (const a of list) for (let i = 0; i < n; i++) out[i] += (only ? 1 : a.h) * a.hist[ri][i];
+    out[n - 1] = only ? only.p : total();
+    return out;
+  }
+
+  /* ---------- the chart ---------- */
+  function makeChart(el, get, onRead, label) {
+    const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), hi = el.querySelector('#hi, .hi'), lo = el.querySelector('#lo, .lo');
+    let pts = [], data = [], anim = 0, idx = null;
+    const W = () => el.clientWidth, H = () => el.clientHeight, padT = 26, padB = 14;
+    function geom(d) {
+      const mn = Math.min(...d), mx = Math.max(...d), w = W(), h = H(), span = mx - mn || 1;
+      return d.map((v, i) => [i / (d.length - 1) * w, padT + (1 - (v - mn) / span) * (h - padT - padB)]);
+    }
+    function paint(p) {
+      const w = W(), h = H();
+      const line = p.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('');
+      const base = p[0][1];
+      svg.innerHTML = `<defs><linearGradient id="ar${label}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e4dccb" stop-opacity=".14"/><stop offset="1" stop-color="#e4dccb" stop-opacity="0"/></linearGradient></defs>
+        <line x1="0" x2="${w}" y1="${base.toFixed(1)}" y2="${base.toFixed(1)}" stroke="#ecebe6" stroke-opacity=".18" stroke-dasharray="2 4"/>
+        <path d="${line}L${w} ${h}L0 ${h}Z" fill="url(#ar${label})"/>
+        <path d="${line}" fill="none" stroke="#e4dccb" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+        <g class="cur" style="display:none"><line y1="18" y2="${h}" stroke="#ecebe6" stroke-opacity=".35"/><circle r="9" fill="#e4dccb" fill-opacity=".16"/><circle r="4" fill="#e4dccb" stroke="#0c0d0e" stroke-width="2"/></g>`;
+    }
+    function marks() {
+      if (!hi) return;
+      let a = 0, b = 0; data.forEach((v, i) => { if (v > data[a]) a = i; if (v < data[b]) b = i; });
+      const place = (e, i, top) => { const x = Math.max(36, Math.min(W() - 36, pts[i][0])); e.style.left = x + 'px'; e.style.top = (top ? pts[i][1] - 18 : pts[i][1] + 6) + 'px'; e.textContent = (get.small ? priceFmt : usd)(data[i]); };
+      place(hi, a, true); place(lo, b, false);
+    }
+    function set(d, animate) {
+      const to = geom(d), from = pts;
+      data = d; cancelAnimationFrame(anim);
+      if (!animate || reduced || !from.length) { pts = to; paint(pts); marks(); return; }
+      const s = performance.now(), res = (arr, n) => Array.from({ length: n }, (_, i) => arr[Math.round(i / (n - 1) * (arr.length - 1))]);
+      const f2 = res(from, to.length);
+      if (hi) { hi.style.opacity = 0; lo.style.opacity = 0; }
+      const step = (t) => {
+        const k = Math.min(1, (t - s) / 320), e = 1 - Math.pow(1 - k, 3);
+        pts = to.map((q, i) => [q[0], f2[i][1] + (q[1] - f2[i][1]) * e]); paint(pts);
+        if (k < 1) anim = requestAnimationFrame(step); else { pts = to; paint(pts); marks(); if (hi) { hi.style.opacity = ''; lo.style.opacity = ''; } }
+      };
+      anim = requestAnimationFrame(step);
+    }
+    function read(i) {
+      idx = i;
+      const g = svg.querySelector('.cur');
+      if (i === null) { if (g) g.style.display = 'none'; el.classList.remove('scrub'); onRead(null); return; }
+      const [x, y] = pts[i];
+      if (g) { g.style.display = ''; g.querySelector('line').setAttribute('x1', x); g.querySelector('line').setAttribute('x2', x); g.querySelectorAll('circle').forEach((c) => { c.setAttribute('cx', x); c.setAttribute('cy', y); }); }
+      el.classList.add('scrub');
+      tip.style.left = Math.max(44, Math.min(W() - 44, x)) + 'px';
+      onRead(i, tip);
+    }
+    const at = (e) => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(data.length - 1, Math.round((e.clientX - r.left) / r.width * (data.length - 1)))); };
+    let down = false;
+    el.addEventListener('pointerdown', (e) => { down = true; el.setPointerCapture(e.pointerId); read(at(e)); });
+    el.addEventListener('pointermove', (e) => { if (down || e.pointerType === 'mouse') read(at(e)); });
+    el.addEventListener('pointerup', (e) => { down = false; if (e.pointerType !== 'mouse') read(null); });
+    el.addEventListener('pointercancel', () => { down = false; read(null); });
+    el.addEventListener('pointerleave', (e) => { if (!down) read(null); });
+    el.addEventListener('keydown', (e) => {
+      const n = data.length - 1, cur = idx === null ? n : idx;
+      const k = { ArrowLeft: -1, ArrowRight: 1, PageUp: -10, PageDown: 10 }[e.key];
+      if (k) { e.preventDefault(); read(Math.max(0, Math.min(n, cur + k))); }
+      else if (e.key === 'Home') { e.preventDefault(); read(0); }
+      else if (e.key === 'End') { e.preventDefault(); read(n); }
+      else if (e.key === 'Escape' && idx !== null) { e.stopPropagation(); read(null); }
+    });
+    el.addEventListener('blur', () => read(null));
+    window.addEventListener('resize', () => { if (data.length && el.isConnected) { pts = geom(data); paint(pts); marks(); } });
+    return { set, read, get idx() { return idx; } };
+  }
+
+  /* ---------- home ---------- */
+  const mask = (s) => (state.hide ? '••••••' : s);
+  function bigValue(v) { const [a, b] = usd(v).split('.'); return state.hide ? '••••••' : `${a}<small>.${b}</small>`; }
+  function homeRead(i, tip) {
+    const d = homeData, r = RANGES[state.range], n = d.length - 1, j = i === null ? n : i;
+    const v = d[j], ch = v - d[0], rel = ch / d[0];
+    $('vBig').innerHTML = bigValue(v);
+    $('vDelta').className = 'delta ' + (ch >= 0 ? 'up' : 'down');
+    $('vDelta').innerHTML = state.hide ? `${pct(rel)} <span>${i === null ? r.span : 'since start of range'}</span>` : `${signed(ch)} (${pct(rel)}) <span>${i === null ? r.span : 'since start of range'}</span>`;
+    const when = NOW - (n - j) * r.step;
+    $('vLab').textContent = i === null ? 'Portfolio value' : r.f(when);
+    if (tip) tip.textContent = r.f(when);
+    const c = $('chart'); c.setAttribute('aria-valuemax', n); c.setAttribute('aria-valuenow', j); c.setAttribute('aria-valuetext', `${r.f(when)}: ${state.hide ? 'hidden' : usd(v)}`);
+  }
+  let homeData = [];
+  const homeChart = makeChart($('chart'), {}, homeRead, 'h');
+  function renderRanges(el, cur) { el.innerHTML = RANGES.map((r, i) => `<button data-r="${i}" aria-pressed="${i === cur}">${r.k}</button>`).join(''); }
+  function spark(a) {
+    const d = a.hist[0], mn = Math.min(...d), mx = Math.max(...d), sp = mx - mn || 1;
+    const p = d.filter((_, i) => i % 3 === 0 || i === d.length - 1).map((v, i, arr) => `${(i / (arr.length - 1) * 64).toFixed(1)} ${(3 + (1 - (v - mn) / sp) * 22).toFixed(1)}`).join('L');
+    const ch = d[d.length - 1] / d[0] - 1;
+    return `<svg class="spark" viewBox="0 0 64 28" aria-hidden="true"><path d="M${p}" fill="none" stroke="${a.stable ? '#6b6e6b' : ch >= 0 ? '#8dc2a0' : '#e0907f'}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  }
+  function renderHome(animate) {
+    homeData = series(state.range);
+    renderRanges($('ranges'), state.range);
+    homeChart.set(homeData, animate);
+    homeRead(homeChart.idx);
+    const tot = total(), sorted = [...A].sort((x, y) => y.h * y.p - x.h * x.p);
+    $('alloc').innerHTML = sorted.map((a) => `<i style="width:${(a.h * a.p / tot * 100).toFixed(2)}%;background:${a.c}"></i>`).join('');
+    $('alloc').setAttribute('aria-label', 'Allocation: ' + sorted.map((a) => `${a.n} ${(a.h * a.p / tot * 100).toFixed(0)}%`).join(', '));
+    $('hCount').textContent = `${A.length} assets`;
+    $('assets').innerHTML = sorted.map((a) => {
+      const d = a.hist[0], ch = d[d.length - 1] / d[0] - 1;
+      return `<button class="asset" data-asset="${a.s}" aria-label="${a.n}, ${state.hide ? 'balance hidden' : usd(a.h * a.p)}, ${pct(ch)} today">${glyph(a)}<span class="nm"><b>${a.n}</b><small>${mask(`${qty(a.h)} ${a.s}`)}</small></span>${spark(a)}<span class="v">${mask(usd(a.h * a.p))}<small class="${a.stable ? '' : ch >= 0 ? 'up' : 'down'}">${a.stable ? '0.00%' : pct(ch)}</small></span></button>`;
+    }).join('');
+  }
+  $('ranges').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b) return; state.range = +b.dataset.r; renderHome(true); });
+  $('eye').addEventListener('click', () => {
+    state.hide = !state.hide;
+    $('eye').setAttribute('aria-pressed', state.hide); $('eye').setAttribute('aria-label', state.hide ? 'Show balances' : 'Hide balances');
+    $('eyeX').style.display = state.hide ? '' : 'none';
+    renderHome(false);
+  });
+  $('bell').addEventListener('click', () => toast('Price alerts: Meridian above $3,500 and Tern below $11.00'));
+
+  /* ---------- activity ---------- */
+  const AICON = { swap: '<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>', in: '<path d="M12 4v13M6 11l6 6 6-6"/>', out: '<path d="M12 20V7M6 13l6-6 6 6"/>' };
+  function renderActivity(fresh) {
+    let h = '', last = '';
+    activity.forEach((x, i) => {
+      if (x.day !== last) { if (last) h += '</div>'; h += `<p class="day">${x.day}</p><div>`; last = x.day; }
+      h += `<div class="act${fresh && i === 0 ? ' new' : ''}"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${AICON[x.kind]}</svg></span><div><b>${x.t}</b><small>${x.sub}</small></div><div class="v">${x.a}<small>${x.b}</small></div></div>`;
+    });
+    $('acts').innerHTML = h + '</div>';
+  }
+
+  function go(tab) {
+    state.tab = tab;
+    $('v-home').hidden = tab !== 'home'; $('v-activity').hidden = tab !== 'activity';
+    document.querySelectorAll('.tab').forEach((t) => { if (t.dataset.tab === tab) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+    if (tab === 'activity') renderActivity(false); else renderHome(false);
+  }
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => go(t.dataset.tab)));
+
+  /* ---------- asset detail ---------- */
+  let dChart = null, dOpener = null;
+  const shell = () => [$('v-home'), $('v-activity'), document.querySelector('.tabs')];
+  function openDetail(sym, opener) {
+    const a = bySym(sym); state.detail = a; state.dRange = 0; dOpener = opener;
+    const d = $('detail');
+    d.innerHTML = `<div class="status" aria-hidden="true">${document.querySelector('.status').innerHTML}</div>
+      <div class="d-top"><button class="ic" id="dBack" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="t">${glyph(a)}<span id="dName">${a.n}</span><small>${a.s}</small></div></div>
+      <div class="view" style="flex:1">
+        <section class="value"><p class="lab" id="dLab">Price</p><p class="big" id="dBig"></p><p class="delta" id="dDelta"></p></section>
+        <div class="chart" id="dChart" role="slider" tabindex="0" aria-label="${a.n} price over time" aria-valuemin="0"><svg aria-hidden="true"></svg><span class="tip"></span><span class="hi-lo hi"></span><span class="hi-lo lo"></span></div>
+        <div class="ranges" id="dRanges" role="group" aria-label="Chart range"></div>
+        <div class="acts"><button class="btn pri" data-swap="${a.s}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>Swap</button><button class="btn" data-receive="${a.s}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v13M6 11l6 6 6-6M5 20h14"/></svg>Receive</button></div>
+        <div class="stats" id="dStats"></div>
+        <p class="about"><b>About ${a.n}</b>${a.about}</p>
+        <p class="risk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.1"/></svg><span>Past movement says little about what comes next. The prices and history shown are illustrative.</span></p>
+      </div>`;
+    d.classList.add('on'); shell().forEach((e) => { e.inert = true; });
+    $('dBack').addEventListener('click', closeDetail);
+    dChart = makeChart($('dChart'), { small: a.p < 1 }, detailRead, 'd');
+    $('dRanges').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b) return; state.dRange = +b.dataset.r; renderDetail(true); });
+    renderDetail(false);
+    $('dBack').focus({ preventScroll: true });
+  }
+  let dData = [];
+  function detailRead(i, tip) {
+    const a = state.detail; if (!a) return;
+    const r = RANGES[state.dRange], n = dData.length - 1, j = i === null ? n : i, v = dData[j], ch = v / dData[0] - 1;
+    $('dBig').textContent = priceFmt(v);
+    $('dDelta').className = 'delta ' + (a.stable ? '' : ch >= 0 ? 'up' : 'down');
+    $('dDelta').innerHTML = `${pct(ch)} <span>${i === null ? r.span : 'since start of range'}</span>`;
+    const when = NOW - (n - j) * r.step;
+    $('dLab').textContent = i === null ? 'Price' : r.f(when);
+    if (tip) tip.textContent = r.f(when);
+    const c = $('dChart'); c.setAttribute('aria-valuemax', n); c.setAttribute('aria-valuenow', j); c.setAttribute('aria-valuetext', `${r.f(when)}: ${priceFmt(v)}`);
+  }
+  function renderDetail(animate) {
+    const a = state.detail; dData = series(state.dRange, a);
+    renderRanges($('dRanges'), state.dRange);
+    dChart.set(dData, animate); detailRead(dChart.idx);
+    const day = a.hist[0], cost = a.p * (a.stable ? 1 : .86 + (a.s.charCodeAt(0) % 7) / 25), pl = (a.p - cost) * a.h;
+    $('dStats').innerHTML = `<div><span>Your balance</span><b>${mask(`${qty(a.h)} ${a.s}`)}</b></div><div><span>Value</span><b>${mask(usd(a.h * a.p))}</b></div>
+      <div><span>Average cost</span><b>${priceFmt(cost)}</b></div><div><span>Unrealised</span><b class="${pl >= 0 ? 'up' : 'down'}">${mask(signed(pl))}</b></div>
+      <div><span>Today's low</span><b>${priceFmt(Math.min(...day))}</b></div><div><span>Today's high</span><b>${priceFmt(Math.max(...day))}</b></div>`;
+  }
+  function closeDetail() {
+    if (!state.detail) return;
+    state.detail = null; $('detail').classList.remove('on'); shell().forEach((e) => { e.inert = false; });
+    renderHome(false);
+    const back = dOpener && document.querySelector(`[data-asset="${dOpener}"]`);
+    if (back) back.focus({ preventScroll: true });
+  }
+
+  /* ---------- sheets ---------- */
+  let sheetOpener = null, sheetMode = null;
+  function openSheet(title, mode) {
+    if (!$('sheet').classList.contains('on')) sheetOpener = document.activeElement;
+    sheetMode = mode; $('sTitle').textContent = title; $('toast').classList.remove('on');
+    $('sheet').classList.add('on'); $('scrim').classList.add('on');
+    [...shell(), $('detail')].forEach((e) => { e.inert = true; });
+  }
+  function closeSheet() {
+    cancelHold(true);
+    $('sheet').classList.remove('on'); $('scrim').classList.remove('on'); sheetMode = null;
+    shell().forEach((e) => { e.inert = !!state.detail; });
+    $('detail').inert = false;
+    if (sheetOpener && sheetOpener.isConnected) sheetOpener.focus({ preventScroll: true });
+  }
+  $('sClose').addEventListener('click', closeSheet);
+  $('scrim').addEventListener('click', closeSheet);
+
+  /* receive */
+  function receive(sym) {
+    const a = bySym(sym || 'MRD');
+    let s = 77 + a.s.charCodeAt(0), cells = '';
+    const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const finder = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7" fill="none" stroke="#141310" stroke-width="1"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" fill="#141310"/>`;
+    for (let y = 0; y < 25; y++) for (let x = 0; x < 25; x++) { const inF = (x < 8 && y < 8) || (x > 16 && y < 8) || (x < 8 && y > 16); if (!inF && r() > .52) cells += `<rect x="${x}" y="${y}" width="1" height="1"/>`; }
+    const addr = `vl1q${a.s.toLowerCase()}8f3k2m7xw0d4ts9c6r5yhpe2lzn8ga4u`.slice(0, 40);
+    $('sBody').innerHTML = `<div class="addr"><svg class="qr" viewBox="0 0 25 25" aria-label="Code for your ${a.n} address" role="img"><g fill="#141310">${cells}</g>${finder(.5, .5)}${finder(17.5, .5)}${finder(.5, 17.5)}</svg><code>${addr.match(/.{1,4}/g).join(' ')}</code><p>Send only ${a.n} (${a.s}) on the Vaultline network to this address. Anything else may be lost.</p></div>
+      <button class="btn pri" id="copy" style="width:100%;margin-top:12px"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span>Copy address</span></button>`;
+    openSheet(`Receive ${a.s}`, 'receive');
+    $('copy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(addr); } catch (e) { /* the frame may refuse; still show the state */ }
+      $('copy').querySelector('span').textContent = 'Copied';
+      setTimeout(() => { const c = $('copy'); if (c) c.querySelector('span').textContent = 'Copy address'; }, 1600);
+    });
+    $('copy').focus({ preventScroll: true });
+  }
+
+  /* swap */
+  const sw = { from: 'AUSD', to: 'MRD', amt: '', slip: .5, picking: null, done: null };
+  const FEE = .003, GAS = 1.84;
+  function quote() {
+    const f = bySym(sw.from), t = bySym(sw.to), x = parseFloat(sw.amt);
+    if (!(x > 0)) return { ok: false, x: 0 };
+    const usdIn = x * f.p, impact = Math.min(.08, usdIn / 600000);
+    const out = usdIn * (1 - FEE) * (1 - impact) / t.p;
+    return { ok: true, x, usdIn, impact, out, min: out * (1 - sw.slip / 100), over: x > f.h + 1e-12 };
+  }
+  function swapView() {
+    const f = bySym(sw.from), t = bySym(sw.to);
+    $('sBody').innerHTML = `
+      <div class="leg"><div class="row1"><label for="amt">You pay</label><span>Balance ${qty(f.h)}</span></div>
+        <div class="row2"><button class="pick" data-pick="from" aria-label="Pay with ${f.n}. Change">${glyph(f, 17)}${f.s}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><input class="amt" id="amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${sw.amt}" aria-describedby="err"></div>
+        <div class="row3"><span id="usdIn">$0.00</span><span class="chips"><button data-part=".25">25%</button><button data-part=".5">50%</button><button data-part="1">Max</button></span></div></div>
+      <div class="leg"><button class="flip" id="flip" aria-label="Swap direction"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg></button>
+        <div class="row1"><span>You receive</span><span>Balance ${qty(t.h)}</span></div>
+        <div class="row2"><button class="pick" data-pick="to" aria-label="Receive ${t.n}. Change">${glyph(t, 17)}${t.s}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><output class="amt out" id="out" aria-live="polite">0</output></div>
+        <div class="row3"><span id="usdOut">$0.00</span><span></span></div></div>
+      <div class="quote" id="quote">
+        <div><span>Rate</span><b id="rate"></b></div>
+        <div id="impRow"><span>Price impact</span><b id="imp">—</b></div>
+        <div><span>Network fee</span><b>${usd(GAS)}</b></div>
+        <div><span>Slippage limit</span><span class="slip" role="group" aria-label="Slippage limit">${[.5, 1, 2].map((s) => `<button data-slip="${s}" aria-pressed="${s === sw.slip}">${s}%</button>`).join('')}</span></div>
+        <div><span>Minimum received</span><b id="min">—</b></div>
+      </div>
+      <p class="err" id="err" role="alert"></p>
+      <button class="hold" id="hold" disabled><i class="fill" id="fill"></i><span id="holdT">Enter an amount</span></button>
+      <p class="fine">Hold the button to confirm. Swaps settle on-chain and cannot be undone.</p>`;
+    updateSwap();
+  }
+  function updateSwap() {
+    const f = bySym(sw.from), t = bySym(sw.to), q = quote();
+    $('rate').textContent = `1 ${f.s} = ${qty(f.p / t.p * (1 - FEE))} ${t.s}`;
+    $('usdIn').textContent = q.ok ? usd(q.usdIn) : '$0.00';
+    $('out').textContent = q.ok ? qty(q.out) : '0';
+    $('usdOut').textContent = q.ok ? usd(q.out * t.p) : '$0.00';
+    $('imp').textContent = q.ok ? `${(q.impact * 100).toFixed(2)}%` : '—';
+    $('impRow').classList.toggle('warn', q.ok && q.impact > .02);
+    $('min').textContent = q.ok ? `${qty(q.min)} ${t.s}` : '—';
+    let err = '', label = 'Hold to swap', can = false;
+    if (sw.amt && !q.ok) { err = 'Enter an amount above zero.'; label = 'Enter an amount'; }
+    else if (!q.ok) label = 'Enter an amount';
+    else if (q.over) { err = `You have ${qty(f.h)} ${f.s}. Lower the amount or press Max.`; label = `Not enough ${f.s}`; }
+    else if (q.usdIn < 1) { err = 'The smallest swap is $1.00.'; label = 'Amount too small'; }
+    else { can = true; if (q.impact > .02) err = ''; }
+    $('err').textContent = err;
+    const h = $('hold'); h.disabled = !can;
+    if (!holding) $('holdT').innerHTML = can ? `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg>${label}` : label;
+    h.setAttribute('aria-label', can ? `Hold to swap ${qty(q.x)} ${f.s} for about ${qty(q.out)} ${t.s}` : label);
+  }
+  function pickerView(which) {
+    sw.picking = which;
+    const cur = which === 'from' ? sw.from : sw.to;
+    $('sTitle').textContent = which === 'from' ? 'Pay with' : 'Receive';
+    $('sBody').innerHTML = `<div class="plist">${A.map((a) => `<button data-choose="${a.s}" aria-current="${a.s === cur}">${glyph(a)}<span><b>${a.n}</b><small>${qty(a.h)} ${a.s}</small></span><span class="v">${priceFmt(a.p)}</span></button>`).join('')}</div>`;
+    const c = $('sBody').querySelector('[aria-current="true"]'); (c || $('sBody').querySelector('button')).focus({ preventScroll: true });
+  }
+  function openSwap(from) {
+    if (from && from !== 'AUSD') { sw.from = from; sw.to = 'AUSD'; } else if (from === 'AUSD') { sw.from = 'AUSD'; sw.to = 'MRD'; }
+    sw.amt = ''; sw.picking = null; sw.done = null;
+    openSheet('Swap', 'swap'); swapView();
+    $('amt').focus({ preventScroll: true });
+  }
+  $('sBody').addEventListener('input', (e) => {
+    if (e.target.id !== 'amt') return;
+    let v = e.target.value.replace(/,/g, '.').replace(/[^\d.]/g, '');
+    const i = v.indexOf('.'); if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '');
+    if (v.startsWith('.')) v = '0' + v;
+    const [w, d] = v.split('.'); if (d && d.length > 8) v = `${w}.${d.slice(0, 8)}`;
+    if (v.length > 14) v = v.slice(0, 14);
+    if (v !== e.target.value) e.target.value = v;
+    sw.amt = v; updateSwap();
+  });
+  $('sBody').addEventListener('keydown', (e) => {
+    if (e.target.id === 'amt' && e.key === 'Enter') { e.preventDefault(); if (!$('hold').disabled) $('hold').focus(); }
+  });
+  $('sBody').addEventListener('click', (e) => {
+    const part = e.target.closest('[data-part]');
+    if (part) { const f = bySym(sw.from); const x = f.h * +part.dataset.part; sw.amt = String(+x.toFixed(f.p < 1 ? 2 : 6)); $('amt').value = sw.amt; updateSwap(); return; }
+    if (e.target.closest('#flip')) {
+      [sw.from, sw.to] = [sw.to, sw.from]; const q = $('out').textContent;
+      sw.amt = q && q !== '0' ? q.replace(/,/g, '') : sw.amt;
+      swapView(); const fl = $('flip'); fl.focus({ preventScroll: true }); return;
+    }
+    const sl = e.target.closest('[data-slip]'); if (sl) { sw.slip = +sl.dataset.slip; $('quote').querySelectorAll('[data-slip]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.slip === sw.slip)); updateSwap(); return; }
+    const pk = e.target.closest('[data-pick]'); if (pk) { pickerView(pk.dataset.pick); return; }
+    const ch = e.target.closest('[data-choose]');
+    if (ch) {
+      const s = ch.dataset.choose, which = sw.picking, other = which === 'from' ? 'to' : 'from';
+      if (sw[other] === s) sw[other] = sw[which];
+      sw[which] = s; sw.picking = null; $('sTitle').textContent = 'Swap'; swapView();
+      const b = $('sBody').querySelector(`[data-pick="${which}"]`); if (b) b.focus({ preventScroll: true });
+      return;
+    }
+    if (e.target.closest('#doneBtn')) { closeSheet(); return; }
+    if (e.target.closest('#seeAct')) { closeSheet(); if (state.detail) closeDetail(); go('activity'); return; }
+  });
+
+  /* hold to confirm */
+  let holding = false, prog = 0, holdRaf = 0, last = 0;
+  const HOLD_MS = 1100;
+  function holdFrame(t) {
+    const dt = t - last; last = t;
+    prog = Math.max(0, Math.min(1, prog + (holding ? dt / HOLD_MS : -dt / 260)));
+    const f = $('fill'); if (f) f.style.transform = `scaleX(${prog})`;
+    if (prog >= 1 && holding) { holding = false; complete(); return; }
+    if (holding || prog > 0) holdRaf = requestAnimationFrame(holdFrame);
+  }
+  function startHold() {
+    const h = $('hold'); if (!h || h.disabled || holding) return;
+    holding = true; $('holdT').textContent = 'Keep holding…';
+    cancelAnimationFrame(holdRaf); last = performance.now(); holdRaf = requestAnimationFrame(holdFrame);
+  }
+  function cancelHold(silent) {
+    if (!holding) return;
+    holding = false;
+    if (!silent && $('holdT')) updateSwap();
+  }
+  $('sBody').addEventListener('pointerdown', (e) => { if (e.target.closest('#hold')) { e.preventDefault(); $('hold').setPointerCapture(e.pointerId); startHold(); } });
+  $('sBody').addEventListener('pointerup', (e) => { if (e.target.closest('#hold')) cancelHold(); });
+  $('sBody').addEventListener('pointercancel', () => cancelHold());
+  $('sBody').addEventListener('keydown', (e) => { if (e.target.id === 'hold' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); if (!e.repeat) startHold(); } });
+  $('sBody').addEventListener('keyup', (e) => { if (e.target.id === 'hold' && (e.key === ' ' || e.key === 'Enter')) cancelHold(); });
+  function complete() {
+    const f = bySym(sw.from), t = bySym(sw.to), q = quote();
+    if (!q.ok || q.over) return;
+    f.h = Math.max(0, f.h - q.x); t.h += q.out;
+    const time = '14:' + String(24 + activity.filter((a) => a.day === 'Today').length).padStart(2, '0');
+    activity.unshift({ day: 'Today', kind: 'swap', t: `Swapped ${f.s} for ${t.s}`, sub: time, a: `+${qty(q.out)} ${t.s}`, b: `−${qty(q.x)} ${f.s}` });
+    $('sTitle').textContent = 'Swap complete';
+    $('sBody').innerHTML = `<div class="done"><div class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div><h3>${qty(q.out)} ${t.s} received</h3><p>for ${qty(q.x)} ${f.s} · fee ${usd(GAS)}</p>
+      <button class="btn pri" id="doneBtn">Done</button><button class="btn" id="seeAct" style="width:100%;margin-top:8px">View in activity</button></div>`;
+    $('doneBtn').focus({ preventScroll: true });
+    renderHome(false); if (state.detail) renderDetail(false);
+  }
+
+  /* ---------- global wiring ---------- */
+  document.addEventListener('click', (e) => {
+    const s = e.target.closest('[data-swap]'); if (s) { openSwap(s.dataset.swap || null); return; }
+    const r = e.target.closest('[data-receive]'); if (r) { receive(r.dataset.receive); return; }
+    const a = e.target.closest('[data-asset]'); if (a) { openDetail(a.dataset.asset, a.dataset.asset); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if ($('sheet').classList.contains('on')) { if (sw.picking) { sw.picking = null; $('sTitle').textContent = 'Swap'; swapView(); return; } closeSheet(); return; }
+      if (state.detail) { closeDetail(); return; }
+    }
+    if (e.key === 'Tab') {
+      const box = $('sheet').classList.contains('on') ? $('sheet') : state.detail ? $('detail') : null; if (!box) return;
+      const f = [...box.querySelectorAll('button:not(:disabled),input,[tabindex="0"]')].filter((x) => x.offsetParent !== null);
+      const first = f[0], end = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); end.focus(); }
+      else if (!e.shiftKey && document.activeElement === end) { e.preventDefault(); first.focus(); }
+    }
+  });
+  let toastT;
+  function toast(m) { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2400); }
+
+  renderHome(false);
+})();
+</script>
+</body>
+</html>

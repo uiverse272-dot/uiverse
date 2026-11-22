@@ -98,6 +98,8 @@ export const PLATFORMS = [
   { slug: "ios", name: "iOS" },
   { slug: "android", name: "Android" },
   { slug: "ipad", name: "iPad" },
+  { slug: "watchos", name: "watchOS" },
+  { slug: "macos", name: "macOS" },
 ] as const;
 
 export const SORTS = [

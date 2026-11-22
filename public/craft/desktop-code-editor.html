@@ -1,0 +1,778 @@
+<!doctype html>
+<!-- Code editor — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A desktop code editor called Kiln, in a window on a dusk wallpaper: open files from the tree into tabs,
+     click a line to move the cursor, scroll by the minimap, toggle the terminal (and type in it), and press
+     Cmd/Ctrl+K for a command palette that filters files and commands as you type. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiln — orbit-api</title>
+<style>
+  :root {
+    --bg0: #0d0f15; --bg1: #12151d; --bg2: #171a24; --bg3: #1e2230; --line: #252a39; --line2: #2f3547;
+    --text: #d9dce6; --soft: #a9afc0; --muted: #7c8499; --accent: #a78bfa; --accent2: #7c5cf0;
+    --kw: #c7a8ff; --str: #a6e3a1; --num: #f7b267; --fn: #7cc7ff; --type: #f2cd6b; --com: #6d7590; --prop: #ff9bb0; --pun: #98a1b6;
+    --ok: #5fd39a; --warn: #f2cd6b; --err: #ff7a85;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --lh: 20px; --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { overflow: hidden; font: 13px/1.4 var(--sans); color: var(--text); -webkit-font-smoothing: antialiased;
+    background: radial-gradient(120% 80% at 80% 110%, #ff9a62 0%, #e0607e 28%, #6a3f8f 58%, #241a45 82%, #120f27 100%); }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; }
+  ul { list-style: none; }
+  svg { display: block; }
+  .ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* ———— wallpaper + menu bar ———— */
+  .wall { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .menubar { position: fixed; top: 0; left: 0; right: 0; height: 28px; display: flex; align-items: center; gap: 18px; padding: 0 16px;
+    background: rgba(18, 14, 36, .35); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); color: #f4effc; font-size: 13px; z-index: 2; }
+  .menubar b { font-weight: 700; }
+  .menubar span { opacity: .9; }
+  .menubar .clock { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .mb-glyph { width: 14px; height: 14px; }
+
+  /* ———— window ———— */
+  .win { position: fixed; left: 50%; top: calc(50% + 14px); transform: translate(-50%, -50%); width: min(1200px, calc(100vw - 80px)); height: min(760px, calc(100vh - 76px));
+    display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--bg2);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 40px 90px rgba(10, 4, 30, .55), 0 12px 30px rgba(10, 4, 30, .35); }
+  .titlebar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 14px; flex: none; background: var(--bg0); border-bottom: 1px solid var(--line); }
+  .dots { display: flex; gap: 8px; margin-right: 10px; }
+  .dots i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .25); }
+  .dots i:nth-child(2) { background: #febc2e; }
+  .dots i:nth-child(3) { background: #28c840; }
+  .tb { display: grid; place-items: center; width: 30px; height: 28px; border-radius: 6px; color: var(--soft); transition: background-color .15s, color .15s; }
+  .tb:hover, .tb[aria-pressed="true"] { background: var(--bg3); color: var(--text); }
+  .omni { flex: 0 1 420px; margin: 0 auto; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line2);
+    background: var(--bg1); color: var(--muted); font-size: 12.5px; transition: border-color .15s, color .15s; }
+  .omni:hover { border-color: #3d4560; color: var(--soft); }
+  .omni .t { flex: 1; text-align: center; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  kbd { font: 11px var(--mono); padding: 1px 5px; border-radius: 4px; background: var(--bg3); border: 1px solid var(--line2); color: var(--soft); }
+  .run { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 7px; background: var(--accent2); color: #fff; font-weight: 600; font-size: 12.5px; transition: background-color .15s, transform .1s; }
+  .run:hover { background: #8a6cf5; }
+  .run:active { transform: translateY(1px); }
+
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 48px 248px minmax(0, 1fr); position: relative; }
+  .body.no-side { grid-template-columns: 48px 0 minmax(0, 1fr); }
+  .body.no-side .side { visibility: hidden; }
+
+  /* activity bar */
+  .act { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; background: var(--bg0); border-right: 1px solid var(--line); }
+  .act button { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; color: var(--muted); transition: color .15s, background-color .15s; }
+  .act button:hover { color: var(--text); background: var(--bg2); }
+  .act button[aria-pressed="true"] { color: var(--text); }
+  .act button[aria-pressed="true"]::before { content: ""; position: absolute; left: -4px; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: var(--accent); }
+  .act .ico { width: 20px; height: 20px; }
+  .act .badge { position: absolute; right: 5px; bottom: 6px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--accent2); color: #fff; font: 700 9.5px/15px var(--sans); }
+  .act .grow { flex: 1; }
+
+  /* file tree */
+  .side { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg1); border-right: 1px solid var(--line); }
+  .side-h { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 8px 0 16px; flex: none; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .side-h .tb { width: 24px; height: 24px; }
+  .side-h .tb .ico { width: 14px; height: 14px; }
+  .tree { flex: 1; overflow-y: auto; padding: 0 6px 12px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+  .tree button { display: flex; align-items: center; gap: 6px; width: 100%; height: 26px; padding: 0 8px 0 calc(8px + var(--d, 0) * 14px); border-radius: 5px; text-align: left; color: var(--soft); white-space: nowrap; transition: background-color .12s, color .12s; }
+  .tree button:hover { background: var(--bg2); color: var(--text); }
+  .tree button.on { background: rgba(167, 139, 250, .14); color: var(--text); }
+  .tree .chev { width: 12px; height: 12px; color: var(--muted); transition: transform .15s var(--ease); }
+  .tree [aria-expanded="false"] .chev { transform: rotate(-90deg); }
+  .tree .fi { width: 14px; height: 14px; border-radius: 3px; display: grid; place-items: center; font: 700 8px/1 var(--mono); color: #0d0f15; flex: none; }
+  .tree .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .tree .git { font: 600 11px var(--mono); color: var(--warn); }
+  .tree .git.a { color: var(--ok); }
+  .tree ul[hidden] { display: none; }
+  .outline { flex: none; border-top: 1px solid var(--line); padding: 10px 16px 14px; }
+  .outline h3 { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .outline li { display: flex; align-items: center; gap: 8px; height: 22px; color: var(--soft); font: 12px var(--mono); }
+  .outline li i { font-style: normal; width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; font: 700 9px var(--mono); background: rgba(124, 199, 255, .14); color: var(--fn); }
+  .outline li i.c { background: rgba(242, 205, 107, .14); color: var(--type); }
+
+  /* editor */
+  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .tabs { display: flex; height: 38px; flex: none; background: var(--bg1); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  .tab { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; border-right: 1px solid var(--line); color: var(--muted); white-space: nowrap; flex: none; cursor: pointer; transition: color .12s, background-color .12s; }
+  .tab:hover { color: var(--soft); }
+  .tab.on { background: var(--bg2); color: var(--text); }
+  .tab.on::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--accent); }
+  .tab.on::before { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--bg2); }
+  .tab .x { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; color: var(--muted); }
+  .tab .x:hover { background: var(--bg3); color: var(--text); }
+  .tab .x .ico { width: 12px; height: 12px; }
+  .crumbs { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 16px; flex: none; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
+  .crumbs b { color: var(--soft); font-weight: 500; }
+  .crumbs .ico { width: 11px; height: 11px; }
+  .edit { position: relative; flex: 1; min-height: 0; display: flex; }
+  .scroll { flex: 1; min-width: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+  .code { display: grid; grid-template-columns: 56px max-content; min-width: 100%; padding-bottom: 40px; font: 13px/var(--lh) var(--mono); tab-size: 2; }
+  .ln { text-align: right; padding-right: 18px; color: #4d5468; user-select: none; }
+  .ln.cur { color: var(--soft); }
+  .lc { padding-right: 40px; white-space: pre; cursor: text; }
+  .row { display: contents; }
+  .row.cur .ln, .row.cur .lc { background: rgba(167, 139, 250, .07); }
+  .row.cur .lc { box-shadow: inset 0 1px 0 rgba(167, 139, 250, .14), inset 0 -1px 0 rgba(167, 139, 250, .14); }
+  .caret { display: inline-block; width: 2px; height: 16px; margin: 0 -1px; vertical-align: -3px; background: var(--accent); animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .k { color: var(--kw); } .s { color: var(--str); } .n { color: var(--num); } .f { color: var(--fn); } .t { color: var(--type); }
+  .c { color: var(--com); font-style: italic; } .p { color: var(--prop); } .u { color: var(--pun); } .h { color: var(--fn); font-weight: 700; }
+
+  .mini { position: relative; width: 78px; flex: none; padding: 6px 8px 0 10px; border-left: 1px solid var(--line); overflow: hidden; cursor: pointer; }
+  .mini-l { display: flex; gap: 2px; height: 3px; margin-bottom: 1px; }
+  .mini-l i { height: 2px; border-radius: 1px; background: currentColor; opacity: .55; }
+  .mini-v { position: absolute; left: 0; right: 0; top: 0; background: rgba(167, 139, 250, .12); border-top: 1px solid rgba(167, 139, 250, .3); border-bottom: 1px solid rgba(167, 139, 250, .3); pointer-events: none; transition: top .08s linear; }
+  .mini.off { display: none; }
+
+  /* terminal panel */
+  .panel { display: flex; flex-direction: column; height: 200px; flex: none; border-top: 1px solid var(--line); background: var(--bg1); transition: height .22s var(--ease); }
+  .panel.off { height: 0; border-top: 0; overflow: hidden; }
+  .p-h { display: flex; align-items: center; gap: 4px; height: 34px; flex: none; padding: 0 8px 0 12px; }
+  .p-h [role="tab"] { height: 34px; padding: 0 10px; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); box-shadow: inset 0 -1px 0 transparent; }
+  .p-h [role="tab"][aria-selected="true"] { color: var(--text); box-shadow: inset 0 -1px 0 var(--accent); }
+  .p-h .cnt { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 4px; padding: 0 4px; border-radius: 8px; background: var(--bg3); font-size: 10px; letter-spacing: 0; }
+  .p-h .sp { flex: 1; }
+  .term { flex: 1; overflow-y: auto; padding: 4px 16px 10px; font: 12.5px/19px var(--mono); color: var(--soft); scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+  .term .o { white-space: pre-wrap; }
+  .term .g { color: var(--ok); } .term .y { color: var(--warn); } .term .m { color: var(--muted); } .term .v { color: var(--accent); } .term .r { color: var(--err); }
+  .prompt { display: flex; gap: 8px; align-items: center; }
+  .prompt input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit; caret-color: var(--accent); }
+  .probs li { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; font-family: var(--sans); font-size: 12.5px; }
+  .probs li i { font-style: normal; font: 700 11px var(--mono); color: var(--warn); }
+  .probs li small { color: var(--muted); font: 11.5px var(--mono); margin-left: auto; white-space: nowrap; }
+
+  /* status bar */
+  .status { display: flex; align-items: center; gap: 2px; height: 26px; flex: none; padding: 0 6px; background: var(--bg0); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
+  .status > * { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 4px; }
+  .status button:hover { background: var(--bg3); color: var(--text); }
+  .status .ico { width: 13px; height: 13px; }
+  .status .br { background: rgba(167, 139, 250, .16); color: #d8cbff; }
+  .status .sp { flex: 1; }
+  .status .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(95, 211, 154, .18); }
+
+  /* command palette */
+  .scrim { position: absolute; inset: 0; z-index: 20; display: flex; justify-content: center; align-items: flex-start; padding-top: 56px; background: rgba(8, 9, 14, .45); opacity: 0; pointer-events: none; transition: opacity .14s; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .pal { width: min(560px, calc(100% - 32px)); border-radius: 12px; background: #1b1f2b; border: 1px solid var(--line2); box-shadow: 0 24px 60px rgba(0, 0, 0, .5); overflow: hidden; transform: translateY(-6px) scale(.985); transition: transform .16s var(--ease); }
+  .scrim.open .pal { transform: none; }
+  .pal-in { display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 48px; border-bottom: 1px solid var(--line); color: var(--muted); }
+  .pal-in input { flex: 1; background: none; border: 0; outline: 0; font-size: 15px; color: var(--text); }
+  .pal-in input::placeholder { color: var(--muted); }
+  .pal ul { max-height: 320px; overflow-y: auto; padding: 6px; }
+  .pal .grp { padding: 8px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .pal li[role="option"] { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 7px; color: var(--soft); cursor: pointer; }
+  .pal li[role="option"] .ico { color: var(--muted); }
+  .pal li[role="option"] small { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+  .pal li[aria-selected="true"] { background: rgba(167, 139, 250, .18); color: var(--text); }
+  .pal li[aria-selected="true"] .ico { color: var(--accent); }
+  .pal mark { background: none; color: var(--accent); font-weight: 700; }
+  .pal .none { padding: 16px 10px; color: var(--muted); }
+  .pal-f { display: flex; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; }
+
+  .toast { position: absolute; right: 18px; bottom: 40px; z-index: 15; display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 10px; background: #232838; border: 1px solid var(--line2); box-shadow: 0 12px 30px rgba(0, 0, 0, .4); font-size: 12.5px; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .18s, transform .18s var(--ease); }
+  .toast.show { opacity: 1; transform: none; }
+  .toast i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+
+  .side-btn { display: none; }
+
+  /* ———— small screens: the window becomes the page ———— */
+  @media (max-width: 899px) {
+    body { background: var(--bg2); }
+    .wall, .menubar { display: none; }
+    .win { position: fixed; inset: 0; transform: none; width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+    .body, .body.no-side { grid-template-columns: minmax(0, 1fr); }
+    .act { display: none; }
+    .side { position: absolute; z-index: 12; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); box-shadow: 20px 0 50px rgba(0, 0, 0, .45); transform: translateX(-102%); transition: transform .22s var(--ease); visibility: visible !important; }
+    .body.drawer .side { transform: none; }
+    .side-btn { display: grid; }
+    #sideBtn { display: none; }
+    .dots { display: none; }
+  }
+  @media (max-width: 640px) {
+    .mini { display: none; }
+    .run span, .omni kbd, .status .hide-s { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<svg class="wall" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <circle cx="1080" cy="560" r="120" fill="#ffc98a" opacity=".85"/>
+  <circle cx="1080" cy="560" r="190" fill="#ffc98a" opacity=".12"/>
+  <path d="M0 640 C 180 560 300 600 470 560 S 780 470 960 540 S 1250 600 1440 520 V900 H0Z" fill="#8a3f78" opacity=".75"/>
+  <path d="M0 720 C 220 660 380 700 560 650 S 900 600 1080 670 S 1320 700 1440 650 V900 H0Z" fill="#5a2a6a"/>
+  <path d="M0 800 C 260 760 420 790 640 750 S 1000 720 1200 770 S 1380 790 1440 770 V900 H0Z" fill="#2c1745"/>
+</svg>
+
+<div class="menubar" aria-hidden="true">
+  <svg class="mb-glyph" viewBox="0 0 16 16"><path d="M8 1.5 14 5v6l-6 3.5L2 11V5z" fill="#f4effc"/><path d="M8 5.5 11 7.3v3.4L8 12.5 5 10.7V7.3z" fill="#6a3f8f"/></svg>
+  <b>Kiln</b><span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Help</span>
+  <span class="clock">Sat 21 Nov&nbsp;&nbsp;9:41</span>
+</div>
+
+<div class="win" role="application" aria-label="Kiln code editor">
+  <header class="titlebar">
+    <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    <button class="tb side-btn" id="drawerBtn" aria-label="Show files"><svg class="ico"><use href="#i-files"/></svg></button>
+    <button class="tb" id="sideBtn" aria-label="Toggle sidebar" aria-pressed="true"><svg class="ico"><use href="#i-sidebar"/></svg></button>
+    <button class="tb" id="backBtn" aria-label="Previous tab"><svg class="ico"><use href="#i-left"/></svg></button>
+    <button class="omni" id="omni" aria-label="Open command palette">
+      <svg class="ico"><use href="#i-search"/></svg>
+      <span class="t" id="winTitle">orders.ts — orbit-api</span>
+      <kbd id="kbdHint">⌘K</kbd>
+    </button>
+    <button class="tb" id="termBtn" aria-label="Toggle terminal" aria-pressed="true"><svg class="ico"><use href="#i-panel"/></svg></button>
+    <button class="tb" id="miniBtn" aria-label="Toggle minimap" aria-pressed="true"><svg class="ico"><use href="#i-map"/></svg></button>
+    <button class="run" id="runBtn"><svg class="ico"><use href="#i-play"/></svg><span>Run tests</span></button>
+  </header>
+
+  <div class="body" id="body">
+    <nav class="act" aria-label="Views">
+      <button aria-label="Explorer" aria-pressed="true" id="actFiles"><svg class="ico"><use href="#i-files"/></svg></button>
+      <button aria-label="Search" aria-pressed="false" id="actSearch"><svg class="ico"><use href="#i-search"/></svg></button>
+      <button aria-label="Source control, 2 changes" aria-pressed="false"><svg class="ico"><use href="#i-branch"/></svg><span class="badge">2</span></button>
+      <button aria-label="Debug" aria-pressed="false"><svg class="ico"><use href="#i-bug"/></svg></button>
+      <span class="grow"></span>
+      <button aria-label="Settings" aria-pressed="false"><svg class="ico"><use href="#i-gear"/></svg></button>
+    </nav>
+
+    <aside class="side" aria-label="Explorer">
+      <div class="side-h">orbit-api
+        <button class="tb" id="collapseAll" aria-label="Collapse folders"><svg class="ico"><use href="#i-collapse"/></svg></button>
+      </div>
+      <div class="tree" id="tree"></div>
+      <div class="outline">
+        <h3>Outline</h3>
+        <ul id="outline"></ul>
+      </div>
+    </aside>
+
+    <section class="main">
+      <div class="tabs" role="tablist" aria-label="Open files" id="tabs"></div>
+      <div class="crumbs" id="crumbs"></div>
+      <div class="edit">
+        <div class="scroll" id="scroll" tabindex="0" aria-label="Code">
+          <div class="code" id="code"></div>
+        </div>
+        <div class="mini" id="mini" aria-hidden="true"><div id="miniLines"></div><div class="mini-v" id="miniV"></div></div>
+      </div>
+      <div class="panel" id="panel">
+        <div class="p-h" role="tablist" aria-label="Panel">
+          <button role="tab" aria-selected="true" id="tTerm">Terminal</button>
+          <button role="tab" aria-selected="false" id="tProb">Problems<span class="cnt">2</span></button>
+          <span class="sp"></span>
+          <button class="tb" id="clearBtn" aria-label="Clear terminal"><svg class="ico"><use href="#i-trash"/></svg></button>
+          <button class="tb" id="closePanel" aria-label="Close panel"><svg class="ico"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="term" id="term">
+          <div id="out"></div>
+          <label class="prompt"><span class="v">orbit-api</span><span class="m">main ❯</span><input id="cmd" aria-label="Terminal input" autocomplete="off" spellcheck="false" placeholder="try: help"></label>
+        </div>
+        <ul class="term probs" id="probs" hidden>
+          <li><i>⚠</i><span>'PAGE_SIZE' could be read from the shop's settings</span><small>orders.ts 7:7</small></li>
+          <li><i>⚠</i><span>Unused import 'HttpError'</span><small>users.ts 1:22</small></li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"><i></i><span id="toastT"></span></div>
+    <div class="scrim" id="scrim">
+      <div class="pal" role="dialog" aria-modal="true" aria-label="Command palette">
+        <div class="pal-in"><svg class="ico"><use href="#i-search"/></svg>
+          <input id="palIn" placeholder="Search files and commands" role="combobox" aria-expanded="true" aria-controls="palList" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+        </div>
+        <ul id="palList" role="listbox" aria-label="Results"></ul>
+        <div class="pal-f"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>esc</kbd> close</span></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="status">
+    <button class="br" id="branch"><svg class="ico"><use href="#i-branch"/></svg>main</button>
+    <span class="hide-s">↑1 ↓0</span>
+    <button id="probBtn"><svg class="ico"><use href="#i-warn"/></svg>2</button>
+    <span class="live hide-s">dev server :4310</span>
+    <span class="sp"></span>
+    <span id="pos">Ln 1, Col 1</span>
+    <span class="hide-s">Spaces: 2</span>
+    <span class="hide-s">UTF-8</span>
+    <span id="lang">TypeScript</span>
+  </footer>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-files" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-12 7"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 7V4M9 4.5 10 7M15 4.5 14 7M3 13h4M17 13h4M4 19l3-2M20 19l-3-2M4 7l3 2M20 7l-3 2"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M17.5 8h1M17.5 11h1M17.5 14h1"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5v14l11-7z" fill="currentColor"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><path d="m7 15 5-5 5 5M7 20l5-5 5 5M4 4h16"/></symbol>
+  <symbol id="i-cmd" viewBox="0 0 24 24"><path d="m5 8 4 4-4 4M12 16h7"/></symbol>
+</svg>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const ico = (n) => '<svg class="ico" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
+
+  /* ———— the project (invented) ———— */
+  const FILES = {
+    "src/routes/orders.ts": { git: "M", code: [
+      "import { route, json, HttpError } from '../lib/http';",
+      "import { db } from '../lib/db';",
+      "import type { Order, OrderStatus } from '../types';",
+      "",
+      "// Orders only move forward: draft → paid → packed → shipped.",
+      "const FLOW: OrderStatus[] = ['draft', 'paid', 'packed', 'shipped'];",
+      "const PAGE_SIZE = 25;",
+      "",
+      "export const listOrders = route('GET /orders', async (req) => {",
+      "  const page = Number(req.query.page ?? 1);",
+      "  const rows = await db.orders",
+      "    .where({ shopId: req.user.shopId })",
+      "    .orderBy('createdAt', 'desc')",
+      "    .limit(PAGE_SIZE)",
+      "    .offset((page - 1) * PAGE_SIZE);",
+      "",
+      "  return json({ page, rows, more: rows.length === PAGE_SIZE });",
+      "});",
+      "",
+      "export const advanceOrder = route('POST /orders/:id/advance', async (req) => {",
+      "  const order: Order | null = await db.orders.find(req.params.id);",
+      "  if (!order) throw new HttpError(404, 'Order not found');",
+      "",
+      "  const next = FLOW[FLOW.indexOf(order.status) + 1];",
+      "  if (!next) throw new HttpError(409, 'Order already shipped');",
+      "",
+      "  await db.orders.update(order.id, { status: next, updatedAt: new Date() });",
+      "  await notify(order.customerEmail, next);",
+      "  return json({ id: order.id, status: next });",
+      "});",
+      "",
+      "async function notify(email: string, status: OrderStatus) {",
+      "  const subject = status === 'shipped' ? 'Your order is on its way' : 'Order update';",
+      "  await db.outbox.insert({ to: email, subject, sentAt: null });",
+      "}",
+    ] },
+    "src/routes/users.ts": { git: "", code: [
+      "import { route, json, HttpError } from '../lib/http';",
+      "import { db } from '../lib/db';",
+      "",
+      "export const me = route('GET /me', async (req) => {",
+      "  const user = await db.users.find(req.user.id);",
+      "  return json({ id: user.id, name: user.name, shop: user.shopId });",
+      "});",
+      "",
+      "export const rename = route('PATCH /me', async (req) => {",
+      "  const name = String(req.body.name ?? '').trim();",
+      "  if (name.length < 2) return json({ error: 'Name is too short' }, 422);",
+      "  await db.users.update(req.user.id, { name });",
+      "  return json({ name });",
+      "});",
+    ] },
+    "src/lib/db.ts": { git: "", code: [
+      "import { connect } from './pg-lite';",
+      "",
+      "// One pool per process; the dev server reuses it across reloads.",
+      "const pool = connect(process.env.DATABASE_URL, { max: 10 });",
+      "",
+      "export const db = {",
+      "  orders: pool.table('orders'),",
+      "  users: pool.table('users'),",
+      "  outbox: pool.table('outbox'),",
+      "};",
+      "",
+      "export async function healthy(): Promise<boolean> {",
+      "  const { rows } = await pool.query('select 1 as ok');",
+      "  return rows[0]?.ok === 1;",
+      "}",
+    ] },
+    "src/lib/http.ts": { git: "", code: [
+      "export class HttpError extends Error {",
+      "  constructor(public status: number, message: string) {",
+      "    super(message);",
+      "  }",
+      "}",
+      "",
+      "export function json(body: unknown, status = 200) {",
+      "  return { status, headers: { 'content-type': 'application/json' }, body };",
+      "}",
+      "",
+      "export function route(spec: string, handler: Handler) {",
+      "  const [method, path] = spec.split(' ');",
+      "  return { method, path, handler };",
+      "}",
+    ] },
+    "src/index.ts": { git: "", code: [
+      "import { serve } from './lib/serve';",
+      "import * as orders from './routes/orders';",
+      "import * as users from './routes/users';",
+      "",
+      "const port = Number(process.env.PORT ?? 4310);",
+      "",
+      "serve({ port, routes: [...Object.values(orders), ...Object.values(users)] });",
+      "console.log('orbit-api listening on', port);",
+    ] },
+    "tests/orders.test.ts": { git: "A", code: [
+      "import { advanceOrder } from '../src/routes/orders';",
+      "import { fakeDb, request } from './helpers';",
+      "",
+      "test('an order moves to the next step', async () => {",
+      "  fakeDb.orders.seed({ id: 'ord_81', status: 'paid' });",
+      "  const res = await request(advanceOrder, { params: { id: 'ord_81' } });",
+      "  expect(res.body.status).toBe('packed');",
+      "});",
+      "",
+      "test('a shipped order cannot move again', async () => {",
+      "  fakeDb.orders.seed({ id: 'ord_82', status: 'shipped' });",
+      "  const res = await request(advanceOrder, { params: { id: 'ord_82' } });",
+      "  expect(res.status).toBe(409);",
+      "});",
+    ] },
+    "package.json": { git: "", code: [
+      "{",
+      "  \"name\": \"orbit-api\",",
+      "  \"version\": \"0.14.2\",",
+      "  \"private\": true,",
+      "  \"scripts\": {",
+      "    \"dev\": \"kiln-run watch src/index.ts\",",
+      "    \"test\": \"kiln-run test tests\",",
+      "    \"build\": \"kiln-run build --out dist\"",
+      "  },",
+      "  \"engines\": { \"node\": \">=22\" }",
+      "}",
+    ] },
+    "README.md": { git: "", code: [
+      "# orbit-api",
+      "",
+      "Orders and accounts for the Orbit shop dashboard.",
+      "",
+      "## Run it",
+      "",
+      "1. Copy .env.example to .env and set DATABASE_URL.",
+      "2. npm run dev, then open localhost:4310/health.",
+      "",
+      "## Order flow",
+      "",
+      "draft → paid → packed → shipped. Steps never go backwards.",
+    ] },
+  };
+  const TREE = [
+    { dir: "src", kids: [
+      { dir: "routes", kids: ["src/routes/orders.ts", "src/routes/users.ts"] },
+      { dir: "lib", kids: ["src/lib/db.ts", "src/lib/http.ts"] },
+      "src/index.ts",
+    ] },
+    { dir: "tests", kids: ["tests/orders.test.ts"] },
+    "package.json", "README.md",
+  ];
+  const kind = (p) => p.endsWith(".json") ? "json" : p.endsWith(".md") ? "md" : "ts";
+  const BADGE = { ts: ["TS", "#7cc7ff"], json: ["{}", "#f2cd6b"], md: ["M↓", "#a9afc0"] };
+  const LANG = { ts: "TypeScript", json: "JSON", md: "Markdown" };
+  const base = (p) => p.split("/").pop();
+
+  /* ———— a tiny per-line highlighter: enough for the sample code, not a parser ———— */
+  const KW = new Set("import export from const let async await return if throw new function type class extends constructor public super true false null undefined of as typeof".split(" "));
+  const TYPES = new Set("string number boolean unknown Promise".split(" "));
+  function paint(line, k) {
+    if (k === "md") return /^#/.test(line) ? '<span class="h">' + esc(line) + "</span>" : esc(line);
+    const re = /(\/\/.*)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|(\b\d[\d_.]*\b)|([A-Za-z_$][\w$]*)|(\s+)|(.)/g;
+    let out = "", m;
+    while ((m = re.exec(line))) {
+      const [all, com, str, num, word, ws] = m;
+      const rest = line.slice(re.lastIndex);
+      if (com) out += '<span class="c">' + esc(com) + "</span>";
+      else if (str) out += '<span class="' + (k === "json" && /^\s*:/.test(rest) ? "p" : "s") + '">' + esc(str) + "</span>";
+      else if (num) out += '<span class="n">' + num + "</span>";
+      else if (word) {
+        const cls = KW.has(word) ? "k" : TYPES.has(word) || /^[A-Z][a-z]/.test(word) ? "t" : /^\s*\(/.test(rest) ? "f" : /^\s*:(?!:)/.test(rest) && /[{,]\s*$/.test(line.slice(0, m.index)) ? "p" : "";
+        out += cls ? '<span class="' + cls + '">' + word + "</span>" : word;
+      } else if (ws) out += ws;
+      else out += '<span class="u">' + esc(all) + "</span>";
+    }
+    return out;
+  }
+
+  /* ———— state ———— */
+  let open = ["src/routes/orders.ts", "tests/orders.test.ts", "package.json"];
+  let active = "src/routes/orders.ts";
+  let history = [active];
+  const cursor = {}; // line per file
+  const collapsed = new Set();
+  const body = $("body"), scroll = $("scroll"), panel = $("panel");
+
+  /* ———— tree ———— */
+  function treeHTML(nodes, d, path) {
+    return "<ul role=\"group\">" + nodes.map((n) => {
+      if (typeof n === "string") {
+        const [b, c] = BADGE[kind(n)], g = FILES[n].git;
+        return '<li><button data-file="' + n + '" style="--d:' + (d + 1) + '"><span class="fi" style="background:' + c + '">' + b + '</span><span class="nm">' + base(n) + "</span>" + (g ? '<span class="git' + (g === "A" ? " a" : "") + '" title="' + (g === "A" ? "Added" : "Modified") + '">' + g + "</span>" : "") + "</button></li>";
+      }
+      const key = path + n.dir, shut = collapsed.has(key);
+      return '<li><button data-dir="' + key + '" aria-expanded="' + !shut + '" style="--d:' + d + '"><svg class="ico chev" aria-hidden="true"><use href="#i-chev"/></svg><span class="nm">' + n.dir + "</span></button>" + treeHTML(n.kids, d + 1, key + "/").replace("<ul", "<ul" + (shut ? " hidden" : "")) + "</li>";
+    }).join("") + "</ul>";
+  }
+  function renderTree() {
+    $("tree").innerHTML = treeHTML(TREE, 0, "").replace('role="group"', 'role="tree" aria-label="Files"');
+    $("tree").querySelectorAll("[data-file]").forEach((b) => b.classList.toggle("on", b.dataset.file === active));
+  }
+  $("tree").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.dir) { collapsed.has(b.dataset.dir) ? collapsed.delete(b.dataset.dir) : collapsed.add(b.dataset.dir); renderTree(); $("tree").querySelector('[data-dir="' + b.dataset.dir + '"]').focus(); }
+    else { openFile(b.dataset.file); body.classList.remove("drawer"); }
+  });
+  $("collapseAll").addEventListener("click", () => { ["src", "src/routes", "src/lib", "tests"].forEach((k) => collapsed.add(k)); renderTree(); });
+
+  /* ———— tabs + editor ———— */
+  function openFile(p) {
+    if (!open.includes(p)) open.push(p);
+    if (active !== p) history.push(p);
+    active = p;
+    render();
+    scroll.scrollTop = 0;
+  }
+  function closeTab(p) {
+    const i = open.indexOf(p);
+    open.splice(i, 1);
+    history = history.filter((h) => h !== p);
+    if (active === p) active = open[Math.min(i, open.length - 1)] || null;
+    render();
+  }
+  function renderTabs() {
+    $("tabs").innerHTML = open.map((p) => {
+      const [b, c] = BADGE[kind(p)];
+      return '<div class="tab' + (p === active ? " on" : "") + '" role="tab" tabindex="0" aria-selected="' + (p === active) + '" data-file="' + p + '"><span class="fi" style="font:700 9px var(--mono);color:' + c + '">' + b + "</span>" + base(p) +
+        '<button class="x" aria-label="Close ' + base(p) + '">' + ico("x") + "</button></div>";
+    }).join("");
+  }
+  $("tabs").addEventListener("click", (e) => {
+    const t = e.target.closest(".tab");
+    if (!t) return;
+    if (e.target.closest(".x")) closeTab(t.dataset.file); else openFile(t.dataset.file);
+  });
+  $("tabs").addEventListener("keydown", (e) => {
+    const t = e.target.closest(".tab");
+    if (t && (e.key === "Enter" || e.key === " ") && e.target === t) { e.preventDefault(); openFile(t.dataset.file); }
+  });
+
+  function renderCode() {
+    if (!active) {
+      $("code").innerHTML = '<div></div><div class="lc" style="color:var(--muted);padding:40px 0">No file open. Pick one from the tree or press ' + (mac ? "⌘K" : "Ctrl+K") + ".</div>";
+      $("miniLines").innerHTML = ""; $("crumbs").innerHTML = ""; $("winTitle").textContent = "orbit-api"; $("outline").innerHTML = "";
+      return;
+    }
+    const f = FILES[active], k = kind(active), cur = cursor[active] || 1;
+    $("code").innerHTML = f.code.map((l, i) => {
+      const n = i + 1, on = n === cur;
+      return '<div class="row' + (on ? " cur" : "") + '" data-n="' + n + '"><div class="ln' + (on ? " cur" : "") + '">' + n + '</div><div class="lc">' + (on ? '<span class="caret"></span>' : "") + (paint(l, k) || " ") + "</div></div>";
+    }).join("");
+    $("miniLines").innerHTML = f.code.map((l) => {
+      const tmp = document.createElement("div");
+      tmp.innerHTML = paint(l, k);
+      const bits = [...tmp.childNodes].map((n) => {
+        const w = n.textContent.length;
+        if (!n.textContent.trim()) return '<i style="width:' + w * 1.1 + 'px;opacity:0"></i>';
+        const col = n.nodeType === 1 ? getComputedStyle(document.body).getPropertyValue("--" + { k: "kw", s: "str", n: "num", f: "fn", t: "type", c: "com", p: "prop", u: "pun", h: "fn" }[n.className]) : "#d9dce6";
+        return '<i style="width:' + w * 1.1 + 'px;color:' + col + '"></i>';
+      }).join("");
+      return '<div class="mini-l">' + bits + "</div>";
+    }).join("");
+    const parts = active.split("/");
+    $("crumbs").innerHTML = parts.map((p, i) => i === parts.length - 1 ? "<b>" + p + "</b>" : p + ico("right")).join("");
+    $("winTitle").textContent = base(active) + " — orbit-api";
+    $("lang").textContent = LANG[k];
+    $("pos").textContent = "Ln " + cur + ", Col 1";
+    // outline: top-level declarations
+    $("outline").innerHTML = f.code.map((l) => l.match(/^(?:export )?(?:async )?(const|function|class) (\w+)/)).filter(Boolean).slice(0, 5)
+      .map((m) => '<li><i class="' + (m[1] === "const" ? "c" : "") + '">' + (m[1] === "const" ? "c" : "ƒ") + "</i>" + m[2] + "</li>").join("") || '<li style="color:var(--muted)">No symbols</li>';
+    syncMini();
+  }
+  function render() { renderTabs(); renderCode(); renderTree(); }
+
+  $("code").addEventListener("click", (e) => {
+    const row = e.target.closest(".lc") && e.target.closest(".lc").parentElement;
+    if (!row || !active) return;
+    cursor[active] = +row.dataset.n;
+    renderCode();
+  });
+  scroll.addEventListener("keydown", (e) => {
+    if (!active || !/^Arrow(Up|Down)$/.test(e.key)) return;
+    e.preventDefault();
+    const max = FILES[active].code.length, cur = cursor[active] || 1;
+    cursor[active] = Math.max(1, Math.min(max, cur + (e.key === "ArrowUp" ? -1 : 1)));
+    renderCode();
+  });
+  $("backBtn").addEventListener("click", () => {
+    history.pop();
+    while (history.length && !open.includes(history[history.length - 1])) history.pop();
+    if (history.length) { active = history[history.length - 1]; render(); }
+    else history = active ? [active] : [];
+  });
+
+  /* minimap: a 4px-per-line sketch of the file with the visible window on top */
+  const MINI_ROW = 4;
+  function syncMini() {
+    const lh = 20, total = scroll.scrollHeight || 1;
+    $("miniV").style.top = 6 + (scroll.scrollTop / lh) * MINI_ROW + "px";
+    const lines = active ? FILES[active].code.length : 0;
+    $("miniV").style.height = Math.max(12, Math.min(scroll.clientHeight / lh, lines) * MINI_ROW) + "px";
+    $("miniV").style.display = total > 0 ? "" : "none";
+  }
+  scroll.addEventListener("scroll", syncMini, { passive: true });
+  $("mini").addEventListener("click", (e) => {
+    const r = $("mini").getBoundingClientRect();
+    const line = (e.clientY - r.top - 6) / MINI_ROW;
+    scroll.scrollTo({ top: Math.max(0, (line * 20) - scroll.clientHeight / 2), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+  addEventListener("resize", syncMini);
+
+  /* ———— panel: terminal + problems ———— */
+  const out = $("out");
+  const print = (html) => { out.insertAdjacentHTML("beforeend", '<div class="o">' + html + "</div>"); $("term").scrollTop = $("term").scrollHeight; };
+  print('<span class="m">$</span> npm run dev');
+  print('<span class="v">kiln-run</span> watching <span class="y">src/</span> · 9 files');
+  print('<span class="g">✓</span> compiled in 184 ms');
+  print('<span class="g">✓</span> orbit-api listening on <span class="y">localhost:4310</span>');
+  print('<span class="m">  GET  /orders?page=2   200   12 ms</span>');
+  print('<span class="m">  POST /orders/ord_77/advance   200   31 ms</span>');
+
+  const CMDS = {
+    help: () => print('commands: <span class="y">ls</span>, <span class="y">git status</span>, <span class="y">npm test</span>, <span class="y">clear</span>'),
+    ls: () => print('<span class="v">src/</span>  <span class="v">tests/</span>  package.json  README.md'),
+    "git status": () => { print("On branch main · ahead of origin by 1"); print('  <span class="y">modified:</span>  src/routes/orders.ts'); print('  <span class="g">new file:</span>  tests/orders.test.ts'); },
+    "npm test": () => runTests(),
+    clear: () => { out.innerHTML = ""; },
+  };
+  $("cmd").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    const v = e.target.value.trim();
+    e.target.value = "";
+    if (!v) return;
+    print('<span class="m">$</span> ' + esc(v));
+    (CMDS[v] || (() => print('<span class="r">kiln:</span> ' + esc(v.split(" ")[0]) + ": this demo shell only knows <span class=\"y\">help</span>")))();
+  });
+  $("clearBtn").addEventListener("click", () => CMDS.clear());
+
+  let testing = false;
+  function runTests() {
+    if (testing) return;
+    testing = true;
+    setPanel(true); showTab("term");
+    print('<span class="m">$</span> npm test');
+    const lines = [
+      '<span class="v">kiln-run</span> test tests · 2 files',
+      '<span class="g">✓</span> an order moves to the next step <span class="m">(14 ms)</span>',
+      '<span class="g">✓</span> a shipped order cannot move again <span class="m">(6 ms)</span>',
+      '<span class="g">✓</span> lists 25 orders per page <span class="m">(9 ms)</span>',
+      '<span class="g">Tests  3 passed</span> <span class="m">· 0.41 s</span>',
+    ];
+    lines.forEach((l, i) => setTimeout(() => { print(l); if (i === lines.length - 1) { testing = false; toast("3 tests passed"); } }, 220 * (i + 1)));
+  }
+  $("runBtn").addEventListener("click", runTests);
+
+  function setPanel(on) {
+    panel.classList.toggle("off", !on);
+    $("termBtn").setAttribute("aria-pressed", on);
+    setTimeout(syncMini, 240);
+  }
+  $("termBtn").addEventListener("click", () => setPanel(panel.classList.contains("off")));
+  $("closePanel").addEventListener("click", () => setPanel(false));
+  function showTab(which) {
+    const t = which === "term";
+    $("tTerm").setAttribute("aria-selected", t); $("tProb").setAttribute("aria-selected", !t);
+    $("term").hidden = !t; $("probs").hidden = t;
+  }
+  $("tTerm").addEventListener("click", () => showTab("term"));
+  $("tProb").addEventListener("click", () => showTab("prob"));
+  $("probBtn").addEventListener("click", () => { setPanel(true); showTab("prob"); });
+
+  /* ———— sidebar + minimap toggles ———— */
+  $("sideBtn").addEventListener("click", () => {
+    const off = body.classList.toggle("no-side");
+    $("sideBtn").setAttribute("aria-pressed", !off); $("actFiles").setAttribute("aria-pressed", !off);
+  });
+  $("actFiles").addEventListener("click", () => $("sideBtn").click());
+  $("drawerBtn").addEventListener("click", () => body.classList.toggle("drawer"));
+  document.querySelector(".main").addEventListener("pointerdown", () => body.classList.remove("drawer"));
+  $("miniBtn").addEventListener("click", () => {
+    const off = $("mini").classList.toggle("off");
+    $("miniBtn").setAttribute("aria-pressed", !off);
+  });
+
+  let tt;
+  function toast(t) { $("toastT").textContent = t; $("toast").classList.add("show"); clearTimeout(tt); tt = setTimeout(() => $("toast").classList.remove("show"), 2200); }
+
+  /* ———— command palette ———— */
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  $("kbdHint").textContent = mac ? "⌘K" : "Ctrl K";
+  const ACTIONS = [
+    { label: "Toggle terminal", hint: "⌃`", icon: "panel", run: () => setPanel(panel.classList.contains("off")) },
+    { label: "Toggle sidebar", hint: "", icon: "sidebar", run: () => $("sideBtn").click() },
+    { label: "Toggle minimap", hint: "", icon: "map", run: () => $("miniBtn").click() },
+    { label: "Run tests", hint: "", icon: "play", run: runTests },
+    { label: "Show problems", hint: "", icon: "warn", run: () => $("probBtn").click() },
+    { label: "Close all tabs", hint: "", icon: "x", run: () => { open = []; active = null; render(); } },
+  ];
+  let results = [], sel = 0, lastFocus = null;
+  const hl = (s, q) => { if (!q) return esc(s); const i = s.toLowerCase().indexOf(q); return i < 0 ? esc(s) : esc(s.slice(0, i)) + "<mark>" + esc(s.slice(i, i + q.length)) + "</mark>" + esc(s.slice(i + q.length)); };
+  function renderPal() {
+    const q = $("palIn").value.trim().toLowerCase();
+    const files = Object.keys(FILES).filter((p) => p.toLowerCase().includes(q)).map((p) => ({ label: base(p), hint: p.split("/").slice(0, -1).join("/") || "root", icon: "files", run: () => openFile(p) }));
+    const acts = ACTIONS.filter((a) => a.label.toLowerCase().includes(q));
+    results = [...files, ...acts];
+    sel = Math.min(sel, Math.max(0, results.length - 1));
+    let i = 0;
+    const group = (name, list) => list.length ? '<li class="grp" role="presentation">' + name + "</li>" + list.map((r) => {
+      const n = i++;
+      return '<li role="option" id="opt' + n + '" data-i="' + n + '" aria-selected="' + (n === sel) + '">' + ico(r.icon) + "<span>" + hl(r.label, q) + "</span><small>" + esc(r.hint) + "</small></li>";
+    }).join("") : "";
+    $("palList").innerHTML = results.length ? group("Files", files) + group("Commands", acts) : '<li class="none">Nothing matches “' + esc(q) + "”</li>";
+    $("palIn").setAttribute("aria-activedescendant", results.length ? "opt" + sel : "");
+    const o = $("opt" + sel); if (o) o.scrollIntoView({ block: "nearest" });
+  }
+  function openPal() { lastFocus = document.activeElement; $("scrim").classList.add("open"); $("palIn").value = ""; sel = 0; renderPal(); $("palIn").focus(); }
+  function closePal() { $("scrim").classList.remove("open"); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function choose(i) { const r = results[i]; closePal(); if (r) r.run(); }
+  $("omni").addEventListener("click", openPal);
+  $("palIn").addEventListener("input", () => { sel = 0; renderPal(); });
+  $("palIn").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (results.length) { sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length; renderPal(); } }
+    else if (e.key === "Enter") { e.preventDefault(); choose(sel); }
+    else if (e.key === "Tab") e.preventDefault();
+  });
+  $("palList").addEventListener("click", (e) => { const o = e.target.closest("[role=option]"); if (o) choose(+o.dataset.i); });
+  $("palList").addEventListener("mousemove", (e) => { const o = e.target.closest("[role=option]"); if (o && +o.dataset.i !== sel) { sel = +o.dataset.i; renderPal(); } });
+  $("scrim").addEventListener("click", (e) => { if (e.target === $("scrim")) closePal(); });
+  $("actSearch").addEventListener("click", openPal);
+
+  document.addEventListener("keydown", (e) => {
+    const isOpen = $("scrim").classList.contains("open");
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); isOpen ? closePal() : openPal(); }
+    else if (e.ctrlKey && e.key === "`") { e.preventDefault(); setPanel(panel.classList.contains("off")); }
+    else if (e.key === "Escape") { if (isOpen) closePal(); else body.classList.remove("drawer"); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

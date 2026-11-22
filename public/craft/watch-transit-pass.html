@@ -1,0 +1,336 @@
+<!doctype html>
+<!-- Transit pass watch app — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A rail boarding pass on the wrist for an invented line called Tessel: a big QR (tap it for scan mode),
+     gate and seat, a live countdown to boarding, and a second page with the trip's progress. Swipe, tap the
+     page dots or turn the crown to move between them. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tessel — Boarding pass</title>
+<style>
+  :root {
+    --k: 1; --p: 0;
+    --night: #060a18; --grid: rgba(120,160,255,.07);
+    --screen: #000; --panel: #0d1117; --line: #1f2633; --ink: #eef3f8; --soft: #8592a6;
+    --lime: #c8ff3c; --lime-ink: #0b1400; --cyan: #5fe0ff;
+    --sans: system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --ease: cubic-bezier(.2,.8,.2,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    display: grid; place-items: center; overflow: hidden; color: var(--ink);
+    font: 500 15px/1.3 var(--sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(60% 50% at 50% 45%, rgba(95,224,255,.16), transparent 70%),
+      linear-gradient(var(--grid) 1px, transparent 1px) 50% 50% / 24px 24px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 50% 50% / 24px 24px,
+      var(--night);
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  ol { list-style: none; }
+  :focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+
+  /* the watch: a 208 × 248 screen in a titanium case, scaled to fit the frame */
+  .watch { position: relative; width: 248px; height: 288px; flex: none; transform: scale(var(--k)); }
+  .case {
+    position: absolute; inset: 0; border-radius: 60px;
+    background: linear-gradient(160deg, #b9bcc2, #74777e 40%, #4b4e55 75%, #8e9198);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.55), inset 0 -2px 4px rgba(0,0,0,.45),
+      0 0 0 1px rgba(0,0,0,.4), 0 30px 60px -18px rgba(0,0,0,.8), 0 0 80px -20px rgba(95,224,255,.25);
+  }
+  .crown {
+    position: absolute; right: -9px; top: 66px; width: 13px; height: 42px; border-radius: 3px 6px 6px 3px;
+    background: repeating-linear-gradient(180deg, #c3c6cc 0 2px, #6a6d74 2px 4px) 0 var(--turn, 0px) / 100% 4px;
+    box-shadow: inset -2px 0 2px rgba(0,0,0,.35), inset 3px 0 0 -1px var(--lime);
+  }
+  .side { position: absolute; right: -4px; top: 128px; width: 6px; height: 58px; border-radius: 0 3px 3px 0; background: linear-gradient(90deg, #4b4e55, #a3a6ad); }
+  .screen { position: absolute; inset: 20px; border-radius: 42px; background: var(--screen); overflow: hidden; box-shadow: 0 0 0 4px #050608; }
+
+  @media (max-width: 260px) {
+    body { display: block; background: var(--screen); }
+    .watch { width: 100vw; height: 100vh; transform: none; }
+    .case, .crown, .side { display: none; }
+    .screen { inset: 0; border-radius: 0; box-shadow: none; }
+  }
+
+  .top { position: absolute; inset: 0 0 auto; z-index: 4; height: 34px; padding: 11px 22px 0; display: flex; justify-content: space-between; align-items: baseline; background: linear-gradient(#000 26px, rgba(0,0,0,0)); pointer-events: none; }
+  .brand { font: 700 12px/1 var(--mono); letter-spacing: .18em; color: var(--lime); }
+  .top time { font: 600 15px/1 var(--sans); }
+
+  /* two pages side by side; --p picks one */
+  .pages { position: absolute; inset: 0; display: flex; width: 200%; transform: translateX(calc(var(--p) * -50% + var(--drag, 0px))); transition: transform .36s var(--ease); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .pages.dragging { transition: none; }
+  .page { position: relative; width: 50%; height: 100%; padding: 32px 12px 18px; }
+
+  /* page 1: the pass */
+  .qr {
+    display: block; margin: 0 auto; width: 98px; height: 98px; padding: 5px; border-radius: 12px; background: #fff;
+    box-shadow: 0 0 0 1px rgba(200,255,60,.35), 0 0 24px -4px rgba(200,255,60,.45);
+    transition: transform .15s ease-out, box-shadow .2s ease-out;
+  }
+  .qr:hover { box-shadow: 0 0 0 2px var(--lime), 0 0 28px -2px rgba(200,255,60,.6); }
+  .qr:active { transform: scale(.97); }
+  .qr svg, .scan svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px; }
+  .fact { padding: 4px 9px 5px; border-radius: 10px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+  .lbl { display: block; font: 600 9px/12px var(--mono); letter-spacing: .14em; color: var(--soft); text-transform: uppercase; }
+  .fact b { display: block; font: 700 18px/20px var(--sans); letter-spacing: -.01em; }
+  .fact b small { font-size: 13px; color: var(--soft); font-weight: 600; }
+
+  .count { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; padding: 4px 9px 5px; border-radius: 10px; background: var(--lime); color: var(--lime-ink); }
+  .count .lbl { color: rgba(11,20,0,.7); }
+  .count strong { display: block; font: 600 11px/14px var(--sans); white-space: nowrap; }
+  .count output { font: 700 21px/24px var(--mono); letter-spacing: -.02em; }
+  .count.now { animation: blink 1.2s ease-in-out infinite; }
+  @keyframes blink { 50% { background: #e7ff9e; } }
+
+  .dots { position: absolute; z-index: 5; inset: auto 0 0; padding: 12px 0 3px; display: flex; justify-content: center; gap: 2px; background: linear-gradient(rgba(0,0,0,0), #000 55%); pointer-events: none; }
+  .dots .dot { pointer-events: auto; }
+  .dot { width: 18px; height: 14px; display: grid; place-items: center; }
+  .dot i { width: 6px; height: 6px; border-radius: 3px; background: #3a4150; transition: width .25s var(--ease), background-color .2s ease-out; }
+  .dot[aria-current="true"] i { width: 14px; background: var(--ink); }
+
+  /* page 2: trip progress */
+  .trip { overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; padding-bottom: 26px; }
+  .trip::-webkit-scrollbar { display: none; }
+  .route { display: flex; align-items: center; gap: 5px; font: 700 15px/20px var(--sans); letter-spacing: -.01em; white-space: nowrap; }
+  .route svg { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--cyan); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .bar { position: relative; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: linear-gradient(90deg, var(--cyan), var(--lime)); transition: width .6s var(--ease); }
+  .sub { margin-top: 5px; font: 600 10px/14px var(--mono); letter-spacing: .08em; color: var(--soft); text-transform: uppercase; }
+
+  .steps { position: relative; margin-top: 10px; }
+  .step { position: relative; display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; padding: 6px 0 8px; align-items: start; }
+  .step::before { content: ""; position: absolute; left: 8px; top: 20px; bottom: -6px; width: 2px; background: var(--line); }
+  .step:last-child::before { display: none; }
+  .step.done::before { background: var(--cyan); }
+  .node { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 2px #3a4150; margin-top: 1px; }
+  .done .node { background: var(--cyan); box-shadow: none; }
+  .done .node svg { width: 11px; height: 11px; fill: none; stroke: #00222b; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .now .node { box-shadow: inset 0 0 0 2px var(--lime); }
+  .now .node::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--lime); animation: pulse 1.6s ease-out infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(200,255,60,.6); } 100% { box-shadow: 0 0 0 8px rgba(200,255,60,0); } }
+  .step b { display: block; font-size: 15px; line-height: 19px; font-weight: 600; }
+  .step small { display: block; font-size: 12px; line-height: 16px; color: var(--soft); }
+  .step time { font: 600 12px/19px var(--mono); color: var(--soft); }
+  .done b { color: var(--soft); }
+  .now b, .now time { color: var(--lime); }
+
+  /* scan mode: full-brightness QR for the gate reader */
+  .scan {
+    position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; align-content: center; gap: 6px;
+    background: #fff; color: #0b0f17; opacity: 0; visibility: hidden; transform: scale(.94);
+    transition: opacity .22s ease-out, transform .3s var(--ease), visibility 0s .3s;
+  }
+  .scan.on { opacity: 1; visibility: visible; transform: none; transition: opacity .22s ease-out, transform .3s var(--ease); }
+  .scan .big { width: 164px; height: 164px; }
+  .scan p { font: 700 10px/14px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+  .scan button { position: absolute; inset: 0; }
+  .scan button:focus-visible { outline-offset: -6px; outline-color: #0b0f17; }
+
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<main class="watch" aria-label="Watch: Tessel boarding pass">
+  <div class="case" aria-hidden="true"></div>
+  <div class="crown" aria-hidden="true"></div>
+  <div class="side" aria-hidden="true"></div>
+
+  <div class="screen" id="screen">
+    <header class="top">
+      <span class="brand">TESSEL</span>
+      <time id="clock">8:36</time>
+    </header>
+
+    <div class="pages" id="pages">
+      <section class="page" id="pass" aria-label="Boarding pass, page 1 of 2">
+        <button type="button" class="qr" id="qr" aria-label="Ticket code. Open scan mode"></button>
+        <div class="facts">
+          <div class="fact"><span class="lbl">Gate</span><b>B14</b></div>
+          <div class="fact"><span class="lbl">Seat</span><b>42A <small>C6</small></b></div>
+        </div>
+        <div class="count" id="count">
+          <div><span class="lbl">Boarding in</span><strong id="countTo">Gate closes 8:58</strong></div>
+          <output id="left" aria-live="off">14:32</output>
+        </div>
+      </section>
+
+      <section class="page trip" id="trip" aria-label="Trip progress, page 2 of 2">
+        <p class="route">Port Selden <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg> Ardmoor</p>
+        <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+        <p class="sub" id="tripSub">Step 3 of 6 · 3h 12m trip</p>
+        <ol class="steps" id="steps"></ol>
+      </section>
+    </div>
+
+    <nav class="dots" aria-label="Pages">
+      <button type="button" class="dot" data-p="0" aria-label="Pass" aria-current="true"><i></i></button>
+      <button type="button" class="dot" data-p="1" aria-label="Trip" aria-current="false"><i></i></button>
+    </nav>
+
+    <div class="scan" id="scan" aria-hidden="true">
+      <div class="big" id="bigqr"></div>
+      <p>Hold to the reader · C6 42A</p>
+      <button type="button" id="scanClose" aria-label="Close scan mode"></button>
+    </div>
+  </div>
+</main>
+<p class="sr" id="say" aria-live="polite"></p>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var root = document.documentElement.style;
+
+  /* ticket code: a 25 × 25 QR-style matrix (finder, timing and alignment patterns + seeded data).
+     shortcut: the data modules are a pattern, not an encoded payload; swap in a real QR encoder to make it scan. */
+  function qrSvg(seed) {
+    var n = 25, m = [], x, y;
+    var rnd = function () { seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    for (y = 0; y < n; y++) { m[y] = []; for (x = 0; x < n; x++) m[y][x] = null; }
+    function finder(cx, cy) {
+      for (y = -1; y <= 7; y++) for (x = -1; x <= 7; x++) {
+        var X = cx + x, Y = cy + y;
+        if (X < 0 || Y < 0 || X >= n || Y >= n) continue;
+        var ring = Math.max(Math.abs(x - 3), Math.abs(y - 3));
+        m[Y][X] = ring !== 2 && ring !== 4;
+      }
+    }
+    finder(0, 0); finder(n - 7, 0); finder(0, n - 7);
+    for (x = 8; x < n - 8; x++) { m[6][x] = x % 2 === 0; m[x][6] = x % 2 === 0; }
+    for (y = -2; y <= 2; y++) for (x = -2; x <= 2; x++) m[18 + y][18 + x] = Math.max(Math.abs(x), Math.abs(y)) !== 1;
+    var d = "";
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
+      if (m[y][x] === null) m[y][x] = rnd() < .5;
+      if (m[y][x]) d += "M" + x + " " + y + "h1v1h-1z";
+    }
+    return '<svg viewBox="-1 -1 27 27" aria-hidden="true"><path fill="#0b0f17" d="' + d + '"/></svg>';
+  }
+  var code = qrSvg(0x7e55e1);
+  $("qr").innerHTML = code;
+  $("bigqr").innerHTML = code;
+
+  /* the trip; "at" marks the step you are on */
+  var STEPS = [
+    ["Ticket checked", "Concourse A", "8:21"],
+    ["Through security", "Fast lane 2", "8:29"],
+    ["Boarding", "Gate B14 · Coach 6", "8:50"],
+    ["Departs", "Platform 4", "9:05"],
+    ["Halden Cross", "2 min stop", "10:12"],
+    ["Arrive Ardmoor", "Platform 1", "11:48"]
+  ];
+  var at = 2;
+  var tick = '<svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3L9.5 3.8"/></svg>';
+  function renderTrip() {
+    $("steps").innerHTML = STEPS.map(function (s, i) {
+      var st = i < at ? "done" : i === at ? "now" : "";
+      return '<li class="step ' + st + '"' + (i === at ? ' aria-current="step"' : "") + '><span class="node">' + (i < at ? tick : "") +
+        "</span><div><b>" + s[0] + "</b><small>" + s[1] + "</small></div><time>" + s[2] + "</time></li>";
+    }).join("");
+    $("bar").style.width = (at / (STEPS.length - 1) * 100) + "%";
+    $("tripSub").textContent = "Step " + (at + 1) + " of " + STEPS.length + " · 3h 12m trip";
+  }
+  renderTrip();
+
+  /* clock and boarding countdown tick together */
+  var t0 = Date.now(), startClock = 8 * 3600 + 36 * 60, left = 14 * 60 + 32;
+  function hm(s) { return Math.floor(s / 3600) % 12 + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0"); }
+  function run() {
+    var gone = Math.floor((Date.now() - t0) / 1000), l = Math.max(0, left - gone);
+    $("clock").textContent = hm(startClock + gone);
+    $("left").textContent = Math.floor(l / 60) + ":" + String(l % 60).padStart(2, "0");
+    if (l === 0 && at === 2) {
+      $("count").classList.add("now");
+      $("count").querySelector(".lbl").textContent = "Now";
+      $("countTo").textContent = "Boarding · B14";
+      say("Boarding now at gate B14");
+    }
+    if (l % 60 === 0 && l > 0) say("Boarding in " + l / 60 + " minutes");
+  }
+  setInterval(run, 1000); run();
+
+  /* paging: dots, swipe, keys and the crown */
+  var page = 0, pages = $("pages");
+  function go(p) {
+    page = Math.max(0, Math.min(1, p));
+    root.setProperty("--p", page);
+    document.querySelectorAll(".dot").forEach(function (d) { d.setAttribute("aria-current", String(+d.dataset.p === page)); });
+    $("pass").inert = page !== 0; $("trip").inert = page !== 1;
+  }
+  document.querySelectorAll(".dot").forEach(function (d) { d.addEventListener("click", function () { go(+d.dataset.p); }); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeScan();
+    if (scanning) return;
+    if (e.key === "ArrowRight") go(page + 1);
+    if (e.key === "ArrowLeft") go(page - 1);
+  });
+
+  var sx = null, dx = 0, moved = false;
+  pages.addEventListener("pointerdown", function (e) { sx = e.clientX; dx = 0; moved = false; });
+  addEventListener("pointermove", function (e) {
+    if (sx === null) return;
+    dx = e.clientX - sx;
+    if (Math.abs(dx) > 6) { moved = true; pages.classList.add("dragging"); }
+    if (moved) root.setProperty("--drag", dx / ($("screen").getBoundingClientRect().width / 208) + "px");
+  });
+  addEventListener("pointerup", function () {
+    if (sx === null) return;
+    pages.classList.remove("dragging"); root.setProperty("--drag", "0px");
+    var w = $("screen").getBoundingClientRect().width;
+    if (moved && Math.abs(dx) > w * .18) go(page + (dx < 0 ? 1 : -1));
+    sx = null;
+  });
+  /* a swipe that ends on the QR must not open scan mode */
+  pages.addEventListener("click", function (e) { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+
+  var turn = 0, pull = 0;
+  document.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    turn = (turn + e.deltaY / 6) % 4;
+    root.setProperty("--turn", turn + "px");
+    if (scanning) return;
+    var trip = $("trip");
+    if (page === 0) { pull += e.deltaY; if (pull > 60) { pull = 0; go(1); } return; }
+    if (trip.scrollTop <= 0 && e.deltaY < 0) { pull += e.deltaY; if (pull < -60) { pull = 0; go(0); } return; }
+    pull = 0;
+    trip.scrollTop += e.deltaY;
+  }, { passive: false });
+
+  /* scan mode */
+  var scanning = false;
+  function openScan() {
+    scanning = true;
+    $("scan").classList.add("on"); $("scan").setAttribute("aria-hidden", "false");
+    $("scanClose").focus({ preventScroll: true });
+    say("Scan mode. Screen at full brightness.");
+  }
+  function closeScan() {
+    if (!scanning) return;
+    scanning = false;
+    $("scan").classList.remove("on"); $("scan").setAttribute("aria-hidden", "true");
+    $("qr").focus({ preventScroll: true });
+  }
+  $("qr").addEventListener("click", openScan);
+  $("scanClose").addEventListener("click", closeScan);
+
+  function say(t) { $("say").textContent = t; }
+
+  function fit() {
+    var k = innerWidth <= 260 ? 1 : Math.min(innerWidth / 300, innerHeight / 360);
+    root.setProperty("--k", k.toFixed(3));
+  }
+  addEventListener("resize", fit); fit();
+  go(0);
+})();
+</script>
+</body>
+</html>

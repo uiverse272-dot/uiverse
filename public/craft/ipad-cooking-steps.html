@@ -1,0 +1,425 @@
+<!doctype html>
+<!-- Recipe cooking mode, iPad — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Larder, an invented recipe app in kitchen-counter mode: big type, an ingredient checklist to tick, a servings
+     stepper that rescales every quantity (in the steps too), steps you swipe or tap through, and inline timers that count. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Larder — Lemony orzo, cooking mode</title>
+<style>
+  :root {
+    --bg: #f5f2e8; --paper: #fffdf8; --ink: #1f2a1f; --soft: #5d665a; --line: #e6e0cf; --line-2: #d6cfba;
+    --tomato: #e0502b; --tomato-d: #b83a19; --herb: #3d8a4e; --herb-soft: #e3f0e1; --butter: #f6cf55; --butter-soft: #fdf3cf;
+    --round: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 500 16px/1.45 var(--round); font-variant-numeric: tabular-nums; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  ul { list-style: none; }
+  svg { display: block; }
+  .i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  :focus-visible { outline: 3px solid var(--herb); outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .app { display: grid; grid-template-rows: 24px 72px minmax(0, 1fr); height: 100svh; min-height: 640px; max-width: 1440px; margin: 0 auto; }
+  .status { display: flex; align-items: center; justify-content: space-between; padding: 0 20px; font: 600 13px/1 -apple-system, system-ui, sans-serif; }
+  .status .r { display: flex; align-items: center; gap: 6px; }
+  .status svg { fill: currentColor; }
+
+  .top { display: flex; align-items: center; gap: 14px; padding: 0 20px; }
+  .back { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+  .back:hover { background: #fff; }
+  .title small { display: block; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--herb); }
+  .title h1 { font-size: 24px; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; }
+  .tray { display: flex; gap: 8px; margin-left: auto; }
+  .run { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px 0 8px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; animation: drop .3s var(--ease); }
+  .run .ring { width: 32px; height: 32px; border-radius: 50%; background: conic-gradient(var(--butter) calc(var(--p) * 1turn), rgba(255, 255, 255, .18) 0); display: grid; place-items: center; }
+  .run .ring::after { content: ""; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); }
+  .run small { font-weight: 600; opacity: .7; font-size: 13px; }
+  .run.done { background: var(--tomato); animation: ring .9s ease-in-out infinite; }
+  .run.done .ring { background: #fff; }
+  .run.done .ring::after { background: var(--tomato); }
+  @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+  @keyframes ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-3deg); } 40% { transform: rotate(3deg); } }
+
+  main { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; padding: 4px 20px 20px; min-height: 0; }
+
+  /* ingredients */
+  .ing { display: flex; flex-direction: column; min-height: 0; padding: 20px; border-radius: 28px; background: var(--paper); box-shadow: 0 1px 0 var(--line), 0 12px 30px -18px rgba(60, 50, 20, .25); }
+  .ing-h { display: flex; align-items: baseline; justify-content: space-between; }
+  .ing-h h2 { font-size: 22px; font-weight: 800; }
+  .ing-h span { font-size: 14px; color: var(--soft); font-weight: 600; }
+  .serv { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; height: 64px; margin-top: 14px; padding: 4px; border-radius: 20px; background: var(--herb-soft); }
+  .serv button { height: 56px; border-radius: 16px; display: grid; place-items: center; background: #fff; color: var(--herb); box-shadow: 0 2px 0 rgba(61, 138, 78, .18); transition: transform .12s; }
+  .serv button:active { transform: scale(.94); }
+  .serv button[disabled] { color: #b8c7b5; cursor: default; box-shadow: none; }
+  .serv output { text-align: center; line-height: 1.1; }
+  .serv output b { display: block; font-size: 26px; font-weight: 800; color: var(--herb); }
+  .serv output span { font-size: 12px; font-weight: 700; color: var(--soft); letter-spacing: .06em; text-transform: uppercase; }
+  .list { flex: 1; overflow: auto; margin: 12px -8px 0; padding: 0 8px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+  .item { width: 100%; display: grid; grid-template-columns: 32px 1fr; align-items: center; gap: 12px; min-height: 52px; padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; transition: opacity .2s; }
+  .box { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--line-2); color: transparent; transition: background-color .15s, box-shadow .15s; }
+  .box .i { width: 16px; height: 16px; stroke-width: 3; }
+  .item .q { font-weight: 800; }
+  .item.now:not([aria-pressed="true"]) .q { color: var(--tomato); }
+  .item[aria-pressed="true"] { opacity: .5; }
+  .item[aria-pressed="true"] .box { background: var(--herb); box-shadow: none; color: #fff; }
+  .item[aria-pressed="true"] .nm { text-decoration: line-through; text-decoration-thickness: 2px; }
+  .item.pop .box { animation: pop .3s var(--ease); }
+  @keyframes pop { 50% { transform: scale(1.25); } }
+  .q.bump { display: inline-block; animation: bump .35s var(--ease); }
+  @keyframes bump { 40% { transform: scale(1.15); color: var(--herb); } }
+
+  /* the step */
+  .stage { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .prog { display: flex; gap: 6px; }
+  .prog button { flex: 1; height: 44px; display: grid; align-items: center; }
+  .prog button::before { content: ""; height: 6px; border-radius: 99px; background: var(--line-2); transition: background-color .25s; }
+  .prog button.past::before { background: var(--herb); }
+  .prog button[aria-current="step"]::before { background: var(--tomato); }
+  .card { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 32px 40px; border-radius: 28px; background: var(--paper); box-shadow: 0 1px 0 var(--line), 0 18px 40px -22px rgba(60, 50, 20, .3); overflow: hidden; container-type: inline-size; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .card.snap { transition: transform .3s var(--ease); }
+  .num { display: flex; align-items: baseline; gap: 12px; color: var(--tomato); font-weight: 800; }
+  .num b { font-size: 64px; line-height: 1; letter-spacing: -.03em; }
+  .num span { font-size: 18px; color: var(--soft); }
+  .text { margin-top: 18px; font-size: clamp(24px, 5.3cqi, 46px); line-height: 1.32; font-weight: 700; letter-spacing: -.012em; text-wrap: pretty; }
+  .text.in { animation: in .35s var(--ease); }
+  @keyframes in { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 24px)); } }
+  .text .q { color: var(--herb); }
+  .tm { display: inline-flex; align-items: center; gap: 8px; height: 1.3em; min-height: 44px; padding: 0 16px 0 10px; margin: 0 2px; border-radius: 99px; vertical-align: -.2em; font-size: .78em; font-weight: 800;
+    background: linear-gradient(90deg, var(--butter) calc(var(--p, 0) * 100%), var(--butter-soft) 0); box-shadow: inset 0 0 0 2px #edc445; color: var(--ink); user-select: none; }
+  .tm .i { width: .9em; height: .9em; stroke-width: 2.6; }
+  .tm.running { box-shadow: inset 0 0 0 2px var(--ink); }
+  .tm.done { background: var(--tomato); color: #fff; box-shadow: none; }
+  .need { margin-top: auto; padding-top: 20px; }
+  .need p { font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .chips span { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 99px; background: var(--bg); font-weight: 700; font-size: 15px; }
+  .chips span.ok { background: var(--herb-soft); color: var(--herb); }
+  .chips .i { width: 16px; height: 16px; stroke-width: 3; }
+  .swipe { position: absolute; right: 28px; top: 34px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--soft); }
+  .swipe .i { width: 18px; height: 18px; }
+
+  .nav { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; margin-top: 14px; }
+  .nav button { height: 72px; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 20px; font-weight: 800; transition: transform .12s, background-color .15s; }
+  .nav button:active { transform: scale(.985); }
+  .prev { background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); }
+  .prev[disabled] { color: var(--line-2); cursor: default; }
+  .next { background: var(--tomato); color: #fff; box-shadow: 0 4px 0 var(--tomato-d); }
+  .next:hover { background: #e95f3a; }
+
+  .done-card { position: absolute; inset: 44px 0 86px; display: grid; place-items: center; align-content: center; gap: 12px; text-align: center; padding: 24px; border-radius: 28px; background: var(--herb); color: #fff; opacity: 0; visibility: hidden; transform: scale(.97); transition: opacity .3s, transform .3s var(--ease), visibility .3s; }
+  .done-card.on { opacity: 1; visibility: visible; transform: none; }
+  .done-card h2 { font-size: 48px; line-height: 1.05; font-weight: 800; letter-spacing: -.02em; }
+  .done-card p { font-size: 18px; opacity: .85; max-width: 32ch; }
+  .done-card button { margin-top: 10px; height: 56px; padding: 0 24px; border-radius: 18px; background: #fff; color: var(--herb); font-weight: 800; font-size: 17px; }
+  .plate { width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, var(--butter) 0 34%, #fff 35% 52%, rgba(255, 255, 255, .25) 53%); }
+
+  /* portrait iPad: the step takes the top, the checklist goes below in two columns */
+  @media (max-width: 1000px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+    .ing { order: 2; }
+    .ing-top { display: grid; grid-template-columns: 1fr 280px; align-items: center; gap: 20px; }
+    .serv { margin: 0; }
+    .list { columns: 2; column-gap: 24px; overflow: visible; flex: none; }
+    .item { break-inside: avoid; }
+    .card { padding: 28px 32px; }
+  }
+  /* phone width */
+  @media (max-width: 640px) {
+    .app { height: auto; grid-template-rows: 24px auto auto; }
+    .top { flex-wrap: wrap; padding: 8px 16px; }
+    .title h1 { font-size: 19px; }
+    .tray { order: 3; width: 100%; margin: 0; flex-wrap: wrap; }
+    .tray:empty { display: none; }
+    main { padding: 4px 16px 20px; }
+    .ing-top { grid-template-columns: 1fr; gap: 12px; }
+    .list { columns: 1; }
+    .card { min-height: 460px; padding: 22px 20px; }
+    .num b { font-size: 48px; }
+    .swipe { display: none; }
+    .nav button { height: 60px; font-size: 17px; }
+    .done-card h2 { font-size: 34px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="status" aria-hidden="true">
+    <span id="clock">6:12 PM&nbsp;&nbsp;Sun 22 Nov</span>
+    <span class="r">
+      <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3A10.6 10.6 0 0 0 8 .4C5.2.4 2.5 1.5.5 3.4l1.2 1.3A9 9 0 0 1 8 2.2Zm0 3.6c1.4 0 2.7.5 3.7 1.4l1.2-1.3A7.3 7.3 0 0 0 8 4c-1.8 0-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4Zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.8c.3-.3.8-.5 1.3-.5Z"/></svg>
+      64%
+      <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="12" height="8" rx="1.6"/><rect x="23.5" y="4" width="1.8" height="4" rx=".9" opacity=".45"/></svg>
+    </span>
+  </div>
+
+  <header class="top">
+    <button class="back" aria-label="Back to recipe"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <div class="title"><small>Larder · Cooking mode</small><h1>Lemony orzo, charred broccolini</h1></div>
+    <div class="tray" id="tray" aria-live="polite" aria-label="Running timers"></div>
+  </header>
+
+  <main>
+    <section class="ing" aria-labelledby="ing-h">
+      <div class="ing-top">
+        <div class="ing-h"><h2 id="ing-h">Ingredients</h2><span id="ready">0 of 12 ready</span></div>
+        <div class="serv">
+          <button id="less" aria-label="Fewer servings"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <output id="serv" aria-live="polite"><b>4</b><span>servings</span></output>
+          <button id="more" aria-label="More servings"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+      </div>
+      <ul class="list" id="list"></ul>
+    </section>
+
+    <section class="stage" aria-label="Steps">
+      <nav class="prog" id="prog" aria-label="Jump to step"></nav>
+      <article class="card" id="card" aria-live="polite">
+        <div class="num"><b id="num">01</b><span id="of">of 7</span></div>
+        <span class="swipe" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M8 7 3 12l5 5M16 7l5 5-5 5"/></svg>Swipe</span>
+        <p class="text" id="text"></p>
+        <div class="need"><p>For this step</p><div class="chips" id="need"></div></div>
+      </article>
+      <div class="nav">
+        <button class="prev" id="prev"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>Back</button>
+        <button class="next" id="next">Next step<svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+      <div class="done-card" id="done" role="dialog" aria-labelledby="done-h">
+        <div class="plate" aria-hidden="true"></div>
+        <h2 id="done-h">Dinner's ready</h2>
+        <p id="done-p">Lemony orzo for 4. Eat it while the broccolini still has its crunch.</p>
+        <button id="again">Back to step 1</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var CHECK = '<svg class="i" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>';
+  var PLAY = '<svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/></svg>';
+  var PAUSE = '<svg class="i" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>';
+  var BASE = 4;
+
+  // quantity for BASE servings; kind decides rounding: g/ml to tidy numbers, the rest to quarters
+  var ING = {
+    orzo: [300, "g", "orzo"], broc: [2, "", "bunches broccolini", "bunch broccolini"], garlic: [4, "", "garlic cloves", "garlic clove"],
+    lemon: [1, "", "lemons", "lemon"], stock: [900, "ml", "hot vegetable stock"], butter: [30, "g", "butter"],
+    oil: [3, "tbsp", "olive oil"], cheese: [60, "g", "aged hard cheese, grated"], chilli: [.5, "tsp", "chilli flakes"],
+    peas: [150, "g", "frozen peas"], mint: [1, "", "handfuls of mint leaves", "handful of mint leaves"], salt: [0, "", "Salt and black pepper"]
+  };
+  var ORDER = Object.keys(ING);
+  // {key} = an ingredient, scaled; [id:seconds] = a timer
+  var STEPS = [
+    "Trim {broc}, then slice {garlic} thinly. Zest {lemon} and squeeze out the juice.",
+    "Heat {oil} in a wide pan over high heat. Lay in the broccolini and leave it alone [char:180], then flip it for [flip:120] more. Lift out.",
+    "Turn the heat to medium. Melt {butter} with the garlic, add {orzo} and toast it, stirring, until it smells nutty [toast:120].",
+    "Pour in {stock} a ladle at a time, stirring often. Simmer until the orzo is just tender [simmer:600].",
+    "Tip in {peas} and keep stirring until they're bright green and hot [peas:120].",
+    "Off the heat, beat in {cheese}, the lemon zest and juice, and {chilli}. Season with {salt} and loosen with a splash of water.",
+    "Spoon into warm bowls, pile the broccolini on top and scatter over {mint}. Serve straight away."
+  ];
+  var serves = 4, step = 0, have = {}, timers = {};
+
+  /* ---------- quantities ---------- */
+  var FR = { .25: "¼", .5: "½", .75: "¾" };
+  function qty(key) {
+    var d = ING[key], n = d[0] * serves / BASE;
+    if (!d[0]) return { q: "", label: d[2] };
+    var txt;
+    if (d[1] === "g" || d[1] === "ml") {
+      var r = n >= 100 ? Math.round(n / 10) * 10 : Math.round(n / 5) * 5 || 5;
+      txt = r >= 1000 ? +(r / 1000).toFixed(2) + (d[1] === "g" ? " kg" : " l") : r + " " + d[1];
+    }
+    else {
+      var q = Math.max(.25, Math.round(n * 4) / 4), whole = Math.floor(q), part = FR[q - whole] || "";
+      txt = (whole || !part ? whole : "") + part + (d[1] ? " " + d[1] : "");
+      if (!d[1] && q <= 1 && d[3]) return { q: txt, label: d[3] };
+    }
+    return { q: txt, label: d[2] };
+  }
+
+  /* ---------- checklist ---------- */
+  function usedNow() {
+    var m = STEPS[step].match(/\{(\w+)\}/g) || [];
+    return m.map(function (s) { return s.slice(1, -1); });
+  }
+  function renderList(bumped) {
+    var now = usedNow();
+    $("list").innerHTML = ORDER.map(function (k) {
+      var q = qty(k);
+      return '<li><button class="item' + (now.indexOf(k) > -1 ? " now" : "") + '" data-k="' + k + '" aria-pressed="' + !!have[k] + '">' +
+        '<span class="box">' + CHECK + "</span><span>" + (q.q ? '<span class="q' + (bumped && ING[k][0] ? " bump" : "") + '">' + q.q + "</span> " : "") + '<span class="nm">' + q.label + "</span></span></button></li>";
+    }).join("");
+    $("ready").textContent = Object.keys(have).filter(function (k) { return have[k]; }).length + " of " + ORDER.length + " ready";
+  }
+  $("list").addEventListener("click", function (e) {
+    var b = e.target.closest(".item");
+    if (!b) return;
+    have[b.dataset.k] = !have[b.dataset.k];
+    renderList(); renderNeed();
+    if (have[b.dataset.k]) $("list").querySelector('[data-k="' + b.dataset.k + '"]').classList.add("pop");
+  });
+
+  function setServes(n) {
+    serves = Math.max(1, Math.min(12, n));
+    $("serv").firstElementChild.textContent = serves;
+    $("less").disabled = serves === 1; $("more").disabled = serves === 12;
+    $("done-p").textContent = "Lemony orzo for " + serves + ". Eat it while the broccolini still has its crunch.";
+    renderList(true); renderStep();
+  }
+  $("less").addEventListener("click", function () { setServes(serves - 1); });
+  $("more").addEventListener("click", function () { setServes(serves + 1); });
+
+  /* ---------- steps ---------- */
+  function fmt(s) { s = Math.ceil(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  STEPS.forEach(function (s) {
+    s.replace(/\[(\w+):(\d+)\]/g, function (_, id, sec) { timers[id] = { total: +sec, left: +sec, end: 0, running: false, step: STEPS.indexOf(s) }; });
+  });
+  function chip(id) {
+    var t = timers[id], cls = t.left <= 0 ? "done" : t.running ? "running" : "";
+    var label = t.left <= 0 ? "Done" : fmt(t.left);
+    var aria = t.left <= 0 ? "Timer done, tap to reset" : (t.running ? "Pause timer, " : "Start timer, ") + fmt(t.left) + " left";
+    return '<button class="tm ' + cls + '" data-t="' + id + '" style="--p:' + (1 - t.left / t.total) + '" aria-label="' + aria + '">' +
+      (t.left <= 0 ? CHECK : t.running ? PAUSE : PLAY) + "<span>" + label + "</span></button>";
+  }
+  function renderText() {
+    $("text").innerHTML = STEPS[step]
+      .replace(/\{(\w+)\}/g, function (_, k) { var q = qty(k); return '<b class="q">' + (q.q ? q.q + " " : "") + q.label.replace(/^Salt/, "salt") + "</b>"; })
+      .replace(/\[(\w+):\d+\]/g, function (_, id) { return chip(id); });
+  }
+  function renderNeed() {
+    $("need").innerHTML = usedNow().map(function (k) {
+      return '<span class="' + (have[k] ? "ok" : "") + '">' + (have[k] ? CHECK : "") + ING[k][2].replace(/^(hot |frozen )/, "").replace(/,.*/, "") + "</span>";
+    }).join("") || "<span>Nothing new</span>";
+  }
+  function renderStep(dir) {
+    var t = $("text");
+    $("num").textContent = String(step + 1).padStart(2, "0");
+    $("of").textContent = "of " + STEPS.length;
+    renderText(); renderNeed();
+    if (dir) { t.style.setProperty("--dir", dir); t.classList.remove("in"); void t.offsetWidth; t.classList.add("in"); }
+    $("prev").disabled = step === 0;
+    $("next").innerHTML = step === STEPS.length - 1 ? "Finish" + CHECK : "Next step" + '<svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
+    $("prog").innerHTML = STEPS.map(function (_, k) {
+      return '<button class="' + (k < step ? "past" : "") + '"' + (k === step ? ' aria-current="step"' : "") + ' aria-label="Step ' + (k + 1) + '" data-k="' + k + '"></button>';
+    }).join("");
+  }
+  function go(k) {
+    if (k < 0) return;
+    if (k >= STEPS.length) { $("done").classList.add("on"); $("again").focus({ preventScroll: true }); return; }
+    var dir = k > step ? 1 : -1;
+    step = k;
+    renderStep(dir); renderList();
+  }
+  $("prev").addEventListener("click", function () { go(step - 1); });
+  $("next").addEventListener("click", function () { go(step + 1); });
+  $("prog").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) go(+b.dataset.k); });
+  $("again").addEventListener("click", function () { $("done").classList.remove("on"); go(0); });
+  document.addEventListener("keydown", function (e) {
+    if (e.target.closest && e.target.closest(".list, .serv")) return;
+    if (e.key === "ArrowRight") go(step + 1);
+    if (e.key === "ArrowLeft") go(step - 1);
+  });
+
+  // swipe the card: follow the finger, then snap to the next or previous step past 80px
+  var card = $("card"), sw = null;
+  card.addEventListener("pointerdown", function (e) {
+    if (e.target.closest("button")) return;
+    sw = { x: e.clientX, dx: 0 };
+    card.classList.remove("snap");
+    card.setPointerCapture(e.pointerId);
+  });
+  card.addEventListener("pointermove", function (e) {
+    if (!sw) return;
+    sw.dx = e.clientX - sw.x;
+    var edge = (step === 0 && sw.dx > 0) || (step === STEPS.length - 1 && sw.dx < 0);
+    card.style.transform = "translateX(" + sw.dx * (edge ? .25 : .6) + "px)";
+  });
+  function release() {
+    if (!sw) return;
+    var dx = sw.dx; sw = null;
+    card.classList.add("snap");
+    card.style.transform = "";
+    if (dx < -80 && step < STEPS.length - 1) go(step + 1);
+    else if (dx > 80) go(step - 1);
+  }
+  card.addEventListener("pointerup", release);
+  card.addEventListener("pointercancel", release);
+
+  /* ---------- timers ---------- */
+  var audio;
+  function beep() {
+    try {
+      var c = audio, o = c.createOscillator(), g = c.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(c.destination);
+      g.gain.setValueAtTime(.0001, c.currentTime);
+      [0, .3, .6].forEach(function (s) { g.gain.exponentialRampToValueAtTime(.2, c.currentTime + s + .02); g.gain.exponentialRampToValueAtTime(.0001, c.currentTime + s + .22); });
+      o.start(); o.stop(c.currentTime + .9);
+    } catch (err) { /* no sound, the tray still shakes */ }
+  }
+  function toggle(id) {
+    var t = timers[id];
+    if (!audio) try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (err) { audio = null; }
+    if (t.left <= 0) { t.left = t.total; t.done = false; }
+    else if (t.running) { t.left = (t.end - Date.now()) / 1000; t.running = false; }
+    else { t.end = Date.now() + t.left * 1000; t.running = true; }
+    renderText(); renderTray();
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-t]");
+    if (b) { toggle(b.dataset.t); var again = document.querySelector('.text [data-t="' + b.dataset.t + '"]'); if (again && b.closest(".text")) again.focus(); return; }
+    var r = e.target.closest("[data-run]");
+    if (r) { var t = timers[r.dataset.run]; if (t.left <= 0) { t.left = t.total; renderTray(); renderText(); } else go(t.step); }
+  });
+  function renderTray() {
+    $("tray").innerHTML = Object.keys(timers).filter(function (id) { var t = timers[id]; return t.running || t.left <= 0; }).map(function (id) {
+      var t = timers[id];
+      return '<button class="run' + (t.left <= 0 ? " done" : "") + '" data-run="' + id + '" style="--p:' + (1 - t.left / t.total) + '" aria-label="Step ' + (t.step + 1) + " timer" + (t.left <= 0 ? " done, tap to clear" : ", " + fmt(t.left) + " left, tap to open step") + '">' +
+        '<span class="ring"></span>' + (t.left <= 0 ? "Done" : fmt(t.left)) + "<small>Step " + (t.step + 1) + "</small></button>";
+    }).join("");
+  }
+  setInterval(function () {
+    var any = false;
+    Object.keys(timers).forEach(function (id) {
+      var t = timers[id];
+      if (!t.running) return;
+      any = true;
+      t.left = Math.max(0, (t.end - Date.now()) / 1000);
+      if (t.left <= 0) { t.running = false; beep(); }
+    });
+    if (any) {
+      // update chips in place so a focused timer keeps focus
+      [].forEach.call(document.querySelectorAll(".text [data-t]"), function (b) {
+        var t = timers[b.dataset.t];
+        if (!t.running && t.left > 0) return;
+        if (t.left <= 0) { var f = document.activeElement === b; renderText(); if (f) document.querySelector('.text [data-t="' + b.dataset.t + '"]').focus(); return; }
+        b.style.setProperty("--p", 1 - t.left / t.total);
+        b.lastElementChild.textContent = fmt(t.left);
+      });
+      renderTray();
+    }
+  }, 250);
+
+  setInterval(function () {
+    var d = new Date();
+    $("clock").innerHTML = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + "&nbsp;&nbsp;" + d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+  }, 1000);
+
+  // a lived-in start: halfway through the prep, on the charring step
+  have.orzo = have.broc = have.garlic = have.lemon = have.oil = true;
+  step = 1;
+  setServes(4);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,569 @@
+<!doctype html>
+<!-- Restaurant host stand, iPad — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     The host stand of an invented restaurant, Halden: a live floor plan coloured by table status, a side panel
+     with each party, how long they've been seated and what they ordered, and a waitlist you drag (or tap) onto a free table. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Halden — Host stand</title>
+<style>
+  :root {
+    --bg: #0c0d0f; --surface: #141619; --raise: #1b1e22; --line: #272b30; --line-2: #363b42;
+    --ink: #ece6da; --soft: #a3a39d; --muted: #7d7f80; --brass: #c9a35c; --brass-ink: #17130b;
+    --free: #82b99c; --seated: #7c9fcc; --ordering: #ab92dc; --paying: #db876f;
+    --serif: "Didot", "Bodoni 72", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --sans: "Avenir Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 500 14px/1.45 var(--sans); font-variant-numeric: tabular-nums; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  ul { list-style: none; }
+  svg { display: block; }
+  .i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .app { display: grid; grid-template-rows: 24px 64px minmax(0, 1fr); height: 100svh; min-height: 640px; }
+  .status { display: flex; align-items: center; justify-content: space-between; padding: 0 20px; font: 600 13px/1 -apple-system, system-ui, sans-serif; }
+  .status .r { display: flex; align-items: center; gap: 6px; }
+  .status svg { fill: currentColor; }
+
+  /* toolbar */
+  .bar { display: flex; align-items: center; gap: 20px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+  .brand { font: italic 400 28px/1 var(--serif); letter-spacing: .01em; }
+  .brand small { display: block; margin-top: 3px; font: 600 10px/1 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--muted); font-style: normal; }
+  .seg { display: flex; padding: 3px; border-radius: 10px; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button { height: 38px; padding: 0 16px; border-radius: 8px; color: var(--soft); font-weight: 600; transition: background-color .2s, color .2s; }
+  .seg button[aria-selected="true"] { background: var(--line-2); color: var(--ink); }
+  .kpis { display: flex; gap: 24px; margin-left: auto; }
+  .kpi b { display: block; font: 400 22px/1 var(--serif); }
+  .kpi span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .add { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 10px; background: var(--brass); color: var(--brass-ink); font-weight: 700; transition: filter .15s; }
+  .add:hover { filter: brightness(1.08); }
+
+  main { display: grid; grid-template-columns: 264px minmax(0, 1fr) 320px; min-height: 0; }
+  .col { min-height: 0; display: flex; flex-direction: column; }
+  .col-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px 20px 12px; }
+  .col-h h2 { font: 400 20px/1.2 var(--serif); }
+  .col-h span { font-size: 12px; color: var(--muted); }
+
+  /* waitlist */
+  .wait { border-right: 1px solid var(--line); }
+  .wl { flex: 1; overflow: auto; padding: 0 12px 16px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+  .party { position: relative; padding: 12px 12px 12px 14px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; transition: box-shadow .2s, opacity .2s, transform .2s var(--ease); }
+  .party:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
+  .party.picked { box-shadow: inset 0 0 0 1.5px var(--brass); }
+  .party.lifted { opacity: .35; }
+  .party.new { animation: slide .35s var(--ease); }
+  @keyframes slide { from { opacity: 0; transform: translateY(-8px); } }
+  .p-top { display: flex; align-items: center; gap: 10px; }
+  .size { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line-2); font: 400 17px/1 var(--serif); }
+  .p-top b { display: block; font-weight: 600; font-size: 15px; }
+  .p-top small { display: block; font-size: 12px; color: var(--muted); }
+  .p-top small.late { color: var(--paying); }
+  .grip { margin-left: auto; color: var(--muted); }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .tags span { padding: 1px 8px; border-radius: 99px; font-size: 11px; color: var(--soft); background: var(--raise); }
+  .p-act { display: flex; gap: 6px; margin-top: 10px; }
+  .p-act button { flex: 1; height: 44px; border-radius: 8px; font-size: 13px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-2); display: flex; align-items: center; justify-content: center; gap: 6px; transition: background-color .15s, color .15s; }
+  .p-act button:hover { background: var(--raise); }
+  .p-act .seat { color: var(--brass); }
+  .p-act button[aria-pressed="true"] { color: var(--free); box-shadow: inset 0 0 0 1px rgba(130, 185, 156, .4); }
+  .empty { padding: 24px 8px; text-align: center; color: var(--muted); }
+  .ghost { position: fixed; z-index: 50; pointer-events: none; width: 220px; padding: 10px 12px; border-radius: 12px; background: var(--raise); box-shadow: 0 0 0 1.5px var(--brass), 0 18px 40px rgba(0, 0, 0, .55); transform: translate(-50%, -60%) rotate(-2deg); display: flex; align-items: center; gap: 10px; font-weight: 600; }
+
+  /* floor */
+  .floor-col { min-width: 0; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--soft); }
+  .legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend i { width: 8px; height: 8px; border-radius: 50%; }
+  .assign { display: none; align-items: center; gap: 12px; margin: 0 20px 8px; padding: 8px 8px 8px 14px; border-radius: 10px; background: rgba(201, 163, 92, .12); color: var(--brass); box-shadow: inset 0 0 0 1px rgba(201, 163, 92, .35); font-weight: 600; }
+  .assign.on { display: flex; }
+  .assign button { margin-left: auto; height: 36px; padding: 0 12px; border-radius: 8px; color: var(--ink); background: var(--raise); }
+  .floor-wrap { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; padding: 0 20px 20px; }
+  .floor { position: relative; width: min(100cqw - 40px, (100cqh - 20px) * 5 / 6); aspect-ratio: 5 / 6; border-radius: 14px; background-color: #111316;
+    background-image: repeating-linear-gradient(90deg, transparent 0 39px, rgba(255, 255, 255, .025) 39px 40px); box-shadow: inset 0 0 0 1px var(--line); }
+  .room { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .room text { font: 600 9px var(--sans); letter-spacing: .2em; fill: var(--muted); }
+
+  .t { position: absolute; display: grid; place-items: center; align-content: center; transform: translate(-50%, -50%); color: var(--ink); --c: var(--line-2); }
+  .t .top { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; align-content: center; border-radius: 10px;
+    background: color-mix(in srgb, var(--c) 16%, #16181b); box-shadow: inset 0 0 0 1.5px var(--c); transition: box-shadow .2s, background-color .3s, transform .2s var(--ease); }
+  .t.round .top { border-radius: 50%; }
+  .t b { font: 400 clamp(14px, 2.4cqw, 22px)/1 var(--serif); }
+  .t small { font-size: 10px; color: var(--soft); margin-top: 2px; white-space: nowrap; }
+  .t .ch { position: absolute; width: 22%; max-width: 14px; aspect-ratio: 1; border-radius: 4px; background: #24282d; box-shadow: inset 0 0 0 1px var(--line-2); transform: translate(-50%, -50%); }
+  .t.round .ch { border-radius: 50%; }
+  .t.booth .bench { position: absolute; inset: -9px -9px -9px 4px; border-radius: 12px; background: #1f2226; box-shadow: inset 0 0 0 1px var(--line-2); }
+  .t[data-s="free"] { --c: var(--free); }
+  .t[data-s="seated"] { --c: var(--seated); }
+  .t[data-s="ordering"] { --c: var(--ordering); }
+  .t[data-s="paying"] { --c: var(--paying); }
+  .t:hover .top { transform: scale(1.04); }
+  .t[aria-pressed="true"] .top { box-shadow: inset 0 0 0 1.5px var(--c), 0 0 0 3px var(--bg), 0 0 0 5px var(--brass); }
+  .t.just .top { animation: seat .6s var(--ease); }
+  @keyframes seat { 30% { transform: scale(1.15); } }
+  /* while assigning, only tables that fit stay lit */
+  .floor.assigning .t:not(.fits) { opacity: .28; }
+  .floor.assigning .t.fits .top { animation: glow 1.4s ease-in-out infinite; }
+  .t.over .top { box-shadow: inset 0 0 0 2px var(--brass), 0 0 0 6px rgba(201, 163, 92, .25); transform: scale(1.08); }
+  @keyframes glow { 50% { box-shadow: inset 0 0 0 1.5px var(--c), 0 0 0 6px rgba(130, 185, 156, .22); } }
+
+  /* detail */
+  .detail { border-left: 1px solid var(--line); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+  .d { padding: 0 20px 20px; animation: fade .25s var(--ease); }
+  @keyframes fade { from { opacity: 0; transform: translateX(6px); } }
+  .d-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .d-head h3 { font: 400 44px/1 var(--serif); }
+  .d-head p { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .who { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin-top: 20px; padding: 16px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+  .who b { font-size: 17px; font-weight: 600; }
+  .who .clock { grid-row: span 2; align-self: center; text-align: right; }
+  .who .clock strong { display: block; font: 400 30px/1 var(--serif); }
+  .who .clock span, .who small { font-size: 12px; color: var(--muted); }
+  .note { grid-column: 1 / -1; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--soft); display: flex; gap: 8px; }
+  .note .i { color: var(--brass); width: 16px; height: 16px; margin-top: 2px; }
+  .course { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 16px; }
+  .course span { font-size: 11px; color: var(--muted); padding-top: 8px; border-top: 3px solid var(--line-2); }
+  .course span.on { color: var(--ink); border-color: var(--c); }
+  .lab { margin-top: 20px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .order li { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .order li em { font-style: normal; color: var(--muted); }
+  .order li small { display: block; font-size: 12px; color: var(--muted); }
+  .order li.fire small { color: var(--ordering); }
+  .sum { display: flex; justify-content: space-between; margin-top: 12px; font-size: 15px; }
+  .sum b { font: 400 22px/1 var(--serif); }
+  .acts { display: grid; gap: 8px; margin-top: 20px; }
+  .primary { height: 52px; border-radius: 10px; background: var(--c); color: #0c0d0f; font-weight: 700; font-size: 15px; transition: filter .15s; }
+  .primary:hover { filter: brightness(1.08); }
+  .secondary { height: 44px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--soft); font-weight: 600; }
+  .secondary:hover { background: var(--raise); color: var(--ink); }
+  .fit li button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+  .fit li button:hover b { color: var(--brass); }
+  .fit li small { display: block; font-size: 12px; color: var(--muted); }
+  .fit li .go { margin-left: auto; color: var(--brass); font-size: 13px; font-weight: 600; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 12px; background: #f0eadf; color: #141210; font-weight: 600; box-shadow: 0 16px 40px rgba(0, 0, 0, .5); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s var(--ease); }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+  .toast i { width: 8px; height: 8px; border-radius: 50%; background: var(--free); }
+
+  /* portrait iPad: floor and waitlist side by side, the table below */
+  @media (max-width: 1000px) {
+    .kpis .kpi:nth-child(3) { display: none; }
+    main { grid-template-columns: minmax(0, 1fr) 264px; grid-template-rows: minmax(0, 1.55fr) minmax(0, 1fr); }
+    .floor-col { grid-row: 1; grid-column: 1; }
+    .wait { grid-row: 1; grid-column: 2; border-right: 0; border-left: 1px solid var(--line); }
+    .detail { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+    .detail .d { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; align-content: start; }
+    .detail .d > .left { grid-column: 1; }
+    .detail .d > .right { grid-column: 2; }
+    .detail .col-h { padding-bottom: 8px; }
+  }
+  /* phone width: one column, page scrolls */
+  @media (max-width: 640px) {
+    .app { height: auto; grid-template-rows: 24px auto auto; }
+    .bar { flex-wrap: wrap; gap: 12px; padding: 10px 16px; }
+    .kpis { order: 3; width: 100%; margin: 0; justify-content: space-between; }
+    .kpis .kpi:nth-child(3) { display: block; }
+    .seg { margin-left: auto; }
+    .seg button { padding: 0 10px; }
+    .brand small { display: none; }
+    main { display: flex; flex-direction: column; }
+    .floor-col { order: -1; }
+    .floor-wrap { flex: none; height: calc((100vw - 32px) * 1.2 + 20px); padding: 0 16px 20px; }
+    .floor { width: calc(100vw - 32px); }
+    .legend { display: none; }
+    .wait, .detail { border: 0; border-top: 1px solid var(--line); }
+    .wl { overflow: visible; }
+    .detail .d { display: block; }
+  }
+  @media (max-width: 400px) { .add span { display: none; } .add { width: 44px; padding: 0; justify-content: center; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="status" aria-hidden="true">
+    <span id="clock">7:48 PM&nbsp;&nbsp;Sat 21 Nov</span>
+    <span class="r">
+      <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3A10.6 10.6 0 0 0 8 .4C5.2.4 2.5 1.5.5 3.4l1.2 1.3A9 9 0 0 1 8 2.2Zm0 3.6c1.4 0 2.7.5 3.7 1.4l1.2-1.3A7.3 7.3 0 0 0 8 4c-1.8 0-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4Zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.8c.3-.3.8-.5 1.3-.5Z"/></svg>
+      82%
+      <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="15.5" height="8" rx="1.6"/><rect x="23.5" y="4" width="1.8" height="4" rx=".9" opacity=".45"/></svg>
+    </span>
+  </div>
+
+  <header class="bar">
+    <div class="brand">Halden<small>Host stand · Dinner</small></div>
+    <div class="seg" role="tablist" aria-label="Room">
+      <button role="tab" aria-selected="true" data-room="main">Main room</button>
+      <button role="tab" aria-selected="false" data-room="terrace">Terrace</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b id="k-covers">0</b><span>Covers in</span></div>
+      <div class="kpi"><b id="k-free">0</b><span>Tables free</span></div>
+      <div class="kpi"><b id="k-wait">0</b><span>Waiting</span></div>
+    </div>
+    <button class="add" id="add"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Add party</span></button>
+  </header>
+
+  <main>
+    <section class="col wait" aria-labelledby="wl-h">
+      <div class="col-h"><h2 id="wl-h">Waitlist</h2><span>Drag onto a table</span></div>
+      <ul class="wl" id="wl"></ul>
+    </section>
+
+    <section class="col floor-col" aria-labelledby="fl-h">
+      <div class="col-h">
+        <h2 id="fl-h">Main room</h2>
+        <div class="legend" aria-hidden="true">
+          <span><i style="background:var(--free)"></i>Free</span><span><i style="background:var(--seated)"></i>Seated</span>
+          <span><i style="background:var(--ordering)"></i>Ordering</span><span><i style="background:var(--paying)"></i>Paying</span>
+        </div>
+      </div>
+      <div class="assign" id="assign" role="status"><span id="assign-t"></span><button id="assign-x">Cancel</button></div>
+      <div class="floor-wrap"><div class="floor" id="floor"></div></div>
+    </section>
+
+    <aside class="col detail" aria-live="polite" aria-labelledby="d-h">
+      <div class="col-h"><h2 id="d-h">Table details</h2><span id="d-sub"></span></div>
+      <div id="d"></div>
+    </aside>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"><i></i><span></span></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var MIN = 60000, now = Date.now();
+  var ICON = {
+    grip: '<svg class="i grip" viewBox="0 0 24 24"><path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01" stroke-width="3"/></svg>',
+    seat: '<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    bell: '<svg class="i" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>',
+    note: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6L12 16.3 6.6 19.3l1.3-6L3.3 9.2l6.1-.6z"/></svg>'
+  };
+  var STATUS = { free: "Free", seated: "Seated", ordering: "Ordering", paying: "Paying" };
+  var NEXT = { seated: ["ordering", "Take order"], ordering: ["paying", "Bring the check"], paying: ["free", "Clear & reset table"] };
+  var COURSES = ["Drinks", "Starters", "Mains", "Check"];
+  var SERVERS = ["Inès", "Marco", "Dalia", "Tomasz"];
+  var MENU = [
+    ["Burnt leek, hazelnut", 14], ["Crudo, blood orange", 18], ["Sourdough & cultured butter", 7], ["Beetroot tartare", 15],
+    ["Hake, mussels, saffron", 32], ["Dry-aged duck, quince", 38], ["Celeriac, black garlic", 24], ["Short rib, smoked onion", 36],
+    ["Halden negroni", 15], ["Bottle · Côtes de Fenn 2021", 62], ["Sparkling water", 6], ["Chocolate, rye, miso", 12]
+  ];
+
+  // shape, seats, x, y (centre) and w, h in floor units (500 × 600)
+  var T = [
+    { id: 1, room: "main", shape: "round", seats: 2, x: 70, y: 130, w: 54, h: 54 },
+    { id: 2, room: "main", shape: "round", seats: 2, x: 70, y: 230, w: 54, h: 54 },
+    { id: 3, room: "main", shape: "round", seats: 2, x: 70, y: 330, w: 54, h: 54 },
+    { id: 4, room: "main", shape: "rect", seats: 4, x: 180, y: 150, w: 68, h: 68 },
+    { id: 5, room: "main", shape: "rect", seats: 4, x: 180, y: 270, w: 68, h: 68 },
+    { id: 6, room: "main", shape: "rect", seats: 6, x: 180, y: 400, w: 70, h: 104 },
+    { id: 7, room: "main", shape: "rect", seats: 4, x: 295, y: 150, w: 68, h: 68 },
+    { id: 8, room: "main", shape: "rect", seats: 4, x: 295, y: 270, w: 68, h: 68 },
+    { id: 9, room: "main", shape: "round", seats: 8, x: 300, y: 410, w: 106, h: 106 },
+    { id: 10, room: "main", shape: "booth", seats: 4, x: 438, y: 150, w: 56, h: 78 },
+    { id: 11, room: "main", shape: "booth", seats: 4, x: 438, y: 265, w: 56, h: 78 },
+    { id: 12, room: "main", shape: "booth", seats: 6, x: 438, y: 400, w: 56, h: 112 },
+    { id: 13, room: "main", shape: "round", seats: 2, x: 70, y: 440, w: 54, h: 54 },
+    { id: 21, room: "terrace", shape: "round", seats: 4, x: 120, y: 150, w: 76, h: 76 },
+    { id: 22, room: "terrace", shape: "round", seats: 4, x: 260, y: 150, w: 76, h: 76 },
+    { id: 23, room: "terrace", shape: "round", seats: 4, x: 400, y: 150, w: 76, h: 76 },
+    { id: 24, room: "terrace", shape: "rect", seats: 8, x: 190, y: 340, w: 200, h: 72 },
+    { id: 25, room: "terrace", shape: "round", seats: 2, x: 400, y: 330, w: 56, h: 56 },
+    { id: 26, room: "terrace", shape: "round", seats: 2, x: 400, y: 440, w: 56, h: 56 },
+    { id: 27, room: "terrace", shape: "rect", seats: 4, x: 130, y: 480, w: 68, h: 68 },
+    { id: 28, room: "terrace", shape: "rect", seats: 4, x: 250, y: 480, w: 68, h: 68 }
+  ];
+  function seat(id, status, name, size, mins, server, items, note) {
+    var t = T.filter(function (x) { return x.id === id; })[0];
+    t.status = status;
+    t.party = { name: name, size: size, since: now - mins * MIN, server: server, items: items, note: note || "" };
+  }
+  T.forEach(function (t) { t.status = "free"; t.freeSince = now - (8 + t.id * 3 % 25) * MIN; });
+  seat(1, "ordering", "Achterberg", 2, 24, "Inès", [[2, 8], [1, 1], [1, 4], [1, 5], [1, 6]]);
+  seat(2, "seated", "Lindqvist", 2, 6, "Inès", [[2, 10]], "Anniversary — dessert plate with a candle");
+  seat(4, "ordering", "Mbeki", 4, 38, "Marco", [[1, 9], [2, 0], [1, 3], [2, 7], [1, 4], [1, 6]]);
+  seat(5, "seated", "Okonjo", 3, 11, "Marco", [[3, 10], [1, 2]]);
+  seat(6, "paying", "Ferreira", 6, 104, "Dalia", [[2, 9], [6, 8], [2, 2], [3, 0], [2, 4], [2, 7], [2, 5], [4, 11]], "Splitting the bill three ways");
+  seat(7, "paying", "Haddad", 4, 91, "Marco", [[1, 9], [4, 0], [2, 7], [2, 5], [3, 11]]);
+  seat(9, "ordering", "Varga party", 7, 52, "Dalia", [[2, 9], [7, 10], [3, 2], [2, 1], [3, 0], [4, 7], [3, 5]], "Shellfish allergy at seat 3");
+  seat(10, "seated", "Pereira", 3, 3, "Tomasz", [], "Regulars — prefer the corner booth");
+  seat(12, "ordering", "Nakashima", 5, 31, "Tomasz", [[1, 9], [5, 8], [2, 2], [2, 3], [3, 6], [2, 7]]);
+  seat(22, "seated", "Brandt", 4, 14, "Dalia", [[4, 8]]);
+  seat(24, "paying", "Okafor party", 8, 88, "Tomasz", [[2, 9], [8, 10], [4, 2], [4, 0], [4, 7], [4, 6], [8, 11]]);
+  seat(28, "seated", "Ishikawa", 3, 9, "Dalia", [[3, 10]]);
+  seat(25, "ordering", "Sørli", 2, 27, "Dalia", [[2, 8], [2, 0], [1, 4], [1, 5]]);
+
+  var waitlist = [
+    { name: "Castellanos", size: 2, since: now - 21 * MIN, quote: 20, tags: ["Window"] },
+    { name: "Adeyemi", size: 4, since: now - 14 * MIN, quote: 25, tags: ["Booth", "High chair"] },
+    { name: "Rautio", size: 2, since: now - 9 * MIN, quote: 15, tags: [] },
+    { name: "Kowalczyk", size: 3, since: now - 6 * MIN, quote: 25, tags: ["Birthday"] },
+    { name: "Maalouf", size: 6, since: now - 2 * MIN, quote: 40, tags: ["Terrace ok"] }
+  ];
+  var NAMES = ["Thorsby", "Quiroga", "Ekwueme", "Valtonen", "Abernethy", "Sadikov", "Morrow", "Ilunga"];
+  var room = "main", sel = 9, picking = null;
+
+  /* ---------- floor ---------- */
+  var ROOM_SVG = {
+    main: '<svg class="room" viewBox="0 0 500 600" aria-hidden="true" fill="none" stroke="#2c3036" stroke-width="1.5">' +
+      '<rect x="12" y="12" width="476" height="576" rx="6"/>' +
+      '<rect x="120" y="22" width="260" height="38" rx="4" fill="#17191c"/><text x="250" y="45" text-anchor="middle" stroke="none">BAR</text>' +
+      '<g fill="#1b1e22">' + [150, 190, 230, 270, 310, 350].map(function (x) { return '<circle cx="' + x + '" cy="76" r="8"/>'; }).join("") + "</g>" +
+      '<path d="M12 70v80M12 210v80M12 350v80" stroke="#4a5058" stroke-width="3"/>' +
+      '<path d="M488 30v60" stroke="#4a5058" stroke-width="3"/><text x="476" y="62" text-anchor="middle" stroke="none" transform="rotate(90 476 62)">KITCHEN</text>' +
+      '<path d="M200 588h100" stroke="#0c0d0f" stroke-width="4"/><path d="M200 588a50 50 0 0 1 50-50M300 588a50 50 0 0 0-50-50" stroke-dasharray="3 4"/>' +
+      '<text x="250" y="574" text-anchor="middle" stroke="none">ENTRANCE</text>' +
+      '<rect x="64" y="520" width="70" height="28" rx="4" fill="#17191c"/><text x="99" y="538" text-anchor="middle" stroke="none">HOST</text>' +
+      '<circle cx="455" cy="555" r="18" fill="#15201a" stroke="#22352a"/><circle cx="35" cy="575" r="12" fill="#15201a" stroke="#22352a"/></svg>',
+    terrace: '<svg class="room" viewBox="0 0 500 600" aria-hidden="true" fill="none" stroke="#2c3036" stroke-width="1.5">' +
+      '<rect x="12" y="12" width="476" height="576" rx="6" stroke-dasharray="2 6"/>' +
+      '<path d="M30 60 Q140 95 250 60 T470 60" stroke="#3d3a30"/>' +
+      [60, 110, 160, 210, 250, 290, 340, 390, 440].map(function (x, k) { return '<circle cx="' + x + '" cy="' + (66 + (k % 2) * 8) + '" r="3" fill="#c9a35c" stroke="none" opacity=".7"/>'; }).join("") +
+      '<text x="40" y="44" stroke="none">STRING LIGHTS</text>' +
+      [[40, 200], [40, 470], [470, 560], [340, 560]].map(function (p) { return '<rect x="' + (p[0] - 16) + '" y="' + (p[1] - 16) + '" width="32" height="32" rx="4" fill="#15201a" stroke="#22352a"/>'; }).join("") +
+      '<path d="M12 520h0M12 300v80" stroke="#4a5058" stroke-width="3"/><text x="30" y="345" stroke="none" transform="rotate(-90 30 345)">TO MAIN ROOM</text></svg>'
+  };
+
+  function chairs(t) {
+    var out = "", n = t.seats, k;
+    if (t.shape === "booth") return '<span class="bench"></span>';
+    if (t.shape === "round") {
+      for (k = 0; k < n; k++) {
+        var a = k / n * Math.PI * 2 - Math.PI / 2;
+        out += '<span class="ch" style="left:' + (50 + Math.cos(a) * 64) + "%;top:" + (50 + Math.sin(a) * 64) + '%"></span>';
+      }
+      return out;
+    }
+    // rectangles: chairs along the two long sides
+    var wide = t.w >= t.h, per = n / 2;
+    for (k = 0; k < per; k++) {
+      var p = (k + .5) / per * 100;
+      out += wide
+        ? '<span class="ch" style="left:' + p + '%;top:-14%"></span><span class="ch" style="left:' + p + '%;top:114%"></span>'
+        : '<span class="ch" style="top:' + p + '%;left:-14%"></span><span class="ch" style="top:' + p + '%;left:114%"></span>';
+    }
+    return out;
+  }
+  function mins(ms) { return Math.max(0, Math.floor((Date.now() - ms) / MIN)); }
+
+  function renderFloor() {
+    var f = $("floor"), fits = picking ? picking.size : 0;
+    f.innerHTML = ROOM_SVG[room] + T.filter(function (t) { return t.room === room; }).map(function (t) {
+      var sub = t.status === "free" ? t.seats + " seats" : t.party.size + " · " + mins(t.party.since) + "m";
+      var label = "Table " + t.id + ", " + t.seats + " seats, " + STATUS[t.status] + (t.party ? ", " + t.party.name + " party of " + t.party.size : "");
+      var cls = "t " + t.shape + (fits && t.status === "free" && t.seats >= fits ? " fits" : "");
+      return '<button class="' + cls + '" data-id="' + t.id + '" data-s="' + t.status + '" aria-pressed="' + (t.id === sel) + '" aria-label="' + label + '"' +
+        ' style="left:' + t.x / 5 + "%;top:" + t.y / 6 + "%;width:" + t.w / 5 + "%;height:" + t.h / 6 + '%">' +
+        chairs(t) + '<span class="top"><b>' + t.id + "</b><small>" + sub + "</small></span></button>";
+    }).join("");
+    f.classList.toggle("assigning", !!picking);
+    $("fl-h").textContent = room === "main" ? "Main room" : "Terrace";
+  }
+  $("floor").addEventListener("click", function (e) {
+    var b = e.target.closest(".t");
+    if (!b) return;
+    var t = byId(+b.dataset.id);
+    if (picking) {
+      if (t.status === "free" && t.seats >= picking.size) seatParty(picking, t);
+      else toast(t.status !== "free" ? "Table " + t.id + " is taken" : "Table " + t.id + " only seats " + t.seats);
+      return;
+    }
+    sel = t.id; renderFloor(); renderDetail();
+  });
+  function byId(id) { return T.filter(function (t) { return t.id === id; })[0]; }
+
+  document.querySelector(".seg").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b || b.dataset.room === room) return;
+    room = b.dataset.room;
+    [].forEach.call(this.children, function (x) { x.setAttribute("aria-selected", x === b); });
+    sel = T.filter(function (t) { return t.room === room; })[0].id;
+    renderFloor(); renderDetail();
+  });
+
+  /* ---------- detail ---------- */
+  function money(n) { return "$" + n.toFixed(2); }
+  function renderDetail() {
+    var t = byId(sel), p = t.party, h = "";
+    $("d-h").textContent = "Table details";
+    $("d-sub").textContent = t.seats + " seats · " + (t.room === "main" ? "Main room" : "Terrace");
+    h += '<div class="d" style="--c:var(--' + t.status + ')"><div class="left"><div class="d-head"><div><h3>' + t.id + "</h3><p>" +
+      { round: "Round table", rect: "Table", booth: "Booth" }[t.shape] + " for " + t.seats + '</p></div><span class="chip">' + STATUS[t.status] + "</span></div>";
+    if (!p) {
+      var fit = waitlist.filter(function (w) { return w.size <= t.seats; });
+      h += '<div class="who"><div><b>Ready to seat</b><small style="display:block">Reset and laid</small></div><div class="clock"><strong id="tick">' + mins(t.freeSince) + "m</strong><span>free</span></div></div></div>";
+      h += '<div class="right"><p class="lab">Fits this table</p><ul class="fit">' + (fit.length ? fit.map(function (w) {
+        return '<li><button data-seat="' + w.name + '"><span class="size">' + w.size + "</span><span><b>" + w.name + "</b><small>Waiting " + mins(w.since) + " min · quoted " + w.quote + '</small></span><span class="go">Seat</span></button></li>';
+      }).join("") : '<li class="empty">No one on the waitlist fits ' + t.seats + " seats.</li>") + "</ul>";
+      h += '<div class="acts"><button class="secondary" id="walkin">Seat a walk-in of ' + Math.min(2, t.seats) + "</button></div></div></div>";
+    } else {
+      var stage = { seated: 0, ordering: 2, paying: 3 }[t.status] + (t.status === "ordering" && mins(p.since) < 30 ? -1 : 0);
+      var total = p.items.reduce(function (s, it) { return s + it[0] * MENU[it[1]][1]; }, 0);
+      h += '<div class="who"><div><b>' + p.name + "</b></div>" +
+        '<div class="clock"><strong id="tick">' + clock(p.since) + "</strong><span>seated</span></div>" +
+        "<small>Party of " + p.size + " · " + p.server + "'s section</small>" +
+        (p.note ? '<p class="note">' + ICON.note + "<span>" + p.note + "</span></p>" : "") + "</div>";
+      h += '<div class="course" aria-label="Course: ' + COURSES[stage] + '">' + COURSES.map(function (c, k) { return '<span class="' + (k <= stage ? "on" : "") + '">' + c + "</span>"; }).join("") + "</div>";
+      h += '<div class="acts"><button class="primary" id="advance">' + NEXT[t.status][1] + "</button></div></div>";
+      h += '<div class="right"><p class="lab">Order</p>' + (p.items.length ? '<ul class="order">' + p.items.map(function (it, k) {
+        var fire = t.status === "ordering" && k >= p.items.length - 2;
+        return '<li class="' + (fire ? "fire" : "") + '"><em>' + it[0] + "×</em><span>" + MENU[it[1]][0] + "<small>" + (fire ? "Firing now" : "Served") + "</small></span><span>" + money(it[0] * MENU[it[1]][1]) + "</span></li>";
+      }).join("") + '</ul><div class="sum"><span>Check so far</span><b>' + money(total) + "</b></div>" : '<p class="empty">Menus are down — nothing ordered yet.</p>') + "</div></div>";
+    }
+    $("d").innerHTML = h;
+  }
+  function clock(ms) {
+    var s = Math.max(0, Math.floor((Date.now() - ms) / 1000)), hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = s % 60;
+    return (hh ? hh + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(ss).padStart(2, "0");
+  }
+  $("d").addEventListener("click", function (e) {
+    var t = byId(sel), b = e.target.closest("button");
+    if (!b) return;
+    if (b.id === "advance") {
+      var to = NEXT[t.status][0];
+      if (to === "free") { toast("Table " + t.id + " cleared · " + t.party.name + " left"); t.party = null; t.freeSince = Date.now(); }
+      else if (to === "ordering" && !t.party.items.length) t.party.items = [[t.party.size, 10], [1, 2], [Math.max(1, t.party.size - 1), 7]];
+      t.status = to;
+      renderAll();
+    } else if (b.id === "walkin") {
+      seatParty({ name: "Walk-in", size: Math.min(2, t.seats), since: Date.now(), tags: [] }, t);
+    } else if (b.dataset.seat) {
+      seatParty(waitlist.filter(function (w) { return w.name === b.dataset.seat; })[0], t);
+    }
+  });
+
+  /* ---------- waitlist ---------- */
+  function renderWait(fresh) {
+    var wl = $("wl");
+    wl.innerHTML = waitlist.length ? waitlist.map(function (w) {
+      var m = mins(w.since), late = m > w.quote;
+      return '<li class="party' + (picking === w ? " picked" : "") + (fresh === w ? " new" : "") + '" data-name="' + w.name + '">' +
+        '<div class="p-top"><span class="size" aria-label="Party of ' + w.size + '">' + w.size + "</span><div><b>" + w.name + "</b>" +
+        '<small class="' + (late ? "late" : "") + '">' + m + " min · quoted " + w.quote + "</small></div>" + ICON.grip + "</div>" +
+        (w.tags.length ? '<div class="tags">' + w.tags.map(function (t) { return "<span>" + t + "</span>"; }).join("") + "</div>" : "") +
+        '<div class="p-act"><button class="seat" data-act="seat" aria-pressed="' + (picking === w) + '">' + ICON.seat + "Seat</button>" +
+        '<button data-act="ping" aria-pressed="' + !!w.pinged + '">' + ICON.bell + (w.pinged ? "Texted" : "Text") + "</button></div></li>";
+    }).join("") : '<li class="empty">Waitlist is clear.</li>';
+    $("k-wait").textContent = waitlist.length;
+  }
+  function find(name) { return waitlist.filter(function (w) { return w.name === name; })[0]; }
+  $("wl").addEventListener("click", function (e) {
+    var b = e.target.closest("button"), li = e.target.closest(".party");
+    if (!b || !li) return;
+    var w = find(li.dataset.name);
+    if (b.dataset.act === "ping") { w.pinged = !w.pinged; renderWait(); if (w.pinged) toast("Texted " + w.name + ": your table is almost ready"); }
+    else startPick(picking === w ? null : w);
+  });
+  function startPick(w) {
+    if (w && !T.some(function (t) { return t.status === "free" && t.seats >= w.size; })) {
+      toast("No free table seats " + w.size + " yet. Clear one first");
+      w = null;
+    }
+    picking = w;
+    if (w && room === "main" && !T.some(function (t) { return t.room === "main" && t.status === "free" && t.seats >= w.size; })) {
+      document.querySelector('.seg [data-room="terrace"]').click();
+    }
+    $("assign").classList.toggle("on", !!w);
+    if (w) $("assign-t").textContent = "Choose a lit table for " + w.name + ", party of " + w.size;
+    renderWait(); renderFloor();
+  }
+  $("assign-x").addEventListener("click", function () { startPick(null); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && picking) startPick(null); });
+
+  function seatParty(w, t) {
+    var i = waitlist.indexOf(w);
+    if (i > -1) waitlist.splice(i, 1);
+    t.status = "seated";
+    t.party = { name: w.name, size: w.size, since: Date.now(), server: SERVERS[t.id % 4], items: [], note: w.tags.length ? w.tags.join(" · ") : "" };
+    picking = null; sel = t.id;
+    $("assign").classList.remove("on");
+    renderAll();
+    var el = document.querySelector('.t[data-id="' + t.id + '"]');
+    if (el) el.classList.add("just");
+    toast(w.name + " seated at table " + t.id);
+  }
+
+  // drag a waitlist card onto a table: pointer events, so it works with a finger and a mouse
+  var drag = null;
+  $("wl").addEventListener("pointerdown", function (e) {
+    var li = e.target.closest(".party");
+    if (!li || e.target.closest("button") || e.button > 0) return;
+    drag = { li: li, w: find(li.dataset.name), x: e.clientX, y: e.clientY, ghost: null, over: null };
+    li.setPointerCapture(e.pointerId);
+  });
+  $("wl").addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    if (!drag.ghost) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      picking = drag.w; renderFloor();
+      drag.li.classList.add("lifted");
+      drag.ghost = document.createElement("div");
+      drag.ghost.className = "ghost";
+      drag.ghost.innerHTML = '<span class="size">' + drag.w.size + "</span>" + drag.w.name;
+      document.body.appendChild(drag.ghost);
+    }
+    drag.ghost.style.left = e.clientX + "px"; drag.ghost.style.top = e.clientY + "px";
+    var hit = document.elementFromPoint(e.clientX, e.clientY), t = hit && hit.closest(".t.fits");
+    if (drag.over && drag.over !== t) drag.over.classList.remove("over");
+    if (t) t.classList.add("over");
+    drag.over = t;
+  });
+  function endDrag(e) {
+    if (!drag) return;
+    var d = drag; drag = null;
+    if (!d.ghost) return;
+    d.ghost.remove(); d.li.classList.remove("lifted");
+    if (d.over && e.type === "pointerup") seatParty(d.w, byId(+d.over.dataset.id));
+    else { picking = null; renderFloor(); }
+  }
+  $("wl").addEventListener("pointerup", endDrag);
+  $("wl").addEventListener("pointercancel", endDrag);
+
+  $("add").addEventListener("click", function () {
+    var name = NAMES.shift() || "Guest " + (waitlist.length + 1), size = [2, 2, 3, 4, 2, 5][waitlist.length % 6];
+    var w = { name: name, size: size, since: Date.now(), quote: 10 + size * 5, tags: size > 4 ? ["Terrace ok"] : [] };
+    waitlist.push(w);
+    renderWait(w);
+    $("wl").lastElementChild.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    toast(name + ", party of " + size + ", added · quoted " + w.quote + " min");
+  });
+
+  /* ---------- shared ---------- */
+  var toastT;
+  function toast(msg) {
+    var el = $("toast");
+    el.lastElementChild.textContent = msg;
+    el.classList.add("on");
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { el.classList.remove("on"); }, 2600);
+  }
+  function kpis() {
+    $("k-covers").textContent = T.reduce(function (s, t) { return s + (t.party ? t.party.size : 0); }, 0);
+    $("k-free").textContent = T.filter(function (t) { return t.status === "free"; }).length + " / " + T.length;
+  }
+  function renderAll() { renderFloor(); renderDetail(); renderWait(); kpis(); }
+
+  setInterval(function () {
+    var t = byId(sel), el = $("tick");
+    if (el) el.textContent = t.party ? clock(t.party.since) : mins(t.freeSince) + "m";
+    var d = new Date();
+    $("clock").innerHTML = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + "&nbsp;&nbsp;" + d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+    if (d.getSeconds() === 0 && !drag) { renderFloor(); renderWait(); } // minute labels
+  }, 1000);
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

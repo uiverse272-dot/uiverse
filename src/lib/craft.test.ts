@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ITEMS, bySlug } from "./data";
 import { CRAFT_RECORDS } from "./craft";
+import { applyFilters, SCOPES } from "./query";
 import { CATEGORIES, COMPONENT_TYPES, INDUSTRIES, STYLES } from "./taxonomy";
 
 const pub = (src: string) => path.join(process.cwd(), "public", src);
@@ -42,6 +43,18 @@ describe("Uiverse Originals", () => {
       expect(i.kind, i.slug).toBe("screen");
       expect(i.platform, i.slug).not.toBe("web");
       expect([i.live!.w, i.live!.h], i.slug).toEqual([390, 844]);
+    }
+  });
+
+  it("file iPad, watch and desktop apps under Apps too, each at its device's size", () => {
+    const apps = new Set(applyFilters(ITEMS, SCOPES.apps.base));
+    const web = new Set(applyFilters(ITEMS, SCOPES.web.base));
+    const frames = { tablet: [1194, 834, "ipad"], watch: [400, 480, "watchos"] } as const;
+    for (const i of originals.filter((i) => i.kind === "screen" && i.platform !== "web")) {
+      expect(apps.has(i) && !web.has(i), i.slug).toBe(true);
+      expect(i.live!.tall, i.slug).toBeUndefined();
+      const f = frames[i.device as keyof typeof frames];
+      if (f) expect([i.live!.w, i.live!.h, i.platform], i.slug).toEqual([...f]);
     }
   });
 

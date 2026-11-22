@@ -1,0 +1,481 @@
+<!doctype html>
+<!-- Plant care — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A houseplant app called Frondly: a grid of illustrated plants, a week strip that filters who is due,
+     and a plant page with light and humidity needs, a care calendar and a "water now" droplet. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Frondly — Your plants</title>
+<style>
+  :root {
+    --bg: #fbf5ea; --card: #fffdf8; --line: #ece2cf; --ink: #1f3324; --soft: #6b7a66; --faint: #a6ad99;
+    --leaf: #3f8f4e; --leaf-d: #2b6b3a; --leaf-l: #9fcf7f; --mint: #e3f0d6; --butter: #fbeec8; --blush: #f8e0d3;
+    --terra: #d4693f; --terra-d: #b4532d; --terra-l: #f6d5c3; --sky: #dcebf3; --water: #4aa3d8;
+    --sans: "Avenir Next", Avenir, "Nunito", "Trebuchet MS", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --bounce: cubic-bezier(.34, 1.56, .64, 1); --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 500 15px/20px var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  ul { list-style: none; }
+  :focus-visible { outline: 3px solid var(--terra); outline-offset: 2px; }
+  svg.i { width: 22px; height: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .phone { position: relative; height: 100%; max-width: 430px; margin: 0 auto; overflow: hidden; overflow: clip; background: var(--bg); }
+  @media (min-width: 431px) { .phone { box-shadow: 0 0 0 1px var(--line); } }
+  .status { position: absolute; inset: 0 0 auto; z-index: 30; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0; font-size: 15px; font-weight: 700; background: var(--bg); }
+  .status.clear { background: transparent; }
+  .status svg { display: block; fill: currentColor; }
+  .sig { display: flex; align-items: center; gap: 6px; }
+
+  .view { position: absolute; inset: 44px 0 0; overflow: hidden auto; scrollbar-width: none; padding: 0 16px 120px; }
+  .view::-webkit-scrollbar { display: none; }
+  .view[hidden] { display: none; }
+
+  /* home header */
+  .hd { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; }
+  .hd small { display: block; color: var(--soft); font-size: 14px; font-weight: 600; }
+  h1 { font-size: 32px; line-height: 36px; font-weight: 800; letter-spacing: -.02em; }
+  .me { width: 44px; height: 44px; border-radius: 50%; background: var(--terra-l); color: var(--terra-d); display: grid; place-items: center; font-weight: 800; box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--terra-l); }
+
+  .thirst { position: relative; margin-top: 16px; padding: 16px 16px 16px 18px; border-radius: 26px; background: var(--terra); color: #fff; display: flex; align-items: center; gap: 14px; overflow: hidden; }
+  .thirst::before, .thirst::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255,255,255,.12); }
+  .thirst::before { width: 140px; height: 140px; right: -40px; top: -60px; }
+  .thirst::after { width: 70px; height: 70px; right: 60px; bottom: -40px; }
+  .thirst .big { position: relative; font-size: 46px; line-height: 46px; font-weight: 800; letter-spacing: -.03em; }
+  .thirst p { position: relative; flex: 1; font-size: 14px; line-height: 18px; }
+  .thirst p b { display: block; font-size: 17px; line-height: 22px; }
+  .thirst .drop { position: relative; width: 52px; height: 52px; border-radius: 50%; background: #fff; color: var(--terra); display: grid; place-items: center; flex: none; transition: transform .2s var(--bounce); }
+  .thirst .drop:active { transform: scale(.92); }
+  .thirst.happy { background: var(--leaf); }
+  .thirst.happy .drop { color: var(--leaf); }
+
+  .sec { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 2px 10px; }
+  .sec h2 { font-size: 19px; line-height: 24px; font-weight: 800; letter-spacing: -.01em; }
+  .sec button, .sec span { font-size: 13px; font-weight: 700; color: var(--terra-d); min-height: 32px; }
+
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .day { display: grid; justify-items: center; gap: 4px; padding: 8px 0 9px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); transition: background .2s, color .2s, transform .2s var(--bounce); }
+  .day small { font-size: 11px; font-weight: 700; color: var(--soft); text-transform: uppercase; letter-spacing: .04em; }
+  .day b { font-size: 17px; font-weight: 800; line-height: 20px; }
+  .day .pips { display: flex; gap: 3px; height: 6px; }
+  .day .pips i { width: 6px; height: 6px; border-radius: 50%; background: var(--water); }
+  .day.today { box-shadow: inset 0 0 0 2px var(--terra); }
+  .day[aria-pressed="true"] { background: var(--leaf-d); color: #fff; box-shadow: none; transform: translateY(-2px); }
+  .day[aria-pressed="true"] small { color: rgba(255,255,255,.75); }
+  .day[aria-pressed="true"] .pips i { background: #fff; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pc { position: relative; text-align: left; padding: 10px 10px 12px; border-radius: 26px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); transition: transform .25s var(--bounce), box-shadow .2s; animation: in .4s var(--ease) both; }
+  .pc:hover { box-shadow: inset 0 0 0 1px var(--line), 0 14px 26px -18px rgba(31, 51, 36, .5); }
+  .pc:active { transform: scale(.97); }
+  @keyframes in { from { opacity: 0; transform: translateY(10px); } }
+  .pc .art { height: 138px; border-radius: 20px; background: var(--tint); display: grid; place-items: end center; overflow: hidden; }
+  .pc .art svg { width: 132px; height: 132px; display: block; }
+  .pc b { display: block; margin-top: 10px; padding: 0 4px; font-size: 17px; line-height: 22px; font-weight: 800; }
+  .pc small { display: block; padding: 0 4px; font-size: 13px; line-height: 16px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px 0 7px; border-radius: 99px; font-size: 12px; font-weight: 700; background: var(--mint); color: var(--leaf-d); }
+  .pill svg { width: 13px; height: 13px; stroke-width: 2.6; }
+  .pill.due { background: var(--terra-l); color: var(--terra-d); }
+  .pc .pill { position: absolute; top: 18px; left: 18px; }
+  .empty { grid-column: 1 / -1; padding: 28px 16px; text-align: center; color: var(--soft); border-radius: 26px; border: 2px dashed var(--line); }
+
+  /* schedule tab */
+  .sched li { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 12px; padding: 8px; margin-top: 8px; border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .sched .thumb { width: 52px; height: 52px; border-radius: 16px; background: var(--tint); display: grid; place-items: end center; overflow: hidden; }
+  .sched .thumb svg { width: 52px; height: 52px; }
+  .sched b { display: block; font-weight: 800; }
+  .sched small { display: block; font-size: 13px; color: var(--soft); }
+  .sched h3 { margin: 18px 4px 0; font-size: 14px; font-weight: 800; color: var(--soft); text-transform: uppercase; letter-spacing: .06em; }
+  .sched h3:first-child { margin-top: 6px; }
+  .sched .none { margin-top: 8px; padding: 12px 14px; border-radius: 18px; color: var(--faint); border: 2px dashed var(--line); font-size: 14px; }
+  .qd { width: 44px; height: 44px; border-radius: 50%; background: var(--sky); color: #1f6e9e; display: grid; place-items: center; transition: transform .2s var(--bounce), background .2s; }
+  .qd:active { transform: scale(.9); }
+  .qd.done { background: var(--mint); color: var(--leaf-d); }
+
+  /* tab bar */
+  .tabs { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 12; translate: -50% 0; display: flex; gap: 4px; padding: 6px; border-radius: 99px; background: var(--ink); box-shadow: 0 16px 30px -14px rgba(31, 51, 36, .7); transition: transform .35s var(--ease), opacity .3s; }
+  .tabs button { height: 48px; padding: 0 18px; border-radius: 99px; display: flex; align-items: center; gap: 8px; color: #c9d3c3; font-weight: 700; font-size: 14px; transition: background .2s, color .2s; }
+  .tabs button[aria-selected="true"] { background: var(--bg); color: var(--ink); }
+  .tabs.away { transform: translateY(140%); opacity: 0; }
+
+  /* plant page */
+  .detail { position: absolute; inset: 0; z-index: 20; background: var(--bg); overflow: hidden auto; scrollbar-width: none; padding-bottom: 120px; transform: translateX(100%); visibility: hidden; transition: transform .42s var(--ease), visibility 0s .42s; }
+  .detail::-webkit-scrollbar { display: none; }
+  .detail.on { transform: none; visibility: visible; transition: transform .42s var(--ease); }
+  .hero { position: relative; height: 316px; background: var(--tint); border-radius: 0 0 44px 44px; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; width: 260px; height: 260px; left: 50%; top: 70px; margin-left: -130px; border-radius: 50%; background: rgba(255,255,255,.45); }
+  .hero-top { position: absolute; inset: 52px 16px auto; z-index: 3; display: flex; justify-content: space-between; }
+  .circ { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.85); display: grid; place-items: center; transition: transform .2s var(--bounce); }
+  .circ:active { transform: scale(.92); }
+  .circ[aria-pressed="true"] { color: var(--terra); }
+  .circ[aria-pressed="true"] svg { fill: currentColor; }
+  .hero .art { position: absolute; left: 50%; bottom: -6px; width: 250px; height: 250px; margin-left: -125px; }
+  .hero .art svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .soil { transition: fill 1.2s var(--ease); }
+  .wet .soil { fill: #3b2a20; }
+  .leaves { transform-origin: 60px 90px; transform-box: view-box; }
+  .perk .leaves { animation: perk .9s var(--bounce) .55s; }
+  @keyframes perk { 40% { transform: scale(1.04, 1.07); } }
+  .drip { position: absolute; left: 50%; top: 70px; width: 26px; height: 34px; margin-left: -13px; z-index: 2; opacity: 0; }
+  .drip.go { animation: fall .65s cubic-bezier(.55, 0, 1, .45) forwards; }
+  @keyframes fall { 0% { opacity: 0; transform: translateY(-30px) scale(.6); } 15% { opacity: 1; transform: translateY(0) scale(1); } 88% { opacity: 1; transform: translateY(150px) scale(.9, 1.15); } 100% { opacity: 0; transform: translateY(158px) scale(1.3, .5); } }
+  .splash { position: absolute; left: 50%; top: 247px; width: 80px; height: 22px; margin-left: -40px; border-radius: 50%; border: 3px solid var(--water); opacity: 0; z-index: 2; }
+  .splash.go { animation: ripple .6s var(--ease) .62s; }
+  @keyframes ripple { 0% { opacity: .9; transform: scale(.2); } 100% { opacity: 0; transform: scale(1.4); } }
+
+  .info { padding: 18px 16px 0; }
+  .name { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .name h1 { font-size: 36px; line-height: 40px; }
+  .name i { display: block; font-size: 15px; color: var(--soft); font-weight: 600; }
+  .room { flex: none; height: 32px; padding: 0 12px; border-radius: 99px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--soft); }
+  .room svg { width: 15px; height: 15px; }
+  .needs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+  .need { padding: 12px; border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .need small { display: block; font-size: 12px; font-weight: 700; color: var(--soft); text-transform: uppercase; letter-spacing: .05em; }
+  .need b { display: block; margin-top: 2px; font-size: 15px; line-height: 19px; font-weight: 800; }
+  .need .viz { display: flex; gap: 3px; height: 22px; align-items: center; margin-top: 6px; }
+  .need .viz svg { width: 20px; height: 20px; }
+  .sun { color: #e8a317; } .sun.off { color: #e6dcc6; }
+  .hum { position: relative; width: 100%; height: 8px; border-radius: 4px; background: var(--sky); overflow: hidden; }
+  .hum i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--water); }
+
+  .water { margin-top: 12px; padding: 16px; border-radius: 26px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .water-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .water small { display: block; font-size: 12px; font-weight: 700; color: var(--soft); text-transform: uppercase; letter-spacing: .05em; }
+  .water strong { display: block; font-size: 26px; line-height: 32px; font-weight: 800; letter-spacing: -.02em; }
+  .water strong.due { color: var(--terra-d); }
+  .water strong.bump { animation: bump .5s var(--bounce); }
+  @keyframes bump { 40% { transform: scale(1.08); } }
+  .water p { font-size: 14px; color: var(--soft); }
+  .moist { margin-top: 14px; }
+  .moist-l { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--soft); }
+  .bar { position: relative; height: 12px; margin-top: 6px; border-radius: 6px; background: #f1e7d6; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: linear-gradient(90deg, #8a5a3c, #5b3a26); transition: width 1.2s var(--ease); }
+  .cal { display: flex; gap: 6px; margin: 14px -16px 0; padding: 2px 16px 4px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .cal::-webkit-scrollbar { display: none; }
+  .cd { flex: none; width: 44px; display: grid; justify-items: center; gap: 3px; padding: 7px 0 8px; border-radius: 16px; scroll-snap-align: start; }
+  .cd small { font-size: 11px; font-weight: 700; color: var(--faint); text-transform: none; letter-spacing: 0; }
+  .cd b { font-size: 15px; font-weight: 800; line-height: 18px; color: var(--soft); }
+  .cd .m { width: 18px; height: 18px; display: grid; place-items: center; }
+  .cd .m svg { width: 16px; height: 16px; }
+  .cd.past b { color: var(--faint); }
+  .cd.wat .m { color: var(--water); }
+  .cd.wat .m svg { fill: currentColor; stroke: none; }
+  .cd.today { background: var(--ink); }
+  .cd.today small { color: rgba(255,255,255,.65); }
+  .cd.today b { color: #fff; }
+  .cd.due { background: var(--terra-l); }
+  .cd.due b { color: var(--terra-d); }
+  .cd.due .m { color: var(--terra); }
+  .cd.today.due { background: var(--terra); }
+  .cd.today.due .m { color: #fff; }
+  .cd.today.wat .m { color: #9fd3f2; }
+  .cd.new .m { animation: pop .5s var(--bounce) 1s both; }
+  @keyframes pop { from { transform: scale(0); } }
+  .key { display: flex; gap: 14px; margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--soft); }
+  .key span { display: flex; align-items: center; gap: 5px; }
+  .key i { width: 10px; height: 10px; border-radius: 50%; }
+  .tips { margin-top: 12px; padding: 14px 16px; border-radius: 22px; background: var(--butter); font-size: 14px; line-height: 20px; }
+  .tips b { font-weight: 800; }
+
+  .dock { position: absolute; inset: auto 0 0; z-index: 22; padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); transform: translateY(110%); transition: transform .42s var(--ease); }
+  .dock.on { transform: none; }
+  .wbtn { width: 100%; height: 58px; border-radius: 99px; background: var(--water); color: #fff; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 14px 28px -14px rgba(30, 110, 160, .9); transition: transform .2s var(--bounce), background .3s; }
+  .wbtn:active { transform: scale(.97); }
+  .wbtn svg { fill: currentColor; stroke: none; }
+  .wbtn.done { background: var(--leaf); box-shadow: 0 14px 28px -14px rgba(43, 107, 58, .9); }
+  .wbtn.done svg { fill: none; stroke: currentColor; }
+
+  .toast { position: absolute; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); z-index: 40; translate: -50% 0; padding: 10px 16px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 700; opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s var(--ease); pointer-events: none; white-space: nowrap; }
+  .toast.on { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="status" id="status" aria-hidden="true"><span>9:41</span><span class="sig"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx=".5"/><rect x="5" y="5.5" width="3" height="6.5" rx=".5"/><rect x="10" y="3" width="3" height="9" rx=".5"/><rect x="15" y="0" width="3" height="12" rx=".5"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="2.5" fill="none" stroke="currentColor"/><rect x="2" y="2" width="15" height="8" rx="1"/><rect x="24" y="4" width="2" height="4" rx="1"/></svg></span></div>
+
+  <main class="view" id="home" role="tabpanel" aria-labelledby="t-home">
+    <div class="hd"><div><small>Thursday, 19 Nov</small><h1>Hi Sami, hi jungle</h1></div><span class="me" aria-hidden="true">SK</span></div>
+    <div class="thirst" id="thirst">
+      <span class="big" id="th-n">3</span>
+      <p id="th-t"><b>thirsty today</b>Pip, Figgy and Fernando</p>
+      <button type="button" class="drop" id="water-all" aria-label="Water every thirsty plant"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></svg></button>
+    </div>
+    <div class="sec"><h2>This week</h2><button type="button" id="clear" hidden>Show all</button></div>
+    <div class="week" id="week" role="group" aria-label="Filter plants by watering day"></div>
+    <div class="sec"><h2 id="grid-h">All plants</h2><span id="grid-n">6 plants</span></div>
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <main class="view" id="sched" role="tabpanel" aria-labelledby="t-sched" hidden>
+    <div class="hd"><div><small>Next seven days</small><h1>Watering plan</h1></div><span class="me" aria-hidden="true">SK</span></div>
+    <ul class="sched" id="sched-list"></ul>
+  </main>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" id="t-home" aria-selected="true" aria-controls="home"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 12c0-4 3-7 8-7 0 5-3 7-8 7zM12 15c0-3-2.5-5-7-5 0 4 2.5 5 7 5z"/></svg>Plants</button>
+    <button type="button" role="tab" id="t-sched" aria-selected="false" aria-controls="sched"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Schedule</button>
+  </nav>
+
+  <section class="detail" id="detail" aria-labelledby="d-name">
+    <div class="hero" id="hero">
+      <div class="hero-top">
+        <button type="button" class="circ" id="back" aria-label="Back to plants"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button type="button" class="circ" id="fav" aria-label="Favourite" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      </div>
+      <svg class="drip" id="drip" viewBox="0 0 26 34" aria-hidden="true"><path d="M13 1s11 12 11 20a11 11 0 0 1-22 0C2 13 13 1 13 1z" fill="#4aa3d8"/><ellipse cx="9" cy="21" rx="3" ry="5" fill="#bfe3f7"/></svg>
+      <span class="splash" id="splash" aria-hidden="true"></span>
+      <div class="art" id="d-art"></div>
+    </div>
+    <div class="info">
+      <div class="name"><div><h1 id="d-name" tabindex="-1">Monty</h1><i id="d-sp">Monstera deliciosa</i></div><span class="room"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v9H4z"/></svg><span id="d-room">Living room</span></span></div>
+      <div class="needs">
+        <div class="need"><small>Light</small><div class="viz" id="d-sun"></div><b id="d-light">Bright, indirect</b></div>
+        <div class="need"><small>Humidity</small><div class="viz"><span class="hum"><i id="d-hum-bar"></i></span></div><b id="d-hum">60%</b></div>
+        <div class="need"><small>Water</small><div class="viz" style="color:var(--water)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></svg></div><b id="d-every">Every 7 days</b></div>
+      </div>
+      <div class="water">
+        <div class="water-top">
+          <div><small>Next watering</small><strong id="d-next">Today</strong><p id="d-last">Last watered 6 days ago</p></div>
+          <span class="pill" id="d-pill">On track</span>
+        </div>
+        <div class="moist"><div class="moist-l"><span>Soil moisture</span><span id="d-moist-t">14%</span></div><div class="bar"><i id="d-moist"></i></div></div>
+        <div class="cal" id="d-cal" aria-label="Care calendar, two weeks"></div>
+        <div class="key" aria-hidden="true"><span><i style="background:var(--water)"></i>Watered</span><span><i style="background:var(--terra)"></i>Due</span><span><i style="background:var(--ink)"></i>Today</span></div>
+      </div>
+      <p class="tips" id="d-tip"></p>
+    </div>
+  </section>
+  <div class="dock" id="dock"><button type="button" class="wbtn" id="wnow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></svg><span>Water now</span></button></div>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var TODAY = new Date(2026, 10, 19); // a fixed "today" so the demo reads the same every time
+  var DROP = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></svg>';
+  var CHECK = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var SUN = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
+  var LIGHT = ["", "Low to medium", "Bright, indirect", "Full sun"];
+
+  /* last = days since the last watering */
+  var plants = [
+    { id: "monty", name: "Monty", sp: "Monstera deliciosa", type: "monstera", every: 7, last: 5, light: 2, hum: 60, room: "Living room", tint: "var(--mint)", pot: "#d4693f", tip: "Wipe the big leaves once a month so they can drink in the light. New leaves unfurl toward the window." },
+    { id: "pip", name: "Pip", sp: "Golden pothos", type: "pothos", every: 5, last: 5, light: 2, hum: 50, room: "Kitchen shelf", tint: "var(--butter)", pot: "#efe3cf", tip: "Trailing past the shelf? Snip a vine below a node and root it in water. Pip forgives a missed week." },
+    { id: "figgy", name: "Figgy", sp: "Fiddle-leaf fig", type: "fig", every: 7, last: 8, light: 3, hum: 55, room: "Study", tint: "var(--blush)", pot: "#d4693f", tip: "Figgy hates being moved. Turn the pot a quarter each week instead, so it grows straight." },
+    { id: "sally", name: "Sally", sp: "Snake plant", type: "snake", every: 14, last: 9, light: 1, hum: 30, room: "Bedroom", tint: "var(--sky)", pot: "#7a9a7e", tip: "Let the soil dry right out between drinks. Overwatering is the only way to upset Sally." },
+    { id: "fern", name: "Fernando", sp: "Boston fern", type: "fern", every: 3, last: 3, light: 1, hum: 80, room: "Bathroom", tint: "var(--mint)", pot: "#efe3cf", tip: "Fernando loves the steam from your shower. Mist the fronds on dry, heated days." },
+    { id: "spike", name: "Spike", sp: "Bunny-ear cactus", type: "cactus", every: 21, last: 4, light: 3, hum: 20, room: "Windowsill", tint: "var(--butter)", pot: "#d4693f", tip: "Water deeply, then forget about it for three weeks. Handle the pads with a folded cloth." }
+  ];
+  var watered = {}; // id -> true once watered in this session
+  var filter = null, current = null;
+
+  function dueIn(p) { return p.every - p.last; }
+  function addDays(n) { var d = new Date(TODAY); d.setDate(d.getDate() + n); return d; }
+  function fmt(n, o) { return addDays(n).toLocaleDateString("en-GB", o || { weekday: "short", day: "numeric", month: "short" }); }
+  function when(n) { return n <= 0 ? "Today" : n === 1 ? "Tomorrow" : fmt(n); }
+  function lc(n) { return n <= 1 ? when(n).toLowerCase() : when(n); }
+  function pill(p) {
+    var n = dueIn(p);
+    if (watered[p.id]) return '<span class="pill">' + CHECK + "Watered</span>";
+    if (n < 0) return '<span class="pill due">' + DROP + (-n) + "d late</span>";
+    if (n === 0) return '<span class="pill due">' + DROP + "Thirsty</span>";
+    return '<span class="pill">' + DROP + "in " + n + "d</span>";
+  }
+
+  /* illustrations: a pot plus leaves by plant type, drawn in a 120 × 120 box */
+  function leafShape(x, y, s, r, c) {
+    return '<path transform="translate(' + x + " " + y + ") rotate(" + r + ") scale(" + s + ')" d="M0 0C-14-4-20-20-12-32C-6-40 6-40 12-32C20-20 14-4 0 0Z" fill="' + c + '"/><path transform="translate(' + x + " " + y + ") rotate(" + r + ") scale(" + s + ')" d="M0-3V-30" stroke="rgba(255,255,255,.4)" stroke-width="1.6" stroke-linecap="round"/>';
+  }
+  function art(p) {
+    var g = "", lt = "#5fae5c", dk = "#2f7a40", md = "#3f8f4e";
+    if (p.type === "monstera") {
+      g = '<path d="M60 92C58 76 50 64 38 56M60 92C62 72 70 60 84 52M60 92V44" stroke="#2b6b3a" stroke-width="2.5" fill="none"/>' +
+        leafShape(38, 58, 1.15, -50, md) + leafShape(84, 54, 1.2, 48, dk) + leafShape(60, 46, 1.25, 0, lt);
+    } else if (p.type === "snake") {
+      [[46, -10, dk], [54, -3, md], [62, 4, lt], [70, 12, md], [58, 0, dk]].forEach(function (b, i) {
+        var h = [56, 72, 66, 50, 40][i];
+        g += '<path transform="rotate(' + b[1] + " " + b[0] + ' 92)" d="M' + (b[0] - 6) + " 92C" + (b[0] - 7) + " " + (92 - h * .6) + " " + (b[0] - 2) + " " + (92 - h * .9) + " " + b[0] + " " + (92 - h) + "C" + (b[0] + 2) + " " + (92 - h * .9) + " " + (b[0] + 7) + " " + (92 - h * .6) + " " + (b[0] + 6) + ' 92Z" fill="' + b[2] + '" stroke="#c9d98a" stroke-width="1.4"/>';
+      });
+    } else if (p.type === "pothos") {
+      g = '<path d="M38 86C26 92 22 104 24 116M82 86C96 90 100 102 98 114M60 86C56 70 48 60 40 56M60 86C66 68 74 62 82 58" stroke="#2b6b3a" stroke-width="2" fill="none"/>';
+      [[24, 108, -160, .5], [26, 96, -130, .55], [98, 106, 160, .5], [96, 94, 130, .55], [40, 58, -40, .7], [82, 60, 40, .7], [60, 64, 0, .75], [50, 72, -70, .55], [72, 74, 70, .55]].forEach(function (l, i) {
+        g += leafShape(l[0], l[1], l[3], l[2], i % 3 === 0 ? "#8cc56a" : i % 3 === 1 ? lt : md);
+      });
+    } else if (p.type === "fig") {
+      g = '<path d="M60 92V30" stroke="#7a5236" stroke-width="4" stroke-linecap="round"/>';
+      [[60, 30, 0, .95, lt], [52, 42, -55, .9, md], [68, 46, 55, .9, dk], [50, 60, -70, .85, dk], [70, 64, 70, .85, md], [58, 74, -100, .6, lt]].forEach(function (l) {
+        g += '<path transform="translate(' + l[0] + " " + l[1] + ") rotate(" + l[2] + ") scale(" + l[3] + ')" d="M0 0C-14-6-17-26-6-34C0-38 8-36 12-30C18-18 12-4 0 0Z" fill="' + l[4] + '"/>';
+      });
+    } else if (p.type === "fern") {
+      // each frond is a curve with leaflets that shrink toward the tip
+      [[-62, dk], [-36, md], [-12, lt], [14, md], [38, lt], [62, dk], [-84, md], [84, md]].forEach(function (f) {
+        var a = f[0] * Math.PI / 180, cx = 60 + Math.sin(a) * 20, cy = 88 - Math.cos(a) * 46, ex = 60 + Math.sin(a) * 50, ey = 88 - Math.cos(a) * 44 + Math.abs(f[0]) * .34;
+        g += '<path d="M60 88Q' + cx.toFixed(1) + " " + cy.toFixed(1) + " " + ex.toFixed(1) + " " + ey.toFixed(1) + '" stroke="' + f[1] + '" stroke-width="1.6" fill="none"/>';
+        for (var t = .18; t < 1; t += .09) {
+          var u = 1 - t, x = u * u * 60 + 2 * u * t * cx + t * t * ex, y = u * u * 88 + 2 * u * t * cy + t * t * ey;
+          var ang = Math.atan2(2 * u * (cy - 88) + 2 * t * (ey - cy), 2 * u * (cx - 60) + 2 * t * (ex - cx)) * 180 / Math.PI, len = 7 * (1.15 - t);
+          [-55, 55].forEach(function (o) { g += '<ellipse cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" rx="' + len.toFixed(1) + '" ry="1.9" transform="rotate(' + (ang + o).toFixed(0) + " " + x.toFixed(1) + " " + y.toFixed(1) + ') translate(' + (len * .8).toFixed(1) + ' 0)" fill="' + f[1] + '"/>'; });
+        }
+      });
+    } else if (p.type === "cactus") {
+      g = '<ellipse cx="60" cy="70" rx="15" ry="20" fill="' + md + '"/><ellipse cx="44" cy="46" rx="10" ry="13" transform="rotate(-25 44 46)" fill="' + lt + '"/><ellipse cx="76" cy="44" rx="10" ry="14" transform="rotate(22 76 44)" fill="' + md + '"/><ellipse cx="66" cy="28" rx="6" ry="8" transform="rotate(15 66 28)" fill="' + lt + '"/>' +
+        '<circle cx="73" cy="22" r="3.5" fill="#f28fa6"/>';
+      [[54, 64], [64, 60], [58, 76], [66, 80], [42, 42], [46, 52], [74, 40], [78, 50], [65, 28]].forEach(function (d) { g += '<circle cx="' + d[0] + '" cy="' + d[1] + '" r="1.2" fill="#fff6c8"/>'; });
+    }
+    var rim = p.pot === "#efe3cf" ? "#e2d2b6" : p.pot === "#7a9a7e" ? "#6a8a6e" : "#e07b4f";
+    return '<svg viewBox="-6 -10 132 130" aria-hidden="true"><ellipse cx="60" cy="117" rx="30" ry="3" fill="rgba(31,51,36,.12)"/>' +
+      '<g class="leaves">' + g + "</g>" +
+      '<path d="M38 92h44l-5 24H43z" fill="' + p.pot + '"/><rect x="34" y="86" width="52" height="9" rx="3" fill="' + rim + '"/>' +
+      '<ellipse class="soil" cx="60" cy="87.5" rx="22" ry="2.6" fill="#7a5236"/>' +
+      '<path d="M44 100h8" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-linecap="round"/></svg>';
+  }
+
+  /* home */
+  function thirsty() { return plants.filter(function (p) { return dueIn(p) <= 0; }); }
+  function list(names) { return names.length < 3 ? names.join(" and ") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
+  function renderHome() {
+    var t = thirsty();
+    $("thirst").classList.toggle("happy", !t.length);
+    $("th-n").textContent = t.length || "0";
+    $("th-t").innerHTML = t.length ? "<b>thirsty today</b>" + list(t.map(function (p) { return p.name; })) : "<b>all watered</b>Next up " + lc(Math.min.apply(null, plants.map(dueIn)));
+    $("water-all").hidden = !t.length;
+
+    var w = "";
+    for (var d = 0; d < 7; d++) {
+      var n = plants.filter(function (p) { var x = dueIn(p); return d === 0 ? x <= 0 : x === d; }).length;
+      w += '<button type="button" class="day' + (d === 0 ? " today" : "") + '" data-d="' + d + '" aria-pressed="' + (filter === d) + '" aria-label="' + fmt(d, { weekday: "long", day: "numeric", month: "long" }) + ", " + n + (n === 1 ? " plant" : " plants") + ' to water"><small>' + fmt(d, { weekday: "short" }).slice(0, 3) + "</small><b>" + addDays(d).getDate() + '</b><span class="pips">' + "<i></i>".repeat(Math.min(n, 3)) + "</span></button>";
+    }
+    $("week").innerHTML = w;
+    var shown = filter === null ? plants : plants.filter(function (p) { var x = dueIn(p); return filter === 0 ? x <= 0 : x === filter; });
+    $("grid-h").textContent = filter === null ? "All plants" : filter === 0 ? "Due today" : "Due " + fmt(filter, { weekday: "long" });
+    $("grid-n").textContent = shown.length + (shown.length === 1 ? " plant" : " plants");
+    $("clear").hidden = filter === null;
+    $("grid").innerHTML = shown.length ? shown.map(function (p, i) {
+      return '<button type="button" class="pc" data-id="' + p.id + '" style="--tint:' + p.tint + ";animation-delay:" + i * 40 + 'ms"><div class="art">' + art(p) + "</div>" + pill(p) + "<b>" + p.name + "</b><small>" + p.sp + "</small></button>";
+    }).join("") : '<p class="empty">Nobody needs water that day. Enjoy the quiet.</p>';
+  }
+  $("week").addEventListener("click", function (e) {
+    var b = e.target.closest(".day"); if (!b) return;
+    var d = +b.dataset.d; filter = filter === d ? null : d; renderHome();
+  });
+  $("clear").addEventListener("click", function () { filter = null; renderHome(); });
+  $("grid").addEventListener("click", function (e) { var b = e.target.closest(".pc"); if (b) openPlant(b.dataset.id); });
+  $("water-all").addEventListener("click", function () {
+    var t = thirsty(); t.forEach(function (p) { p.last = 0; watered[p.id] = true; });
+    renderHome(); renderSched(); toast(t.length + " plants watered. Good human.");
+  });
+
+  /* schedule tab */
+  function renderSched() {
+    var h = "";
+    for (var d = 0; d < 7; d++) {
+      // today keeps the plants you just watered, ticked off
+      var due = plants.filter(function (p) { return d === 0 ? dueIn(p) <= 0 || watered[p.id] : dueIn(p) === d; });
+      h += "<h3>" + (d === 0 ? "Today" : d === 1 ? "Tomorrow" : fmt(d, { weekday: "long", day: "numeric", month: "short" })) + "</h3>";
+      h += due.length ? due.map(function (p) {
+        var done = d === 0 && watered[p.id];
+        return '<li><span class="thumb" style="--tint:' + p.tint + '">' + art(p) + "</span><div><b>" + p.name + "</b><small>" + p.room + " · every " + p.every + " days</small></div>" +
+          (d === 0 ? '<button type="button" class="qd' + (done ? " done" : "") + '" data-id="' + p.id + '" aria-label="' + (done ? p.name + " watered" : "Water " + p.name) + '"' + (done ? " disabled" : "") + ">" + (done ? CHECK : DROP) + "</button>" : '<span class="pill">' + DROP + p.every + "d</span>") + "</li>";
+      }).join("") : '<p class="none">Nothing to water</p>';
+    }
+    $("sched-list").innerHTML = h;
+  }
+  $("sched-list").addEventListener("click", function (e) {
+    var b = e.target.closest(".qd"); if (!b || b.disabled) return;
+    var p = byId(b.dataset.id); p.last = 0; watered[p.id] = true;
+    renderSched(); renderHome(); toast(p.name + " watered. Next: " + fmt(p.every));
+  });
+
+  $("tabs").addEventListener("click", function (e) {
+    var b = e.target.closest('[role="tab"]'); if (!b) return;
+    [].forEach.call(this.children, function (t) { t.setAttribute("aria-selected", String(t === b)); });
+    $("home").hidden = b.id !== "t-home"; $("sched").hidden = b.id !== "t-sched";
+  });
+
+  /* plant page */
+  function byId(id) { return plants.filter(function (p) { return p.id === id; })[0]; }
+  function renderPlant(fresh) {
+    var p = current, n = dueIn(p);
+    $("hero").style.setProperty("--tint", p.tint);
+    if (fresh) $("d-art").innerHTML = art(p);
+    $("d-name").textContent = p.name; $("d-sp").textContent = p.sp; $("d-room").textContent = p.room;
+    $("d-sun").innerHTML = [1, 2, 3].map(function (k) { return '<span class="sun' + (k > p.light ? " off" : "") + '">' + SUN + "</span>"; }).join("");
+    $("d-light").textContent = LIGHT[p.light];
+    $("d-hum").textContent = p.hum + "%"; $("d-hum-bar").style.width = p.hum + "%";
+    $("d-every").textContent = "Every " + p.every + " days";
+    $("d-next").textContent = n <= 0 ? "Today" : when(n);
+    $("d-next").classList.toggle("due", n <= 0);
+    $("d-last").textContent = p.last === 0 ? "Watered just now" : "Last watered " + p.last + (p.last === 1 ? " day ago" : " days ago");
+    $("d-pill").outerHTML = '<span id="d-pill">' + pill(p) + "</span>";
+    var m = Math.max(4, Math.round(100 * (1 - p.last / p.every) * .9 + 6));
+    $("d-moist").style.width = m + "%"; $("d-moist-t").textContent = m + "%";
+    $("d-tip").innerHTML = "<b>Care tip.</b> " + p.tip;
+    var c = "";
+    for (var d = -6; d <= 7; d++) {
+      var wat = d <= 0 && (-d - p.last) % p.every === 0 && -d >= p.last, due = d === Math.max(0, n) && !(d === 0 && p.last === 0);
+      var cls = "cd" + (d < 0 ? " past" : "") + (d === 0 ? " today" : "") + (wat ? " wat" : "") + (due ? " due" : "") + (wat && d === 0 && !fresh ? " new" : "");
+      c += '<div class="' + cls + '"><small>' + fmt(d, { weekday: "short" }).slice(0, 2) + "</small><b>" + addDays(d).getDate() + '</b><span class="m">' + (wat || due ? DROP : "") + "</span></div>";
+    }
+    $("d-cal").innerHTML = c;
+    var done = !!watered[p.id];
+    $("wnow").classList.toggle("done", done);
+    $("wnow").innerHTML = (done ? CHECK : DROP) + "<span>" + (done ? "Watered today" : n <= 0 ? "Water now" : "Water early") + "</span>";
+  }
+  function openPlant(id) {
+    current = byId(id);
+    $("hero").classList.remove("wet", "perk");
+    renderPlant(true);
+    $("detail").scrollTop = 0;
+    $("detail").classList.add("on"); $("dock").classList.add("on"); $("tabs").classList.add("away"); $("status").classList.add("clear");
+    var cal = $("d-cal"); cal.scrollLeft = 4 * 50;
+    $("fav").setAttribute("aria-pressed", String(!!current.fav));
+    $("d-name").focus({ preventScroll: true });
+  }
+  function closePlant() {
+    $("detail").classList.remove("on"); $("dock").classList.remove("on"); $("tabs").classList.remove("away"); $("status").classList.remove("clear");
+    renderHome(); renderSched();
+    var card = $("grid").querySelector('[data-id="' + current.id + '"]'); if (card) card.focus({ preventScroll: true });
+  }
+  $("back").addEventListener("click", closePlant);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("detail").classList.contains("on")) closePlant(); });
+  $("fav").addEventListener("click", function () {
+    current.fav = !current.fav; this.setAttribute("aria-pressed", String(current.fav));
+    toast(current.fav ? current.name + " added to favourites" : "Removed from favourites");
+  });
+  $("wnow").addEventListener("click", function () {
+    var p = current;
+    if (watered[p.id]) { toast(p.name + " already had a drink today"); return; }
+    var hero = $("hero"), drip = $("drip"), splash = $("splash");
+    [drip, splash].forEach(function (el) { el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); });
+    hero.classList.remove("perk"); void hero.offsetWidth;
+    hero.classList.add("perk");
+    setTimeout(function () {
+      hero.classList.add("wet");
+      p.last = 0; watered[p.id] = true;
+      renderPlant(false);
+      var nx = $("d-next"); nx.classList.remove("bump"); void nx.offsetWidth; nx.classList.add("bump");
+      toast(p.name + " watered. Next: " + fmt(p.every));
+    }, reduced ? 0 : 620);
+  });
+
+  var toastT = 0;
+  function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove("on"); }, 1800); }
+
+  renderHome(); renderSched();
+})();
+</script>
+</body>
+</html>

@@ -52,7 +52,7 @@ const MOBILE_TYPE: TypeStep[] = [
 ];
 
 export const typeScale = (item: Item): TypeStep[] =>
-  item.capture?.type ?? (item.device === "mobile" ? MOBILE_TYPE : DESKTOP_TYPE);
+  item.capture?.type ?? (item.device === "mobile" || item.device === "watch" ? MOBILE_TYPE : DESKTOP_TYPE);
 
 export const SPACING = [4, 8, 12, 16, 24, 32, 48, 64, 96];
 
@@ -97,6 +97,7 @@ export function layoutSpec(item: Item) {
       body: cap.body,
     };
   }
+  if (item.device === "watch") return { container: "208px", columns: "single column", gutter: "8px", radius: "full-width cards", body: "16px / 1.3" };
   return item.device === "mobile"
     ? { container: "390px", columns: "single column", gutter: "22px", radius: "14 / 20px", body: "15px / 1.5" }
     : { container: "1440px", columns: "12 column", gutter: "24px", radius: "8 / 12 / 16px", body: "15px / 1.55" };

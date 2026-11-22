@@ -14,6 +14,8 @@ export type Filters = {
   tier?: string;
   responsive?: string;
   threed?: string;
+  /** "true": app screens of any device (phone, tablet, watch, desktop app), not web pages */
+  app?: string;
   /** text direction — only real captures are measured; procedural previews are all ltr */
   dir?: string;
   source?: string;
@@ -44,7 +46,7 @@ export const paramFilter = (param: string, value: string): Filters => ({ [KEYS[p
 /** What each browse feed contains. Pages and every link into them share these, so counts can't drift. */
 export const SCOPES = {
   web: { path: "/web", base: { kind: "screen", platform: "web" } },
-  apps: { path: "/apps", base: { kind: "screen", device: "mobile" } },
+  apps: { path: "/apps", base: { kind: "screen", app: "true" } },
   components: { path: "/components", base: { kind: "component" } },
 } satisfies Record<string, { path: string; base: Filters }>;
 export type Scope = keyof typeof SCOPES;

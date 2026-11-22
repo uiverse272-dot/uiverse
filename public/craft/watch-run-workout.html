@@ -1,0 +1,461 @@
+<!doctype html>
+<!-- Running workout watch app — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A watch run tracker called Pacewell: heart rate with its zone bar, pace, distance and time tick live.
+     Swipe, tap the dots or turn the crown between pages; pause, mark a split, or end for a summary. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pacewell — Outdoor run</title>
+<style>
+  :root {
+    --bg: #000; --surface: #15171a; --raise: #1f2226; --text: #f4f6f0; --muted: #8d939a;
+    --volt: #d7ff2f; --volt-ink: #141a00; --red: #ff4d5e;
+    --z1: #49b8ff; --z2: #34e08c; --z3: #ffd43a; --z4: #ff8a2a; --z5: #ff3d6a;
+    --sans: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.2,.8,.2,1);
+    --k: 1;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    overflow: hidden; color: var(--text); font: 500 16px/1.2 var(--sans);
+    font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+    background: radial-gradient(70% 55% at 50% 46%, #26330a 0%, #0d1104 45%, #060707 80%);
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--volt); outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  svg { display: block; }
+
+  /* ---------- the watch case (only when there is room for it) ---------- */
+  .stage { height: 100%; display: grid; place-items: center; }
+  .watch { position: relative; transform: scale(var(--k)); }
+  .case {
+    position: relative; padding: 20px; border-radius: 60px;
+    background: linear-gradient(150deg, #3a3d42 0%, #1b1c1f 38%, #0e0f11 70%, #2a2c30 100%);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.22), inset 0 -2px 3px rgba(0,0,0,.6),
+                0 30px 60px -20px rgba(0,0,0,.8), 0 0 80px -10px rgba(215,255,47,.12);
+  }
+  .case::before { content: ""; position: absolute; inset: 9px; border-radius: 51px; background: #050505; box-shadow: inset 0 0 0 1px #000, 0 0 0 1px rgba(255,255,255,.05); }
+  .crown, .side {
+    position: absolute; right: -9px; border-radius: 4px 7px 7px 4px;
+    background: linear-gradient(90deg, #2a2c30, #4a4d53 55%, #1c1d20);
+  }
+  .crown { top: 72px; width: 12px; height: 42px; background: repeating-linear-gradient(0deg, #55585e 0 2px, #2a2c30 2px 4px); box-shadow: inset 0 0 0 1px rgba(0,0,0,.5); }
+  .crown::after { content: ""; position: absolute; left: 8px; top: 15px; width: 4px; height: 12px; border-radius: 2px; background: var(--volt); }
+  .side { top: 132px; right: -5px; width: 7px; height: 56px; }
+  .crown:hover, .side:hover { filter: brightness(1.25); }
+
+  /* ---------- the 46 mm screen ---------- */
+  .screen {
+    position: relative; width: 208px; height: 248px; border-radius: 42px; overflow: hidden; overflow: clip;
+    background: var(--bg); isolation: isolate;
+  }
+  .top { position: absolute; inset: 0 0 auto; height: 36px; z-index: 3; display: flex; align-items: center; justify-content: space-between; padding: 8px 24px 0 26px; }
+  .app { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; color: var(--volt); }
+  .app svg { width: 14px; height: 14px; }
+  .now { font-size: 15px; font-weight: 600; }
+  .paused .app span { animation: blink 1.2s steps(2, jump-none) infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+
+  .view { position: absolute; inset: 36px 0 18px; overflow: hidden; touch-action: pan-y; }
+  .track { display: flex; height: 100%; transition: transform .32s var(--ease); }
+  .page { flex: 0 0 100%; height: 100%; padding: 0 14px; position: relative; }
+  .dots { position: absolute; left: 0; right: 0; bottom: 4px; z-index: 3; display: flex; justify-content: center; gap: 2px; }
+  .dots button { width: 14px; height: 14px; display: grid; place-items: center; border-radius: 7px; }
+  .dots button::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: #3c4046; transition: background .2s, width .2s; }
+  .dots button[aria-current="true"]::before { background: var(--text); width: 6px; }
+
+  /* metrics page */
+  .elapsed { font-size: 35px; font-weight: 700; font-style: italic; letter-spacing: -.02em; color: var(--volt); line-height: 40px; padding-left: 2px; white-space: nowrap; transition: color .2s; }
+  .paused .elapsed { color: #6f7f2c; }
+  .row { display: flex; align-items: baseline; gap: 5px; height: 33px; white-space: nowrap; }
+  .row b { font-size: 27px; font-weight: 600; letter-spacing: -.01em; }
+  .row small { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+  .row .hrt { width: 17px; height: 17px; color: var(--red); align-self: center; margin-left: 1px; }
+  .beat { animation: beat var(--beat, .4s) ease-out infinite; }
+  @keyframes beat { 0%, 70%, 100% { transform: scale(1); } 15% { transform: scale(1.2); } }
+  .zbar { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; height: 5px; margin: 1px 0 6px; }
+  .zbar i { border-radius: 3px; opacity: .28; transition: opacity .25s; }
+  .zbar i.on { opacity: 1; }
+  .zbar u { position: absolute; top: -3px; width: 3px; height: 11px; margin-left: -1.5px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1.5px #000; transition: left .5s var(--ease); }
+  .z1 { background: var(--z1); } .z2 { background: var(--z2); } .z3 { background: var(--z3); } .z4 { background: var(--z4); } .z5 { background: var(--z5); }
+
+  /* heart page */
+  .h-lbl, .p-lbl { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+  .bpm { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+  .bpm b { font-size: 56px; font-weight: 700; letter-spacing: -.03em; line-height: 58px; }
+  .bpm .hrt { width: 30px; height: 30px; color: var(--red); }
+  .zname { font-size: 15px; font-weight: 700; margin-top: 2px; }
+  .page .zbar { height: 8px; margin: 8px 0 4px; }
+  .page .zbar u { height: 14px; }
+  .spark { width: 180px; height: 40px; margin-top: 8px; }
+  .spark polyline { fill: none; stroke: var(--red); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .spark .fill { fill: url(#hrfade); stroke: none; }
+
+  /* pace page */
+  .pace-now { font-size: 44px; font-weight: 700; font-style: italic; letter-spacing: -.02em; line-height: 50px; color: var(--volt); }
+  .pace-now small { font-size: 15px; font-style: normal; color: var(--muted); font-weight: 600; margin-left: 2px; }
+  .splits { list-style: none; margin-top: 4px; display: grid; gap: 3px; }
+  .splits li { display: grid; grid-template-columns: 18px 1fr 44px; align-items: center; gap: 6px; height: 17px; font-size: 13px; font-weight: 600; }
+  .splits li span { color: var(--muted); }
+  .splits li i { height: 6px; border-radius: 3px; background: #3a3f45; }
+  .splits li.best i { background: var(--volt); }
+  .splits li.live i { background: linear-gradient(90deg, var(--volt) var(--p, 0%), #2a2e33 var(--p, 0%)); }
+  .splits li em { font-style: normal; text-align: right; }
+  .splits li.live em { color: var(--volt); }
+
+  /* controls page */
+  .ctrls { height: 100%; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; gap: 8px 10px; align-content: center; padding: 0 4px 4px; }
+  .ctl { display: grid; justify-items: center; gap: 5px; font-size: 13px; font-weight: 600; }
+  .ctl span.k { width: 100%; height: 66px; border-radius: 22px; display: grid; place-items: center; transition: transform .12s, background .2s; }
+  .ctl:active span.k { transform: scale(.94); }
+  .ctl svg { width: 30px; height: 30px; }
+  .end span.k { background: #3b0f15; color: var(--red); }
+  .pause span.k { background: #2c3608; color: var(--volt); }
+  .pause[aria-pressed="true"] span.k { background: var(--volt); color: var(--volt-ink); }
+  .split { grid-column: 1 / -1; height: 40px; border-radius: 20px; background: var(--raise); font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .split svg { width: 16px; height: 16px; color: var(--volt); }
+  .split:active { background: #2b2f34; }
+
+  /* summary + countdown overlays */
+  .sheet { position: absolute; inset: 0; z-index: 5; background: var(--bg); overflow-y: auto; scrollbar-width: none; padding: 40px 14px 18px; opacity: 0; visibility: hidden; transform: translateY(14px); transition: opacity .25s, transform .3s var(--ease), visibility 0s .3s; }
+  .sheet::-webkit-scrollbar { display: none; }
+  .sheet.on { opacity: 1; visibility: visible; transform: none; transition: opacity .25s, transform .3s var(--ease); }
+  .sum-h { font-size: 18px; font-weight: 700; padding-left: 6px; }
+  .sum-d { font-size: 13px; color: var(--muted); padding-left: 6px; margin-bottom: 8px; }
+  .tile { background: var(--surface); border-radius: 14px; padding: 8px 12px; margin-bottom: 6px; }
+  .tile small { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .tile b { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+  .tile b.v { color: var(--volt); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .zstack { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 6px; gap: 1px; }
+  .zlist { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .zlist span::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: var(--c); margin-right: 5px; vertical-align: 1px; }
+  .done { width: 100%; height: 40px; border-radius: 20px; background: var(--volt); color: var(--volt-ink); font-weight: 700; margin-top: 4px; }
+  .count { display: grid; place-items: center; padding: 0; }
+  .ring { position: relative; width: 150px; height: 150px; display: grid; place-items: center; }
+  .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 10; }
+  .ring .bg { stroke: #1d2208; }
+  .ring .fg { stroke: var(--volt); stroke-linecap: round; stroke-dasharray: 427; stroke-dashoffset: 427; }
+  .count.on .fg { animation: fill 3s linear forwards; }
+  @keyframes fill { to { stroke-dashoffset: 0; } }
+  .ring b { font-size: 72px; font-weight: 800; font-style: italic; color: var(--volt); }
+  .ring b.pop { animation: pop .5s var(--ease); }
+  @keyframes pop { from { transform: scale(1.4); opacity: 0; } }
+  .count p { position: absolute; bottom: 24px; font-size: 13px; color: var(--muted); font-weight: 600; }
+
+  /* tiny viewports: this IS the watch, so drop the case */
+  @media (max-width: 260px) {
+    body { background: #000; }
+    .watch { transform: none; }
+    .case { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+    .case::before, .crown, .side { display: none; }
+    .screen { width: 100vw; height: 100vh; border-radius: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="watch" id="watch">
+    <div class="case">
+      <main class="screen" id="screen" aria-label="Pacewell running workout">
+        <header class="top">
+          <p class="app"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.2a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2ZM6 6.6l2.6-.8c.6-.2 1.2.1 1.5.6l1 1.9 2 .9-.6 1.2-2.5-1-.6-1-1 2.3 1.8 1.6V15H8.9v-2.2L7 11.2 5.9 14H4.5l1.6-4.6.8-2-1.4.5-.8 2.1-1.3-.5L4.4 7Z" fill="currentColor"/></svg><span id="title">Outdoor Run</span></p>
+          <p class="now" id="now">9:41</p>
+        </header>
+
+        <div class="view" id="view">
+          <div class="track" id="track">
+            <!-- 0: controls -->
+            <section class="page" aria-label="Controls">
+              <div class="ctrls">
+                <button type="button" class="ctl end" id="end"><span class="k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></span>End</button>
+                <button type="button" class="ctl pause" id="pause" aria-pressed="false"><span class="k" id="pause-ic"></span><span id="pause-l">Pause</span></button>
+                <button type="button" class="split" id="split"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 14V2m0 1h9l-2 3 2 3H3"/></svg>New split</button>
+              </div>
+            </section>
+            <!-- 1: metrics -->
+            <section class="page" aria-label="Metrics">
+              <p class="elapsed" id="elapsed">23:41.08</p>
+              <div class="row"><b id="hr">152</b><svg class="hrt beat" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.4C1 8.3 3.1 4.5 6.8 4.5c2.2 0 3.9 1.3 5.2 3.1 1.3-1.8 3-3.1 5.2-3.1 3.7 0 5.8 3.8 4.4 7.1C19.5 16.4 12 21 12 21Z"/></svg><small>BPM</small></div>
+              <div class="zbar" aria-hidden="true"><i class="z1"></i><i class="z2"></i><i class="z3"></i><i class="z4"></i><i class="z5"></i><u></u></div>
+              <div class="row"><b id="pace">5'21"</b><small>/KM pace</small></div>
+              <div class="row"><b id="dist">4.38</b><small>KM</small></div>
+              <div class="row"><b id="kcal">312</b><small>Active kcal</small></div>
+            </section>
+            <!-- 2: heart -->
+            <section class="page" aria-label="Heart rate">
+              <p class="h-lbl">Heart rate</p>
+              <div class="bpm"><b id="hr2">152</b><svg class="hrt beat" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.4C1 8.3 3.1 4.5 6.8 4.5c2.2 0 3.9 1.3 5.2 3.1 1.3-1.8 3-3.1 5.2-3.1 3.7 0 5.8 3.8 4.4 7.1C19.5 16.4 12 21 12 21Z"/></svg></div>
+              <p class="zname" id="zname">Zone 3 · Tempo</p>
+              <div class="zbar" aria-hidden="true"><i class="z1"></i><i class="z2"></i><i class="z3"></i><i class="z4"></i><i class="z5"></i><u></u></div>
+              <svg class="spark" viewBox="0 0 180 40" aria-hidden="true">
+                <defs><linearGradient id="hrfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4d5e" stop-opacity=".35"/><stop offset="1" stop-color="#ff4d5e" stop-opacity="0"/></linearGradient></defs>
+                <polygon class="fill" id="spark-f" points=""/><polyline id="spark" points=""/>
+              </svg>
+            </section>
+            <!-- 3: pace + splits -->
+            <section class="page" aria-label="Pace and splits">
+              <p class="p-lbl">Current pace</p>
+              <p class="pace-now"><span id="pace2">5'21"</span><small>/km</small></p>
+              <ul class="splits" id="splits"></ul>
+            </section>
+          </div>
+        </div>
+        <nav class="dots" id="dots" aria-label="Pages"></nav>
+
+        <section class="sheet" id="sum" aria-label="Workout summary" tabindex="-1"></section>
+        <section class="sheet count" id="count" aria-label="Starting">
+          <div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true"><circle class="bg" cx="75" cy="75" r="68"/><circle class="fg" cx="75" cy="75" r="68"/></svg><b id="cn">3</b></div>
+          <p>Ready, set…</p>
+        </section>
+        <p class="sr" id="live" aria-live="polite"></p>
+      </main>
+    </div>
+    <button type="button" class="crown" id="crown" aria-label="Digital crown: back to metrics"></button>
+    <button type="button" class="side" id="side" aria-label="Side button: pause or resume"></button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* fit the watch to the frame */
+  function fit() { document.documentElement.style.setProperty("--k", Math.min(innerWidth / 300, innerHeight / 360).toFixed(3)); }
+  fit(); addEventListener("resize", fit);
+
+  var ZONES = [
+    { max: 113, name: "Zone 1 · Easy", c: "var(--z1)" },
+    { max: 133, name: "Zone 2 · Aerobic", c: "var(--z2)" },
+    { max: 152, name: "Zone 3 · Tempo", c: "var(--z3)" },
+    { max: 171, name: "Zone 4 · Threshold", c: "var(--z4)" },
+    { max: 999, name: "Zone 5 · Max", c: "var(--z5)" }
+  ];
+  var EDGES = [95, 114, 134, 153, 172, 190]; // zone bounds in bpm; the bar draws each zone the same width
+  var ICON = {
+    pause: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.5"/><rect x="14" y="4.5" width="4" height="15" rx="1.5"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 4.8v14.4c0 .8.9 1.3 1.6.8l11-7.2a1 1 0 0 0 0-1.6l-11-7.2c-.7-.5-1.6 0-1.6.8Z"/></svg>'
+  };
+
+  /* a run already 23 minutes in */
+  var run;
+  function fresh(midRun) {
+    return midRun ? {
+      acc: 1421.08, dist: 4.38, hr: 152, pace: 321, kcal: 312, hrSum: 152 * 1421, hrN: 1421,
+      zones: [62, 238, 604, 386, 131], splits: [334, 328, 319, 325], splitAt: 1306, splitD: 4, hist: seedHist(), paused: false
+    } : {
+      acc: 0, dist: 0, hr: 108, pace: 345, kcal: 0, hrSum: 0, hrN: 0,
+      zones: [0, 0, 0, 0, 0], splits: [], splitAt: 0, splitD: 0, hist: [], paused: false
+    };
+  }
+  function seedHist() { var h = []; for (var i = 0; i < 40; i++) h.push(146 + Math.round(Math.sin(i / 4) * 6 + Math.sin(i * 1.7) * 2)); return h; }
+  run = fresh(true);
+  var since = performance.now();
+
+  function elapsed() { return run.acc + (run.paused ? 0 : (performance.now() - since) / 1000); }
+  function zoneOf(hr) { for (var i = 0; i < ZONES.length; i++) if (hr <= ZONES[i].max) return i; return 4; }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function clock(t, cs) {
+    var h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = Math.floor(t) % 60;
+    var out = (h ? h + ":" + pad(m) : m) + ":" + pad(s);
+    return cs ? out + "." + pad(Math.floor(t * 100) % 100) : out;
+  }
+  function paceStr(sec) { return Math.floor(sec / 60) + "'" + pad(Math.round(sec % 60)) + '"'; }
+
+  /* ---------- pages ---------- */
+  var NAMES = ["Controls", "Metrics", "Heart rate", "Pace and splits"];
+  var page = 1;
+  $("dots").innerHTML = NAMES.map(function (n, i) { return '<button type="button" aria-label="' + n + '"></button>'; }).join("");
+  var dots = $("dots").children;
+  for (var d = 0; d < dots.length; d++) dots[d].addEventListener("click", go.bind(null, d));
+  function go(i) {
+    page = Math.max(0, Math.min(NAMES.length - 1, i));
+    $("track").style.transform = "translateX(" + (-page * 100) + "%)";
+    for (var j = 0; j < dots.length; j++) dots[j].setAttribute("aria-current", j === page ? "true" : "false");
+    var pages = $("track").children;
+    for (var p = 0; p < pages.length; p++) pages[p].inert = p !== page;
+  }
+  go(1);
+
+  /* swipe: drag the pages sideways */
+  var sx = null, sy = 0, swiped = false;
+  $("view").addEventListener("pointerdown", function (e) { sx = e.clientX; sy = e.clientY; swiped = false; });
+  addEventListener("pointerup", function (e) {
+    if (sx === null) return;
+    var k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--k")) || 1;
+    var dx = (e.clientX - sx) / k, dy = (e.clientY - sy) / k;
+    sx = null;
+    if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy)) { swiped = true; go(page + (dx < 0 ? 1 : -1)); }
+  });
+  $("view").addEventListener("click", function (e) { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; } }, true);
+
+  /* crown: the wheel steps pages, or scrolls the summary */
+  var wheelAcc = 0, wheelT = 0;
+  addEventListener("wheel", function (e) {
+    e.preventDefault();
+    if ($("sum").classList.contains("on")) { $("sum").scrollTop += e.deltaY; return; }
+    if ($("count").classList.contains("on")) return;
+    var now = performance.now();
+    if (now - wheelT < 260) return;
+    wheelAcc += e.deltaY;
+    if (Math.abs(wheelAcc) >= 30) { go(page + (wheelAcc > 0 ? 1 : -1)); wheelAcc = 0; wheelT = now; }
+  }, { passive: false });
+  $("screen").addEventListener("keydown", function (e) {
+    if ($("sum").classList.contains("on") || $("count").classList.contains("on")) return;
+    if (e.key === "ArrowRight") go(page + 1);
+    if (e.key === "ArrowLeft") go(page - 1);
+  });
+  $("crown").addEventListener("click", function () { if (!$("sum").classList.contains("on")) go(1); });
+
+  /* ---------- pause / split / end ---------- */
+  function setPaused(p) {
+    if (run.paused === p) return;
+    if (p) run.acc = elapsed(); else since = performance.now();
+    run.paused = p;
+    $("screen").classList.toggle("paused", p);
+    $("title").textContent = p ? "Paused" : "Outdoor Run";
+    $("pause").setAttribute("aria-pressed", String(p));
+    $("pause-ic").innerHTML = p ? ICON.play : ICON.pause;
+    $("pause-l").textContent = p ? "Resume" : "Pause";
+    say(p ? "Workout paused" : "Workout resumed");
+    render();
+  }
+  $("pause-ic").innerHTML = ICON.pause;
+  $("pause").addEventListener("click", function () { setPaused(!run.paused); if (!run.paused) go(1); });
+  $("side").addEventListener("click", function () { if (!$("sum").classList.contains("on") && !$("count").classList.contains("on")) setPaused(!run.paused); });
+
+  function closeSplit() {
+    // splits are stored as pace (sec per km), so a short manual split compares fairly with whole km
+    var t = elapsed();
+    run.splits.push(Math.round((t - run.splitAt) / Math.max(.01, run.dist - run.splitD)));
+    run.splitAt = t; run.splitD = run.dist;
+    renderSplits();
+  }
+  $("split").addEventListener("click", function () {
+    if (run.dist - run.splitD < .01) return;
+    closeSplit(); say("Split " + run.splits.length + " marked"); go(3);
+  });
+
+  $("end").addEventListener("click", function () {
+    setPaused(true);
+    var t = run.acc, tot = run.zones.reduce(function (a, b) { return a + b; }, 0) || 1;
+    var avgHr = run.hrN ? Math.round(run.hrSum / run.hrN) : run.hr;
+    var avgPace = run.dist > 0.01 ? t / run.dist : 0;
+    $("sum").innerHTML =
+      '<h2 class="sum-h" id="sum-h" tabindex="-1">Run complete</h2><p class="sum-d">Riverside loop · today</p>' +
+      '<div class="tile"><small>Workout time</small><b class="v">' + clock(t, true) + "</b></div>" +
+      '<div class="pair"><div class="tile"><small>Km</small><b>' + run.dist.toFixed(2) + "</b></div>" +
+      '<div class="tile"><small>Avg pace</small><b>' + (avgPace ? paceStr(avgPace) : "—") + "</b></div></div>" +
+      '<div class="pair"><div class="tile"><small>Avg BPM</small><b>' + avgHr + "</b></div>" +
+      '<div class="tile"><small>Kcal</small><b>' + Math.round(run.kcal) + "</b></div></div>" +
+      '<div class="tile"><small>Time in zones</small><div class="zstack">' +
+      run.zones.map(function (z, i) { return '<i class="z' + (i + 1) + '" style="width:' + (z / tot * 100).toFixed(1) + '%"></i>'; }).join("") +
+      '</div><div class="zlist">' + run.zones.map(function (z, i) { return '<span style="--c:' + ZONES[i].c + '">Z' + (i + 1) + " " + clock(z) + "</span>"; }).join("") + "</div></div>" +
+      '<button type="button" class="done" id="done">Done</button>';
+    $("sum").scrollTop = 0;
+    $("sum").classList.add("on");
+    $("sum-h").focus({ preventScroll: true });
+    $("done").addEventListener("click", countdown);
+    say("Run complete");
+  });
+
+  /* Done: 3-2-1, then a fresh run */
+  function countdown() {
+    $("sum").classList.remove("on");
+    run = fresh(false); since = performance.now(); run.paused = true; autoKm = 0;
+    $("screen").classList.remove("paused");
+    $("title").textContent = "Outdoor Run";
+    go(1); render(); renderSplits();
+    var c = $("count"), n = 3;
+    c.classList.remove("on"); void c.offsetWidth; c.classList.add("on");
+    $("cn").textContent = n;
+    var t = setInterval(function () {
+      n--;
+      if (n > 0) { $("cn").textContent = n; $("cn").classList.remove("pop"); void $("cn").offsetWidth; $("cn").classList.add("pop"); return; }
+      clearInterval(t);
+      c.classList.remove("on");
+      run.paused = true; setPaused(false);
+      dots[1].focus({ preventScroll: true });
+    }, 1000);
+  }
+
+  /* ---------- the live run ---------- */
+  function tick() {
+    if (run.paused) return;
+    // gentle random walks keep the numbers believable
+    run.pace = Math.max(296, Math.min(352, run.pace + (Math.random() - .5) * 6 + (322 - run.pace) * .05));
+    var target = run.acc < 60 && run.dist < .2 ? 140 : 154;
+    run.hr = Math.round(Math.max(104, Math.min(178, run.hr + (Math.random() - .45) * 4 + (target - run.hr) * .08)));
+    run.dist += 1 / run.pace;
+    run.kcal += .19;
+    run.hrSum += run.hr; run.hrN++;
+    run.zones[zoneOf(run.hr)]++;
+    run.hist.push(run.hr); if (run.hist.length > 40) run.hist.shift();
+    if (Math.floor(run.dist) > autoKm) { autoKm = Math.floor(run.dist); closeSplit(); }
+    render();
+  }
+  var autoKm = 4; // whole km already split
+
+  function render() {
+    var z = zoneOf(run.hr), pos = (z + (run.hr - EDGES[z]) / (EDGES[z + 1] - EDGES[z])) * 20;
+    $("hr").textContent = $("hr2").textContent = run.hr;
+    $("pace").textContent = $("pace2").textContent = paceStr(run.pace);
+    $("dist").textContent = run.dist.toFixed(2);
+    $("kcal").textContent = Math.round(run.kcal);
+    $("zname").textContent = ZONES[z].name;
+    $("zname").style.color = ZONES[z].c;
+    document.querySelectorAll(".zbar").forEach(function (bar) {
+      for (var i = 0; i < 5; i++) bar.children[i].classList.toggle("on", i === z);
+      bar.querySelector("u").style.left = Math.max(1, Math.min(99, pos)) + "%";
+    });
+    document.querySelectorAll(".beat").forEach(function (h) { h.style.setProperty("--beat", (60 / run.hr).toFixed(3) + "s"); });
+    var h = run.hist, pts = h.map(function (v, i) { return (i * 180 / 39).toFixed(1) + "," + (38 - (v - 120) / 60 * 36).toFixed(1); });
+    $("spark").setAttribute("points", pts.join(" "));
+    $("spark-f").setAttribute("points", pts.length ? "0,40 " + pts.join(" ") + " " + ((h.length - 1) * 180 / 39).toFixed(1) + ",40" : "");
+    if (reduced || run.paused) $("elapsed").textContent = clock(elapsed(), true);
+    var live = $("splits").querySelector(".live");
+    if (live) {
+      var f = Math.min(1, run.dist - run.splitD);
+      live.style.setProperty("--p", (f * 100).toFixed(1) + "%");
+      live.querySelector("em").textContent = paceStr(run.pace);
+    }
+  }
+
+  function renderSplits() {
+    var s = run.splits.slice(-4), off = run.splits.length - s.length;
+    var best = Math.min.apply(null, run.splits.length ? run.splits : [0]);
+    var max = Math.max.apply(null, s.concat([360])), min = 280;
+    var rows = s.map(function (v, i) {
+      return '<li class="' + (v === best ? "best" : "") + '"><span>' + (off + i + 1) + '</span><i style="width:' + Math.max(18, Math.min(100, (1 - (v - min) / (max - min + 40)) * 100)).toFixed(0) + '%"></i><em>' + paceStr(v) + "</em></li>";
+    });
+    rows.push('<li class="live"><span>' + (run.splits.length + 1) + "</span><i></i><em>" + paceStr(run.pace) + "</em></li>");
+    $("splits").innerHTML = rows.join("");
+    render();
+  }
+
+  /* centiseconds run on the frame clock; everything else ticks once a second */
+  function frame() {
+    if (!run.paused) $("elapsed").textContent = clock(elapsed(), true);
+    requestAnimationFrame(frame);
+  }
+  function wall() { var d = new Date(); $("now").textContent = (d.getHours() % 12 || 12) + ":" + pad(d.getMinutes()); }
+
+  function say(t) { $("live").textContent = t; }
+
+  wall(); setInterval(wall, 5000);
+  renderSplits();
+  setInterval(function () { tick(); if (reduced) render(); }, 1000);
+  if (!reduced) requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

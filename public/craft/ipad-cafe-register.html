@@ -1,0 +1,471 @@
+<!doctype html>
+<!-- Café register (iPad) — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A point-of-sale for an invented coffee bar, Marlo: pick a category, tap drinks to choose size and
+     milk in a popover, step quantities on the ticket while subtotal, tax and total keep up, then charge
+     with a tip and watch the payment go through. In portrait the ticket becomes a bottom sheet. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marlo Register — Till 2</title>
+<style>
+  :root {
+    --bg: #16151b; --surface: #201f27; --raise: #2a2933; --line: #34333e; --ink: #f6f3ee; --muted: #aaa6b6;
+    --butter: #ffd25e; --butter-ink: #231a00; --tile-ink: #1d1a22;
+    --coffee: #f4b48c; --tea: #b9e0ae; --cold: #a3d2f5; --bakery: #f6d47e; --lunch: #d8bcf4;
+    --round: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.3, 1.4, .5, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 500 15px/1.4 var(--round); font-variant-numeric: tabular-nums; overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  ul { list-style: none; }
+  svg { display: block; }
+  .ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  :focus-visible { outline: 3px solid var(--butter); outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .app { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: 24px minmax(0, 1fr); height: 100%; max-width: 1600px; margin: 0 auto; overflow: hidden; }
+  .status { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; font-size: 13px; font-weight: 700; }
+  .status span { display: flex; align-items: center; gap: 6px; }
+  .status svg { fill: currentColor; }
+
+  /* ———— menu side ———— */
+  .menu { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 8px 24px 0; }
+  .head { display: flex; align-items: center; gap: 16px; height: 56px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+  .brand svg { width: 36px; height: 36px; }
+  .till { padding: 6px 12px; border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .till b { color: var(--ink); }
+  .find { position: relative; margin-left: auto; width: min(260px, 40%); }
+  .find svg { position: absolute; left: 14px; top: 50%; translate: 0 -50%; width: 18px; height: 18px; color: var(--muted); }
+  .find input { width: 100%; height: 44px; padding: 0 14px 0 40px; border: 0; border-radius: 14px; background: var(--surface); outline: 0; }
+  .find input::placeholder { color: var(--muted); }
+  .find input:focus-visible { box-shadow: 0 0 0 3px var(--butter); }
+
+  .tabs { display: flex; gap: 8px; margin: 12px -24px 0; padding: 0 24px 4px; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 8px; border-radius: 16px; background: var(--surface); font-weight: 700; white-space: nowrap; transition: background-color .15s, color .15s, transform .15s var(--ease); }
+  .tab i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--c); color: var(--tile-ink); }
+  .tab i svg { width: 20px; height: 20px; }
+  .tab small { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .tab:hover { background: var(--raise); }
+  .tab:active { transform: scale(.97); }
+  .tab[aria-selected="true"] { background: var(--c); color: var(--tile-ink); }
+  .tab[aria-selected="true"] i { background: rgba(29, 26, 34, .12); }
+  .tab[aria-selected="true"] small { color: rgba(29, 26, 34, .65); }
+
+  .grid { flex: 1; min-height: 0; overflow: hidden auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); grid-auto-rows: 168px; gap: 12px; padding: 16px 0 24px; align-content: start; scrollbar-width: none; }
+  .item { position: relative; display: flex; flex-direction: column; justify-content: space-between; padding: 14px; border-radius: 22px; background: var(--c); color: var(--tile-ink); text-align: left; overflow: hidden; transition: transform .18s var(--spring), box-shadow .15s; }
+  .item::after { content: ""; position: absolute; right: -28px; bottom: -28px; width: 110px; height: 110px; border-radius: 50%; background: rgba(255, 255, 255, .25); }
+  .item:nth-child(3n+2)::after { border-radius: 32px; transform: rotate(24deg); }
+  .item:nth-child(3n)::after { width: 130px; height: 130px; right: -50px; bottom: auto; top: -50px; }
+  .item:hover { box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
+  .item:active { transform: scale(.96); }
+  .item .gl { position: relative; z-index: 1; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: rgba(29, 26, 34, .1); }
+  .item .gl svg { width: 32px; height: 32px; }
+  .item b { position: relative; z-index: 1; display: block; font-size: 17px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; }
+  .item small { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 15px; font-weight: 700; opacity: .8; }
+  .item small em { font-style: normal; font-size: 12px; font-weight: 700; opacity: .8; }
+  .item .n { position: absolute; z-index: 2; top: 12px; right: 12px; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 15px; display: grid; place-items: center; background: var(--tile-ink); color: var(--c); font-size: 14px; font-weight: 800; animation: pop .3s var(--spring); }
+  .none { grid-column: 1 / -1; padding: 40px 0; text-align: center; color: var(--muted); }
+  @keyframes pop { from { transform: scale(.4); } }
+
+  /* ———— ticket ———— */
+  .ticket { grid-row: 2; grid-column: 2; display: flex; flex-direction: column; min-height: 0; margin: 8px 12px 12px 0; border-radius: 26px; background: var(--surface); overflow: hidden; }
+  .t-peek { display: none; }
+  .t-head { padding: 18px 20px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .t-head h2 { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+  .t-head p { font-size: 13px; color: var(--muted); }
+  .seg { display: flex; padding: 3px; border-radius: 13px; background: var(--bg); }
+  .seg button { height: 38px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 700; color: var(--muted); transition: background-color .15s, color .15s; }
+  .seg button[aria-pressed="true"] { background: var(--raise); color: var(--ink); }
+  .lines { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 12px; scrollbar-width: thin; }
+  .line { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; gap: 2px 12px; padding: 12px 8px; border-top: 1px solid var(--line); animation: slide .25s var(--ease); }
+  .line:first-child { border-top: 0; }
+  @keyframes slide { from { opacity: 0; transform: translateX(16px); } }
+  .line .dot { grid-row: 1 / 3; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--c); color: var(--tile-ink); }
+  .line .dot svg { width: 24px; height: 24px; }
+  .line b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line .pr { font-weight: 700; text-align: right; }
+  .line .mods { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .step { display: flex; align-items: center; justify-self: end; border-radius: 12px; background: var(--bg); }
+  .step button { width: 44px; height: 36px; display: grid; place-items: center; border-radius: 12px; color: var(--ink); transition: background-color .15s; }
+  .step button:hover { background: var(--raise); }
+  .step button svg { width: 16px; height: 16px; stroke-width: 2.6; }
+  .step span { min-width: 18px; text-align: center; font-weight: 800; }
+  .empty-t { display: grid; justify-items: center; gap: 10px; padding: 48px 20px; text-align: center; color: var(--muted); }
+  .empty-t svg { width: 64px; height: 64px; color: var(--line); stroke-width: 1.6; }
+  .empty-t b { color: var(--ink); font-size: 17px; }
+  .sum { padding: 14px 20px 20px; border-top: 1px solid var(--line); background: var(--surface); }
+  .row { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); line-height: 26px; }
+  .row.total { margin-top: 6px; color: var(--ink); font-size: 22px; line-height: 30px; font-weight: 800; letter-spacing: -.01em; }
+  .charge { width: 100%; height: 60px; margin-top: 14px; border-radius: 18px; background: var(--butter); color: var(--butter-ink); font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 10px; transition: transform .15s var(--ease), filter .15s; }
+  .charge:hover { filter: brightness(1.06); }
+  .charge:active { transform: scale(.98); }
+  .charge:disabled { background: var(--raise); color: var(--muted); cursor: default; transform: none; filter: none; }
+  .bump { animation: bump .3s var(--spring); }
+  @keyframes bump { 50% { transform: scale(1.06); } }
+
+  /* ———— modifiers popover ———— */
+  .pop { position: absolute; z-index: 20; width: 340px; padding: 18px; border-radius: 24px; background: #2f2e39; box-shadow: 0 24px 70px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .06); animation: in .2s var(--ease); }
+  .pop[hidden] { display: none; }
+  .pop::before { content: ""; position: absolute; top: var(--ay, 40px); left: -8px; width: 16px; height: 16px; background: #2f2e39; transform: rotate(45deg); border-radius: 3px; }
+  .pop.flip::before { left: auto; right: -8px; }
+  @keyframes in { from { opacity: 0; transform: scale(.94); } }
+  .pop h3 { display: flex; justify-content: space-between; align-items: baseline; font-size: 19px; font-weight: 800; }
+  .pop h3 span { font-size: 15px; color: var(--muted); font-weight: 700; }
+  .opt { margin-top: 14px; }
+  .opt p { margin-bottom: 8px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .chips { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 6px; }
+  .chip { min-height: 48px; padding: 4px 6px; border-radius: 14px; background: var(--raise); font-size: 14px; font-weight: 700; line-height: 1.15; transition: background-color .15s, color .15s; }
+  .chip small { display: block; font-size: 11px; color: var(--muted); font-weight: 700; }
+  .chip[aria-checked="true"] { background: var(--ink); color: var(--tile-ink); }
+  .chip[aria-checked="true"] small { color: #57525f; }
+  .add { width: 100%; height: 52px; margin-top: 18px; border-radius: 16px; background: var(--butter); color: var(--butter-ink); font-size: 16px; font-weight: 800; }
+  .add:hover { filter: brightness(1.06); }
+  .veil { position: absolute; inset: 0; z-index: 19; }
+  .veil[hidden] { display: none; }
+
+  /* ———— payment ———— */
+  .pay { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(10, 9, 14, .6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade .2s ease-out; }
+  .pay[hidden] { display: none; }
+  @keyframes fade { from { opacity: 0; } }
+  .sheet { width: min(440px, 100%); padding: 28px; border-radius: 30px; background: var(--surface); text-align: center; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); animation: in .25s var(--spring); }
+  .sheet .x { float: right; margin: -12px -12px 0 0; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+  .sheet .x:hover { background: var(--raise); color: var(--ink); }
+  .sheet .lbl { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .sheet .big { margin-top: 4px; font-size: 52px; line-height: 1.05; font-weight: 800; letter-spacing: -.03em; }
+  .sheet .sub { margin-top: 4px; color: var(--muted); font-size: 14px; }
+  .tips { margin-top: 22px; --n: 4; }
+  .methods { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  .method { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px; border-radius: 18px; background: var(--raise); font-weight: 800; transition: background-color .15s, transform .15s var(--ease); }
+  .method:hover { background: #363542; }
+  .method:active { transform: scale(.97); }
+  .method svg { width: 30px; height: 30px; }
+  .method.card { background: var(--butter); color: var(--butter-ink); }
+  .wave { position: relative; width: 120px; height: 120px; margin: 24px auto 8px; display: grid; place-items: center; border-radius: 50%; background: var(--raise); color: var(--butter); }
+  .wave svg { width: 48px; height: 48px; }
+  .wave::before, .wave::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--butter); animation: ripple 1.4s var(--ease) infinite; }
+  .wave::after { animation-delay: .7s; }
+  @keyframes ripple { from { transform: scale(.9); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
+  .done-mark { width: 120px; height: 120px; margin: 8px auto 14px; display: grid; place-items: center; border-radius: 50%; background: var(--tea); color: var(--tile-ink); animation: in .4s var(--spring); }
+  .done-mark svg { width: 60px; height: 60px; stroke-width: 3; stroke-dasharray: 30; stroke-dashoffset: 30; animation: draw .45s .15s var(--ease) forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .next { width: 100%; height: 56px; margin-top: 22px; border-radius: 18px; background: var(--butter); color: var(--butter-ink); font-size: 17px; font-weight: 800; }
+
+  /* ———— portrait and narrow: the ticket becomes a bottom sheet ———— */
+  @media (max-width: 1000px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .menu { padding-bottom: 92px; }
+    .ticket { grid-area: auto; position: absolute; z-index: 15; left: 12px; right: 12px; bottom: 12px; top: auto; height: 80px; margin: 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .45), 0 0 0 1px var(--line); transition: height .32s var(--ease); }
+    .app.sheet-open .ticket { height: min(720px, calc(100% - 96px)); }
+    .t-peek { display: flex; align-items: center; gap: 12px; height: 80px; padding: 0 12px 0 20px; flex: none; }
+    .t-peek .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 56px; text-align: left; }
+    .t-peek .open b { display: block; font-size: 17px; font-weight: 800; }
+    .t-peek .open small { display: block; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t-peek .open svg { transition: transform .3s var(--ease); color: var(--muted); }
+    .app.sheet-open .t-peek .open svg { transform: rotate(180deg); }
+    .t-peek .charge { width: auto; height: 56px; margin: 0; padding: 0 22px; }
+    .app.sheet-open .t-peek .charge { visibility: hidden; }
+    .t-head { padding-top: 0; justify-content: flex-end; }
+    .t-head > div:first-child { display: none; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .menu { padding: 4px 16px 92px; }
+    .tabs { margin: 8px -16px 0; padding: 0 16px 4px; }
+    .till { display: none; }
+    .find { width: 50%; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 10px; }
+    .item b { font-size: 15px; }
+    .item .gl { width: 44px; height: 44px; }
+    .t-peek .charge { padding: 0 16px; font-size: 16px; }
+    .t-peek .charge .lab { display: none; }
+    .pop { left: 8px !important; right: 8px; top: auto !important; bottom: 8px; width: auto; }
+    .pop::before { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    .done-mark svg { stroke-dashoffset: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="status" aria-hidden="true">
+    <span>9:41 &nbsp;Sat 21 Nov</span>
+    <span>
+      <svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 2.2c2.4 0 4.6.9 6.2 2.5l1.2-1.2A10.4 10.4 0 0 0 8.5.5 10.4 10.4 0 0 0 1.1 3.5l1.2 1.2a8.7 8.7 0 0 1 6.2-2.5Zm0 3.4c1.5 0 2.8.6 3.8 1.5l1.2-1.2a7 7 0 0 0-10 0l1.2 1.2c1-.9 2.3-1.5 3.8-1.5Zm0 3.4c.6 0 1.1.2 1.5.6L8.5 11 7 9.6c.4-.4.9-.6 1.5-.6Z"/></svg>
+      100%
+      <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="19" height="8" rx="1.6"/><path d="M24 4v4c.8-.3 1.3-1.1 1.3-2S24.8 4.3 24 4Z" opacity=".45"/></svg>
+    </span>
+  </div>
+
+  <main class="menu">
+    <header class="head">
+      <div class="brand">
+        <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="18" fill="#ffd25e"/><path d="M10 24V13l4 6 4-6 4 6 4-6v11" fill="none" stroke="#231a00" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Marlo
+      </div>
+      <span class="till">Till 2 · <b>Noor</b></span>
+      <label class="find"><span class="sr">Search the menu</span>
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Search menu" autocomplete="off">
+      </label>
+    </header>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Menu categories"></div>
+    <div class="grid" id="grid" role="tabpanel" aria-label="Products"></div>
+  </main>
+
+  <aside class="ticket" id="ticket" aria-label="Current order">
+    <div class="t-peek">
+      <button class="open" id="peek" aria-expanded="false" aria-controls="ticket">
+        <svg class="ico" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg>
+        <span><b id="pk-t"></b><small id="pk-s"></small></span>
+      </button>
+      <button class="charge" data-charge><span class="lab">Charge</span> <span data-total></span></button>
+    </div>
+    <div class="t-head">
+      <div><h2 id="ord"></h2><p id="ord-s">Opened 9:38 · Table 4</p></div>
+      <div class="seg" role="group" aria-label="Order type">
+        <button aria-pressed="true" data-type="Table 4">Dine in</button>
+        <button aria-pressed="false" data-type="Takeaway">To go</button>
+      </div>
+    </div>
+    <ul class="lines" id="lines" aria-live="polite"></ul>
+    <div class="sum">
+      <div class="row"><span>Subtotal</span><span id="sub"></span></div>
+      <div class="row"><span>Tax 8.25%</span><span id="tax"></span></div>
+      <div class="row total"><span>Total</span><span data-total></span></div>
+      <button class="charge" data-charge id="charge"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h3"/></svg><span>Charge <span data-total></span></span></button>
+    </div>
+  </aside>
+
+  <div class="veil" id="veil" hidden></div>
+  <div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="pop-t" hidden></div>
+
+  <div class="pay" id="pay" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Payment"></div></div>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const app = $("app");
+  const TAX = 0.0825;
+  const G = { // product glyphs, 24px grid
+    cup: '<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3c0 1.5 1.5 1.5 1.5 3M12 3c0 1.5 1.5 1.5 1.5 3"/>',
+    glass: '<path d="M7 4h10l-1.4 15.2A2 2 0 0 1 13.6 21h-3.2a2 2 0 0 1-2-1.8zM7.4 9h9.2M13 4l2-2.5"/><circle cx="11" cy="13" r="1.2"/><circle cx="13.5" cy="16" r="1"/>',
+    leaf: '<path d="M5 19C5 10 10 5 19 5c0 9-5 14-14 14ZM5 19l8-8"/>',
+    crois: '<path d="M3 15c2-6 6-9 9-9s7 3 9 9c-2 1-3.5 0-4.5-1.5C15 16 13.5 17 12 17s-3-1-4.5-3.5C6.5 15 5 16 3 15ZM9 8.5l1 5M15 8.5l-1 5"/>',
+    bun: '<circle cx="12" cy="12" r="8"/><path d="M12 4c-3 3-3 5 0 8s3 5 0 8M7 7c2 1 4 1 5 5M17 17c-2-1-4-1-5-5"/>',
+    cookie: '<circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="9" r="1"/><circle cx="14.5" cy="10" r="1"/><circle cx="10" cy="15" r="1"/><circle cx="15" cy="15" r="1"/>',
+    loaf: '<path d="M4 11a4 4 0 0 1 3-6h10a4 4 0 0 1 3 6v8H4zM9 9v2M12 8v3M15 9v2"/>',
+    sand: '<path d="M3 17 12 5l9 12zM3 17h18v2H3zM7.5 13h9"/>',
+    bowl: '<path d="M3 11h18a9 9 0 0 1-18 0ZM8 20h8M9 7c0-2 1.5-2 1.5-4M13 7c0-2 1.5-2 1.5-4"/>',
+  };
+  const CATS = [
+    { id: "coffee", name: "Coffee", c: "var(--coffee)", g: "cup" },
+    { id: "tea", name: "Tea", c: "var(--tea)", g: "leaf" },
+    { id: "cold", name: "Cold", c: "var(--cold)", g: "glass" },
+    { id: "bakery", name: "Bakery", c: "var(--bakery)", g: "crois" },
+    { id: "lunch", name: "Lunch", c: "var(--lunch)", g: "sand" },
+  ];
+  // price in cents; size = has sizes, milk = has milk choice
+  const P = [
+    ["coffee", "Espresso", 300, "cup", 0, 0], ["coffee", "Flat white", 420, "cup", 1, 1], ["coffee", "Cortado", 390, "cup", 0, 1],
+    ["coffee", "Latte", 450, "cup", 1, 1], ["coffee", "Cardamom latte", 490, "cup", 1, 1], ["coffee", "Mocha", 480, "cup", 1, 1],
+    ["coffee", "Long black", 360, "cup", 1, 0], ["coffee", "Filter of the day", 340, "cup", 1, 0],
+    ["coffee", "Macchiato", 340, "cup", 0, 1], ["coffee", "Piccolo", 370, "cup", 0, 1], ["coffee", "Honey oat latte", 510, "cup", 1, 1], ["coffee", "Affogato", 550, "cup", 0, 0],
+    ["tea", "Masala chai", 420, "cup", 1, 1], ["tea", "Matcha latte", 510, "leaf", 1, 1], ["tea", "Hojicha latte", 490, "leaf", 1, 1],
+    ["tea", "Earl grey", 320, "cup", 1, 0], ["tea", "Mint & honey", 340, "leaf", 1, 0], ["tea", "Hibiscus", 340, "leaf", 1, 0],
+    ["cold", "Cold brew", 440, "glass", 1, 0], ["cold", "Iced latte", 480, "glass", 1, 1], ["cold", "Yuzu espresso tonic", 520, "glass", 1, 0],
+    ["cold", "Iced matcha", 530, "glass", 1, 1], ["cold", "Lemonade", 380, "glass", 1, 0], ["cold", "Sparkling water", 250, "glass", 0, 0],
+    ["bakery", "Butter croissant", 340, "crois", 0, 0], ["bakery", "Almond croissant", 420, "crois", 0, 0], ["bakery", "Cardamom bun", 390, "bun", 0, 0],
+    ["bakery", "Pistachio cookie", 280, "cookie", 0, 0], ["bakery", "Banana bread", 360, "loaf", 0, 0], ["bakery", "Date scone", 350, "bun", 0, 0],
+    ["lunch", "Halloumi toastie", 890, "sand", 0, 0], ["lunch", "Egg & chive sandwich", 740, "sand", 0, 0], ["lunch", "Grain bowl", 1050, "bowl", 0, 0], ["lunch", "Tomato soup", 680, "bowl", 0, 0],
+  ].map(([cat, name, price, g, size, milk], id) => ({ id, cat, name, price, g, size, milk }));
+  const SIZES = [["Small", 0], ["Medium", 50], ["Large", 100]];
+  const MILKS = [["Whole", 0], ["Oat", 60], ["Almond", 60], ["None", 0]];
+
+  const money = (c) => "$" + (c / 100).toFixed(2);
+  const svg = (g) => `<svg class="ico" viewBox="0 0 24 24">${G[g]}</svg>`;
+  const catOf = (p) => CATS.find((c) => c.id === p.cat);
+
+  let cat = "coffee", query = "", orderNo = 418, type = "Table 4", lines = [];
+
+  /* ———— order maths ———— */
+  const unit = (l) => l.p.price + (l.size != null ? SIZES[l.size][1] : 0) + (l.milk != null ? MILKS[l.milk][1] : 0);
+  const totals = () => {
+    const sub = lines.reduce((s, l) => s + unit(l) * l.q, 0);
+    const tax = Math.round(sub * TAX);
+    return { sub, tax, total: sub + tax, count: lines.reduce((s, l) => s + l.q, 0) };
+  };
+  function add(p, size, milk) {
+    const hit = lines.find((l) => l.p === p && l.size === size && l.milk === milk);
+    if (hit) hit.q++; else lines.push({ p, size, milk, q: 1 });
+    render(true);
+  }
+
+  /* ———— menu ———— */
+  function renderTabs() {
+    $("tabs").innerHTML = CATS.map((c) => `<button class="tab" role="tab" data-cat="${c.id}" style="--c:${c.c}" aria-selected="${c.id === cat && !query}"><i>${svg(c.g)}</i>${c.name}<small>${P.filter((p) => p.cat === c.id).length}</small></button>`).join("");
+  }
+  function renderGrid() {
+    const q = query.toLowerCase();
+    const list = q ? P.filter((p) => p.name.toLowerCase().includes(q)) : P.filter((p) => p.cat === cat);
+    $("grid").innerHTML = list.length ? list.map((p) => {
+      const n = lines.filter((l) => l.p === p).reduce((s, l) => s + l.q, 0);
+      return `<button class="item" data-id="${p.id}" style="--c:${catOf(p).c}" aria-label="${p.name}, ${money(p.price)}${n ? `, ${n} in order` : ""}">
+        <span class="gl">${svg(p.g)}</span>
+        ${n ? `<span class="n" aria-hidden="true">${n}</span>` : ""}
+        <span><b>${p.name}</b><small>${money(p.price)}${p.size || p.milk ? "<em>Options</em>" : ""}</small></span>
+      </button>`;
+    }).join("") : `<p class="none">Nothing on the menu matches “${query.replace(/[<>&"]/g, "")}”.</p>`;
+  }
+
+  /* ———— ticket ———— */
+  function render(bump) {
+    const t = totals();
+    $("lines").innerHTML = lines.length ? lines.map((l, i) => {
+      const mods = [l.size != null && SIZES[l.size][0], l.milk != null && (l.milk === 3 ? "No milk" : MILKS[l.milk][0] + " milk")].filter(Boolean).join(" · ");
+      return `<li class="line">
+        <span class="dot" style="--c:${catOf(l.p).c}">${svg(l.p.g)}</span>
+        <b>${l.p.name}</b><span class="pr">${money(unit(l) * l.q)}</span>
+        <span class="mods">${mods || money(unit(l)) + " each"}</span>
+        <span class="step"><button data-i="${i}" data-d="-1" aria-label="${l.q === 1 ? "Remove" : "One less"} ${l.p.name}"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><span aria-label="Quantity">${l.q}</span><button data-i="${i}" data-d="1" aria-label="One more ${l.p.name}"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></span>
+      </li>`;
+    }).join("") : `<li class="empty-t"><svg class="ico" viewBox="0 0 24 24">${G.cup}</svg><b>No items yet</b>Tap something on the menu to start the order.</li>`;
+    $("sub").textContent = money(t.sub);
+    $("tax").textContent = money(t.tax);
+    document.querySelectorAll("[data-total]").forEach((e) => (e.textContent = money(t.total)));
+    document.querySelectorAll("[data-charge]").forEach((b) => {
+      b.disabled = !t.count;
+      if (bump && b.offsetParent) { b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); }
+    });
+    $("ord").textContent = `Order #0${orderNo}`;
+    $("ord-s").textContent = `Opened 9:38 · ${type}`;
+    $("pk-t").textContent = `Order #0${orderNo}`;
+    $("pk-s").textContent = t.count ? `${t.count} item${t.count > 1 ? "s" : ""} · ${type}` : "No items yet";
+    renderGrid();
+  }
+  $("lines").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-d]"); if (!b) return;
+    const l = lines[+b.dataset.i]; l.q += +b.dataset.d;
+    if (!l.q) lines.splice(+b.dataset.i, 1);
+    render();
+  });
+  document.querySelector(".seg").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    type = b.dataset.type;
+    document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    render();
+  });
+  const setSheet = (open) => { app.classList.toggle("sheet-open", open); $("peek").setAttribute("aria-expanded", open); };
+  $("peek").addEventListener("click", () => setSheet(!app.classList.contains("sheet-open")));
+
+  /* ———— modifiers popover ———— */
+  let opener = null;
+  function openPop(p, tile) {
+    const st = { size: p.size ? 1 : null, milk: p.milk ? 0 : null };
+    const pop = $("pop");
+    const chips = (key, opts) => `<div class="chips" role="radiogroup" aria-label="${key}" style="--n:${opts.length}">${opts.map(([n, c], i) =>
+      `<button class="chip" role="radio" data-k="${key}" data-v="${i}" aria-checked="${st[key] === i}">${n}<small>${c ? "+" + money(c) : "&nbsp;"}</small></button>`).join("")}</div>`;
+    const draw = () => {
+      const price = unit({ p, size: st.size, milk: st.milk });
+      pop.innerHTML = `<h3 id="pop-t">${p.name}<span>${money(price)}</span></h3>
+        ${p.size ? `<div class="opt"><p>Size</p>${chips("size", SIZES)}</div>` : ""}
+        ${p.milk ? `<div class="opt"><p>Milk</p>${chips("milk", MILKS)}</div>` : ""}
+        <button class="add" id="add">Add to order · ${money(price)}</button>`;
+    };
+    draw();
+    pop.hidden = $("veil").hidden = false;
+    // anchor beside the tile, flipping to the left near the ticket
+    const a = app.getBoundingClientRect(), r = tile.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    const right = r.right + 14 + w < a.right - 8;
+    const x = right ? r.right + 14 : r.left - 14 - w;
+    const y = Math.max(32, Math.min(r.top + r.height / 2 - 48, a.bottom - h - 12));
+    pop.classList.toggle("flip", !right);
+    pop.style.left = x - a.left + "px"; pop.style.top = y - a.top + "px";
+    pop.style.setProperty("--ay", Math.max(20, Math.min(h - 36, r.top + r.height / 2 - y - 8)) + "px");
+    pop._st = st; pop._draw = draw; pop._p = p;
+    opener = tile;
+    pop.querySelector(".chip, .add").focus();
+  }
+  const closePop = () => { $("pop").hidden = $("veil").hidden = true; if (opener) opener.focus(); opener = null; };
+  $("pop").addEventListener("click", (e) => {
+    const pop = $("pop"), c = e.target.closest(".chip");
+    if (c) { pop._st[c.dataset.k] = +c.dataset.v; pop._draw(); pop.querySelector(`[data-k="${c.dataset.k}"][data-v="${c.dataset.v}"]`).focus(); return; }
+    if (e.target.closest("#add")) { add(pop._p, pop._st.size, pop._st.milk); closePop(); }
+  });
+  $("veil").addEventListener("click", closePop);
+
+  $("grid").addEventListener("click", (e) => {
+    const t = e.target.closest(".item"); if (!t) return;
+    const p = P[+t.dataset.id];
+    if (p.size || p.milk) openPop(p, t);
+    else { add(p, null, null); $("grid").querySelector(`[data-id="${p.id}"]`).focus(); }
+  });
+  $("tabs").addEventListener("click", (e) => {
+    const t = e.target.closest(".tab"); if (!t) return;
+    cat = t.dataset.cat; query = ""; $("q").value = "";
+    renderTabs(); renderGrid(); $("grid").scrollTop = 0;
+  });
+  $("q").addEventListener("input", (e) => { query = e.target.value.trim(); renderTabs(); renderGrid(); });
+
+  /* ———— payment ———— */
+  let tip = 1;
+  const TIPS = [["No tip", 0], ["10%", .1], ["15%", .15], ["20%", .2]];
+  const sheet = $("sheet");
+  const close = `<button class="x" id="x" aria-label="Cancel payment"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+  const due = () => { const t = totals(); return t.total + Math.round(t.sub * TIPS[tip][1]); };
+  function payStep(step, method) {
+    const t = totals();
+    if (step === "tip") {
+      sheet.innerHTML = `${close}<p class="lbl">Order #0${orderNo} · ${t.count} items</p><p class="big">${money(due())}</p>
+        <p class="sub">${money(t.total)} + ${money(due() - t.total)} tip</p>
+        <div class="chips tips" role="radiogroup" aria-label="Tip">${TIPS.map(([n, f], i) => `<button class="chip" role="radio" data-tip="${i}" aria-checked="${i === tip}">${n}<small>${f ? money(Math.round(t.sub * f)) : "&nbsp;"}</small></button>`).join("")}</div>
+        <div class="methods"><button class="method card" data-m="Card"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h3"/></svg>Card</button>
+        <button class="method" data-m="Cash"><svg class="ico" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/></svg>Cash</button></div>`;
+    } else if (step === "wait") {
+      sheet.innerHTML = `<p class="lbl">Card reader</p><p class="big">${money(due())}</p>
+        <div class="wave" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M8.5 8.5a5 5 0 0 1 0 7M12 6a8.5 8.5 0 0 1 0 12M15.5 3.5a12 12 0 0 1 0 17"/></svg></div>
+        <p class="sub" role="status">Tap, insert or swipe a card…</p>`;
+      setTimeout(() => { if (!$("pay").hidden) payStep("done", "Card"); }, 1600);
+    } else {
+      sheet.innerHTML = `<div class="done-mark"><svg class="ico" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+        <p class="lbl">Payment complete</p><p class="big">${money(due())}</p>
+        <p class="sub" role="status">${method} · Order #0${orderNo} · ${type}</p>
+        <button class="next" id="next">New order</button>`;
+    }
+    (sheet.querySelector("#next, [aria-checked=true], .method") || sheet).focus?.();
+  }
+  sheet.tabIndex = -1;
+  sheet.addEventListener("click", (e) => {
+    const tb = e.target.closest("[data-tip]"), m = e.target.closest("[data-m]");
+    if (tb) { tip = +tb.dataset.tip; payStep("tip"); sheet.querySelector(`[data-tip="${tip}"]`).focus(); }
+    else if (m) m.dataset.m === "Card" ? payStep("wait") : payStep("done", "Cash");
+    else if (e.target.closest("#x")) $("pay").hidden = true;
+    else if (e.target.closest("#next")) { lines = []; orderNo++; tip = 1; $("pay").hidden = true; setSheet(false); render(); }
+  });
+  document.querySelectorAll("[data-charge]").forEach((b) => b.addEventListener("click", () => { $("pay").hidden = false; payStep("tip"); }));
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!$("pop").hidden) closePop();
+    else if (!$("pay").hidden && sheet.querySelector("#x")) $("pay").hidden = true;
+    else setSheet(false);
+  });
+
+  // a ticket already in progress
+  const by = (n) => P.find((p) => p.name === n);
+  lines = [{ p: by("Flat white"), size: 1, milk: 1, q: 1 }, { p: by("Cardamom bun"), size: null, milk: null, q: 2 }, { p: by("Masala chai"), size: 0, milk: 0, q: 1 }];
+  // self-check: 4.20 + .50 + .60 + 2 × 3.90 + 4.20 = 17.30, tax 1.43
+  console.assert(totals().sub === 1730 && totals().tax === 143, "ticket maths");
+  renderTabs();
+  render();
+})();
+</script>
+</body>
+</html>

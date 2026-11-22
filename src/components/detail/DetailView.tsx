@@ -37,7 +37,8 @@ export function DetailView({
   /* an original's code is what it's for, so it opens there */
   const [tab, setTab] = useState<Tab>(item.live ? "code" : "overview");
   const [promptOpen, setPromptOpen] = useState(false);
-  const native: Viewport = item.device === "mobile" ? "mobile" : "desktop";
+  /* a watch app presents itself on a backdrop, so it opens in the phone frame */
+  const native: Viewport = item.device === "watch" ? "mobile" : item.device;
   const [device, setDevice] = useState<Viewport>(native);
   const frameRef = useRef<HTMLDivElement>(null);
   const isComponent = item.kind === "component";
@@ -45,7 +46,7 @@ export function DetailView({
     if (tab === "breakdown") guideEvent("breakdown");
   }, [tab]);
   /* metadata links stay in the feed this item lives in — a phone screen's "Onboarding" has no web results */
-  const feed = isComponent ? SCOPES.components.path : item.device === "mobile" ? SCOPES.apps.path : SCOPES.web.path;
+  const feed = isComponent ? SCOPES.components.path : item.platform !== "web" ? SCOPES.apps.path : SCOPES.web.path;
   const showDevice = (d: Viewport) => {
     setDevice(d);
     frameRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });

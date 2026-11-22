@@ -133,7 +133,15 @@ export function buildPrompt(item: Item, opts: PromptOptions): string {
   out.push("");
   out.push(
     `The register is **${style}** — ${styleNote(style)} The target is ${
-      item.device === "mobile" ? "a phone screen at 390pt" : "desktop at 1440px, then tablet and mobile"
+      item.device === "mobile"
+        ? "a phone screen at 390pt"
+        : item.device === "watch"
+          ? "an Apple Watch screen at 208×248pt"
+          : item.device === "tablet"
+            ? "an iPad screen at 1194×834pt, reflowing to portrait"
+            : item.platform === "macos"
+              ? "a desktop app window at 1440×900"
+              : "desktop at 1440px, then tablet and mobile"
     }.`,
   );
 

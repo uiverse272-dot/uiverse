@@ -1,0 +1,432 @@
+<!doctype html>
+<!-- Magazine reader (iPad) — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A long-read in an invented quarterly, Saltmarsh Review, laid out as paged two-column spreads (one
+     column in portrait). Turn pages with the arrows, keys, scrubber or a swipe; jump from the contents
+     popover; change type size, typeface and paper, sepia or night; select text to highlight it; bookmark pages. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saltmarsh Review — The Cartographers of Salt</title>
+<style>
+  :root {
+    --bg: #f7f3ea; --raise: #fffdf7; --ink: #1f1b16; --soft: #4a4339; --muted: #6f665a; --line: #ded6c6; --accent: #9b2c1f; --mark: #f5d77a; --mark-ink: #1f1b16;
+    --serif: Charter, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --body: var(--serif); --fs: 18px; --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  :root[data-theme="sepia"] { --bg: #f1e4c8; --raise: #f8eed8; --ink: #36291a; --soft: #4f3d27; --muted: #75603f; --line: #dcc9a3; --accent: #8a3f17; --mark: #eabf5e; }
+  :root[data-theme="night"] { --bg: #15171a; --raise: #1f2226; --ink: #ddd7ca; --soft: #c2bbad; --muted: #958e81; --line: #33373c; --accent: #e8957b; --mark: #6b5a22; --mark-ink: #f3ecd9; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; transition: background-color .3s, color .3s; }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  ol, ul { list-style: none; }
+  svg { display: block; }
+  .ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .app { position: relative; display: flex; flex-direction: column; height: 100%; max-width: 1500px; margin: 0 auto; }
+  .status { display: flex; align-items: center; justify-content: space-between; height: 24px; padding: 0 20px; font-size: 13px; font-weight: 600; flex: none; }
+  .status span { display: flex; align-items: center; gap: 6px; }
+  .status svg { fill: currentColor; }
+
+  /* ———— toolbar ———— */
+  .bar { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 52px; padding: 0 12px; border-bottom: 1px solid var(--line); flex: none; }
+  .back { justify-self: start; display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 10px 0 4px; border-radius: 10px; color: var(--accent); font-size: 16px; }
+  .back:hover { background: color-mix(in srgb, var(--line) 50%, transparent); }
+  .mast { font: 700 13px var(--serif); letter-spacing: .32em; text-transform: uppercase; white-space: nowrap; }
+  .mast i { font-style: normal; color: var(--accent); }
+  .acts { justify-self: end; display: flex; gap: 2px; }
+  .ib { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; color: var(--accent); transition: background-color .15s; }
+  .ib:hover, .ib[aria-expanded="true"] { background: color-mix(in srgb, var(--line) 60%, transparent); }
+  .ib .aa { font: 600 18px var(--serif); letter-spacing: -.02em; }
+  .ib .aa small { font-size: 13px; }
+  .ib[aria-pressed="true"] svg { fill: currentColor; }
+
+  /* ———— pages ———— */
+  .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 32px 64px 12px; }
+  .flow { height: 100%; overflow: hidden; columns: 2; column-gap: 64px; column-fill: auto; column-rule: 1px solid var(--line); font: var(--fs)/1.62 var(--body); color: var(--ink); hyphens: auto; -webkit-hyphens: auto; }
+  .flow p { text-align: justify; text-wrap: pretty; orphans: 2; widows: 2; }
+  .flow p + p { text-indent: 1.4em; }
+  .flow h2 { margin: 1.4em 0 .5em; font: 700 .72em/1.3 var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); break-after: avoid; }
+  .flow h2 + p { text-indent: 0; }
+  .flow .opener p { text-align: left; text-indent: 0; hyphens: manual; }
+  .flow .opener + h2 { margin-top: 0; }
+  .flow mark { background: var(--mark); color: var(--mark-ink); border-radius: 2px; padding: 0 1px; cursor: pointer; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .flow .lede::first-letter { float: left; margin: .08em .1em 0 0; font: 700 4.1em/.8 var(--serif); color: var(--accent); }
+  .pull { margin: 1em 0; padding: .6em 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); font: italic 1.3em/1.35 var(--serif); break-inside: avoid; text-align: left; }
+  .pull cite { display: block; margin-top: .5em; font: 600 .5em/1.3 var(--sans); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .end { display: inline-block; width: .55em; height: .55em; margin-left: .3em; background: var(--accent); vertical-align: .05em; }
+
+  /* the opening column */
+  .opener { display: flex; flex-direction: column; height: var(--h, 600px); break-after: column; font-family: var(--serif); }
+  .kicker { font: 700 12px/1 var(--sans); letter-spacing: .22em; text-transform: uppercase; color: var(--accent); }
+  .opener h1 { margin-top: 14px; font: 700 clamp(40px, 5.2vw, 60px)/.98 var(--serif); letter-spacing: -.025em; text-wrap: balance; }
+  .deck { margin-top: 14px; font: italic 20px/1.4 var(--serif); color: var(--soft); text-wrap: pretty; }
+  .by { margin-top: 14px; font: 600 12px/1.4 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .by b { color: var(--ink); }
+  .art { position: relative; flex: 1; min-height: 120px; margin-top: 22px; border-radius: 4px; overflow: hidden; background: linear-gradient(#e9b98f 0%, #d98f6b 38%, #b86a5a 55%, #5d6b6a 56%, #3f5150 100%); }
+  .art svg { position: absolute; inset: auto 0 0; width: 100%; height: 62%; }
+  .art::before { content: ""; position: absolute; left: 62%; top: 22%; width: 18%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(#fff3d6, #f7d39c 60%, transparent 62%); }
+  .art figcaption { position: absolute; left: 12px; bottom: 10px; font: 600 11px var(--sans); letter-spacing: .08em; color: rgba(255, 248, 235, .85); }
+  :root[data-theme="night"] .art { filter: brightness(.82) saturate(.9); }
+
+  .ribbon { position: absolute; top: 0; right: 40px; width: 22px; height: 40px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); transform: translateY(-44px); transition: transform .25s var(--ease); pointer-events: none; }
+  .ribbon.on { transform: none; }
+
+  /* ———— footer ———— */
+  .foot { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 44px; align-items: center; gap: 12px; height: 56px; padding: 0 20px 6px; flex: none; color: var(--muted); font-size: 13px; }
+  .foot .ib { color: var(--ink); }
+  .foot .ib:disabled { color: var(--line); cursor: default; background: none; }
+  .track { display: grid; gap: 2px; min-width: 0; }
+  .track span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track span b { color: var(--ink); font-weight: 600; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 20px; background: none; cursor: pointer; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(var(--accent), var(--accent)) 0 / var(--p, 0%) 100% no-repeat, var(--line); }
+  input[type="range"]::-moz-range-track { height: 3px; border-radius: 2px; background: linear-gradient(var(--accent), var(--accent)) 0 / var(--p, 0%) 100% no-repeat, var(--line); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5.5px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+  input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+  .count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* ———— popovers ———— */
+  .pop { position: absolute; z-index: 20; top: 72px; right: 12px; width: 340px; max-height: calc(100% - 96px); overflow: auto; padding: 8px; border-radius: 16px; background: var(--raise); color: var(--ink); box-shadow: 0 20px 60px rgba(0, 0, 0, .22), 0 0 0 1px var(--line); animation: in .18s var(--ease); font-family: var(--sans); }
+  .pop[hidden] { display: none; }
+  @keyframes in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+  .pop h3 { padding: 10px 12px 6px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .toc button { display: grid; grid-template-columns: 28px 1fr auto; align-items: baseline; gap: 8px; width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px; text-align: left; }
+  .toc button:hover { background: color-mix(in srgb, var(--line) 45%, transparent); }
+  .toc button[aria-current="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .toc i { font: italic 15px var(--serif); color: var(--accent); }
+  .toc b { font: 600 16px/1.3 var(--serif); }
+  .toc small { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .toc .hl b { font: italic 15px/1.35 var(--serif); font-weight: 400; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .toc .note { padding: 6px 12px 12px; font-size: 13px; color: var(--muted); }
+  .aa-pop { width: 320px; padding: 14px; }
+  .aa-pop .row { display: flex; align-items: center; gap: 8px; }
+  .aa-pop .row + .row { margin-top: 12px; }
+  .seg { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; gap: 3px; border-radius: 12px; background: color-mix(in srgb, var(--line) 55%, transparent); }
+  .seg button { height: 44px; border-radius: 9px; font-weight: 600; font-size: 14px; }
+  .seg button[aria-pressed="true"] { background: var(--raise); box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+  .seg .smA { font: 600 14px var(--serif); }
+  .seg .bgA { font: 600 22px var(--serif); }
+  .seg button:disabled { opacity: .35; cursor: default; }
+  .size { min-width: 52px; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .aa-pop .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .sw { display: grid; justify-items: center; gap: 6px; padding: 8px 0; border-radius: 12px; font-size: 13px; font-weight: 600; }
+  .sw i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--b); color: var(--f); font: 600 17px var(--serif); font-style: normal; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14); }
+  .sw[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--raise), 0 0 0 4px var(--accent); }
+  .veil { position: absolute; inset: 0; z-index: 19; }
+  .veil[hidden] { display: none; }
+
+  /* selection toolbar */
+  .sel { position: absolute; z-index: 25; display: flex; padding: 4px; border-radius: 12px; background: #1f1b16; color: #fbf6ea; box-shadow: 0 10px 30px rgba(0, 0, 0, .3); transform: translate(-50%, -100%); }
+  .sel[hidden] { display: none; }
+  .sel button { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 9px; font-size: 14px; font-weight: 600; }
+  .sel button:hover { background: rgba(255, 255, 255, .12); }
+  .sel i { width: 14px; height: 14px; border-radius: 4px; background: #f5d77a; }
+  .sel::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: #1f1b16; transform: rotate(45deg); }
+  .toast { position: absolute; z-index: 26; left: 50%; bottom: 72px; padding: 10px 16px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 600; transform: translateX(-50%); animation: in .2s var(--ease); pointer-events: none; }
+  .toast[hidden] { display: none; }
+
+  /* ———— portrait and narrow: one column per page ———— */
+  @media (max-width: 1000px) {
+    .flow { columns: 1; }
+    .stage { padding: 40px 72px 12px; }
+    .opener h1 { font-size: 58px; }
+  }
+  @media (max-width: 600px) {
+    .stage { padding: 24px 20px 8px; }
+    .bar { grid-template-columns: auto 1fr auto; }
+    .mast { font-size: 11px; letter-spacing: .2em; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+    .back span { display: none; }
+    .opener h1 { font-size: 38px; }
+    .deck { font-size: 17px; }
+    .foot { padding: 0 8px 6px; gap: 6px; }
+    .pop, .aa-pop { left: 8px; right: 8px; width: auto; }
+    .ribbon { right: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="status" aria-hidden="true">
+    <span>9:41 &nbsp;Sat 21 Nov</span>
+    <span>
+      <svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 2.2c2.4 0 4.6.9 6.2 2.5l1.2-1.2A10.4 10.4 0 0 0 8.5.5 10.4 10.4 0 0 0 1.1 3.5l1.2 1.2a8.7 8.7 0 0 1 6.2-2.5Zm0 3.4c1.5 0 2.8.6 3.8 1.5l1.2-1.2a7 7 0 0 0-10 0l1.2 1.2c1-.9 2.3-1.5 3.8-1.5Zm0 3.4c.6 0 1.1.2 1.5.6L8.5 11 7 9.6c.4-.4.9-.6 1.5-.6Z"/></svg>
+      64%
+      <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="12.5" height="8" rx="1.6"/><path d="M24 4v4c.8-.3 1.3-1.1 1.3-2S24.8 4.3 24 4Z" opacity=".45"/></svg>
+    </span>
+  </div>
+
+  <header class="bar">
+    <button class="back" id="back" aria-label="Back to Issue 14"><svg class="ico" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg><span>Issue 14</span></button>
+    <div class="mast">Saltmarsh <i>·</i> Review</div>
+    <div class="acts">
+      <button class="ib" id="toc-b" aria-label="Contents and highlights" aria-expanded="false" aria-controls="toc"><svg class="ico" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+      <button class="ib" id="aa-b" aria-label="Text and theme" aria-expanded="false" aria-controls="aa"><span class="aa"><small>A</small>A</span></button>
+      <button class="ib" id="mark-b" aria-label="Bookmark this page" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <span class="ribbon" id="ribbon" aria-hidden="true"></span>
+    <article class="flow" id="flow" aria-label="Article">
+      <header class="opener">
+        <p class="kicker">Field report · Coastlines</p>
+        <h1>The Cartographers of Salt</h1>
+        <p class="deck">On Wrenna Flats the shoreline moves a little every tide. A small crew has spent eleven years trying to draw it anyway.</p>
+        <p class="by">By <b>Ilse Varga</b> · Illustration by Tomás Reyl · 14 min read</p>
+        <figure class="art" aria-label="Illustration: a salt marsh at dusk">
+          <svg viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 60 C60 40 110 70 170 52 S290 30 400 50 V200 H0Z" fill="#6f7f72"/>
+            <path d="M0 96 C70 80 130 104 210 88 S330 70 400 92 V200 H0Z" fill="#4f6259"/>
+            <path d="M0 120 C40 112 90 132 150 118 C210 104 250 130 300 116 C340 106 370 118 400 112 V200 H0Z" fill="#c9a77c" opacity=".55"/>
+            <path d="M0 140 C80 128 140 152 230 136 S350 124 400 138 V200 H0Z" fill="#2f403b"/>
+            <path d="M40 140v-24M46 141v-30M52 140v-20M300 138v-26M306 139v-34M313 138v-22M180 142v-18M186 142v-26" stroke="#2f403b" stroke-width="2"/>
+            <path d="M0 170 C90 160 170 178 260 166 S360 160 400 168 V200 H0Z" fill="#22302c"/>
+          </svg>
+          <figcaption>Wrenna Flats at low water, October</figcaption>
+        </figure>
+      </header>
+
+      <h2 id="s1">I. A line that will not hold</h2>
+      <p class="lede">The first thing Maren Aske tells you about the Flats is that the map in your pocket is already wrong. She does not mean it unkindly. She means that the edge of the marsh, the line where grass gives way to mud and mud gives way to the grey shine of the estuary, was drawn on a particular afternoon by a particular surveyor, and the water has been rearranging it ever since.</p>
+      <p>Aske runs the Wrenna Survey, a crew of five that has spent eleven years walking the same eighteen kilometres of shoreline twice a month. They carry poles, a battered receiver, notebooks in waterproof sleeves and a thermos that has outlived two vans. <mark>What they are making is not a map so much as a record of a map refusing to stay still.</mark></p>
+      <p>Most coastlines move in the slow time of geology. This one moves in the time of weather. A spring tide pushed by a westerly can shift a creek mouth twenty metres overnight; a dry summer can let samphire march out across ground that was open water in March. The crew’s job is to notice, measure and write it down before it changes again.</p>
+      <p>On the morning I join them, the light is the colour of weak tea and the mud is the texture of cold butter. We walk single file. Aske is in front, reading the ground the way other people read a page, stepping on the dark patches and avoiding the ones that shine.</p>
+
+      <h2 id="s2">II. Stakes and string</h2>
+      <p>The survey’s method has barely changed since its first season. Every two hundred metres there is a stake, oak at first and now recycled plastic, driven deep enough to survive a storm. From each stake the crew walks a straight line out to the water, calling out what is underfoot: grass, mixed, bare mud, soft mud, channel. A second walker writes it all down.</p>
+      <p>“People expect drones,” says Petra Lund, who has done the writing for six years. “We do use one, for the big picture. But a drone can’t tell you that the mud has gone from firm to soft since last month, and that’s the thing that matters. Soft mud means the marsh is losing.”</p>
+      <div class="pull">“A drone can’t tell you the mud has gone soft since last month. That’s the thing that matters.”<cite>Petra Lund, Wrenna Survey</cite></div>
+      <p>The notebooks fill a shelf in the survey’s hut, a former lifeboat shed with a stove and a long table. Each transect has its own page per visit, and if you flick through a single line year by year you can watch the marsh breathe: out in the calm years, back in the stormy ones, and slowly, over the whole decade, back.</p>
+      <p>Lund has taught herself to draw the transects as small strips of colour, one per visit, stacked like the rings of a tree. Laid side by side on the table, they make a picture no satellite produces: a coastline told as a column of days.</p>
+
+      <h2 id="s3">III. What the water keeps</h2>
+      <p>The marsh is not only losing ground. In places it is gaining it, building up as sediment settles among the stems, so that some of the oldest stakes now stand ankle-deep in grass that was bare mud when they went in. The question the survey keeps asking is whether the building can keep pace with the rising.</p>
+      <p>The answer, so far, is: almost. Across the whole Flats, the marsh has risen by an average of four millimetres a year. The sea at the estuary mouth has risen by a little over four and a half. The difference is smaller than a grain of rice and it is the whole story.</p>
+      <p>“If it were a race, we’d be a step behind and holding,” Aske says, crouching to push a finger into the mud by stake forty-one. It sinks to the second knuckle. She frowns, writes, moves on. Later she will tell me that last spring it only went to the first.</p>
+      <p>There are other things the water keeps. Pottery from a salt works abandoned three hundred years ago. A line of fence posts that once marked a field, now marching out into the channel. A boot, which the crew have named and photograph every visit, slowly filling with a garden of its own.</p>
+
+      <h2 id="s4">IV. Drawing the next map</h2>
+      <p>This winter the survey will publish its first full atlas: forty plates, each a single transect told across eleven years, printed on heavy paper and bound in grey cloth. It is a strange object, closer to a book of music than a book of maps, and it was paid for almost entirely by people who have walked the Flats and wanted to see them written down.</p>
+      <p>Aske is unsentimental about it. The atlas will be out of date before it is printed, she says, and that is the point. It is not a picture of where the shore is. It is a picture of how it moves, and a promise to keep looking.</p>
+      <p>We walk back as the tide turns. Behind us the water slides into the creeks without a sound, filling the footprints we left an hour ago, and by the time we reach the hut the morning’s line has gone. Lund opens a fresh page, writes the date at the top, and leaves the rest of it blank for next time.<span class="end" aria-hidden="true"></span></p>
+    </article>
+  </main>
+
+  <footer class="foot">
+    <button class="ib" id="prev" aria-label="Previous page"><svg class="ico" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <div class="track">
+      <span id="where"></span>
+      <label class="sr" for="scrub">Page</label>
+      <input type="range" id="scrub" min="1" max="1" value="1">
+    </div>
+    <span class="count" id="count"></span>
+    <button class="ib" id="next" aria-label="Next page"><svg class="ico" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  </footer>
+
+  <div class="veil" id="veil" hidden></div>
+  <div class="pop" id="toc" role="dialog" aria-label="Contents and highlights" hidden></div>
+  <div class="pop aa-pop" id="aa" role="dialog" aria-label="Text and theme" hidden>
+    <div class="row">
+      <div class="seg"><button class="smA" id="smaller" aria-label="Smaller text">A</button><button class="bgA" id="bigger" aria-label="Larger text">A</button></div>
+      <span class="size" id="size"></span>
+    </div>
+    <div class="row">
+      <div class="seg" role="group" aria-label="Typeface"><button data-face="serif" aria-pressed="true" style="font-family:var(--serif)">Serif</button><button data-face="sans" aria-pressed="false">Sans</button></div>
+    </div>
+    <div class="row themes" role="group" aria-label="Page theme">
+      <button class="sw" data-theme="paper" aria-pressed="true" style="--b:#f7f3ea;--f:#1f1b16"><i>Aa</i>Paper</button>
+      <button class="sw" data-theme="sepia" aria-pressed="false" style="--b:#f1e4c8;--f:#36291a"><i>Aa</i>Sepia</button>
+      <button class="sw" data-theme="night" aria-pressed="false" style="--b:#15171a;--f:#ddd7ca"><i>Aa</i>Night</button>
+    </div>
+  </div>
+  <div class="sel" id="sel" hidden><button id="sel-b"><i></i><span>Highlight</span></button></div>
+  <p class="toast" id="toast" role="status" hidden></p>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const root = document.documentElement, app = $("app"), flow = $("flow"), stage = $("stage");
+  const SIZES = [15, 16.5, 18, 20, 22.5];
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const sections = [...flow.querySelectorAll("h2")];
+  const paras = [...flow.querySelectorAll("p, .pull, .opener")];
+  let page = 0, pages = 1, stride = 1, size = 2;
+  const bookmarks = new Set(); // paragraphs that start a bookmarked page
+
+  /* ———— pagination: the article is one multi-column box; a page is one viewport-width of columns ———— */
+  const xOf = (el) => el.getBoundingClientRect().left - flow.getBoundingClientRect().left + flow.scrollLeft;
+  const pageOf = (el) => Math.max(0, Math.min(pages - 1, Math.floor((xOf(el) + 2) / stride)));
+  // the section you are in at the top of a page
+  const secAt = (pg) => { const f = firstOn(pg); return sections.filter((h) => h === f || h.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING).pop(); };
+  const firstOn = (pg) => paras.find((p) => pageOf(p) === pg) || paras.find((p) => pageOf(p) > pg) || paras[0];
+
+  function layout() {
+    const anchor = pages > 1 ? firstOn(page) : null;
+    flow.style.setProperty("--h", flow.clientHeight + "px");
+    const gap = parseFloat(getComputedStyle(flow).columnGap) || 0;
+    stride = flow.clientWidth + gap;
+    pages = Math.max(1, Math.ceil((flow.scrollWidth + gap) / stride - .02));
+    $("scrub").max = pages;
+    go(anchor ? pageOf(anchor) : Math.min(page, pages - 1), true);
+  }
+  function go(n, instant) {
+    page = Math.max(0, Math.min(pages - 1, n));
+    flow.scrollTo({ left: page * stride, behavior: instant || reduce.matches ? "auto" : "smooth" });
+    hideSel();
+    const sec = secAt(page);
+    $("where").innerHTML = sec ? `<b>${sec.textContent}</b>` : "<b>Opening</b> · The Cartographers of Salt";
+    $("count").textContent = `${page + 1} of ${pages}`;
+    $("scrub").value = page + 1;
+    $("scrub").style.setProperty("--p", (pages > 1 ? page / (pages - 1) * 100 : 100) + "%");
+    $("scrub").setAttribute("aria-valuetext", `Page ${page + 1} of ${pages}`);
+    $("prev").disabled = page === 0;
+    $("next").disabled = page === pages - 1;
+    const marked = [...bookmarks].some((p) => pageOf(p) === page);
+    $("mark-b").setAttribute("aria-pressed", marked);
+    $("mark-b").setAttribute("aria-label", marked ? "Remove bookmark" : "Bookmark this page");
+    $("ribbon").classList.toggle("on", marked);
+  }
+  // scroll positions that drift (focus moving into a hidden column, find-in-page) snap back to a page
+  flow.addEventListener("scroll", () => { clearTimeout(flow._t); flow._t = setTimeout(() => { const n = Math.round(flow.scrollLeft / stride); if (n !== page) go(n, true); }, 120); });
+
+  $("prev").addEventListener("click", () => go(page - 1));
+  $("next").addEventListener("click", () => go(page + 1));
+  $("scrub").addEventListener("input", (e) => go(+e.target.value - 1));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { closePops(); hideSel(); return; }
+    if (e.target.matches("input") || !$("toc").hidden || !$("aa").hidden) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); go(page + 1); }
+    if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(page - 1); }
+  });
+  // swipe to turn on touch; a mouse drag stays a text selection
+  let sx = null;
+  stage.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") sx = e.clientX; });
+  stage.addEventListener("pointerup", (e) => {
+    if (sx == null) return;
+    const dx = e.clientX - sx; sx = null;
+    if (Math.abs(dx) > 60 && document.getSelection().isCollapsed) go(page + (dx < 0 ? 1 : -1));
+  });
+
+  /* ———— popovers ———— */
+  function closePops() {
+    ["toc", "aa"].forEach((id) => { $(id).hidden = true; $(id + "-b").setAttribute("aria-expanded", false); });
+    $("veil").hidden = true;
+  }
+  function openPop(id) {
+    const was = !$(id).hidden;
+    closePops();
+    if (was) return;
+    if (id === "toc") renderToc();
+    $(id).hidden = $("veil").hidden = false;
+    $(id + "-b").setAttribute("aria-expanded", true);
+    const b = $(id + "-b").getBoundingClientRect(), a = app.getBoundingClientRect();
+    if (innerWidth > 600) $(id).style.right = Math.max(12, a.right - b.right - 8) + "px";
+    $(id).querySelector("button").focus();
+  }
+  $("toc-b").addEventListener("click", () => openPop("toc"));
+  $("aa-b").addEventListener("click", () => openPop("aa"));
+  $("veil").addEventListener("click", closePops);
+
+  function renderToc() {
+    const marks = [...flow.querySelectorAll("mark")];
+    const cur = secAt(page);
+    const snip = (t) => (t.length > 90 ? t.slice(0, 88).trim() + "…" : t);
+    $("toc").innerHTML = `<h3>Contents</h3><div class="toc">
+      <button data-go="0" aria-current="${!cur}"><i>·</i><b>Opening</b><small>1</small></button>
+      ${sections.map((h) => { const [n, t] = h.textContent.split(". "); return `<button data-go="${pageOf(h)}" aria-current="${h === cur}"><i>${n}</i><b>${t}</b><small>${pageOf(h) + 1}</small></button>`; }).join("")}</div>
+      <h3>Highlights &amp; bookmarks</h3><div class="toc">
+      ${[...marks.map((m) => ["hl", m, snip(m.textContent)]), ...[...bookmarks].map((p) => ["bm", p, "Bookmarked page"])]
+        .sort((x, y) => pageOf(x[1]) - pageOf(y[1]))
+        .map(([k, el, t]) => `<button class="hl" data-go="${pageOf(el)}"><i>${k === "hl" ? "“" : "◆"}</i><b>${t}</b><small>${pageOf(el) + 1}</small></button>`).join("")
+        || `<p class="note">Select any passage to highlight it, or tap the bookmark to keep your place.</p>`}</div>`;
+  }
+  $("toc").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) { closePops(); go(+b.dataset.go); } });
+
+  /* ———— type and theme ———— */
+  function setSize(n) {
+    size = Math.max(0, Math.min(SIZES.length - 1, n));
+    root.style.setProperty("--fs", SIZES[size] + "px");
+    $("size").textContent = Math.round(SIZES[size] / SIZES[2] * 100) + "%";
+    $("smaller").disabled = size === 0; $("bigger").disabled = size === SIZES.length - 1;
+    layout();
+  }
+  $("smaller").addEventListener("click", () => setSize(size - 1));
+  $("bigger").addEventListener("click", () => setSize(size + 1));
+  $("aa").addEventListener("click", (e) => {
+    const f = e.target.closest("[data-face]"), t = e.target.closest("[data-theme]");
+    if (f) { root.style.setProperty("--body", `var(--${f.dataset.face})`); $("aa").querySelectorAll("[data-face]").forEach((b) => b.setAttribute("aria-pressed", b === f)); layout(); }
+    if (t) { root.dataset.theme = t.dataset.theme; $("aa").querySelectorAll("[data-theme]").forEach((b) => b.setAttribute("aria-pressed", b === t)); }
+  });
+
+  /* ———— bookmarks ———— */
+  let toastT;
+  const toast = (msg) => { $("toast").textContent = msg; $("toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => ($("toast").hidden = true), 1600); };
+  $("mark-b").addEventListener("click", () => {
+    const on = [...bookmarks].filter((p) => pageOf(p) === page);
+    if (on.length) { on.forEach((p) => bookmarks.delete(p)); toast("Bookmark removed"); }
+    else { bookmarks.add(firstOn(page)); toast(`Page ${page + 1} bookmarked`); }
+    go(page, true);
+  });
+
+  /* ———— select to highlight; tap a highlight to remove it ———— */
+  let range = null, target = null;
+  function hideSel() { $("sel").hidden = true; range = target = null; }
+  function showSel(rect, label) {
+    const a = app.getBoundingClientRect();
+    $("sel").querySelector("span").textContent = label;
+    $("sel").hidden = false;
+    const w = $("sel").offsetWidth / 2;
+    $("sel").style.left = Math.max(w + 8, Math.min(a.width - w - 8, rect.left + rect.width / 2 - a.left)) + "px";
+    $("sel").style.top = Math.max(60, rect.top - a.top - 10) + "px";
+  }
+  function checkSel() {
+    const s = document.getSelection();
+    if (s.isCollapsed || !s.rangeCount) return;
+    const r = s.getRangeAt(0), host = r.commonAncestorContainer;
+    const p = (host.nodeType === 1 ? host : host.parentElement).closest(".flow p, .flow .pull");
+    if (!p || p.closest(".opener")) return hideSel();
+    if ([...p.querySelectorAll("mark")].some((m) => r.intersectsNode(m))) return hideSel(); // no nesting
+    range = r.cloneRange(); target = null;
+    showSel(r.getBoundingClientRect(), "Highlight");
+  }
+  flow.addEventListener("mouseup", () => setTimeout(checkSel));
+  flow.addEventListener("keyup", (e) => e.shiftKey && checkSel());
+  flow.addEventListener("click", (e) => {
+    const m = e.target.closest("mark");
+    if (m && document.getSelection().isCollapsed) { target = m; range = null; showSel(m.getBoundingClientRect(), "Remove highlight"); }
+  });
+  $("sel").addEventListener("mousedown", (e) => e.preventDefault()); // keep the selection while clicking
+  $("sel-b").addEventListener("click", () => {
+    if (range) {
+      const m = document.createElement("mark");
+      m.append(range.extractContents());
+      range.insertNode(m);
+      document.getSelection().removeAllRanges();
+      toast("Highlighted");
+    } else if (target) {
+      const p = target.parentNode;
+      target.replaceWith(...target.childNodes); p.normalize();
+      toast("Highlight removed");
+    }
+    hideSel();
+  });
+  document.addEventListener("selectionchange", () => { if (document.getSelection().isCollapsed && range) hideSel(); });
+
+  $("back").addEventListener("click", () => toast("Issue 14 · 9 stories"));
+
+  new ResizeObserver(() => layout()).observe(flow);
+  setSize(2);
+})();
+</script>
+</body>
+</html>
