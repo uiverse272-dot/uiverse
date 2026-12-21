@@ -11,12 +11,13 @@ import { name, CATEGORIES, INDUSTRIES, STYLES } from "./taxonomy";
  * without the Breakdown can only hand a model an image and hope.
  */
 
-export type ToolId = "claude" | "chatgpt" | "cursor" | "codex" | "v0" | "lovable" | "bolt";
+export type ToolId = "claude" | "chatgpt" | "gemini" | "cursor" | "codex" | "v0" | "lovable" | "bolt";
 export type StackId = "nextjs" | "react" | "html" | "vue" | "swiftui";
 
 export const TOOLS: { id: ToolId; name: string; hint: string }[] = [
   { id: "claude", name: "Claude", hint: "Full spec, asks for one complete runnable file" },
   { id: "chatgpt", name: "ChatGPT", hint: "Full spec, explicit about no placeholder comments" },
+  { id: "gemini", name: "Gemini", hint: "Full spec, structured code only, no skipped sections" },
   { id: "cursor", name: "Cursor", hint: "Terse, file-oriented, assumes an existing codebase" },
   { id: "codex", name: "Codex", hint: "Terse, task-shaped, no preamble" },
   { id: "v0", name: "v0", hint: "Single page component, Next.js + Tailwind assumed" },
@@ -68,6 +69,8 @@ function preamble(tool: ToolId, subject: string, stackName: string, measured: bo
       return `Create a new ${stackName} project containing ${subject}.\n\nSet up the tokens below as the theme before writing any markup, so every value comes from the theme rather than being hard-coded.`;
     case "chatgpt":
       return `Build ${subject} using ${stackName}.\n\nReturn one complete, runnable file. No placeholder comments, no "// rest of the code here", no lorem ipsum — write plausible real copy.`;
+    case "gemini":
+      return `Build ${subject} using ${stackName}.\n\nOutput the complete, runnable code in one pass with every section and token applied faithfully. Do not summarise or omit parts of the implementation, and skip conversational filler before or after the code.`;
     default:
       return `Build ${subject} using ${stackName}.\n\nReturn one complete, runnable file. ${measured ? "Every value below is measured from a real interface" : "Every value below is a deliberate design decision"}, so treat it as a specification rather than a suggestion. Where the spec is silent, choose the restrained option.`;
   }

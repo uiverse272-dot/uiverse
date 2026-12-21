@@ -291,6 +291,7 @@ const en = {
     hints: {
       claude: "Full spec, asks for one complete runnable file",
       chatgpt: "Full spec, explicit about no placeholder comments",
+      gemini: "Full spec, structured code only, no skipped sections",
       cursor: "Terse, file-oriented, assumes an existing codebase",
       codex: "Terse, task-shaped, no preamble",
       v0: "Single page component, Next.js + Tailwind assumed",
