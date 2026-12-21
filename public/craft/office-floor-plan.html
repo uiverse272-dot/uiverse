@@ -1,0 +1,951 @@
+<!doctype html>
+<!-- Office floor plan — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Roomful, a virtual office for a remote team: a soft clay floor plan where everyone is a little avatar
+     with a live status ring. Hover a person for their card, click a room to walk your avatar in, switch
+     between three floors, search people to light them up, and read today's meetings in a sidebar you can fold away. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roomful — Thimble Labs office</title>
+<style>
+  :root {
+    --page: #e8ecf2; --panel: #ffffff; --line: #e6e9f0; --ink: #1c2333; --soft: #5f6a80; --faint: #98a1b3;
+    --accent: #ff6a3d; --accent-d: #e5532a; --accent-l: #fff0e9;
+    --talk: #22b573; --present: #7c5cff; --muted: #a3acbd; --busy: #e5484d; --free: #9be3bf;
+    --sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --round: "SF Pro Rounded", ui-rounded, "Avenir Next", -apple-system, "Segoe UI", system-ui, sans-serif;
+    --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.4, .64, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--page); color: var(--ink); font: 500 14px/20px var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  ul { list-style: none; }
+  :focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+  svg.i { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .app { height: 100%; display: grid; grid-template-rows: auto 1fr; padding: 14px; gap: 12px; }
+
+  /* header */
+  .top { display: flex; align-items: center; gap: 12px; background: var(--panel); border-radius: 18px; padding: 10px 12px 10px 16px; box-shadow: 0 1px 0 rgba(20, 30, 50, .04), 0 10px 30px -18px rgba(20, 30, 60, .25); }
+  .brand { display: flex; align-items: center; gap: 10px; font: 700 16px/1 var(--round); letter-spacing: -.01em; white-space: nowrap; }
+  .brand small { display: block; font: 500 12px/1.2 var(--sans); color: var(--faint); margin-top: 3px; letter-spacing: 0; }
+  .logo { width: 34px; height: 34px; border-radius: 11px; background: linear-gradient(145deg, #ff8a5c, #ff5a2e); display: grid; place-items: center; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .12), 0 6px 14px -6px rgba(255, 90, 46, .7); }
+  .search { position: relative; flex: 1; max-width: 320px; margin-left: 10px; }
+  .search input { width: 100%; height: 38px; border: 1px solid var(--line); background: #f5f7fa; border-radius: 12px; padding: 0 12px 0 36px; outline: 0; transition: border-color .2s, background .2s, box-shadow .2s; }
+  .search input:focus { background: #fff; border-color: #ffc6b2; box-shadow: 0 0 0 4px var(--accent-l); }
+  .search > svg { position: absolute; left: 11px; top: 10px; color: var(--faint); }
+  .results { position: absolute; left: 0; right: 0; top: 44px; z-index: 60; background: #fff; border-radius: 14px; padding: 6px; box-shadow: 0 18px 40px -14px rgba(20, 30, 60, .35), 0 0 0 1px var(--line); }
+  .results[hidden] { display: none; }
+  .results button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; text-align: left; }
+  .results button:hover, .results button.on { background: #f4f6f9; }
+  .results .face { width: 28px; height: 28px; }
+  .results b { display: block; font-size: 13px; line-height: 16px; }
+  .results span { font-size: 12px; color: var(--faint); }
+  .results p { padding: 8px; color: var(--faint); font-size: 13px; }
+  .floor { display: flex; align-items: center; gap: 2px; margin-left: auto; background: #f5f7fa; border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+  .floor button { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: var(--soft); }
+  .floor button:hover:not(:disabled) { background: #fff; color: var(--ink); box-shadow: 0 2px 6px -2px rgba(20, 30, 60, .2); }
+  .floor button:disabled { opacity: .35; cursor: default; }
+  .floor output { min-width: 128px; text-align: center; font-size: 13px; line-height: 15px; }
+  .floor output b { display: block; font-weight: 650; }
+  .floor output span { color: var(--faint); font-size: 11.5px; }
+  .people-n { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); white-space: nowrap; }
+  .people-n i { width: 8px; height: 8px; border-radius: 50%; background: var(--talk); box-shadow: 0 0 0 3px #dff6ea; }
+  .me-chip { display: flex; align-items: center; gap: 9px; padding-left: 12px; border-left: 1px solid var(--line); white-space: nowrap; }
+  .me-chip .face { width: 34px; height: 34px; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
+  .me-chip b { display: block; font-size: 13px; line-height: 16px; }
+  .me-chip span { font-size: 12px; color: var(--faint); }
+
+  /* body */
+  .body { position: relative; min-height: 0; display: grid; grid-template-columns: 1fr 336px; gap: 12px; transition: grid-template-columns .45s var(--ease); }
+  .body.folded { grid-template-columns: 1fr 0px; }
+  .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; border-radius: 22px; background: radial-gradient(120% 90% at 50% 0%, #f9fafc 0%, #eef1f6 70%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8), 0 10px 30px -18px rgba(20, 30, 60, .25); touch-action: none; cursor: default; }
+  .stage.pan { cursor: grab; }
+  .stage.dragging { cursor: grabbing; }
+  .map { position: absolute; left: 0; top: 0; width: 1000px; height: 640px; transform-origin: 0 0; will-change: transform; transition: opacity .3s var(--ease), filter .3s; }
+  .map.swap { opacity: 0; filter: blur(3px); }
+  .map > svg { position: absolute; inset: 0; width: 1000px; height: 640px; overflow: visible; }
+  .room { cursor: pointer; }
+  .room .fl { transition: fill .25s; }
+  .room:hover .fl { fill: #fff8f4; }
+  .room.open:hover .fl { fill: #ffe9dd; }
+  .room .rl { font: 700 13px var(--round); fill: #8d97aa; letter-spacing: .01em; transition: fill .25s; pointer-events: none; }
+  .room .rc { font: 700 11px var(--round); fill: var(--accent); pointer-events: none; }
+  .room:hover .rl, .room.joined .rl { fill: var(--accent-d); }
+  .room.joined .fl { fill: #fff1e8; }
+  .room .glow { fill: none; stroke: var(--accent); stroke-width: 3; opacity: 0; pointer-events: none; }
+  .room.joined .glow { opacity: 1; animation: glow 2.4s ease-in-out infinite; }
+  .room:focus { outline: none; }
+  .room:focus-visible .glow { opacity: 1; stroke-dasharray: 6 5; }
+  @keyframes glow { 50% { opacity: .35; } }
+
+  /* people */
+  .p { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; padding: 0; z-index: 2; transition: opacity .3s, filter .3s; }
+  .p .face { width: 30px; height: 30px; box-shadow: 0 0 0 2px #fff, 0 0 0 4.5px var(--ring, var(--free)), 0 6px 10px -2px rgba(25, 35, 60, .35); transition: box-shadow .3s, transform .3s var(--spring); }
+  .p:hover .face, .p.ping .face { transform: scale(1.18); }
+  .p:hover { z-index: 5; }
+  .p.talk { --ring: var(--talk); }
+  .p.present { --ring: var(--present); }
+  .p.muted { --ring: var(--muted); }
+  .p.busy { --ring: var(--busy); }
+  .p.talk::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--talk); animation: speak 1.6s ease-out infinite; pointer-events: none; }
+  .p.present::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--present); animation: speak 2.2s ease-out infinite; pointer-events: none; }
+  @keyframes speak { from { transform: scale(1); opacity: .8; } to { transform: scale(1.65); opacity: 0; } }
+  .p .bd { position: absolute; right: -6px; bottom: -5px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; background: var(--ring); color: #fff; box-shadow: 0 0 0 2px #fff; }
+  .p .bd svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .p.free .bd { display: none; }
+  .p.muted .bd { background: var(--busy); }
+  .p.me { z-index: 6; --ring: var(--accent); }
+  .p.me .tag { position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; background: var(--ink); color: #fff; font: 700 10px/1 var(--round); padding: 4px 7px; border-radius: 6px; white-space: nowrap; letter-spacing: .02em; }
+  .p.me .tag::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -4px; border: 4px solid transparent; border-top-color: var(--ink); }
+  .p.walk .face { animation: bob .42s ease-in-out infinite alternate; }
+  @keyframes bob { to { translate: 0 -2.5px; } }
+  .p.dim { opacity: .22; filter: grayscale(1); }
+  .p.hit .face { box-shadow: 0 0 0 2px #fff, 0 0 0 4.5px var(--accent), 0 0 0 10px rgba(255, 106, 61, .25); }
+  .p.flash::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 106, 61, .35), transparent 70%); animation: flash 1s ease-out 2; pointer-events: none; }
+  @keyframes flash { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+  .p .pop { position: absolute; left: 50%; bottom: calc(100% + 6px); translate: -50% 0; background: #fff; color: var(--ink); font: 650 10.5px/1 var(--sans); padding: 5px 7px; border-radius: 8px; white-space: nowrap; box-shadow: 0 6px 14px -6px rgba(20, 30, 60, .35); animation: pop 2.6s var(--ease) forwards; pointer-events: none; }
+  @keyframes pop { 0% { opacity: 0; transform: translateY(6px) scale(.8); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-4px); } }
+
+  .face { display: block; border-radius: 50%; overflow: hidden; flex: none; }
+  .face svg { display: block; width: 100%; height: 100%; }
+
+  /* hover card */
+  .card { position: absolute; z-index: 30; width: 248px; background: #fff; border-radius: 18px; padding: 14px; box-shadow: 0 24px 50px -18px rgba(20, 30, 60, .4), 0 0 0 1px rgba(20, 30, 60, .05); opacity: 0; transform: translateY(6px) scale(.97); transform-origin: var(--ox, 50%) var(--oy, 100%); transition: opacity .18s, transform .22s var(--spring); pointer-events: none; }
+  .card.on { opacity: 1; transform: none; pointer-events: auto; }
+  .card .hd { display: flex; gap: 11px; align-items: center; }
+  .card .face { width: 46px; height: 46px; }
+  .card h3 { font: 700 15px/19px var(--round); }
+  .card .role { font-size: 12.5px; color: var(--soft); line-height: 16px; }
+  .card .st { display: flex; align-items: center; gap: 7px; margin-top: 12px; padding: 8px 10px; border-radius: 11px; background: #f5f7fa; font-size: 12.5px; line-height: 16px; }
+  .card .st i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .card .meta { display: flex; justify-content: space-between; margin-top: 9px; font-size: 12px; color: var(--faint); }
+  .card .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 11px; }
+  .btn { height: 34px; border-radius: 10px; font-weight: 650; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .2s, transform .15s; }
+  .btn:active { transform: scale(.97); }
+  .btn.pri { background: var(--accent); color: #fff; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); }
+  .btn.pri:hover { background: var(--accent-d); }
+  .btn.sec { background: #f1f3f7; }
+  .btn.sec:hover { background: #e7eaf0; }
+  .btn svg { width: 15px; height: 15px; }
+
+  /* overlays on the stage */
+  .here { position: absolute; left: 16px; top: 16px; z-index: 20; display: flex; align-items: center; gap: 10px; background: rgba(255, 255, 255, .9); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); padding: 6px 6px 6px 12px; border-radius: 14px; box-shadow: 0 8px 24px -14px rgba(20, 30, 60, .4); font-size: 13px; }
+  .here i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-l); }
+  .here b { font-weight: 650; }
+  .here .btn { height: 28px; padding: 0 10px; font-size: 12px; }
+  .legend { position: absolute; left: 16px; bottom: 16px; z-index: 20; display: flex; gap: 12px; background: rgba(255, 255, 255, .9); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); padding: 8px 12px; border-radius: 12px; font-size: 12px; color: var(--soft); box-shadow: 0 8px 24px -14px rgba(20, 30, 60, .4); }
+  .legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend i { width: 10px; height: 10px; border-radius: 50%; border: 2.5px solid; }
+  .zoom { position: absolute; right: 16px; bottom: 16px; z-index: 20; display: flex; flex-direction: column; background: #fff; border-radius: 12px; box-shadow: 0 8px 24px -14px rgba(20, 30, 60, .4); overflow: hidden; }
+  .zoom button { width: 36px; height: 34px; display: grid; place-items: center; color: var(--soft); }
+  .zoom button + button { border-top: 1px solid var(--line); }
+  .zoom button:hover { background: #f5f7fa; color: var(--ink); }
+  .fold { position: absolute; right: -4px; top: 50%; z-index: 25; translate: 0 -50%; width: 28px; height: 52px; border-radius: 10px 0 0 10px; background: #fff; display: grid; place-items: center; color: var(--soft); box-shadow: -6px 0 18px -10px rgba(20, 30, 60, .45); }
+  .fold:hover { color: var(--accent); }
+  .fold svg { transition: transform .35s var(--ease); }
+  .folded .fold svg { transform: rotate(180deg); }
+  .toast { position: absolute; left: 50%; top: 16px; z-index: 40; translate: -50% 0; display: flex; align-items: center; gap: 8px; background: var(--ink); color: #fff; padding: 9px 14px; border-radius: 12px; font-size: 13px; font-weight: 600; white-space: nowrap; opacity: 0; transform: translateY(-10px); transition: opacity .25s, transform .3s var(--spring); pointer-events: none; }
+  .toast.on { opacity: 1; transform: none; }
+
+  /* sidebar */
+  .side { position: relative; min-width: 0; min-height: 0; background: var(--panel); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 30px -18px rgba(20, 30, 60, .25); transition: opacity .3s; }
+  .folded .side { opacity: 0; pointer-events: none; }
+  .side-in { width: 336px; flex: 1; overflow: auto; padding: 18px 18px 22px; scrollbar-width: thin; }
+  .grab { display: none; }
+  .sh { display: flex; align-items: baseline; justify-content: space-between; }
+  .sh h2 { font: 700 17px/22px var(--round); letter-spacing: -.01em; }
+  .sh span { font-size: 12.5px; color: var(--faint); }
+  .tabs { display: flex; gap: 4px; margin: 14px 0 12px; padding: 3px; background: #f3f5f8; border-radius: 12px; }
+  .tabs button { flex: 1; height: 32px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--soft); display: flex; align-items: center; justify-content: center; gap: 6px; transition: background .2s, color .2s; }
+  .tabs button em { font-style: normal; font-size: 11px; background: #e3e7ee; color: var(--soft); border-radius: 6px; padding: 1px 6px; }
+  .tabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 2px 6px -2px rgba(20, 30, 60, .2); }
+  .tabs button[aria-selected="true"] em { background: var(--accent-l); color: var(--accent-d); }
+  .pane[hidden] { display: none; }
+  .mt { position: relative; display: block; width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 16px; padding: 12px 13px; margin-bottom: 8px; transition: border-color .2s, box-shadow .2s, transform .2s var(--ease), opacity .3s; }
+  .mt:hover { border-color: #ffd0bf; box-shadow: 0 10px 22px -16px rgba(255, 90, 46, .6); transform: translateY(-1px); }
+  .mt.past { opacity: .55; }
+  .mt.live { border-color: #ffd0bf; background: linear-gradient(180deg, #fff6f1, #fff 70%); }
+  .mt .when { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--faint); }
+  .mt .when .chip { font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 6px; background: #eef1f6; color: var(--soft); }
+  .mt h4 { font: 700 14.5px/19px var(--round); margin: 4px 0 8px; }
+  .mt .who { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--soft); }
+  .mt .who .face { width: 24px; height: 24px; }
+  .mt .who b { color: var(--ink); font-weight: 600; }
+  .mt .where { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--accent-d); font-weight: 650; }
+  .mt .where svg { width: 13px; height: 13px; }
+  .livebadge { display: inline-flex; align-items: center; gap: 5px; color: var(--accent-d); font-weight: 700; }
+  .livebadge i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: blink 1.2s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .bar { height: 4px; border-radius: 4px; background: #f3e4dc; margin-top: 10px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 34%; border-radius: inherit; background: var(--accent); transition: width 1s linear; }
+  .sec-h { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 9px; font: 700 13px/1 var(--round); color: var(--soft); text-transform: uppercase; letter-spacing: .06em; }
+  .sec-h button { text-transform: none; letter-spacing: 0; font: 600 12px var(--sans); color: var(--accent-d); }
+  .sec-h button[hidden] { display: none; }
+  .topics { display: flex; flex-wrap: wrap; gap: 6px; }
+  .topics button { height: 28px; padding: 0 10px; border-radius: 8px; background: #f1f3f7; font-size: 12.5px; font-weight: 600; color: var(--soft); display: inline-flex; align-items: center; gap: 6px; transition: background .2s, color .2s; }
+  .topics button i { width: 7px; height: 7px; border-radius: 2px; }
+  .topics button:hover { background: #e7eaf0; color: var(--ink); }
+  .topics button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .feed li { display: flex; gap: 9px; align-items: flex-start; padding: 7px 0; font-size: 12.5px; line-height: 17px; color: var(--soft); border-bottom: 1px dashed var(--line); animation: feedin .45s var(--ease); }
+  .feed li:last-child { border-bottom: 0; }
+  .feed .face { width: 22px; height: 22px; margin-top: -2px; }
+  .feed b { color: var(--ink); font-weight: 600; }
+  .feed time { margin-left: auto; color: var(--faint); font-size: 11.5px; white-space: nowrap; }
+  @keyframes feedin { from { opacity: 0; transform: translateY(-6px); } }
+  .tp { padding: 12px 13px; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 8px; }
+  .tp header { display: flex; align-items: center; gap: 8px; font: 700 14px/18px var(--round); }
+  .tp header i { width: 9px; height: 9px; border-radius: 3px; }
+  .tp header span { margin-left: auto; font: 600 12px var(--sans); color: var(--faint); }
+  .tp p { font-size: 12.5px; color: var(--soft); margin-top: 4px; line-height: 17px; }
+  .tp .stack { display: flex; margin-top: 8px; }
+  .tp .stack .face { width: 22px; height: 22px; box-shadow: 0 0 0 2px #fff; margin-right: -5px; }
+
+  @media (max-width: 1180px) {
+    .people-n { display: none; }
+    .body { grid-template-columns: 1fr 300px; }
+    .side-in { width: 300px; }
+  }
+  @media (max-width: 980px) {
+    .me-chip div { display: none; }
+    .floor output { min-width: 104px; }
+  }
+  @media (max-width: 860px) {
+    .app { padding: 0; gap: 0; }
+    .top { border-radius: 0; flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+    .brand { flex: 1; }
+    .search { order: 3; flex: 1 1 100%; max-width: none; margin: 0; }
+    .floor { margin-left: 0; }
+    .floor output { min-width: 92px; }
+    .floor output span { display: none; }
+    .me-chip { padding-left: 0; border: 0; }
+    .me-chip .face { width: 30px; height: 30px; }
+    .body, .body.folded { display: block; }
+    .stage { position: absolute; inset: 0 0 64px; border-radius: 0; }
+    .fold { display: none; }
+    .side { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; height: min(72vh, 600px); border-radius: 22px 22px 0 0; box-shadow: 0 -16px 40px -18px rgba(20, 30, 60, .45); transform: translateY(calc(100% - 64px)); transition: transform .45s var(--ease); }
+    .folded .side { opacity: 1; pointer-events: auto; }
+    .side.open { transform: none; }
+    .side-in { width: auto; padding-top: 0; }
+    .grab { display: flex; align-items: center; gap: 10px; width: 100%; height: 64px; padding: 0 18px; flex: none; text-align: left; }
+    .grab::before { content: ""; position: absolute; left: 50%; top: 7px; width: 38px; height: 4px; margin-left: -19px; border-radius: 4px; background: #d9dee7; }
+    .grab b { font: 700 15px/1.2 var(--round); }
+    .grab span { font-size: 12.5px; color: var(--faint); }
+    .grab .livebadge { margin-left: auto; font-size: 12.5px; }
+    .side .sh { display: none; }
+    .tabs { margin-top: 0; }
+    .legend { left: 10px; bottom: 10px; gap: 9px; padding: 7px 10px; font-size: 11px; }
+    .zoom { right: 10px; bottom: 10px; }
+    .here { left: 10px; top: 10px; }
+    .toast { top: 58px; }
+  }
+  @media (max-width: 520px) {
+    .brand small { display: none; }
+    .legend span:nth-child(4) { display: none; }
+    .here { font-size: 12px; }
+    .card { width: 228px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="2" width="7" height="7" rx="2" fill="#fff"/><rect x="11" y="2" width="7" height="7" rx="2" fill="#fff" opacity=".6"/><rect x="2" y="11" width="7" height="7" rx="2" fill="#fff" opacity=".6"/><circle cx="14.5" cy="14.5" r="3.5" fill="#fff"/></svg></span>
+      <div>Roomful<small>Thimble Labs · Harbour St</small></div>
+    </div>
+    <div class="search" role="search">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="q" type="search" placeholder="Find a teammate" aria-label="Find a teammate" autocomplete="off" aria-controls="results">
+      <div class="results" id="results" hidden></div>
+    </div>
+    <div class="floor" role="group" aria-label="Floor">
+      <button type="button" id="fprev" aria-label="Previous floor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <output id="flabel" aria-live="polite"><b>Floor 1 of 3</b><span>Studio &amp; commons</span></output>
+      <button type="button" id="fnext" aria-label="Next floor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="people-n"><i></i><span id="online">31 online</span></div>
+    <div class="me-chip"><span class="face" id="meface"></span><div><b>Juno Castellane</b><span>Product designer</span></div></div>
+  </header>
+
+  <div class="body" id="body">
+    <section class="stage" id="stage" aria-label="Office floor plan">
+      <div class="map" id="map"></div>
+      <div class="here" id="here"><i></i><span>You're in <b id="hereroom">Your office</b></span><button type="button" class="btn sec" id="leave">Back to desk</button></div>
+      <div class="legend" aria-hidden="true">
+        <span><i style="border-color:var(--talk)"></i>Talking</span>
+        <span><i style="border-color:var(--present)"></i>Presenting</span>
+        <span><i style="border-color:var(--muted)"></i>Muted</span>
+        <span><i style="border-color:var(--busy)"></i>Busy</span>
+      </div>
+      <div class="zoom"><button type="button" id="zin" aria-label="Zoom in"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button><button type="button" id="zout" aria-label="Zoom out"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button></div>
+      <button type="button" class="fold" id="fold" aria-label="Hide sidebar" aria-expanded="true" aria-controls="side"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <div class="card" id="card" role="dialog" aria-label="Teammate"></div>
+      <div class="toast" id="toast" role="status"></div>
+    </section>
+
+    <aside class="side" id="side" aria-label="Today">
+      <button type="button" class="grab" id="grab" aria-expanded="false" aria-controls="side-in">
+        <div><b>Today</b><br><span>6 meetings · 4 topics</span></div>
+        <span class="livebadge"><i></i>Roadmap review live</span>
+      </button>
+      <div class="side-in" id="side-in">
+        <div class="sh"><h2>Today</h2><span>Mon, Dec 21</span></div>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="t-m" aria-selected="true" aria-controls="p-m">Meetings <em>6</em></button>
+          <button type="button" role="tab" id="t-t" aria-selected="false" aria-controls="p-t">Topics <em>4</em></button>
+        </div>
+        <div class="pane" id="p-m" role="tabpanel" aria-labelledby="t-m">
+          <div id="meetings"></div>
+          <div class="sec-h">Filter by topic <button type="button" id="clearf" hidden>Clear</button></div>
+          <div class="topics" id="chips"></div>
+          <div class="sec-h">Live activity</div>
+          <ul class="feed" id="feed"></ul>
+        </div>
+        <div class="pane" id="p-t" role="tabpanel" aria-labelledby="t-t" hidden></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var NS = "";
+
+  /* ---------- illustrated faces ---------- */
+  var SKIN = ["#f6d3b8", "#eab892", "#c98e64", "#9a6440", "#6e4429", "#f3c7a4"];
+  var HAIR = ["#2b1d16", "#4a2f1f", "#7a4a2a", "#c98a3c", "#e6c47e", "#a33b2b", "#3b3f4a", "#d8d2ca"];
+  var SHIRT = ["#ff8a5c", "#5b8def", "#43b58a", "#f2c14e", "#9b7bf0", "#ef6f8f", "#2fb3c4", "#6b7a99"];
+  var BG = ["#ffe9dc", "#e3edff", "#e2f6ec", "#fff3cf", "#efe8ff", "#ffe4ec", "#dff5f8", "#eceff5"];
+  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function face(name) {
+    var h = hash(name), sk = SKIN[h % 6], hc = HAIR[(h >>> 3) % 8], sh = SHIRT[(h >>> 6) % 8], bg = BG[(h >>> 9) % 8], st = (h >>> 12) % 6, gl = (h >>> 15) % 5 === 0, bd = (h >>> 18) % 6 === 0;
+    var s = '<svg ' + NS + ' viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="' + bg + '"/>';
+    if (st === 2 || st === 4) s += '<path d="M10.5 18c0-7 4-11 9.5-11s9.5 4 9.5 11v13h-19z" fill="' + hc + '"/>';
+    if (st === 5) s += '<ellipse cx="20" cy="15" rx="11.5" ry="10.5" fill="' + hc + '"/>';
+    s += '<path d="M5 41c1-8 6.5-12.5 15-12.5S34 33 35 41z" fill="' + sh + '"/><path d="M16.5 28.6c1 2 5.9 2 7 0" stroke="rgba(0,0,0,.12)" stroke-width="1.4" fill="none"/>';
+    s += '<rect x="17" y="22" width="6" height="7" rx="2.5" fill="' + sk + '"/><rect x="17" y="24.5" width="6" height="2" fill="rgba(0,0,0,.08)"/>';
+    s += '<ellipse cx="20" cy="18" rx="7.6" ry="8.6" fill="' + sk + '"/>';
+    if (st === 0 || st === 3) s += '<path d="M12.2 16.5c0-5.3 3.5-8.7 7.8-8.7s7.8 3.2 7.8 8.4c-2-2.7-5-3.8-8-3.8-2.9 0-5.4 1.3-7.6 4.1z" fill="' + hc + '"/>';
+    if (st === 3) s += '<circle cx="20" cy="7.2" r="4" fill="' + hc + '"/>';
+    if (st === 1) s += '<path d="M12.6 15.6c.6-4.7 3.6-7.4 7.4-7.4s6.8 2.7 7.4 7.4c-2.4-1.6-4.8-2.3-7.4-2.3s-5 .7-7.4 2.3z" fill="' + hc + '" opacity=".85"/>';
+    if (st === 2 || st === 4) s += '<path d="M11.8 17.5c0-6.2 3.7-9.7 8.4-9.7 4.5 0 8 3.3 8 8.8-3.6-.4-7.4-2.4-9.6-5.2-1.3 2.8-3.8 4.8-6.8 6.1z" fill="' + hc + '"/>';
+    if (st === 5) s += '<path d="M12.4 15.5c1.6-3.4 4.4-5.2 7.6-5.2s6 1.8 7.6 5.2c-2.2-1-4.8-1.5-7.6-1.5s-5.4.5-7.6 1.5z" fill="' + hc + '"/>';
+    if (bd) s += '<path d="M12.6 19.5c.4 5.4 3.4 8.1 7.4 8.1s7-2.7 7.4-8.1c-1.4 2-3 2.6-4.3 2.4-1.2-.2-2-.8-3.1-.8s-1.9.6-3.1.8c-1.3.2-2.9-.4-4.3-2.4z" fill="' + hc + '"/>';
+    s += '<circle cx="17" cy="18.6" r="1.05" fill="#2a1d18"/><circle cx="23" cy="18.6" r="1.05" fill="#2a1d18"/>';
+    s += '<circle cx="15.4" cy="21.2" r="1.5" fill="#ff7b7b" opacity=".3"/><circle cx="24.6" cy="21.2" r="1.5" fill="#ff7b7b" opacity=".3"/>';
+    if (!bd) s += '<path d="M17.8 22.2c1.3 1.2 3.1 1.2 4.4 0" stroke="#2a1d18" stroke-width="1.05" fill="none" stroke-linecap="round"/>';
+    if (gl) s += '<g fill="none" stroke="#2a2f3a" stroke-width=".9"><circle cx="17" cy="18.6" r="2.4"/><circle cx="23" cy="18.6" r="2.4"/><path d="M19.4 18.6h1.2"/></g>';
+    return s + "</svg>";
+  }
+  function faceEl(name, cls) { return '<span class="face' + (cls ? " " + cls : "") + '">' + face(name) + "</span>"; }
+
+  /* ---------- floor geometry: rooms ring an open hall; doors open onto it ---------- */
+  var SPINE = 378;
+  var SLOTS = {
+    L1: [20, 20, 160, 150, 192, 95], L2: [20, 170, 160, 150, 192, 245], L3: [20, 320, 160, 150, 192, 395], LIFT: [20, 470, 160, 150, 192, 500],
+    TL: [186, 30, 140, 186, 256, 228, 1], TC: [334, 20, 332, 204, 500, 236], TR: [674, 30, 140, 186, 744, 228, 1],
+    R1: [820, 20, 160, 170, 808, 105], R2: [820, 190, 160, 190, 808, 285], R3: [820, 380, 160, 240, 808, 470],
+    B1: [180, 520, 128, 100, 244, 508], B2: [308, 520, 128, 100, 372, 508], B3: [436, 520, 128, 100, 500, 508], B4: [564, 520, 128, 100, 628, 508], B5: [692, 520, 128, 100, 756, 508],
+    C: [250, 262, 500, 232, 500, SPINE, 1]
+  };
+  var FLOORS = [
+    { name: "Studio & commons", rooms: [
+      ["L1", "meet", "Lisbon"], ["L2", "meet", "Kyoto"], ["L3", "kitchen", "Kitchen"], ["LIFT", "lift", "Lifts"],
+      ["TL", "lounge", "The Porch"], ["TC", "audit", "Amphitheatre"], ["TR", "lounge", "Greenhouse"],
+      ["R1", "meet", "Valparaíso"], ["R2", "meet", "Hobart"], ["R3", "booths", "Focus booths"],
+      ["B1", "office", "Wren's office"], ["B2", "office", "Dov's office"], ["B3", "office", "Your office"], ["B4", "office", "Pia's office"], ["B5", "office", "Mateo's office"],
+      ["C", "desks", "Engineering"]
+    ] },
+    { name: "Design & research", rooms: [
+      ["L1", "meet", "Reykjavík"], ["L2", "meet", "Marrakesh"], ["L3", "lounge", "Library", 0], ["LIFT", "lift", "Lifts"],
+      ["TL", "lounge", "Sketch corner"], ["TC", "board", "Crit wall"], ["TR", "kitchen", "Snack bar"],
+      ["R1", "meet", "Santiago"], ["R2", "meet", "Research lab"], ["R3", "booths", "Call booths"],
+      ["B1", "office", "Sol's office"], ["B2", "office", "Print room"], ["B3", "office", "Tove's office"], ["B4", "office", "Nadia's office"], ["B5", "office", "Kwame's office"],
+      ["C", "desks", "Design pit"]
+    ] },
+    { name: "Roof & quiet rooms", rooms: [
+      ["L1", "meet", "Patagonia"], ["L2", "meet", "Zanzibar"], ["L3", "kitchen", "Roof café"], ["LIFT", "lift", "Lifts"],
+      ["TL", "lounge", "Reading nook"], ["TC", "terrace", "Sky terrace"], ["TR", "lounge", "Hammocks"],
+      ["R1", "meet", "Tromsø"], ["R2", "board", "Board room"], ["R3", "booths", "Nap pods"],
+      ["B1", "office", "Ezra's office"], ["B2", "office", "Founders"], ["B3", "office", "Maren's office"], ["B4", "office", "Finance"], ["B5", "office", "People team"],
+      ["C", "desks", "Quiet desks"]
+    ] }
+  ];
+
+  var C = { wall: "#dfe4ec", floor: "#ffffff", hall: "#f4f6f9", furn: "#ffffff", fs: "#e4e8ef", chair: "#e8ecf2", table: "#f6f7fa", mon: "#2c3344", leaf: "#8fd19e", leafd: "#5fb476", pot: "#f1ebe3" };
+  function rr(x, y, w, h, r, f, extra) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + r + '" fill="' + f + '"' + (extra || "") + "/>"; }
+  function chair(x, y, rot) { return '<g transform="translate(' + x + " " + y + ") rotate(" + (rot || 0) + ')">' + rr(-8, -7, 16, 14, 5, C.chair, ' stroke="' + C.fs + '"') + rr(-7, 4, 14, 4, 2, "#dde2ea") + "</g>"; }
+  function plant(x, y, s) { s = s || 1; return '<g transform="translate(' + x + " " + y + ") scale(" + s + ')" filter="url(#sh)"><circle r="9" fill="' + C.pot + '"/><circle cx="-3" cy="-3" r="7" fill="' + C.leafd + '"/><circle cx="4" cy="-2" r="6" fill="' + C.leaf + '"/><circle cx="0" cy="4" r="6" fill="' + C.leaf + '"/><circle cx="-1" cy="-1" r="3" fill="#b8e6c1"/></g>'; }
+  function monitor(x, y, rot) { return '<g transform="translate(' + x + " " + y + ") rotate(" + (rot || 0) + ')">' + rr(-10, -2, 20, 4, 1.5, C.mon) + rr(-3, 2, 6, 3, 1, "#c4cad6") + "</g>"; }
+
+  /* furniture by room kind: returns { svg, seats } */
+  var FURN = {
+    meet: function (r) {
+      var cx = r.x + r.w / 2, cy = r.y + (r.h - 18) / 2 + 4, tw = Math.min(r.w - 66, 96), th = 44, s = "", seats = [];
+      s += '<g filter="url(#sh)">' + rr(cx - tw / 2, cy - th / 2, tw, th, 12, C.table, ' stroke="' + C.fs + '"') + "</g>";
+      s += rr(cx - 9, cy - 4, 18, 8, 3, "#e3e7ee");
+      var xs = [cx - 31, cx, cx + 31], ty = cy - th / 2 - 12, by = cy + th / 2 + 12;
+      xs.forEach(function (x) { s += chair(x, ty, 180) + chair(x, by, 0); });
+      s += chair(cx - tw / 2 - 13, cy, 90) + chair(cx + tw / 2 + 13, cy, -90);
+      seats.push([cx, ty], [cx, by], [cx - tw / 2 - 13, cy], [cx + tw / 2 + 13, cy], [cx - 31, ty], [cx + 31, by], [cx + 31, ty], [cx - 31, by]);
+      s += rr(cx - 26, r.y + 7, 52, 5, 2, C.mon);
+      s += plant(r.x + 18, r.y + r.h - 20, .8);
+      return { svg: s, seats: seats };
+    },
+    board: function (r) {
+      var cx = r.x + r.w / 2, cy = r.y + r.h / 2 - 6, tw = r.w - 80, th = 46, s = "", seats = [];
+      s += '<g filter="url(#sh)">' + rr(cx - tw / 2, cy - th / 2, tw, th, 22, "#f3efe9", ' stroke="#ebe4da"') + "</g>";
+      var n = Math.floor(tw / 34);
+      for (var i = 0; i < n; i++) { var x = cx - (n - 1) * 17 + i * 34; s += chair(x, cy - th / 2 - 12, 180) + chair(x, cy + th / 2 + 12, 0); seats.push([x, cy - th / 2 - 12], [x, cy + th / 2 + 12]); }
+      for (var k = 0; k < 6; k++) s += rr(r.x + 30 + k * ((r.w - 60) / 6), r.y + 8, (r.w - 60) / 6 - 6, 9, 2, ["#ffd8c6", "#d9e6ff", "#d8f3e3", "#fff0c2", "#eadfff", "#ffdbe6"][k]);
+      return { svg: s, seats: seats };
+    },
+    audit: function (r) {
+      var cx = r.x + r.w / 2, s = "", seats = [];
+      s += '<g filter="url(#sh)">' + rr(r.x + 36, r.y + 12, r.w - 72, 42, 14, "#f3f0ff", ' stroke="#e6e0fb"') + "</g>";
+      s += rr(cx - 60, r.y + 14, 120, 5, 2, C.mon);
+      s += rr(cx + 30, r.y + 30, 16, 12, 3, "#ddd5fb");
+      seats.push([cx - 6, r.y + 36]);
+      [86, 122, 158].forEach(function (yy, row) {
+        var n = 7 - (row === 2 ? 1 : 0), sp = 36;
+        for (var i = 0; i < n; i++) {
+          var x = cx - (n - 1) * sp / 2 + i * sp, dy = Math.pow((x - cx) / 120, 2) * -10;
+          s += chair(x, r.y + yy + dy, 0); seats.push([x, r.y + yy + dy]);
+        }
+      });
+      return { svg: s, seats: seats };
+    },
+    desks: function (r) {
+      var s = '', seats = [], cols = [r.x + 74, r.x + 250, r.x + 426], rows = [r.y + 56, r.y + 176];
+      s += rr(r.x, r.y, r.w, r.h, 26, "#eef2f8", ' class="fl"');
+      rows.forEach(function (py) {
+        cols.forEach(function (px) {
+          s += '<g filter="url(#sh)">' + rr(px - 44, py - 20, 88, 40, 6, C.furn, ' stroke="' + C.fs + '"') + "</g>";
+          s += '<path d="M' + px + " " + (py - 20) + "V" + (py + 20) + "M" + (px - 44) + " " + py + "H" + (px + 44) + '" stroke="' + C.fs + '"/>';
+          [-22, 22].forEach(function (dx) {
+            s += monitor(px + dx, py - 8, 180) + monitor(px + dx, py + 8, 0);
+            s += chair(px + dx, py - 33, 180) + chair(px + dx, py + 33, 0);
+            seats.push([px + dx, py - 33], [px + dx, py + 33]);
+          });
+        });
+      });
+      s += plant(r.x + 162, r.y + 56, .9) + plant(r.x + 338, r.y + 176, .9) + plant(r.x + 162, r.y + 176, .7);
+      return { svg: s, seats: seats, open: true };
+    },
+    kitchen: function (r) {
+      var s = "", seats = [], x = r.x, y = r.y;
+      s += '<g filter="url(#sh)">' + rr(x + 8, y + 8, 30, r.h - 30, 6, C.furn, ' stroke="' + C.fs + '"') + rr(x + 42, y + 8, r.w - 54, 24, 6, C.furn, ' stroke="' + C.fs + '"') + "</g>";
+      s += '<circle cx="' + (x + 23) + '" cy="' + (y + 50) + '" r="8" fill="#e5ecf4" stroke="#d6dee9"/>' + rr(x + 15, y + 74, 16, 16, 3, "#eef1f5", ' stroke="#dde2ea"');
+      s += rr(x + r.w - 40, y + 12, 26, 16, 3, "#e9eef5") + '<circle cx="' + (x + 62) + '" cy="' + (y + 20) + '" r="5" fill="#f1c9a5"/><circle cx="' + (x + 76) + '" cy="' + (y + 20) + '" r="5" fill="#ffd27a"/>';
+      var ix = x + r.w / 2 + 14, iy = y + r.h / 2 + 2;
+      s += '<g filter="url(#sh)">' + rr(ix - 34, iy - 13, 68, 26, 8, "#f3efe9", ' stroke="#ebe4da"') + "</g>";
+      [-20, 0, 20].forEach(function (dx) { s += '<circle cx="' + (ix + dx) + '" cy="' + (iy + 27) + '" r="7" fill="' + C.chair + '" stroke="' + C.fs + '"/>'; seats.push([ix + dx, iy + 27]); });
+      seats.push([ix - 20, iy - 26], [ix + 20, iy - 26]);
+      s += '<circle cx="' + (ix - 20) + '" cy="' + (iy - 26) + '" r="7" fill="' + C.chair + '" stroke="' + C.fs + '"/><circle cx="' + (ix + 20) + '" cy="' + (iy - 26) + '" r="7" fill="' + C.chair + '" stroke="' + C.fs + '"/>';
+      s += plant(x + r.w - 20, y + r.h - 34, .8);
+      return { svg: s, seats: seats };
+    },
+    lounge: function (r) {
+      var s = "", seats = [], cx = r.x + r.w / 2, cy = r.y + r.h / 2 - 8;
+      s += '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + (r.w / 2 - 14) + '" ry="' + (r.h / 2 - 26) + '" fill="#fbeee4"/>';
+      s += '<g filter="url(#sh)">' + rr(cx - 46, cy - 48, 92, 24, 10, "#ffd9c6") + rr(cx - 46, cy + 26, 92, 24, 10, "#ffd9c6") + "</g>";
+      s += rr(cx - 40, cy - 44, 38, 14, 6, "#ffe6d9") + rr(cx + 2, cy - 44, 38, 14, 6, "#ffe6d9") + rr(cx - 40, cy + 32, 38, 14, 6, "#ffe6d9") + rr(cx + 2, cy + 32, 38, 14, 6, "#ffe6d9");
+      s += '<g filter="url(#sh)"><ellipse cx="' + cx + '" cy="' + cy + '" rx="20" ry="11" fill="#fff" stroke="' + C.fs + '"/></g><circle cx="' + (cx + 6) + '" cy="' + (cy - 1) + '" r="3.5" fill="#ffb38f"/>';
+      seats.push([cx - 22, cy - 38], [cx + 22, cy - 38], [cx - 22, cy + 38], [cx + 22, cy + 38]);
+      s += plant(r.x + 18, r.y + 18, .9) + plant(r.x + r.w - 18, r.y + r.h - 40, 1.05);
+      return { svg: s, seats: seats };
+    },
+    terrace: function (r) {
+      var s = "", seats = [], x = r.x, y = r.y;
+      for (var i = 0; i < 10; i++) s += '<path d="M' + (x + 8) + " " + (y + 14 + i * 18) + "H" + (x + r.w - 8) + '" stroke="#efe3d4" stroke-width="2"/>';
+      for (var k = 0; k < 4; k++) {
+        var lx = x + 58 + k * 72;
+        s += '<g filter="url(#sh)">' + rr(lx - 14, y + 78, 28, 54, 9, "#cfe9f5") + "</g>" + rr(lx - 11, y + 81, 22, 14, 6, "#e8f6fc");
+        seats.push([lx, y + 112]);
+      }
+      s += '<g filter="url(#sh)"><circle cx="' + (x + r.w / 2) + '" cy="' + (y + 40) + '" r="22" fill="#ffe5a8"/></g><circle cx="' + (x + r.w / 2) + '" cy="' + (y + 40) + '" r="5" fill="#f4c75e"/>';
+      seats.push([x + r.w / 2 - 34, y + 40], [x + r.w / 2 + 34, y + 40]);
+      s += plant(x + 20, y + 20, 1.1) + plant(x + r.w - 20, y + 20, 1.1) + plant(x + 20, y + r.h - 26, 1) + plant(x + r.w - 20, y + r.h - 26, 1);
+      return { svg: s, seats: seats, bg: "#fbf6ef" };
+    },
+    booths: function (r) {
+      var s = "", seats = [];
+      for (var row = 0; row < 3; row++) for (var col = 0; col < 2; col++) {
+        var bx = r.x + 30 + col * 66, by = r.y + 18 + row * 64;
+        s += '<path d="M' + (bx - 2) + " " + by + "V" + (by + 52) + "M" + (bx - 2) + " " + by + "H" + (bx + 54) + '" stroke="' + C.wall + '" stroke-width="4" stroke-linecap="round"/>';
+        s += rr(bx + 6, by + 6, 40, 14, 4, C.furn, ' stroke="' + C.fs + '"') + monitor(bx + 26, by + 10, 0);
+        s += chair(bx + 26, by + 33, 0); seats.push([bx + 26, by + 33]);
+      }
+      return { svg: s, seats: seats };
+    },
+    office: function (r) {
+      var s = "", seats = [], cx = r.x + r.w / 2;
+      s += '<g filter="url(#sh)">' + rr(cx - 32, r.y + 12, 64, 24, 6, C.furn, ' stroke="' + C.fs + '"') + "</g>" + monitor(cx, r.y + 19, 180);
+      s += chair(cx, r.y + 50, 0); seats.push([cx, r.y + 49]);
+      s += rr(r.x + 8, r.y + 14, 10, 44, 3, "#f0e6da") + plant(r.x + r.w - 16, r.y + 58, .7);
+      seats.push([cx + 40, r.y + 34]);
+      return { svg: s, seats: seats };
+    },
+    lift: function (r) {
+      var s = "", seats = [];
+      [r.y + 26, r.y + 78].forEach(function (yy) { s += rr(r.x + 8, yy, 14, 40, 3, "#e1e6ee") + '<path d="M' + (r.x + 15) + " " + yy + "V" + (yy + 40) + '" stroke="#cdd3de"/>'; });
+      s += '<g fill="#b4bccb"><path d="M' + (r.x + 34) + " " + (r.y + 46) + 'l5-6 5 6z"/><path d="M' + (r.x + 34) + " " + (r.y + 96) + 'l5 6 5-6z"/></g>';
+      s += rr(r.x + 70, r.y + 40, 70, 22, 11, "#f6f1ea", ' stroke="#ece3d6"') + plant(r.x + r.w - 20, r.y + r.h - 28, .9);
+      seats.push([r.x + 120, r.y + 30], [r.x + 66, r.y + 30]);
+      return { svg: s, seats: seats };
+    }
+  };
+
+  var floors = FLOORS.map(function (F, fi) {
+    return { name: F.name, rooms: F.rooms.map(function (d) {
+      var g = SLOTS[d[0]], r = { id: fi + "-" + d[0], slot: d[0], kind: d[1], name: d[2], x: g[0], y: g[1], w: g[2], h: g[3], door: [g[4], g[5]], open: !!g[6] };
+      var f = FURN[d[1]](r); r.svg = f.svg; r.seats = f.seats;
+      if (d[1] === "board" || d[1] === "audit") {
+        var head = d[1] === "audit" ? r.seats.shift() : null, mx = r.x + r.w / 2;
+        r.seats.sort(function (a, b) { return Math.abs(a[0] - mx) + a[1] * .3 - (Math.abs(b[0] - mx) + b[1] * .3); });
+        if (head) r.seats.unshift(head);
+      }
+      if (d[1] === "desks") r.seats.sort(function (a, b) { return (hash(a.join()) % 97) - (hash(b.join()) % 97); }); r.bg = f.bg; r.taken = {};
+      return r;
+    }) };
+  });
+  function roomById(id) { var fi = +id.split("-")[0]; for (var i = 0; i < floors[fi].rooms.length; i++) if (floors[fi].rooms[i].id === id) return floors[fi].rooms[i]; }
+  function roomByName(n) { for (var f = 0; f < floors.length; f++) for (var i = 0; i < floors[f].rooms.length; i++) if (floors[f].rooms[i].name === n) return floors[f].rooms[i]; }
+
+  function drawFloor(fi) {
+    var F = floors[fi], s = '<svg ' + NS + ' viewBox="0 0 1000 640" aria-hidden="false">';
+    s += '<defs><filter id="sh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="2.2" stdDeviation="2.2" flood-color="#28324a" flood-opacity=".16"/></filter>';
+    s += '<filter id="wsh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#28324a" flood-opacity=".13"/></filter>';
+    s += '<filter id="bsh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#1e2a44" flood-opacity=".16"/></filter></defs>';
+    s += '<rect x="16" y="16" width="968" height="608" rx="20" fill="' + C.hall + '" filter="url(#bsh)"/>';
+    for (var w = 0; w < 9; w++) s += rr(60 + w * 104, 12, 56, 4, 2, "#cfe4f3");
+    s += '<g filter="url(#wsh)">';
+    F.rooms.forEach(function (r) { if (!r.open) s += rr(r.x, r.y, r.w, r.h, 10, r.bg || C.floor, ' stroke="' + C.wall + '" stroke-width="7"'); });
+    s += '<rect x="16" y="16" width="968" height="608" rx="20" fill="none" stroke="' + C.wall + '" stroke-width="9"/></g>';
+    F.rooms.forEach(function (r) {
+      var lab = r.name, people = countIn(r.id);
+      s += '<g class="room' + (r.open ? " open" : "") + (me.room === r.id ? " joined" : "") + '" data-room="' + r.id + '" tabindex="0" role="button" aria-label="Join ' + lab + '">';
+      if (r.open && r.kind !== "desks") s += rr(r.x, r.y, r.w, r.h, 26, "#f8eee6", ' class="fl"');
+      else if (!r.open) s += rr(r.x + 3.5, r.y + 3.5, r.w - 7, r.h - 7, 7, r.bg || C.floor, ' class="fl"');
+      if (!r.open) {
+        var d = r.door, gx, gy, gw, gh;
+        if (d[0] > r.x + r.w) { gx = r.x + r.w - 5; gy = d[1] - 17; gw = 10; gh = 34; }
+        else if (d[0] < r.x) { gx = r.x - 5; gy = d[1] - 17; gw = 10; gh = 34; }
+        else if (d[1] > r.y + r.h) { gx = d[0] - 17; gy = r.y + r.h - 5; gw = 34; gh = 10; }
+        else { gx = d[0] - 17; gy = r.y - 5; gw = 34; gh = 10; }
+        s += rr(gx, gy, gw, gh, 2, r.bg || C.floor);
+      }
+      s += r.svg;
+      var ly = r.kind === "audit" ? r.y + r.h - 12 : r.kind === "desks" ? r.y + r.h / 2 + 5 : r.y + r.h - 11;
+      if (r.kind === "desks") s += rr(r.x + r.w / 2 - 50, ly - 15, 100, 22, 11, "#fff", ' filter="url(#sh)"');
+      s += '<text class="rl" x="' + (r.x + r.w / 2) + '" y="' + ly + '" text-anchor="middle">' + lab + '<tspan class="rc" data-c="' + r.id + '" dx="5">' + (people ? people : "") + "</tspan></text>";
+      s += rr(r.x + 2, r.y + 2, r.w - 4, r.h - 4, r.open ? 24 : 9, "none", ' class="glow"');
+      s += "</g>";
+    });
+    return s + "</svg>";
+  }
+
+  /* ---------- people ---------- */
+  var IC = {
+    talk: '<svg viewBox="0 0 12 12"><rect x="4.2" y="1.5" width="3.6" height="6" rx="1.8"/><path d="M2.6 6.2a3.4 3.4 0 0 0 6.8 0M6 9.6v1.2"/></svg>',
+    present: '<svg viewBox="0 0 12 12"><rect x="1.5" y="2.2" width="9" height="6" rx="1.2"/><path d="M4.4 10.2h3.2"/></svg>',
+    muted: '<svg viewBox="0 0 12 12"><path d="M4.2 4V3.3a1.8 1.8 0 0 1 3.6 0v3M2.6 6.2a3.4 3.4 0 0 0 5.6 2.6M1.8 1.8l8.4 8.4"/></svg>',
+    busy: '<svg viewBox="0 0 12 12"><path d="M3 6h6"/></svg>',
+    free: ""
+  };
+  var STATUS_TXT = { talk: "Talking", present: "Presenting", muted: "Muted", busy: "Do not disturb", free: "Available" };
+  var STATUS_COL = { talk: "var(--talk)", present: "var(--present)", muted: "var(--muted)", busy: "var(--busy)", free: "var(--free)" };
+  var CITY = ["Lisbon", "Toronto", "Nairobi", "Seoul", "Porto", "Austin", "Berlin", "Manila", "Lagos", "Oaxaca", "Tallinn", "Perth"];
+  var OFF = [0, -5, 3, 9, 0, -6, 1, 8, 1, -6, 2, 8];
+  /* name, role, room name, status */
+  var PEOPLE = [
+    ["Ines Valcourt", "VP Product", "Amphitheatre", "present"], ["Tomas Brightwater", "Staff engineer", "Amphitheatre", "muted"], ["Amara Okoye-Lind", "Product manager", "Amphitheatre", "talk"],
+    ["Felix Hartwell", "Data scientist", "Amphitheatre", "muted"], ["Priya Ramaswell", "Engineering manager", "Amphitheatre", "muted"], ["Oskar Lindqvale", "iOS engineer", "Amphitheatre", "free"],
+    ["Leila Haddane", "Designer", "Amphitheatre", "muted"], ["Mateo Corvalan", "Head of sales", "Mateo's office", "busy"],
+    ["Hana Moriyuki", "Platform engineer", "Kyoto", "talk"], ["Dev Kalani", "Platform lead", "Kyoto", "talk"], ["Saoirse Quell", "SRE", "Kyoto", "muted"],
+    ["Bruno Ferreirinha", "Account exec", "Valparaíso", "talk"], ["Yuki Tannenberg", "Solutions engineer", "Valparaíso", "present"],
+    ["Ravi Chandramore", "Recruiter", "Hobart", "talk"], ["Lotte Vermeulenberg", "People partner", "Hobart", "muted"], ["Cass Whitlock", "Backend engineer", "Hobart", "talk"],
+    ["Ezra Penhallow", "Frontend engineer", "Engineering", "busy"], ["Ilse Brandvold", "Backend engineer", "Engineering", "free"], ["Theo Abernathy-Kim", "QA engineer", "Engineering", "free"],
+    ["Wren Halloway", "CTO", "Wren's office", "busy"], ["Gus Oyelaran", "Support lead", "Kitchen", "talk"], ["Marisol Teague", "Support", "Kitchen", "talk"],
+    ["Pia Sandoval", "Finance", "Pia's office", "free"], ["Arlo Fenwick", "Engineer", "Focus booths", "busy"], ["Noor Albayati", "Engineer", "Focus booths", "busy"],
+    ["Dov Reiner", "Legal", "Dov's office", "talk"], ["Bea Lindahl", "Marketing", "The Porch", "talk"], ["Rhys Calloway", "Content lead", "The Porch", "talk"], ["Ottilie Marsh", "Brand designer", "Greenhouse", "free"],
+    ["Sol Achterberg", "Design director", "Crit wall", "present"], ["Tove Engstrand", "Product designer", "Crit wall", "talk"], ["Nadia Ostrova", "UX researcher", "Crit wall", "muted"], ["Kwame Asante-Hale", "Illustrator", "Crit wall", "talk"],
+    ["Elio Varga", "Researcher", "Research lab", "talk"], ["Fern Okonjo", "Researcher", "Research lab", "talk"], ["Lucia Benedetti", "Designer", "Design pit", "busy"], ["Mika Rautio", "Motion designer", "Design pit", "free"],
+    ["Iggy Pratchell", "Writer", "Library", "busy"], ["Zara Quintero", "Design ops", "Snack bar", "talk"], ["Hollis Gray", "Designer", "Call booths", "talk"],
+    ["Runa Halvorsen", "Design lead", "Reykjavík", "present"], ["Idris Mbeki", "PM, Growth", "Reykjavík", "talk"], ["Clem Ashdown", "Designer", "Reykjavík", "muted"],
+    ["Paz Echeverría", "Researcher", "Santiago", "talk"], ["Linus Okafor", "Research ops", "Santiago", "talk"], ["Wanda Pryce", "Illustrator", "Sketch corner", "free"], ["Jory Tamsin", "Designer", "Sketch corner", "talk"],
+    ["Maren Solberg-Ash", "CEO", "Patagonia", "talk"], ["Odile Faraday", "COO", "Tromsø", "talk"], ["Kit Nakamura-Bell", "Investor relations", "Tromsø", "talk"], ["Sami Rautavaara", "Engineer", "Nap pods", "busy"], ["Delphine Arkwright", "Counsel", "Board room", "busy"], ["Ansel Moreau", "CFO", "Patagonia", "talk"], ["Juniper Wolde", "Chief of staff", "Patagonia", "muted"],
+    ["Ines Okafor", "Ops lead", "Sky terrace", "free"], ["Basil Thornquist", "Engineer", "Hammocks", "free"], ["Yara Holm", "People ops", "Roof café", "talk"], ["Casper Lund", "Analyst", "Quiet desks", "busy"]
+  ];
+  var people = PEOPLE.map(function (d, i) {
+    var r = roomByName(d[2]), ci = hash(d[0]) % CITY.length;
+    return { id: "p" + i, name: d[0], first: d[0].split(" ")[0], role: d[1], room: r.id, floor: +r.id.split("-")[0], status: d[3], city: CITY[ci], off: OFF[ci], x: 0, y: 0, path: null, el: null };
+  });
+  var me = { id: "me", name: "Juno Castellane", first: "You", role: "Product designer", room: "0-B3", floor: 0, status: "free", city: "Porto", off: 0, x: 0, y: 0, path: null, el: null, me: true };
+  $("meface").innerHTML = face(me.name);
+
+  function seatFor(p, room) {
+    for (var i = 0; i < room.seats.length; i++) if (!room.taken[i]) { room.taken[i] = p.id; p.seat = i; return room.seats[i]; }
+    p.seat = -1; var d = room.door; return [d[0] + (Math.random() * 20 - 10), d[1] + (Math.random() * 20 - 10)];
+  }
+  function freeSeat(p) { var r = roomById(p.room); if (r && p.seat >= 0 && r.taken[p.seat] === p.id) delete r.taken[p.seat]; }
+  function countIn(id) { var n = 0; people.forEach(function (p) { if (p.room === id) n++; }); if (me.room === id) n++; return n; }
+  people.concat([me]).forEach(function (p) { var s = seatFor(p, roomById(p.room)); p.x = s[0]; p.y = s[1]; });
+
+  function personHTML(p) {
+    return '<button type="button" class="p ' + p.status + (p.me ? " me" : "") + '" data-id="' + p.id + '" aria-label="' + (p.me ? "You, " : "") + p.name + ", " + STATUS_TXT[p.status] + '">' + faceEl(p.name) + '<span class="bd">' + IC[p.status] + "</span>" + (p.me ? '<span class="tag">YOU</span>' : "") + "</button>";
+  }
+  function place(p) { if (p.el) p.el.style.transform = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px)"; }
+  function setStatus(p, st) {
+    p.status = st;
+    if (!p.el) return;
+    p.el.className = p.el.className.replace(/\b(talk|present|muted|busy|free)\b/, st);
+    p.el.querySelector(".bd").innerHTML = IC[st];
+    p.el.setAttribute("aria-label", p.name + ", " + STATUS_TXT[st]);
+  }
+
+  /* ---------- render a floor ---------- */
+  var cur = 0, map = $("map");
+  function render() {
+    map.innerHTML = drawFloor(cur);
+    people.concat([me]).forEach(function (p) {
+      p.el = null;
+      if (p.floor !== cur) return;
+      map.insertAdjacentHTML("beforeend", personHTML(p));
+      p.el = map.lastElementChild; place(p);
+      if (p.path) p.el.classList.add("walk");
+    });
+    $("flabel").innerHTML = "<b>Floor " + (cur + 1) + " of 3</b><span>" + floors[cur].name + "</span>";
+    $("fprev").disabled = cur === 0; $("fnext").disabled = cur === 2;
+    applySearch();
+  }
+  function counts() {
+    floors[cur].rooms.forEach(function (r) { var t = map.querySelector('[data-c="' + r.id + '"]'); if (t) { var n = countIn(r.id); t.textContent = n ? n : ""; } });
+  }
+  function goFloor(f, then) {
+    if (f === cur || f < 0 || f > 2) { if (then) then(); return; }
+    hideCard();
+    map.classList.add("swap");
+    setTimeout(function () { cur = f; render(); fit(true); map.classList.remove("swap"); if (then) then(); }, reduced ? 0 : 260);
+  }
+  $("fprev").addEventListener("click", function () { goFloor(cur - 1); });
+  $("fnext").addEventListener("click", function () { goFloor(cur + 1); });
+
+  /* ---------- scale & pan ---------- */
+  var stage = $("stage"), S = 1, PX = 0, PY = 0, zoom = 1;
+  function narrow() { return innerWidth <= 860; }
+  function fit(recenter) {
+    var W = stage.clientWidth, H = stage.clientHeight;
+    var base = Math.min((W - 40) / 1000, (H - 110) / 640);
+    if (narrow()) base = Math.max(base, Math.min(.84, (H - 110) / 640));
+    S = Math.max(.3, base * zoom);
+    if (recenter) {
+      if (1000 * S > W) { var fx = me.floor === cur ? me.x : 500; PX = W / 2 - fx * S; } else PX = (W - 1000 * S) / 2;
+      if (640 * S > H - 40) { var fy = me.floor === cur ? me.y : 320; PY = H / 2 - fy * S; } else PY = (H - 640 * S) / 2 + (narrow() ? 6 : 14);
+    }
+    clamp(); apply();
+    stage.classList.toggle("pan", 1000 * S > W || 640 * S > H);
+  }
+  function clamp() {
+    var W = stage.clientWidth, H = stage.clientHeight, mw = 1000 * S, mh = 640 * S;
+    if (mw <= W) PX = (W - mw) / 2; else PX = Math.min(16, Math.max(W - mw - 16, PX));
+    if (mh <= H - 40) PY = Math.max(Math.min(PY, H - mh - 8), 50); else PY = Math.min(58, Math.max(H - mh - 56, PY));
+  }
+  function apply() { map.style.transform = "translate(" + PX.toFixed(1) + "px," + PY.toFixed(1) + "px) scale(" + S.toFixed(4) + ")"; }
+  function zoomBy(k) {
+    var W = stage.clientWidth, H = stage.clientHeight, cx = (W / 2 - PX) / S, cy = (H / 2 - PY) / S;
+    zoom = Math.min(2.2, Math.max(.7, zoom * k)); fit(false);
+    PX = W / 2 - cx * S; PY = H / 2 - cy * S; clamp(); apply(); hideCard();
+  }
+  $("zin").addEventListener("click", function () { zoomBy(1.2); });
+  $("zout").addEventListener("click", function () { zoomBy(1 / 1.2); });
+  new ResizeObserver(function () { fit(true); }).observe(stage);
+
+  var drag = null, moved = false;
+  stage.addEventListener("pointerdown", function (e) {
+    if (e.target.closest(".card, .zoom, .here, .fold, .legend")) return;
+    drag = { x: e.clientX, y: e.clientY, px: PX, py: PY }; moved = false;
+  });
+  addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!moved && Math.hypot(dx, dy) > 5 && stage.classList.contains("pan")) { moved = true; stage.classList.add("dragging"); hideCard(); }
+    if (moved) { PX = drag.px + dx; PY = drag.py + dy; clamp(); apply(); }
+  });
+  addEventListener("pointerup", function () { drag = null; stage.classList.remove("dragging"); setTimeout(function () { moved = false; }, 0); });
+
+  /* ---------- walking ---------- */
+  function route(p, room, seat) {
+    var from = roomById(p.room), pts = [];
+    if (from && from.id !== room.id) {
+      pts.push(from.door.slice());
+      if (!from.open || from.slot === "C") pts.push([Math.min(812, Math.max(188, from.door[0])), SPINE]);
+      if (!room.open || room.slot === "C") pts.push([Math.min(812, Math.max(188, room.door[0])), SPINE]);
+      pts.push(room.door.slice());
+    }
+    pts.push(seat);
+    return pts;
+  }
+  function walkTo(p, room) {
+    freeSeat(p);
+    var seat = seatFor(p, room), pts = route(p, room, seat);
+    p.room = room.id;
+    if (reduced) { p.x = seat[0]; p.y = seat[1]; p.path = null; place(p); }
+    else { p.path = pts; if (p.el) p.el.classList.add("walk"); }
+    counts();
+  }
+  var last = 0, raf = 0;
+  function tick(t) {
+    raf = 0;
+    var dt = Math.min(.05, (t - (last || t)) / 1000); last = t;
+    var any = false;
+    people.concat([me]).forEach(function (p) {
+      if (!p.path) return;
+      any = true;
+      var sp = (p.me ? 170 : 92) * dt;
+      while (sp > 0 && p.path.length) {
+        var g = p.path[0], dx = g[0] - p.x, dy = g[1] - p.y, d = Math.hypot(dx, dy);
+        if (d <= sp) { p.x = g[0]; p.y = g[1]; p.path.shift(); sp -= d; } else { p.x += dx / d * sp; p.y += dy / d * sp; sp = 0; }
+      }
+      if (!p.path.length) { p.path = null; if (p.el) p.el.classList.remove("walk"); if (p.me) arrived(); }
+      if (p.floor === cur) { place(p); if (p.id === cardFor && p.el) positionCard(p); }
+    });
+    if (any) loop(); else last = 0;
+  }
+  function loop() { if (!raf && !document.hidden) raf = requestAnimationFrame(tick); }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { last = 0; loop(); } });
+
+  /* ---------- joining rooms ---------- */
+  var pendingRoom = null;
+  function join(room) {
+    if (me.room === room.id && !me.path) { flashRoom(room.id); return; }
+    hideCard();
+    var go = function () {
+      if (me.floor !== room.id.split("-")[0] * 1) {
+        freeSeat(me);
+        me.floor = +room.id.split("-")[0]; me.room = floors[me.floor].rooms[3].id;
+        var lift = roomById(me.room); me.x = lift.door[0] - 40; me.y = lift.door[1] + 40; render(); fit(true);
+      }
+      pendingRoom = room;
+      map.querySelectorAll(".room.joined").forEach(function (g) { g.classList.remove("joined"); });
+      walkTo(me, room); loop();
+      var g = map.querySelector('[data-room="' + room.id + '"]'); if (g) g.classList.add("joined");
+      $("hereroom").textContent = room.name;
+      toast("Walking to " + room.name + "…");
+      if (reduced) arrived();
+    };
+    goFloor(+room.id.split("-")[0], go);
+  }
+  function arrived() {
+    if (!pendingRoom) return;
+    var r = pendingRoom, n = countIn(r.id) - 1; pendingRoom = null;
+    toast(r.kind === "office" && r.name === "Your office" ? "Back at your desk" : "You joined " + r.name + (n ? " · " + n + (n === 1 ? " person" : " people") + " here" : " · it's quiet in here"));
+    if (r.kind === "meet" || r.kind === "audit" || r.kind === "board") setTimeout(function () { setStatus(me, "talk"); }, 300);
+    else setStatus(me, "free");
+  }
+  function flashRoom(id) { var g = map.querySelector('[data-room="' + id + '"]'); if (g) { g.classList.remove("joined"); void g.getBBox(); g.classList.add("joined"); } }
+  map.addEventListener("click", function (e) {
+    if (moved) return;
+    var pe = e.target.closest(".p");
+    if (pe) { showCard(pe.dataset.id, true); return; }
+    var g = e.target.closest(".room");
+    if (g) join(roomById(g.dataset.room));
+  });
+  map.addEventListener("keydown", function (e) {
+    var g = e.target.closest && e.target.closest(".room");
+    if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); join(roomById(g.dataset.room)); }
+  });
+  $("leave").addEventListener("click", function () { join(roomById("0-B3")); });
+
+  /* ---------- hover card ---------- */
+  var card = $("card"), cardFor = null, hideT = 0;
+  function byId(id) { if (id === "me") return me; for (var i = 0; i < people.length; i++) if (people[i].id === id) return people[i]; }
+  function localTime(p) { var m = 11 * 60 + 20 + p.off * 60; m = ((m % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ":" + (mm < 10 ? "0" : "") + mm + (h < 12 ? " am" : " pm"); }
+  function showCard(id, sticky) {
+    var p = byId(id); if (!p || !p.el) return;
+    clearTimeout(hideT); cardFor = id;
+    var r = roomById(p.room);
+    card.innerHTML = '<div class="hd">' + faceEl(p.name) + "<div><h3>" + (p.me ? "You · " : "") + p.name + '</h3><div class="role">' + p.role + "</div></div></div>" +
+      '<div class="st"><i style="background:' + STATUS_COL[p.status] + '"></i><span><b>' + STATUS_TXT[p.status] + "</b> in " + r.name + "</span></div>" +
+      '<div class="meta"><span>' + p.city + " · " + localTime(p) + "</span><span>Floor " + (p.floor + 1) + "</span></div>" +
+      (p.me ? "" : '<div class="acts"><button type="button" class="btn sec" data-act="wave"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V6.5a1.5 1.5 0 0 1 3 0V11M10 10V4.5a1.5 1.5 0 0 1 3 0V10M13 10V5.5a1.5 1.5 0 0 1 3 0V12M16 9.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-12.6 4.2L4 14.6a1.6 1.6 0 0 1 2.4-2L8 14"/></svg>Wave</button><button type="button" class="btn pri" data-act="go"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>Join room</button></div>');
+    positionCard(p);
+    card.classList.add("on");
+    card.sticky = !!sticky;
+  }
+  function positionCard(p) {
+    var b = p.el.getBoundingClientRect(), sb = stage.getBoundingClientRect(), W = stage.clientWidth, H = stage.clientHeight;
+    var cw = card.offsetWidth, ch = card.offsetHeight, x = b.left - sb.left + b.width / 2 - cw / 2, y = b.top - sb.top - ch - 12, below = false;
+    if (y < 10) { y = b.bottom - sb.top + 12; below = true; }
+    x = Math.max(10, Math.min(W - cw - 10, x)); y = Math.min(H - ch - 10, y);
+    card.style.left = x + "px"; card.style.top = y + "px";
+    card.style.setProperty("--ox", (b.left - sb.left + b.width / 2 - x) + "px"); card.style.setProperty("--oy", below ? "0%" : "100%");
+  }
+  function hideCard() { card.classList.remove("on"); cardFor = null; }
+  map.addEventListener("pointerover", function (e) { var pe = e.target.closest(".p"); if (pe && e.pointerType === "mouse") showCard(pe.dataset.id); });
+  map.addEventListener("pointerout", function (e) { var pe = e.target.closest(".p"); if (pe && !card.sticky) hideT = setTimeout(hideCard, 220); });
+  map.addEventListener("focusin", function (e) { var pe = e.target.closest(".p"); if (pe) showCard(pe.dataset.id); });
+  card.addEventListener("pointerenter", function () { clearTimeout(hideT); });
+  card.addEventListener("pointerleave", function () { if (!card.sticky) hideT = setTimeout(hideCard, 220); });
+  stage.addEventListener("click", function (e) { if (!e.target.closest(".p, .card")) hideCard(); });
+  card.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]"); if (!b) return;
+    var p = byId(cardFor); if (!p) return;
+    if (b.dataset.act === "wave") { bubble(p, "👋 from Juno"); toast("You waved at " + p.first); setTimeout(function () { bubble(p, "👋 hey!"); }, 1400); hideCard(); }
+    else join(roomById(p.room));
+  });
+  function bubble(p, txt) { if (!p.el) return; var s = document.createElement("span"); s.className = "pop"; s.textContent = txt; p.el.appendChild(s); setTimeout(function () { s.remove(); }, 2700); }
+
+  var tT = 0;
+  function toast(msg) { var t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(tT); tT = setTimeout(function () { t.classList.remove("on"); }, 2200); }
+
+  /* ---------- search ---------- */
+  var q = $("q"), res = $("results"), hits = [];
+  function applySearch() {
+    var v = q.value.trim().toLowerCase();
+    hits = v ? people.filter(function (p) { return (p.name + " " + p.role).toLowerCase().indexOf(v) > -1; }) : [];
+    people.forEach(function (p) {
+      if (!p.el) return;
+      var h = v && hits.indexOf(p) > -1;
+      p.el.classList.toggle("hit", !!h); p.el.classList.toggle("dim", !!v && !h);
+    });
+  }
+  function showResults() {
+    var v = q.value.trim();
+    applySearch();
+    if (!v) { res.hidden = true; return; }
+    res.innerHTML = hits.length ? hits.slice(0, 6).map(function (p, i) {
+      return '<button type="button" data-id="' + p.id + '"' + (i === 0 ? ' class="on"' : "") + ">" + faceEl(p.name) + "<div><b>" + p.name + "</b><span>" + roomById(p.room).name + " · Floor " + (p.floor + 1) + "</span></div></button>";
+    }).join("") : "<p>Nobody called “" + v.replace(/[<>&]/g, "") + "” is in today.</p>";
+    res.hidden = false;
+  }
+  function pick(id) {
+    var p = byId(id); res.hidden = true;
+    goFloor(p.floor, function () {
+      if (!p.el) return;
+      if (stage.classList.contains("pan")) { PX = stage.clientWidth / 2 - p.x * S; PY = stage.clientHeight / 2 - p.y * S; clamp(); apply(); }
+      p.el.classList.add("flash"); setTimeout(function () { p.el && p.el.classList.remove("flash"); }, 2100);
+      setTimeout(function () { showCard(p.id, true); }, 120);
+    });
+  }
+  q.addEventListener("input", showResults);
+  q.addEventListener("focus", function () { if (q.value) showResults(); });
+  q.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && hits[0]) pick(hits[0].id);
+    if (e.key === "Escape") { q.value = ""; showResults(); q.blur(); }
+  });
+  res.addEventListener("click", function (e) { var b = e.target.closest("[data-id]"); if (b) pick(b.dataset.id); });
+  document.addEventListener("pointerdown", function (e) { if (!e.target.closest(".search")) res.hidden = true; });
+
+  /* ---------- sidebar ---------- */
+  var TOPICS = [
+    { id: "Roadmap", c: "#ff8a5c", d: "Q1 bets, sequencing and what we drop to make room.", who: ["Ines Valcourt", "Amara Okoye-Lind", "Dev Kalani", "Wren Halloway"] },
+    { id: "Platform", c: "#5b8def", d: "Queue migration, on-call handover and the Friday freeze.", who: ["Hana Moriyuki", "Saoirse Quell", "Cass Whitlock"] },
+    { id: "Hiring", c: "#43b58a", d: "Two backend roles and a design lead. Panels this week.", who: ["Ravi Chandramore", "Lotte Vermeulenberg", "Sol Achterberg"] },
+    { id: "Design", c: "#9b7bf0", d: "Onboarding flow v3 and the new empty states.", who: ["Tove Engstrand", "Nadia Ostrova", "Kwame Asante-Hale", "Lucia Benedetti"] }
+  ];
+  var MEETINGS = [
+    { t: "9:30 – 9:45", title: "Platform standup", tag: "Platform", org: "Dev Kalani", room: "Kyoto", past: true },
+    { t: "11:00 – 12:00", title: "Q1 roadmap review", tag: "Roadmap", org: "Ines Valcourt", room: "Amphitheatre", live: true },
+    { t: "12:30 – 13:15", title: "Lunch & learn: feature flags", tag: "Platform", org: "Cass Whitlock", room: "Kitchen" },
+    { t: "14:00 – 15:00", title: "Design crit: onboarding v3", tag: "Design", org: "Sol Achterberg", room: "Crit wall" },
+    { t: "15:30 – 16:00", title: "Backend panel debrief", tag: "Hiring", org: "Ravi Chandramore", room: "Hobart" },
+    { t: "17:00 – 17:30", title: "Sunset demos", tag: "Roadmap", org: "Maren Solberg-Ash", room: "Sky terrace" }
+  ];
+  var tagC = {}; TOPICS.forEach(function (t) { tagC[t.id] = t.c; });
+  var filt = null;
+  function drawMeetings() {
+    $("meetings").innerHTML = MEETINGS.filter(function (m) { return !filt || m.tag === filt; }).map(function (m) {
+      var r = roomByName(m.room);
+      return '<button type="button" class="mt' + (m.past ? " past" : "") + (m.live ? " live" : "") + '" data-room="' + r.id + '" aria-label="' + m.title + ", " + m.t + ", join " + m.room + '">' +
+        '<div class="when"><span>' + (m.live ? '<span class="livebadge"><i></i>Live · ' + m.t + "</span>" : m.t) + '</span><span class="chip" style="background:' + tagC[m.tag] + '22;color:' + tagC[m.tag] + '">' + m.tag + "</span></div>" +
+        "<h4>" + m.title + '</h4><div class="who">' + faceEl(m.org) + "<span><b>" + m.org + '</b></span><span class="where"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.4-6-11a6 6 0 0 1 12 0c0 5.6-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>' + m.room + (r.id[0] !== "0" ? " · F" + (+r.id[0] + 1) : "") + "</span></div>" +
+        (m.live ? '<div class="bar"><i id="prog"></i></div>' : "") + "</button>";
+    }).join("");
+  }
+  $("chips").innerHTML = TOPICS.map(function (t) { return '<button type="button" aria-pressed="false" data-t="' + t.id + '"><i style="background:' + t.c + '"></i>' + t.id + "</button>"; }).join("");
+  $("chips").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-t]"); if (!b) return;
+    filt = filt === b.dataset.t ? null : b.dataset.t;
+    $("chips").querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x.dataset.t === filt); });
+    $("clearf").hidden = !filt; drawMeetings();
+  });
+  $("clearf").addEventListener("click", function () { filt = null; $("chips").querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", "false"); }); $("clearf").hidden = true; drawMeetings(); });
+  $("meetings").addEventListener("click", function (e) { var b = e.target.closest("[data-room]"); if (b) { closeSheet(); join(roomById(b.dataset.room)); } });
+  $("p-t").innerHTML = TOPICS.map(function (t) {
+    var n = MEETINGS.filter(function (m) { return m.tag === t.id; }).length;
+    return '<div class="tp"><header><i style="background:' + t.c + '"></i>' + t.id + "<span>" + n + " meeting" + (n > 1 ? "s" : "") + "</span></header><p>" + t.d + '</p><div class="stack">' + t.who.map(function (w) { return faceEl(w); }).join("") + "</div></div>";
+  }).join("");
+  drawMeetings();
+  var tabs = [$("t-m"), $("t-t")];
+  tabs.forEach(function (b, i) {
+    b.addEventListener("click", function () { tabs.forEach(function (x, j) { x.setAttribute("aria-selected", i === j); }); $("p-m").hidden = i !== 0; $("p-t").hidden = i !== 1; });
+  });
+  var body = $("body");
+  $("fold").addEventListener("click", function () {
+    var f = body.classList.toggle("folded");
+    $("fold").setAttribute("aria-expanded", !f); $("fold").setAttribute("aria-label", f ? "Show sidebar" : "Hide sidebar");
+    hideCard();
+  });
+  function closeSheet() { $("side").classList.remove("open"); $("grab").setAttribute("aria-expanded", "false"); }
+  $("grab").addEventListener("click", function () { var o = $("side").classList.toggle("open"); $("grab").setAttribute("aria-expanded", o); });
+
+  /* ---------- live activity ---------- */
+  var feed = $("feed"), clock = 11 * 60 + 20;
+  function hhmm() { var h = Math.floor(clock / 60), m = clock % 60; return (h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m; }
+  function log(p, html) {
+    var li = document.createElement("li");
+    li.innerHTML = faceEl(p.name) + "<span><b>" + p.first + "</b> " + html + "</span><time>" + hhmm() + "</time>";
+    feed.insertBefore(li, feed.firstChild);
+    while (feed.children.length > 5) feed.lastChild.remove();
+  }
+  [[people[29], "is presenting at the Crit wall"], [people[8], "started talking in Kyoto"], [people[20], "made coffee in the Kitchen"], [people[0], "started presenting in Amphitheatre"]].forEach(function (a) { log(a[0], a[1]); });
+
+  var lastMove = 0, lastStat = 0, lastClock = 0;
+  function ambient() {
+    if (document.hidden) return;
+    var now = performance.now();
+    if (now - lastClock > 15000) { lastClock = now; clock++; var pr = $("prog"); if (pr) pr.style.width = Math.min(100, (clock - 660) / 60 * 100) + "%"; }
+    if (!reduced && now - lastMove > 2300) {
+      lastMove = now;
+      var pool = people.filter(function (p) { return p.floor === cur && !p.path && p.status !== "present" && p.id !== cardFor && roomById(p.room).kind !== "office"; });
+      var p = pool[Math.floor(Math.random() * pool.length)];
+      if (p) {
+        var rooms = floors[cur].rooms.filter(function (r) { return r.kind !== "office" && r.kind !== "lift" && r.id !== p.room && r.kind !== "audit"; });
+        var r = rooms[Math.floor(Math.random() * rooms.length)];
+        walkTo(p, r); loop();
+        log(p, (r.kind === "kitchen" ? "went to grab a snack in " : r.kind === "meet" ? "dropped into " : "moved to ") + r.name);
+        setStatus(p, r.kind === "meet" || r.kind === "kitchen" || r.kind === "lounge" ? "talk" : r.kind === "booths" ? "busy" : "free");
+      }
+    }
+    if (now - lastStat > 3700) {
+      lastStat = now;
+      var cand = people.filter(function (p) { return p.floor === cur && !p.path && p.status !== "present"; });
+      var c = cand[Math.floor(Math.random() * cand.length)];
+      if (c) {
+        var opts = ["talk", "muted", "busy", "free"].filter(function (s) { return s !== c.status; }), st = opts[Math.floor(Math.random() * opts.length)];
+        setStatus(c, st);
+        log(c, { talk: "unmuted in ", muted: "muted in ", busy: "set Do not disturb in ", free: "is free in " }[st] + roomById(c.room).name);
+        if (c.el && !reduced) { c.el.classList.add("ping"); setTimeout(function () { c.el && c.el.classList.remove("ping"); }, 600); }
+      }
+    }
+  }
+  setInterval(ambient, 500);
+  $("online").textContent = (people.length + 1) + " online";
+
+  render(); fit(true);
+  var meRoom = map.querySelector('[data-room="0-B3"]'); if (meRoom) meRoom.classList.add("joined");
+})();
+</script>
+</body>
+</html>

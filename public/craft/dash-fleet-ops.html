@@ -1,0 +1,813 @@
+<!doctype html>
+<!-- Fleet operations dashboard — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     The morning control room of Larkway, an invented parcel courier: vans drive their rounds on a drawn city
+     map, late vans pulse amber and the KPI tiles tick as drops land. Click a driver (or a van) to follow it,
+     the map pans in, the route lights up and the ETA counts down. Drag the time bar to replay the morning. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Larkway — Control room</title>
+<style>
+  :root {
+    --bg: #0a0e13; --panel: #10161d; --panel2: #141b24; --raise: #1a232e; --line: #1f2934; --line2: #2a3644;
+    --text: #e6edf4; --soft: #a8b4c2; --muted: #74828f; --accent: #3ee08f; --accent2: #23b871; --amber: #f5b84b; --red: #ff6b6b; --blue: #63b3ff;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.4 var(--sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; }
+  ul { list-style: none; }
+  svg { display: block; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* ———— header ———— */
+  header { height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 20px; border-bottom: 1px solid var(--line); background: #0c1117; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand b { font-size: 15px; letter-spacing: -.01em; }
+  .brand span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand .sep { width: 1px; height: 18px; background: var(--line2); }
+  .hstat { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
+  .chip.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 rgba(62, 224, 143, .6); animation: beat 1.8s infinite; }
+  .chip.live.replay i { background: var(--amber); animation: none; }
+  .chip.live.replay { color: var(--amber); border-color: rgba(245, 184, 75, .35); }
+  .clock { font: 600 14px var(--mono); color: var(--text); letter-spacing: .02em; }
+  .me { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #213040; color: #cfe3f5; font-weight: 700; font-size: 12px; }
+  @keyframes beat { 0% { box-shadow: 0 0 0 0 rgba(62, 224, 143, .55); } 70%, 100% { box-shadow: 0 0 0 8px rgba(62, 224, 143, 0); } }
+
+  /* ———— layout ———— */
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) 348px; grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px; padding: 14px; height: calc(100vh - 56px); min-height: 640px; }
+  .kpis { grid-column: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  .kpi { padding: 12px 14px 10px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto auto; column-gap: 10px; position: relative; overflow: hidden; }
+  .kpi .lab { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .kpi .val { font: 650 26px/1.15 var(--sans); letter-spacing: -.02em; margin-top: 2px; transition: color .4s; }
+  .kpi .val small { font-size: 14px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+  .kpi .val.tick { color: #b9ffd9; }
+  .kpi .sub { color: var(--muted); font-size: 11.5px; grid-column: 1 / -1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi .sub b { font-weight: 600; color: var(--accent); }
+  .kpi .sub b.warn { color: var(--amber); }
+  .kpi svg.spark { grid-column: 2; grid-row: 1 / span 2; width: 86px; height: 40px; align-self: center; }
+
+  .mapcard { grid-column: 1; position: relative; overflow: hidden; min-height: 320px; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+  #map.drag { cursor: grabbing; }
+  .legend { position: absolute; left: 14px; top: 14px; display: flex; gap: 12px; padding: 7px 12px; border-radius: 10px; background: rgba(12, 17, 23, .82); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--soft); font-size: 11.5px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+  .legend i.a { background: var(--amber); }
+  .legend i.h { border-radius: 2px; background: #cfd9e4; }
+  .zoom { position: absolute; right: 14px; top: 14px; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: rgba(12, 17, 23, .85); border: 1px solid var(--line); }
+  .zoom button { width: 34px; height: 32px; display: grid; place-items: center; color: var(--soft); transition: background-color .15s, color .15s; }
+  .zoom button + button { border-top: 1px solid var(--line); }
+  .zoom button:hover { background: var(--raise); color: var(--text); }
+  .replaybar { position: absolute; left: 50%; top: 14px; transform: translate(-50%, -8px); opacity: 0; pointer-events: none; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 10px; background: rgba(40, 30, 10, .9); border: 1px solid rgba(245, 184, 75, .4); color: #ffd99a; font-size: 12px; white-space: nowrap; transition: opacity .25s, transform .25s var(--ease); }
+  .replaybar.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .replaybar button { height: 24px; padding: 0 10px; border-radius: 7px; background: var(--amber); color: #1d1405; font-weight: 650; font-size: 11.5px; }
+
+  .follow { position: absolute; left: 14px; bottom: 14px; width: 300px; max-width: calc(100% - 28px); padding: 14px; border-radius: 14px; background: rgba(13, 19, 26, .92); border: 1px solid var(--line2); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .45); opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .25s, transform .3s var(--ease); }
+  .follow.on { opacity: 1; transform: none; pointer-events: auto; }
+  .follow .top { display: flex; align-items: center; gap: 10px; }
+  .follow .who { flex: 1; min-width: 0; }
+  .follow .who b { display: block; font-size: 14px; }
+  .follow .who span { color: var(--muted); font-size: 12px; }
+  .x { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+  .x:hover { background: var(--raise); color: var(--text); }
+  .eta { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .eta .lbl { color: var(--muted); font-size: 11.5px; }
+  .eta .addr { font-weight: 600; margin-top: 2px; }
+  .eta .big { font: 650 28px/1 var(--mono); letter-spacing: -.02em; color: var(--accent); }
+  .eta .big.late { color: var(--amber); }
+  .stops { display: flex; gap: 4px; margin-top: 12px; }
+  .stops i { flex: 1; height: 5px; border-radius: 3px; background: var(--raise); transition: background-color .3s; }
+  .stops i.done { background: var(--accent2); }
+  .stops i.now { background: var(--accent); animation: blink 1.2s infinite alternate; }
+  @keyframes blink { to { opacity: .35; } }
+  .follow .foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; color: var(--muted); font-size: 12px; gap: 10px; }
+  .ping { height: 28px; padding: 0 12px; border-radius: 8px; background: var(--raise); color: var(--text); font-weight: 600; font-size: 12px; transition: background-color .15s; white-space: nowrap; }
+  .ping:hover { background: #243140; }
+  .ping.sent { color: var(--accent); }
+
+  /* ———— time scrubber ———— */
+  .scrub { grid-column: 1; display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  .play { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--raise); color: var(--text); flex: none; transition: background-color .15s; }
+  .play:hover { background: #243140; }
+  .track { position: relative; flex: 1; min-width: 0; height: 46px; }
+  .track svg { position: absolute; inset: 0 0 14px; width: 100%; height: calc(100% - 14px); }
+  .track .hours { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; color: var(--muted); font: 10.5px var(--mono); pointer-events: none; }
+  .track input { position: absolute; inset: 0 0 14px; width: 100%; height: calc(100% - 14px); appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; margin: 0; }
+  .track input::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+  .track input::-moz-range-track { height: 100%; background: transparent; }
+  .track input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 32px; border-radius: 5px; background: #fff; border: 3px solid var(--bg); box-shadow: 0 0 0 1px var(--line2); margin-top: 0; }
+  .track input::-moz-range-thumb { width: 10px; height: 28px; border-radius: 5px; background: #fff; border: 3px solid var(--bg); }
+  .track input:focus-visible { outline: none; }
+  .track input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent); }
+  .golive { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line2); color: var(--soft); font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; flex: none; transition: color .15s, border-color .15s, background-color .15s; }
+  .golive i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .golive[aria-pressed="true"] { color: var(--accent); border-color: rgba(62, 224, 143, .4); background: rgba(62, 224, 143, .08); }
+  .golive[aria-pressed="true"] i { background: var(--accent); }
+  .speed { color: var(--muted); font: 11px var(--mono); white-space: nowrap; flex: none; }
+
+  /* ———— sidebar ———— */
+  .side { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .side .card { display: flex; flex-direction: column; min-height: 0; }
+  .drivers { flex: 1.25; }
+  .alerts { flex: 1; }
+  .ch { display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px; }
+  .ch h2 { font-size: 13.5px; font-weight: 650; }
+  .ch .n { color: var(--muted); font-weight: 500; }
+  .seg { margin-left: auto; display: flex; padding: 2px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); }
+  .seg button { height: 24px; padding: 0 9px; border-radius: 6px; color: var(--muted); font-size: 11.5px; font-weight: 600; transition: background-color .15s, color .15s; }
+  .seg button[aria-pressed="true"] { background: var(--raise); color: var(--text); }
+  .list { overflow-y: auto; min-height: 0; padding: 0 6px 6px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+  .drv { width: 100%; display: grid; grid-template-columns: 34px 1fr auto; gap: 2px 10px; align-items: center; text-align: left; padding: 8px; border-radius: 10px; transition: background-color .15s; position: relative; }
+  .drv:hover { background: var(--panel2); }
+  .drv[aria-pressed="true"] { background: #15231d; box-shadow: inset 0 0 0 1px rgba(62, 224, 143, .35); }
+  .drv[hidden] { display: none; }
+  .av { grid-column: 1; grid-row: 1 / span 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; color: #0b1016; position: relative; }
+  .av em { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--panel); background: var(--accent); }
+  .av em.late { background: var(--amber); }
+  .av em.idle { background: var(--muted); }
+  .drv .nm { grid-column: 2; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .drv .nm span { color: var(--muted); font-weight: 500; font: 11px var(--mono); margin-left: 4px; }
+  .drv .st { grid-column: 2; color: var(--muted); font-size: 11.5px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .drv .st .bar { flex: 1; max-width: 90px; height: 4px; border-radius: 2px; background: var(--raise); overflow: hidden; }
+  .drv .st .bar i { display: block; height: 100%; width: 50%; background: var(--accent2); border-radius: 2px; transform-origin: left; }
+  .drv .st .txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .drv .st .txt.late { color: var(--amber); }
+  .drv .e { grid-column: 3; grid-row: 1 / span 2; text-align: right; font: 600 13px var(--mono); }
+  .drv .e small { display: block; font: 10.5px var(--sans); color: var(--muted); }
+
+  .alist { overflow-y: auto; min-height: 0; padding: 0 14px 10px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+  .al { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); align-items: start; }
+  .al:first-child { border-top: 0; }
+  .al.new { animation: slidein .45s var(--ease); }
+  @keyframes slidein { from { opacity: 0; transform: translateY(-8px); } }
+  .al .dot { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; background: rgba(99, 179, 255, .14); color: var(--blue); margin-top: 1px; }
+  .al .dot svg { width: 11px; height: 11px; }
+  .al.ok .dot { background: rgba(62, 224, 143, .13); color: var(--accent); }
+  .al.warn .dot { background: rgba(245, 184, 75, .14); color: var(--amber); }
+  .al.bad .dot { background: rgba(255, 107, 107, .14); color: var(--red); }
+  .al p { color: var(--soft); font-size: 12.5px; line-height: 1.4; }
+  .al p b { color: var(--text); font-weight: 600; }
+  .al p button { color: var(--accent); font-weight: 600; text-decoration: underline; text-decoration-color: rgba(62, 224, 143, .35); text-underline-offset: 2px; }
+  .al time { color: var(--muted); font: 11px var(--mono); padding-top: 2px; }
+  .empty { color: var(--muted); padding: 18px 0; text-align: center; }
+
+  /* map svg bits */
+  .rt { fill: none; stroke-linecap: round; stroke-linejoin: round; transition: opacity .35s; }
+  .rt.sel { stroke-dasharray: 2 10; animation: march 1s linear infinite; }
+  @keyframes march { to { stroke-dashoffset: -12; } }
+  .flow { animation: flow 6s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -120; } }
+  .van { cursor: pointer; }
+  .van .halo { transform-box: fill-box; transform-origin: center; opacity: 0; }
+  .van.late .halo { animation: halo 1.6s ease-out infinite; }
+  @keyframes halo { 0% { transform: scale(.6); opacity: .8; } 100% { transform: scale(2.1); opacity: 0; } }
+  .van .ring { opacity: 0; transition: opacity .2s; }
+  .van.hot .ring, .van.sel .ring { opacity: 1; }
+  .vanG { transition: opacity .35s; }
+  .stopm { transition: opacity .3s; }
+  .stopm.next circle.p { transform-box: fill-box; transform-origin: center; animation: halo 1.4s ease-out infinite; }
+
+  /* ———— responsive ———— */
+  @media (max-width: 1180px) {
+    .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; min-height: 0; }
+    .mapcard { height: 560px; }
+    .side { grid-column: 1; grid-row: auto; display: grid; grid-template-columns: 1fr 1fr; }
+    .side .card { height: 440px; }
+  }
+  @media (max-width: 860px) {
+    .kpis { grid-template-columns: 1fr 1fr; }
+    .side { grid-template-columns: minmax(0, 1fr); }
+    .side .card.drivers { height: auto; }
+    .side .card.drivers .list { overflow: visible; }
+    .side .card.alerts { height: 420px; }
+    .mapcard { height: 480px; }
+    .brand .sep, .brand span, .hstat .wx { display: none; }
+  }
+  @media (max-width: 520px) {
+    header { padding: 0 14px; gap: 10px; }
+    .app { padding: 10px; gap: 10px; }
+    .kpis { gap: 10px; }
+    .kpi { padding: 10px 12px 9px; }
+    .kpi .val { font-size: 21px; }
+    .kpi svg.spark { display: none; }
+    .mapcard { height: 420px; }
+    .legend { font-size: 11px; gap: 9px; padding: 6px 9px; }
+    .legend span:nth-child(3) { display: none; }
+    .follow { width: auto; right: 14px; }
+    .scrub { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }
+    .track { order: 3; flex-basis: 100%; }
+    .speed { margin-left: auto; }
+    .me { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#3ee08f"/><path d="M6 17c4-1 6-4 8-8 1 3 3 5 8 5-3 2-6 3-9 3l-2 4-1-4z" fill="#0b1016"/></svg>
+    <b>Larkway</b><i class="sep"></i><span>Control room · Wendmouth hub</span>
+  </div>
+  <div class="hstat">
+    <span class="chip wx" title="Weather at the hub"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17a4 4 0 1 1 1-7.9A5 5 0 0 1 18 10a3.5 3.5 0 0 1-1 7z"/><path d="M9 20l-1 2M13 20l-1 2M17 20l-1 2"/></svg>11° · light rain</span>
+    <span class="chip live" id="livechip"><i></i><span id="livetxt">Live</span></span>
+    <span class="clock" id="clock" aria-live="off">10:42:08</span>
+    <span class="me" aria-label="Dispatcher: Noor Ellery" role="img">NE</span>
+  </div>
+</header>
+
+<main class="app">
+  <section class="kpis" aria-label="Key numbers">
+    <div class="card kpi"><span class="lab">On-time rate</span><svg class="spark" id="sp0" viewBox="0 0 86 40" aria-hidden="true"></svg><span class="val" id="k0">96.1<small>%</small></span><span class="sub" id="s0">target 95%</span></div>
+    <div class="card kpi"><span class="lab">Active drivers</span><svg class="spark" id="sp1" viewBox="0 0 86 40" aria-hidden="true"></svg><span class="val" id="k1">8<small>/ 10</small></span><span class="sub" id="s1">1 on break · 1 starts 12:00</span></div>
+    <div class="card kpi"><span class="lab">Parcels left</span><svg class="spark" id="sp2" viewBox="0 0 86 40" aria-hidden="true"></svg><span class="val" id="k2">—</span><span class="sub" id="s2">of today's load</span></div>
+    <div class="card kpi"><span class="lab">Fleet distance</span><svg class="spark" id="sp3" viewBox="0 0 86 40" aria-hidden="true"></svg><span class="val" id="k3">—</span><span class="sub" id="s3">since 06:30</span></div>
+  </section>
+
+  <section class="card mapcard" aria-label="City map with live van positions">
+    <svg id="map" role="img" aria-label="Map of Wendmouth with vans on their delivery rounds"></svg>
+    <div class="legend" aria-hidden="true"><span><i></i>On route</span><span><i class="a"></i>Running late</span><span><i class="h"></i>Hub</span></div>
+    <div class="replaybar" id="replaybar"><span id="replaytxt">Replaying 08:00</span><button type="button" id="backlive">Back to live</button></div>
+    <div class="zoom">
+      <button type="button" id="zin" aria-label="Zoom in"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button type="button" id="zout" aria-label="Zoom out"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button type="button" id="zfit" aria-label="Show whole city"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <div class="follow" id="follow" aria-live="polite">
+      <div class="top">
+        <span class="av" id="fav">IB</span>
+        <div class="who"><b id="fname">Ines Barrow</b><span id="fvan">Van 01 · 5 stops this loop</span></div>
+        <button type="button" class="x" id="unfollow" aria-label="Stop following"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="eta">
+        <div><div class="lbl" id="flbl">Next stop</div><div class="addr" id="faddr">14 Mercer Rd</div></div>
+        <div class="big" id="feta">1:12</div>
+      </div>
+      <div class="stops" id="fstops"></div>
+      <div class="foot"><span id="fdone">142 of 260 drops</span><button type="button" class="ping" id="ping">Ping driver</button></div>
+    </div>
+  </section>
+
+  <section class="card scrub" aria-label="Replay the morning">
+    <button type="button" class="play" id="play" aria-label="Play replay"><svg class="ico" viewBox="0 0 24 24" id="playico"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></button>
+    <div class="track">
+      <svg id="hist" viewBox="0 0 360 40" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <input type="range" id="range" min="0" max="21600" step="10" value="16928" aria-label="Time of day to replay">
+      <div class="hours" aria-hidden="true"><span>06:00</span><span>07:00</span><span>08:00</span><span>09:00</span><span>10:00</span><span>11:00</span><span>12:00</span></div>
+    </div>
+    <span class="speed" id="speed">drops / 10 min</span>
+    <button type="button" class="golive" id="golive" aria-pressed="true"><i></i>Live</button>
+  </section>
+
+  <aside class="side">
+    <section class="card drivers" aria-label="Drivers">
+      <div class="ch"><h2>Drivers <span class="n" id="dcount">10</span></h2>
+        <div class="seg" role="group" aria-label="Filter drivers">
+          <button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="late" aria-pressed="false">Late</button><button type="button" data-f="road" aria-pressed="false">On road</button>
+        </div>
+      </div>
+      <div class="list" id="dlist"></div>
+    </section>
+    <section class="card alerts" aria-label="Alerts">
+      <div class="ch"><h2>Alerts <span class="n" id="acount">0</span></h2>
+        <div class="seg" role="group" aria-label="Filter alerts">
+          <button type="button" data-a="all" aria-pressed="true">All</button><button type="button" data-a="issues" aria-pressed="false">Issues</button>
+        </div>
+      </div>
+      <ul class="alist" id="alist" aria-live="polite"></ul>
+    </section>
+  </aside>
+</main>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const NS = "http://www.w3.org/2000/svg";
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  /* ———— city geometry ———— */
+  const XS = [60, 170, 280, 390, 500, 610, 720, 830, 940], YN = [60, 150, 240], YS = [400, 490, 580], BR = [170, 500, 830];
+  const XN = ["Ash Ln", "Birch St", "Cobb St", "Dray Ln", "Eden Way", "Fen St", "Gale Rd", "Hythe St", "Ivy Ln"];
+  const YNM = { 60: "Mercer Rd", 150: "Holloway St", 240: "Linden Ave", 400: "Quayside", 490: "Tanner Row", 580: "Kiln St" };
+  const riverY = (x) => 320 + 22 * Math.sin(x / 160 + 0.6);
+  const HUB = { x: 610, y: 490 };
+  const T_LIVE0 = 4 * 3600 + 42 * 60 + 8; // 10:42:08, seconds after 06:00
+  const SPAN = 6 * 3600;
+
+  const svg = $("#map");
+  const world = el("g", {}, svg);
+  const gBase = el("g", {}, world), gRoutes = el("g", {}, world), gStops = el("g", {}, world), gHub = el("g", {}, world), gVans = el("g", {}, world);
+
+  // ground + blocks
+  el("rect", { x: -500, y: -400, width: 2000, height: 1500, fill: "#0b1016" }, gBase);
+  const XD = [], YDN = [], YDS = [];
+  for (let x = -270; x <= 1270; x += 110) XD.push(x);
+  for (let y = 240; y >= -300; y -= 90) YDN.unshift(y);
+  for (let y = 400; y <= 940; y += 90) YDS.push(y);
+  el("rect", { x: -500, y: 249, width: 2000, height: 142, fill: "#0e1a17" }, gBase);
+  const blocks = el("g", {}, gBase);
+  const parkAt = new Set(["280,60", "-50,490", "830,-30", "390,490", "1050,150"]);
+  const tint = ["#141c26", "#16202b", "#131a23", "#18222e"];
+  for (const rows of [YDN, YDS]) for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < XD.length - 1; i++) {
+    const x = XD[i] + 8, y = rows[j] + 8, w = 94, h = 74;
+    if (x === 618 && y === 498) continue; // hub block drawn separately
+    if (parkAt.has(XD[i] + "," + rows[j]) || rnd() < 0.05) {
+      el("rect", { x, y, width: w, height: h, rx: 6, fill: "#0f211a" }, blocks);
+      for (let k = 0; k < 9; k++) el("circle", { cx: x + 10 + rnd() * (w - 20), cy: y + 10 + rnd() * (h - 20), r: 4 + rnd() * 5, fill: k % 3 ? "#143226" : "#173a2b" }, blocks);
+      continue;
+    }
+    el("rect", { x, y, width: w, height: h, rx: 5, fill: "#10161e" }, blocks);
+    const cols = 1 + Math.floor(rnd() * 3), rws = 1 + Math.floor(rnd() * 2);
+    for (let c = 0; c < cols; c++) for (let r = 0; r < rws; r++) {
+      if (rnd() < 0.12) continue;
+      const bw = (w - 6) / cols, bh = (h - 6) / rws;
+      el("rect", { x: x + 3 + c * bw + 2, y: y + 3 + r * bh + 2, width: bw - 4, height: bh - 4, rx: 2, fill: tint[Math.floor(rnd() * 4)] }, blocks);
+    }
+  }
+  // streets
+  const streets = el("g", { stroke: "#1b2430", "stroke-width": 11, "stroke-linecap": "square" }, gBase);
+  for (const x of XD) el("line", { x1: x, y1: -400, x2: x, y2: 1100 }, streets);
+  for (const y of [...YDN, ...YDS]) el("line", { x1: -500, y1: y, x2: 1500, y2: y }, streets);
+  const major = el("g", { stroke: "#212c3a", "stroke-width": 14 }, gBase);
+  for (const y of [150, 490]) el("line", { x1: -500, y1: y, x2: 1500, y2: y }, major);
+  el("line", { x1: 500, y1: -400, x2: 500, y2: 1100 }, major);
+  const dash = el("g", { stroke: "#2f3d4e", "stroke-width": 1, "stroke-dasharray": "6 8" }, gBase);
+  for (const y of [150, 490]) el("line", { x1: -500, y1: y, x2: 1500, y2: y }, dash);
+  el("line", { x1: 500, y1: -400, x2: 500, y2: 1100 }, dash);
+  // river
+  let top = "", bot = "", mid = "";
+  for (let x = -520; x <= 1520; x += 20) { top += (x === -520 ? "M" : "L") + x + " " + (riverY(x) - 27).toFixed(1); mid += (x === -520 ? "M" : "L") + x + " " + riverY(x).toFixed(1); }
+  for (let x = 1520; x >= -520; x -= 20) bot += "L" + x + " " + (riverY(x) + 27).toFixed(1);
+  el("path", { d: top + bot + "Z", fill: "#0c2131", stroke: "#123048", "stroke-width": 2 }, gBase);
+  for (const [off, op] of [[-11, 0.35], [9, 0.25]]) {
+    let d = ""; for (let x = -520; x <= 1520; x += 20) d += (x === -520 ? "M" : "L") + x + " " + (riverY(x) + off).toFixed(1);
+    el("path", { d, fill: "none", stroke: "#1c4866", "stroke-width": 1.2, "stroke-dasharray": "18 22", opacity: op, class: "flow" }, gBase);
+  }
+  // bridges
+  for (const x of [-160, ...BR, 1160]) {
+    const y0 = riverY(x);
+    el("rect", { x: x - 9, y: y0 - 40, width: 18, height: 80, rx: 2, fill: "#243143" }, gBase);
+    el("line", { x1: x - 9, y1: y0 - 38, x2: x - 9, y2: y0 + 38, stroke: "#3a4a5e", "stroke-width": 1.4 }, gBase);
+    el("line", { x1: x + 9, y1: y0 - 38, x2: x + 9, y2: y0 + 38, stroke: "#3a4a5e", "stroke-width": 1.4 }, gBase);
+  }
+  // labels
+  const lab = (x, y, t, o) => { const e = el("text", Object.assign({ x, y, "text-anchor": "middle", fill: "#33465a", "font-size": 11, "font-weight": 700, "letter-spacing": 3, "font-family": "system-ui, sans-serif" }, o || {}), gBase); e.textContent = t; return e; };
+  lab(225, 110, "OLD QUAY"); lab(775, 110, "MILLBROOK"); lab(225, 450, "TANNER'S YARD"); lab(885, 545, "EASTGATE"); lab(445, 22, "NORTHFIELD");
+  lab(345, riverY(345) + 4, "River Wend", { fill: "#2a5d80", "font-size": 12, "font-style": "italic", "font-weight": 500, "letter-spacing": 1.5 });
+  const sl = (x, y, t, rot) => lab(x, y, t, { fill: "#4a5b6e", "font-size": 7.5, "font-weight": 500, "letter-spacing": 0.6, transform: rot ? `rotate(-90 ${x} ${y})` : "" });
+  sl(330, 492.5, "TANNER ROW"); sl(770, 152.5, "HOLLOWAY ST"); sl(445, 62.5, "MERCER RD"); sl(885, 582.5, "KILN ST"); sl(502.5, 450, "EDEN WAY", true); sl(502.5, 200, "EDEN WAY", true);
+  // hub
+  el("rect", { x: 618, y: 498, width: 94, height: 74, rx: 6, fill: "#1a2633", stroke: "#2c3b4c" }, gHub);
+  for (let k = 0; k < 6; k++) el("rect", { x: 624 + k * 14, y: 562, width: 10, height: 6, rx: 1, fill: "#2f4254" }, gHub);
+  const ht = el("text", { x: 665, y: 535, "text-anchor": "middle", fill: "#cfd9e4", "font-size": 10, "font-weight": 800, "letter-spacing": 2.5, "font-family": "system-ui, sans-serif" }, gHub); ht.textContent = "HUB";
+  const ht2 = el("text", { x: 665, y: 548, "text-anchor": "middle", fill: "#6d7f92", "font-size": 7, "letter-spacing": 1, "font-family": "system-ui, sans-serif" }, gHub); ht2.textContent = "WENDMOUTH";
+  el("rect", { x: HUB.x - 7, y: HUB.y - 7, width: 14, height: 14, rx: 3, fill: "#cfd9e4", stroke: "#0b1016", "stroke-width": 3 }, gHub);
+
+  /* ———— routes ———— */
+  const side = (p) => (p.y < 320 ? 0 : 1);
+  function path(a, b) {
+    let pts;
+    if (side(a) === side(b)) pts = [a, { x: b.x, y: a.y }, b];
+    else {
+      let bx = BR[0], best = 1e9;
+      for (const x of BR) { const c = Math.abs(a.x - x) + Math.abs(b.x - x); if (c < best) { best = c; bx = x; } }
+      pts = [a, { x: bx, y: a.y }, { x: bx, y: b.y }, b];
+    }
+    const out = [pts[0]];
+    for (const p of pts.slice(1)) { const q = out[out.length - 1]; if (q.x !== p.x || q.y !== p.y) out.push(p); }
+    if (out.length === 1) out.push({ x: b.x, y: b.y });
+    const cum = [0];
+    for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + Math.abs(out[i].x - out[i - 1].x) + Math.abs(out[i].y - out[i - 1].y));
+    return { pts: out, cum, len: cum[cum.length - 1] };
+  }
+  const INTER = []; for (const x of XS) for (const y of [...YN, ...YS]) if (!(x === HUB.x && y === HUB.y)) INTER.push({ x, y });
+  const addr = (p, k) => `${8 + ((p.x * 7 + p.y * 3 + k * 13) % 71)} ${YNM[p.y]}`;
+
+  const DRIVERS = [
+    { n: "Ines Barrow", c: "#3ee08f", z: [820, 520] }, { n: "Tomasz Fell", c: "#63b3ff", z: [300, 470] },
+    { n: "Ada Okonkwo", c: "#f6a6ff", z: [740, 110] }, { n: "Ruben Castell", c: "#ffd27a", z: [260, 110] },
+    { n: "Mara Lindqvist", c: "#8ef0e0", z: [520, 140] }, { n: "Kofi Mensah-Hart", c: "#ff9f80", z: [900, 200] },
+    { n: "Yuki Tanabe", c: "#b4a6ff", z: [120, 520] }, { n: "Priya Haldane", c: "#a9e86b", z: [560, 560] },
+    { n: "Owen Pask", c: "#9fb0c2", idle: "On break · back 11:05" }, { n: "Lotte Vries", c: "#9fb0c2", idle: "Starts 12:00 · Van 10" },
+  ];
+  const DELAYS = { 1: [[6000, 9000]], 2: [[13800, 1e9]], 5: [[15600, 1e9]], 6: [[11000, 12500]] }; // van index → [from, to] seconds after 06:00
+  const VANS = DRIVERS.map((d, i) => {
+    const v = { i, id: String(i + 1).padStart(2, "0"), name: d.n, color: d.c, idle: d.idle, ini: d.n.split(" ").map((s) => s[0]).join("").slice(0, 2) };
+    if (d.idle) return v;
+    const [cx, cy] = d.z;
+    const pool = INTER.filter((p) => Math.hypot(p.x - cx, p.y - cy) < 270).sort(() => rnd() - 0.5).slice(0, 5);
+    pool.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+    v.stops = pool.map((p, k) => ({ x: p.x, y: p.y, a: addr(p, k + i) }));
+    v.legs = []; let prev = HUB;
+    for (const s of [...v.stops, HUB]) { v.legs.push(path(prev, s)); prev = s; }
+    v.speed = 17 + (i % 3) * 1.5; v.dwell = 6; v.hubDwell = 14;
+    v.loopLen = v.legs.reduce((a, l) => a + l.len, 0);
+    v.P = v.legs.reduce((a, l) => a + l.len / v.speed + v.dwell, 0) - v.dwell + v.hubDwell;
+    v.start = 1800 + i * 430;
+    v.total = Math.floor(arrivals(v, 27000) * 0.45) + 6 + i * 3;
+    return v;
+  });
+  const ACTIVE = VANS.filter((v) => !v.idle);
+
+  function arrivals(v, t) {
+    if (t < v.start) return 0;
+    const el2 = t - v.start, loops = Math.floor(el2 / v.P);
+    let r = el2 - loops * v.P, n = 0;
+    for (let k = 0; k < v.stops.length; k++) { r -= v.legs[k].len / v.speed; if (r < 0) break; n++; r -= v.dwell; }
+    return loops * v.stops.length + n;
+  }
+  function delayMin(v, t) {
+    const w = DELAYS[v.i]; if (!w) return 0;
+    for (const [a, b] of w) if (t >= a && t < b) return Math.min(19, 5 + Math.floor((t - a) / 260));
+    return 0;
+  }
+  function stateOf(v, t) {
+    if (t < v.start) return { x: HUB.x, y: HUB.y, ang: 0, mode: "load", leg: 0, eta: v.start - t, dist: 0 };
+    const el2 = t - v.start, loops = Math.floor(el2 / v.P);
+    let r = el2 - loops * v.P, dist = loops * v.loopLen;
+    for (let k = 0; k < v.legs.length; k++) {
+      const L = v.legs[k], lt = L.len / v.speed;
+      if (r < lt) {
+        const d = r * v.speed; let s = 1; while (s < L.cum.length - 1 && L.cum[s] < d) s++;
+        const a = L.pts[s - 1], b = L.pts[s], f = (d - L.cum[s - 1]) / Math.max(1, L.cum[s] - L.cum[s - 1]);
+        return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, ang: Math.atan2(b.y - a.y, b.x - a.x), mode: k === v.legs.length - 1 ? "back" : "drive", leg: k, eta: (L.len - d) / v.speed, dist: dist + d };
+      }
+      r -= lt; dist += L.len;
+      const dw = k === v.legs.length - 1 ? v.hubDwell : v.dwell;
+      if (r < dw) { const p = L.pts[L.pts.length - 1]; return { x: p.x, y: p.y, ang: 0, mode: k === v.legs.length - 1 ? "load" : "stop", leg: k, eta: dw - r, dist }; }
+      r -= dw;
+    }
+    return { x: HUB.x, y: HUB.y, ang: 0, mode: "load", leg: 0, eta: 0, dist };
+  }
+
+  // route paths + van markers
+  for (const v of ACTIVE) {
+    let d = "";
+    v.legs.forEach((L, k) => L.pts.forEach((p, j) => { d += (k === 0 && j === 0 ? "M" : "L") + p.x + " " + p.y; }));
+    v.rt = el("path", { d, class: "rt", stroke: v.color, "stroke-width": 2, opacity: 0.18 }, gRoutes);
+    v.sg = el("g", { class: "stopm", opacity: 0 }, gStops);
+    v.sm = v.stops.map((s, k) => {
+      const g = el("g", {}, v.sg);
+      el("circle", { class: "p", cx: s.x, cy: s.y, r: 9, fill: "none", stroke: v.color, "stroke-width": 2 }, g);
+      el("circle", { cx: s.x, cy: s.y, r: 8, fill: "#0b1016", stroke: v.color, "stroke-width": 2 }, g);
+      const t = el("text", { x: s.x, y: s.y + 3.2, "text-anchor": "middle", fill: v.color, "font-size": 8.5, "font-weight": 700, "font-family": "system-ui, sans-serif" }, g); t.textContent = k + 1;
+      return g;
+    });
+    const g = el("g", { class: "van", tabindex: "-1" }, gVans);
+    el("circle", { class: "halo", r: 12, fill: "none", stroke: "#f5b84b", "stroke-width": 3 }, g);
+    el("circle", { class: "ring", r: 15, fill: "none", stroke: "#fff", "stroke-width": 2 }, g);
+    const body = el("g", {}, g);
+    el("path", { d: "M14 0 L7 -6 L7 6 Z", fill: v.color }, body);
+    el("circle", { r: 10, fill: v.color, stroke: "#0b1016", "stroke-width": 2.5 }, g);
+    const t = el("text", { y: 3.4, "text-anchor": "middle", fill: "#0b1016", "font-size": 9, "font-weight": 800, "font-family": "system-ui, sans-serif" }, g); t.textContent = v.id;
+    const tag = el("g", { transform: "translate(13 -22)", opacity: 0 }, g);
+    el("rect", { width: 36, height: 15, rx: 4, fill: "#f5b84b" }, tag);
+    const tt = el("text", { x: 18, y: 10.8, "text-anchor": "middle", fill: "#1d1405", "font-size": 9, "font-weight": 800, "font-family": "system-ui, sans-serif" }, tag);
+    v.g = g; v.body = body; v.circ = g.children[3]; v.arrow = body.firstChild; v.tag = tag; v.tagt = tt;
+    g.addEventListener("click", () => follow(v));
+  }
+
+  /* ———— drivers list ———— */
+  const dlist = $("#dlist");
+  for (const v of VANS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "drv"; b.setAttribute("aria-pressed", "false");
+    b.innerHTML = `<span class="av" style="background:${v.color}">${v.ini}<em class="${v.idle ? "idle" : ""}"></em></span>
+      <span class="nm">${v.name}<span>VAN ${v.id}</span></span>
+      <span class="st"><span class="bar"><i></i></span><span class="txt"></span></span>
+      <span class="e">—<small>next stop</small></span>`;
+    if (v.idle) { b.disabled = true; b.style.cursor = "default"; b.querySelector(".bar").style.display = "none"; b.querySelector(".txt").textContent = v.idle; b.querySelector(".e").innerHTML = `<small>off road</small>`; }
+    else {
+      b.addEventListener("click", () => { follow(sel === v ? null : v); reveal(); });
+      b.addEventListener("mouseenter", () => v.g.classList.add("hot"));
+      b.addEventListener("mouseleave", () => v.g.classList.remove("hot"));
+      b.addEventListener("focus", () => v.g.classList.add("hot"));
+      b.addEventListener("blur", () => v.g.classList.remove("hot"));
+    }
+    v.row = b; v.rbar = b.querySelector(".bar i"); v.rtxt = b.querySelector(".txt"); v.reta = b.querySelector(".e"); v.rdot = b.querySelector(".av em");
+    dlist.appendChild(b);
+  }
+  let dfilter = "all";
+  document.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => {
+    dfilter = b.dataset.f; document.querySelectorAll("[data-f]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    paintRows(viewT(), true);
+  }));
+
+  /* ———— alerts ———— */
+  const tm = (t) => { const s = Math.floor(t) + 6 * 3600; return `${String(Math.floor(s / 3600) % 24).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}`; };
+  const tms = (t) => tm(t) + ":" + String(Math.floor(t) % 60).padStart(2, "0");
+  const ICON = {
+    ok: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>',
+    info: '<svg viewBox="0 0 12 12" fill="currentColor"><circle cx="6" cy="3" r="1.2"/><rect x="5" y="5" width="2" height="5" rx="1"/></svg>',
+    warn: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2.5v4.2M6 9.3v.1"/></svg>',
+    bad: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"/></svg>',
+  };
+  const ALERTS = [
+    [1700, "info", "Hub gates open — <b>2,140 parcels</b> sorted for today's rounds"],
+    [1800, "ok", "{v0} left the hub with 9 cages", 0],
+    [4300, "info", "Rain expected from 10:30 — allow two extra minutes per drop"],
+    [6000, "warn", "{v1} running <b>5 min late</b> — roadworks on Tanner Row", 1],
+    [7400, "bad", "Failed drop at <b>41 Mercer Rd</b> — no safe place, card left", 3],
+    [9000, "ok", "{v1} back on schedule after the Tanner Row detour", 1],
+    [10200, "ok", "{v4} passed 100 drops for the day", 4],
+    [11000, "warn", "{v6} held at the Linden Ave lights — <b>5 min late</b>", 6],
+    [12500, "ok", "{v6} caught up — on time again", 6],
+    [13800, "warn", "{v2} <b>5 min late</b> — Birch St bridge down to one lane", 2],
+    [14600, "info", "Kiln St loading bay reopened for vans over 3.5 t"],
+    [15600, "warn", "{v5} <b>4 min late</b> — customer asked to hold for a signature", 5],
+    [16200, "bad", "{v5} reported low tyre pressure — check at next hub visit", 5],
+    [16700, "ok", "{v7} delivered the medical courier box to <b>22 Quayside</b>", 7],
+  ].map(([t, k, s, v]) => ({ t, k, s, v }));
+  const POOL = [
+    ["ok", "{v} delivered to <b>{a}</b>"], ["ok", "Signature collected at <b>{a}</b>"], ["info", "Customer moved a drop to the 14:00 slot — <b>{a}</b>"],
+    ["ok", "{v} left a parcel with a neighbour at <b>{a}</b>"], ["info", "{v} rerouted around a closed lane on <b>{s}</b>"], ["warn", "Parking is tight on <b>{s}</b> — {v} looping the block"],
+  ];
+  const alist = $("#alist");
+  let afilter = "all", alertN = 0, lastAlertCount = -1;
+  const vlink = (i) => `<button type="button" data-van="${i}">Van ${VANS[i].id}</button>`;
+  function paintAlerts(t, fresh) {
+    const shown = ALERTS.filter((a) => a.t <= t && (afilter === "all" || a.k === "warn" || a.k === "bad"));
+    if (shown.length === lastAlertCount && !fresh) return;
+    const prev = lastAlertCount; lastAlertCount = shown.length;
+    $("#acount").textContent = shown.length;
+    const list = shown.slice(-30).reverse();
+    alist.innerHTML = list.length ? list.map((a, k) => `<li class="al ${a.k}${!fresh && prev >= 0 && k < shown.length - prev && k < 3 ? " new" : ""}"><span class="dot">${ICON[a.k]}</span><p>${a.s.replace(/\{v(\d)\}/g, (_, i) => vlink(+i))}</p><time>${tm(a.t)}</time></li>`).join("") : `<li class="empty">Nothing yet at this time</li>`;
+  }
+  alist.addEventListener("click", (e) => { const b = e.target.closest("[data-van]"); if (b) { follow(VANS[+b.dataset.van]); reveal(); } });
+  document.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => {
+    afilter = b.dataset.a; document.querySelectorAll("[data-a]").forEach((x) => x.setAttribute("aria-pressed", x === b)); paintAlerts(viewT(), true);
+  }));
+  function newAlert() {
+    const v = ACTIVE[Math.floor(Math.random() * ACTIVE.length)];
+    const [k, s] = POOL[Math.floor(Math.random() * POOL.length)];
+    const st = stateOf(v, liveT), stop = v.stops[Math.min(st.leg, v.stops.length - 1)];
+    ALERTS.push({ t: liveT, k, s: s.replace("{v}", `{v${v.i}}`).replace("{a}", stop.a).replace("{s}", YNM[stop.y]) });
+  }
+
+  /* ———— time + camera ———— */
+  let liveT = T_LIVE0, replayT = T_LIVE0, live = true, playing = false, sel = null;
+  const viewT = () => (live ? liveT : replayT);
+  const cam = { x: 500, y: 320, z: 1 }, tgt = { x: 500, y: 320, z: 1 };
+  let snap = true;
+  function applyCam() {
+    const r = svg.getBoundingClientRect(), a = (r.width || 1000) / (r.height || 640);
+    let vw, vh; if (a > 1000 / 640) { vh = 640; vw = 640 * a; } else { vw = 1000; vh = 1000 / a; }
+    vw /= cam.z; vh /= cam.z;
+    svg.setAttribute("viewBox", `${(cam.x - vw / 2).toFixed(1)} ${(cam.y - vh / 2).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`);
+  }
+  function follow(v) {
+    if (v && v.idle) return;
+    sel = v || null;
+    for (const w of ACTIVE) {
+      const on = w === sel;
+      w.row.setAttribute("aria-pressed", on);
+      w.g.classList.toggle("sel", on);
+      w.rt.classList.toggle("sel", on);
+      w.rt.setAttribute("opacity", sel ? (on ? 1 : 0.06) : 0.18);
+      w.rt.setAttribute("stroke-width", on ? 3.5 : 2);
+      w.sg.setAttribute("opacity", on ? 1 : 0);
+      w.g.style.opacity = sel && !on ? 0.45 : 1;
+    }
+    $("#follow").classList.toggle("on", !!sel);
+    if (sel) {
+      tgt.z = Math.max(tgt.z, 1.9);
+      $("#fav").textContent = sel.ini; $("#fav").style.background = sel.color;
+      $("#fname").textContent = sel.name;
+      $("#fstops").innerHTML = sel.stops.map(() => "<i></i>").join("");
+      $("#ping").textContent = "Ping driver"; $("#ping").classList.remove("sent");
+    } else { tgt.x = 500; tgt.y = 320; tgt.z = 1; }
+    if (still) { snap = true; frame(0); }
+  }
+  function reveal() {
+    const r = $(".mapcard").getBoundingClientRect();
+    if (sel && (r.top < -60 || r.bottom > innerHeight + 60)) $(".mapcard").scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+  }
+  $("#unfollow").addEventListener("click", () => follow(null));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sel) follow(null); });
+  $("#ping").addEventListener("click", (e) => { e.currentTarget.textContent = "Pinged ✓"; e.currentTarget.classList.add("sent"); });
+  $("#zin").addEventListener("click", () => { tgt.z = Math.min(3.2, tgt.z * 1.35); if (still) { snap = true; frame(0); } });
+  $("#zout").addEventListener("click", () => { tgt.z = Math.max(0.8, tgt.z / 1.35); if (still) { snap = true; frame(0); } });
+  $("#zfit").addEventListener("click", () => { follow(null); });
+  // drag to pan (mouse)
+  let drag = null;
+  svg.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || e.target.closest(".van")) return; drag = { x: e.clientX, y: e.clientY, cx: tgt.x, cy: tgt.y }; svg.classList.add("drag"); svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, k = vb.width / r.width;
+    if (sel && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) { const z = tgt.z; follow(null); tgt.z = z; }
+    tgt.x = cam.x = Math.max(-100, Math.min(1100, drag.cx - (e.clientX - drag.x) * k));
+    tgt.y = cam.y = Math.max(-60, Math.min(700, drag.cy - (e.clientY - drag.y) * k));
+    if (still) frame(0);
+  });
+  svg.addEventListener("pointerup", () => { drag = null; svg.classList.remove("drag"); });
+
+  /* ———— scrubber ———— */
+  const range = $("#range"), hist = $("#hist");
+  const rate = (t) => { const h = t / 3600; return h < 0.5 ? 0 : Math.max(0, 0.15 + 0.85 * Math.sin(Math.min(1, (h - 0.5) / 5) * Math.PI * 0.85)) * (0.8 + 0.2 * Math.sin(h * 7.1)); };
+  const bars = [];
+  for (let k = 0; k < 36; k++) bars.push(el("rect", { x: k * 10 + 1.5, width: 7, y: 40, height: 0, rx: 1.5 }, hist));
+  const ticks = el("g", {}, hist);
+  const playLine = el("rect", { x: 0, y: 0, width: 1.2, height: 40, fill: "#fff", opacity: 0.0 }, hist);
+  const liveLine = el("rect", { x: 0, y: 0, width: 1, height: 40, fill: "#3ee08f" }, hist);
+  function paintHist(t) {
+    bars.forEach((b, k) => {
+      const t0 = k * 600, h = 4 + rate(t0 + 300) * 26;
+      b.setAttribute("y", 40 - h); b.setAttribute("height", h);
+      b.setAttribute("fill", t0 + 600 <= t ? "#2bb673" : t0 < t ? "#3ee08f" : t0 < liveT ? "#2a3a4a" : "#18212b");
+    });
+    ticks.innerHTML = "";
+    for (const a of ALERTS) if ((a.k === "warn" || a.k === "bad") && a.t <= liveT) el("rect", { x: a.t / 60 - 0.8, y: 0, width: 1.6, height: 5, rx: 0.8, fill: a.k === "bad" ? "#ff6b6b" : "#f5b84b" }, ticks);
+    liveLine.setAttribute("x", liveT / 60 - 0.5);
+    playLine.setAttribute("x", t / 60 - 0.6); playLine.setAttribute("opacity", live ? 0 : 0.9);
+  }
+  function setLive(on) {
+    live = on; playing = false; setPlayIcon();
+    $("#golive").setAttribute("aria-pressed", on);
+    $("#livechip").classList.toggle("replay", !on);
+    $("#replaybar").classList.toggle("on", !on);
+    lastAlertCount = -1;
+    if (still) frame(0);
+  }
+  function setPlayIcon() {
+    $("#playico").innerHTML = playing ? '<rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/>' : '<path d="M8 5l11 7-11 7z" fill="currentColor"/>';
+    $("#play").setAttribute("aria-label", playing ? "Pause replay" : "Play replay");
+  }
+  range.addEventListener("input", () => {
+    const v = Math.min(+range.value, liveT);
+    if (v >= liveT - 20) { setLive(true); return; }
+    if (live) setLive(false);
+    replayT = v; range.value = v; lastAlertCount = -1;
+    if (still) frame(0);
+  });
+  $("#play").addEventListener("click", () => {
+    if (live) { setLive(false); replayT = 3300; }
+    playing = !playing; setPlayIcon();
+    if (still && playing) { playing = false; setPlayIcon(); }
+  });
+  $("#golive").addEventListener("click", () => setLive(true));
+  $("#backlive").addEventListener("click", () => setLive(true));
+
+  /* ———— KPIs ———— */
+  const delayedCount = (t) => ACTIVE.filter((v) => delayMin(v, t) > 0).length;
+  const ontime = (t) => Math.max(88, Math.min(99.4, 97.4 + 0.7 * Math.sin(t / 1900) - 1.2 * delayedCount(t) - (t < 3000 ? 0 : 0.0000 )));
+  const activeAt = (t) => ACTIVE.filter((v) => t >= v.start).length;
+  const leftAt = (t) => ACTIVE.reduce((a, v) => a + v.total - Math.floor(arrivals(v, t) * 0.45), 0);
+  const kmAt = (t) => ACTIVE.reduce((a, v) => a + (t < v.start ? 0 : stateOf(v, t).dist), 0) * 0.00021;
+  const totalLoad = leftAt(0);
+  const KF = [ontime, activeAt, leftAt, kmAt];
+  function spark(id, f, t, color) {
+    const s = document.getElementById(id); const pts = [];
+    let mn = 1e9, mx = -1e9; const N = 24;
+    for (let k = 0; k < N; k++) { const v = f(Math.max(0, t - 7200 + (k / (N - 1)) * 7200)); pts.push(v); mn = Math.min(mn, v); mx = Math.max(mx, v); }
+    if (mx - mn < 1e-6) { mx += 1; mn -= 1; }
+    const xy = pts.map((v, k) => [(k / (N - 1)) * 82 + 2, 36 - ((v - mn) / (mx - mn)) * 30]);
+    const d = xy.map((p, k) => (k ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join("");
+    const last = xy[N - 1];
+    s.innerHTML = `<defs><linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path d="${d}L84 40L2 40Z" fill="url(#g${id})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="2.6" fill="${color}"/>`;
+  }
+  const kEls = [0, 1, 2, 3].map((k) => $("#k" + k));
+  const prevK = [];
+  function setK(k, html, raw) {
+    if (prevK[k] === raw) return;
+    const e = kEls[k]; e.innerHTML = html;
+    if (prevK[k] !== undefined && !still) { e.classList.add("tick"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("tick"), 450); }
+    prevK[k] = raw;
+  }
+  function paintKpis(t) {
+    const ot = ontime(t), dc = delayedCount(t), ac = activeAt(t), lf = leftAt(t), km = kmAt(t);
+    setK(0, ot.toFixed(1) + "<small>%</small>", ot.toFixed(1));
+    $("#s0").innerHTML = dc ? `<b class="warn">${dc} van${dc > 1 ? "s" : ""} late</b> · target 95%` : `<b>All on time</b> · target 95%`;
+    setK(1, ac + "<small>/ 10</small>", ac);
+    $("#s1").textContent = ac < ACTIVE.length ? `${ACTIVE.length - ac} still loading at the hub` : "1 on break · 1 starts 12:00";
+    setK(2, lf.toLocaleString("en-US"), lf);
+    $("#s2").innerHTML = `<b>${Math.round((1 - lf / totalLoad) * 100)}%</b> of ${totalLoad.toLocaleString("en-US")} delivered`;
+    setK(3, km.toFixed(1) + "<small>km</small>", km.toFixed(1));
+    $("#s3").innerHTML = `<b>${(km / Math.max(1, ac)).toFixed(1)} km</b> per van`;
+  }
+  function paintSparks(t) {
+    spark("sp0", ontime, t, dc0(t) ? "#f5b84b" : "#3ee08f"); spark("sp1", activeAt, t, "#63b3ff"); spark("sp2", leftAt, t, "#3ee08f"); spark("sp3", kmAt, t, "#b4a6ff");
+  }
+  const dc0 = (t) => delayedCount(t) > 0;
+
+  /* ———— per-frame paint ———— */
+  const fmtEta = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  function statusText(v, st, dm) {
+    if (st.mode === "load") return st.eta > 60 && arrivals(v, viewT()) === 0 ? `Loading · leaves ${tm(v.start)}` : "Reloading at hub";
+    if (st.mode === "stop") return `At stop ${st.leg + 1} · ${v.stops[st.leg].a}`;
+    if (st.mode === "back") return dm ? `Back to hub · +${dm} min` : "Heading back to hub";
+    return dm ? `Running ${dm} min late` : `On route · stop ${st.leg + 1} of ${v.stops.length}`;
+  }
+  function paintRows(t, force) {
+    let shown = 0;
+    for (const v of VANS) {
+      if (v.idle) { const vis = dfilter === "all"; v.row.hidden = !vis; shown += vis; continue; }
+      const st = v.st || stateOf(v, t), dm = delayMin(v, t);
+      const vis = dfilter === "all" || (dfilter === "late" && dm > 0) || (dfilter === "road" && t >= v.start);
+      v.row.hidden = !vis; shown += vis;
+      const done = Math.floor(arrivals(v, t) * 0.45);
+      v.rbar.style.transform = `scaleX(${Math.min(1, done / v.total).toFixed(3)})`;
+      v.rbar.parentNode.style.width = "";
+      v.rbar.style.width = "100%";
+      const txt = statusText(v, st, dm);
+      if (v.rtxt.textContent !== txt) v.rtxt.textContent = txt;
+      v.rtxt.classList.toggle("late", dm > 0);
+      v.rdot.className = dm ? "late" : st.mode === "load" ? "idle" : "";
+      const e = st.mode === "drive" || st.mode === "back" ? fmtEta(st.eta) : st.mode === "stop" ? "drop" : "hub";
+      const sub = st.mode === "back" ? "to hub" : st.mode === "drive" ? "next stop" : st.mode === "stop" ? "in progress" : "loading";
+      const h = `${e}<small>${sub}</small>`;
+      if (v.reta.innerHTML !== h) v.reta.innerHTML = h;
+    }
+    $("#dcount").textContent = shown;
+  }
+  function paintFollow(t) {
+    if (!sel) return;
+    const v = sel, st = v.st, dm = delayMin(v, t);
+    const done = Math.floor(arrivals(v, t) * 0.45);
+    $("#fvan").textContent = `Van ${v.id} · ${dm ? `${dm} min behind plan` : "on plan"}`;
+    let lbl, ad, eta;
+    if (st.mode === "drive") { lbl = `Next stop · ${st.leg + 1} of ${v.stops.length}`; ad = v.stops[st.leg].a; eta = fmtEta(st.eta + dm * 0); }
+    else if (st.mode === "stop") { lbl = `At stop ${st.leg + 1} · handing over`; ad = v.stops[st.leg].a; eta = fmtEta(st.eta); }
+    else if (st.mode === "back") { lbl = "Returning to hub"; ad = "Wendmouth hub · bay 4"; eta = fmtEta(st.eta); }
+    else { lbl = "Loading at hub"; ad = "Wendmouth hub · bay 4"; eta = fmtEta(st.eta); }
+    $("#flbl").textContent = lbl; $("#faddr").textContent = ad;
+    const fe = $("#feta"); fe.textContent = eta; fe.classList.toggle("late", dm > 0);
+    $("#fdone").textContent = `${done} of ${v.total} drops today`;
+    const cells = $("#fstops").children;
+    for (let k = 0; k < cells.length; k++) {
+      const c = st.mode === "back" || (st.mode === "load" && done > 0) ? "done" : k < st.leg || (st.mode === "stop" && k === st.leg) ? "done" : k === st.leg && st.mode === "drive" ? "now" : "";
+      if (cells[k].className !== c) cells[k].className = c;
+    }
+    v.sm.forEach((g, k) => { g.setAttribute("opacity", k < st.leg || st.mode === "back" ? 0.35 : 1); g.classList.toggle("next", k === st.leg && st.mode === "drive"); });
+  }
+
+  let lastSlow = -1, lastSpark = -1, nextAlert = 7;
+  function frame(dt) {
+    const t = viewT();
+    for (const v of ACTIVE) {
+      const st = (v.st = stateOf(v, t)), dm = delayMin(v, t);
+      v.g.setAttribute("transform", `translate(${st.x.toFixed(1)} ${st.y.toFixed(1)})`);
+      v.body.setAttribute("transform", `rotate(${((st.ang * 180) / Math.PI).toFixed(1)})`);
+      v.arrow.setAttribute("opacity", st.mode === "drive" || st.mode === "back" ? 1 : 0);
+      const late = dm > 0;
+      if (v._late !== late) { v._late = late; v.g.classList.toggle("late", late); v.circ.setAttribute("fill", late ? "#f5b84b" : v.color); v.arrow.setAttribute("fill", late ? "#f5b84b" : v.color); v.tag.setAttribute("opacity", late ? 1 : 0); }
+      if (late) v.tagt.textContent = `+${dm}m`;
+    }
+    if (sel) {
+      const r = svg.getBoundingClientRect(), fc = $("#follow").offsetHeight, upp = svg.viewBox.baseVal.height / (r.height || 1);
+      tgt.x = sel.st.x; tgt.y = sel.st.y + (fc / 2 + 6) * upp * (cam.z / tgt.z);
+    }
+    const k = snap ? 1 : 1 - Math.exp(-dt * 3.2);
+    snap = false;
+    cam.x += (tgt.x - cam.x) * k; cam.y += (tgt.y - cam.y) * k; cam.z += (tgt.z - cam.z) * k;
+    applyCam();
+    const vb = svg.viewBox.baseVal, pw = svg.getBoundingClientRect().width || 1000;
+    const vs = Math.max(0.7, Math.min(2.2, vb.width / pw));
+    for (const v of ACTIVE) v.g.setAttribute("transform", `translate(${v.st.x.toFixed(1)} ${v.st.y.toFixed(1)}) scale(${vs.toFixed(3)})`);
+    const slow = Math.floor(t * 4);
+    if (slow !== lastSlow || dt === 0) {
+      lastSlow = slow;
+      paintRows(t); paintFollow(t); paintKpis(t); paintAlerts(t);
+      $("#clock").textContent = tms(t);
+      $("#livetxt").textContent = live ? "Live" : "Replay";
+      $("#replaytxt").textContent = `Replaying ${tm(t)}${playing ? " · 60×" : ""}`;
+      if (document.activeElement !== range) range.value = Math.round(t);
+      paintHist(t);
+    }
+    const sk = Math.floor(t / (live ? 3 : 60));
+    if (sk !== lastSpark || dt === 0) { lastSpark = sk; paintSparks(t); }
+  }
+
+  let last = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (document.hidden) { last = now; return; }
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016; last = now;
+    liveT += dt;
+    nextAlert -= dt;
+    if (nextAlert <= 0) { newAlert(); nextAlert = 6 + Math.random() * 6; }
+    if (!live && playing) { replayT += dt * 60; if (replayT >= liveT - 1) setLive(true); }
+    frame(dt);
+  }
+  window.addEventListener("resize", () => { applyCam(); });
+  paintAlerts(T_LIVE0, true);
+  frame(0);
+  if (!still) requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

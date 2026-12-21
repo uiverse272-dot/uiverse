@@ -1,0 +1,708 @@
+<!doctype html>
+<!-- Parking finder — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A city parking app called Bayline: a drawn street map where curbside spots open and close live and
+     little cars drive by, a bottom sheet you drag up and down with nearby garages, a route that draws itself
+     to the one you pick, and a parking session with a live meter for time and cost that you can extend. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bayline — Park near Lumen Hall</title>
+<style>
+  :root {
+    --land: #eceee6; --block: #e2e5da; --bld: #d6dacd; --street: #ffffff; --casing: #d3d7ca; --park: #cfe5c0; --tree: #a9d293; --water: #b9d7ee;
+    --ink: #10162a; --ink-2: #2a3350; --soft: #646d84; --faint: #9aa1b2; --line: #e6e8ee; --card: #ffffff; --bg: #f5f6f9;
+    --blue: #2f55ff; --blue-d: #1d3de0; --blue-l: #e6ebff; --open: #14b86a; --open-l: #dcf6e9; --taken: #c2c6ba; --warn: #ff7a45; --lime: #d7ff5f;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --ease: cubic-bezier(.2, .8, .2, 1); --bounce: cubic-bezier(.34, 1.56, .64, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--land); color: var(--ink); font: 500 15px/20px var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  ul { list-style: none; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  svg.i { width: 22px; height: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .app { position: relative; height: 100%; max-width: 430px; margin: 0 auto; overflow: hidden; overflow: clip; background: var(--land); isolation: isolate; }
+  @media (min-width: 431px) { .app { box-shadow: 0 0 0 1px var(--casing); } }
+
+  .status { position: absolute; inset: 0 0 auto; z-index: 40; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0; font-size: 15px; font-weight: 700; pointer-events: none; }
+  .status svg { display: block; fill: currentColor; }
+  .sig { display: flex; align-items: center; gap: 6px; }
+
+  /* map */
+  .map { position: absolute; left: 0; top: 0; width: 100%; z-index: 0; transition: transform .45s var(--ease); will-change: transform; }
+  .map.drag { transition: none; }
+  .map > svg { display: block; width: 100%; height: auto; }
+  .lbl { font: 600 8px var(--sans); fill: #8b927f; letter-spacing: .08em; text-transform: uppercase; }
+  .lbl.big { font-size: 9px; fill: #7b8470; }
+  .lbl.water { fill: #6f9bbd; font-style: italic; letter-spacing: .2em; }
+  .spot { fill: var(--taken); transform-box: fill-box; transform-origin: center; transition: fill .4s; }
+  .spot.o { fill: var(--open); }
+  .spot.pop { animation: pop .6s var(--bounce); }
+  @keyframes pop { 40% { transform: scale(1.9); } }
+  .car { transition: none; }
+  .pin { cursor: pointer; transition: opacity .3s; }
+  .pin .pb { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .35s var(--bounce); }
+  .pin:hover .pb, .pin.sel .pb { transform: scale(1.14); }
+  .pin rect.bg { fill: #fff; filter: drop-shadow(0 3px 4px rgba(16, 22, 42, .25)); transition: fill .3s; }
+  .pin text { font: 700 10px var(--sans); fill: var(--ink); transition: fill .3s; }
+  .pin circle.p { fill: var(--blue); transition: fill .3s; }
+  .pin text.pl { fill: #fff; font-size: 9px; font-weight: 800; }
+  .pin.sel rect.bg { fill: var(--ink); }
+  .pin.sel text { fill: #fff; }
+  .pin.sel circle.p { fill: var(--lime); }
+  .pin.sel text.pl { fill: var(--ink); }
+  .pin.dim { opacity: .35; }
+  .pin .tail { fill: #fff; transition: fill .3s; }
+  .pin.sel .tail { fill: var(--ink); }
+  .me-ring { fill: rgba(47, 85, 255, .18); transform-box: fill-box; transform-origin: center; animation: ring 2.4s ease-out infinite; }
+  @keyframes ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+  .route { fill: none; stroke: var(--blue); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  .route-c { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+  .route-f { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 2 9; animation: flow 1s linear infinite; opacity: .9; }
+  @keyframes flow { to { stroke-dashoffset: -11; } }
+
+  /* top bar */
+  .top { position: absolute; top: 48px; left: 0; right: 0; z-index: 20; padding: 0 14px; display: grid; gap: 10px; }
+  .search { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 8px 0 16px; border-radius: 18px; background: rgba(255, 255, 255, .96); box-shadow: 0 10px 30px -12px rgba(16, 22, 42, .35), 0 0 0 1px rgba(16, 22, 42, .04); }
+  .search .where { flex: 1; min-width: 0; text-align: left; }
+  .search .where small { display: block; font-size: 11px; color: var(--soft); font-weight: 600; letter-spacing: .02em; }
+  .search .where b { display: block; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search .brand { width: 30px; height: 30px; border-radius: 10px; background: var(--blue); color: #fff; display: grid; place-items: center; font: 800 15px var(--sans); flex: none; }
+  .ava { width: 38px; height: 38px; border-radius: 13px; flex: none; display: grid; place-items: center; background: #ffe3d3; color: #b0471a; font-weight: 800; font-size: 13px; }
+  .filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px 4px; }
+  .filters { transition: opacity .3s, transform .3s var(--ease); }
+  .compact .filters { opacity: 0; transform: translateY(-8px); pointer-events: none; visibility: hidden; }
+  .filters::-webkit-scrollbar { display: none; }
+  .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border-radius: 99px; background: rgba(255, 255, 255, .96); font-size: 13px; font-weight: 700; color: var(--ink-2); box-shadow: 0 4px 14px -8px rgba(16, 22, 42, .4); transition: background .2s, color .2s; white-space: nowrap; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .chip.live { background: var(--ink); color: #fff; cursor: default; }
+  .chip.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 0 rgba(215, 255, 95, .7); animation: beat 1.6s infinite; }
+  @keyframes beat { 70% { box-shadow: 0 0 0 7px rgba(215, 255, 95, 0); } 100% { box-shadow: 0 0 0 0 rgba(215, 255, 95, 0); } }
+  .chip .n { font-variant-numeric: tabular-nums; }
+
+  .fab { position: absolute; right: 14px; z-index: 15; width: 46px; height: 46px; border-radius: 15px; background: #fff; display: grid; place-items: center; color: var(--blue); box-shadow: 0 8px 20px -10px rgba(16, 22, 42, .45); transition: transform .45s var(--ease), opacity .3s; }
+  .fab:active { scale: .94; }
+
+  /* sheet */
+  .sheet { position: absolute; left: 0; right: 0; bottom: var(--tab); z-index: 25; height: calc(100% - var(--tab) - 112px); background: var(--card); border-radius: 26px 26px 0 0; box-shadow: 0 -10px 40px -12px rgba(16, 22, 42, .3); display: flex; flex-direction: column; transition: transform .45s var(--ease); will-change: transform; }
+  .sheet.drag { transition: none; }
+  .grab { flex: none; padding: 10px 18px 6px; touch-action: none; cursor: grab; }
+  .grab:active { cursor: grabbing; }
+  .handle { display: block; margin: 0 auto 8px; width: 44px; height: 14px; position: relative; }
+  .handle::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 5px; border-radius: 3px; background: #d5d8e0; }
+  .sh-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
+  .sh-h h2 { font-size: 20px; line-height: 24px; font-weight: 800; letter-spacing: -.01em; }
+  .sh-h small { display: block; font-size: 12px; color: var(--soft); font-weight: 600; }
+  .back { width: 36px; height: 36px; border-radius: 12px; background: var(--bg); display: grid; place-items: center; flex: none; }
+  .body { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; padding: 4px 18px 24px; overscroll-behavior: contain; }
+  .body::-webkit-scrollbar { display: none; }
+  .pane { animation: paneIn .4s var(--ease); }
+  .pane[hidden] { display: none; }
+  @keyframes paneIn { from { opacity: 0; transform: translateY(8px); } }
+
+  .gl { display: grid; gap: 10px; }
+  .g { width: 100%; display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: center; text-align: left; padding: 12px; border-radius: 18px; background: var(--bg); transition: background .2s, transform .2s var(--bounce); }
+  .g:hover { background: #eef0f5; }
+  .g:active { transform: scale(.98); }
+  .g .gp { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--blue-l); color: var(--blue); font-weight: 900; font-size: 20px; position: relative; }
+  .g .gp em { position: absolute; right: -4px; top: -4px; width: 18px; height: 18px; border-radius: 50%; background: var(--lime); color: var(--ink); display: grid; place-items: center; font-style: normal; box-shadow: 0 0 0 2px var(--bg); }
+  .g .gp em svg { width: 11px; height: 11px; stroke-width: 2.6; }
+  .g b { display: block; font-size: 15px; font-weight: 700; line-height: 19px; }
+  .g small { display: block; font-size: 12px; line-height: 16px; color: var(--soft); margin-top: 2px; }
+  .g .meter { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--open); }
+  .g .meter.low { color: var(--warn); }
+  .g .meter .track { width: 54px; height: 5px; border-radius: 3px; background: #e2e5ec; overflow: hidden; }
+  .g .meter .track i { display: block; height: 100%; border-radius: 3px; background: currentColor; transition: width .6s var(--ease); }
+  .g .meter .n { font-variant-numeric: tabular-nums; }
+  .g .price { text-align: right; }
+  .g .price strong { display: block; font-size: 17px; font-weight: 800; }
+  .g .price small { margin: 0; }
+  .g .n.tick { animation: tick .5s; }
+  @keyframes tick { 30% { transform: translateY(-3px); color: var(--ink); } }
+
+  /* detail */
+  .addr { font-size: 13px; color: var(--soft); margin-top: -2px; }
+  .rate { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 16px; border-radius: 20px; background: var(--ink); color: #fff; position: relative; overflow: hidden; }
+  .rate::after { content: ""; position: absolute; right: -30px; top: -40px; width: 140px; height: 140px; border-radius: 50%; border: 18px solid rgba(215, 255, 95, .12); }
+  .rate small { display: block; font-size: 12px; color: #aab2c8; font-weight: 600; }
+  .rate strong { font-size: 40px; line-height: 44px; font-weight: 800; letter-spacing: -.03em; }
+  .rate strong sub { font-size: 15px; font-weight: 600; color: #aab2c8; vertical-align: baseline; margin-left: 2px; }
+  .rate .eta { text-align: right; position: relative; z-index: 1; }
+  .rate .eta b { display: block; font-size: 15px; color: var(--lime); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+  .stats div { padding: 10px 6px; border-radius: 14px; background: var(--bg); text-align: center; }
+  .stats b { display: block; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stats small { font-size: 11px; color: var(--soft); font-weight: 600; }
+  .busy { margin-top: 16px; }
+  .busy h3, .dur h3 { font-size: 14px; font-weight: 800; display: flex; justify-content: space-between; }
+  .busy h3 span, .dur h3 span { color: var(--soft); font-weight: 600; font-size: 12px; }
+  .bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; align-items: end; height: 56px; margin-top: 10px; }
+  .bars i { border-radius: 4px 4px 2px 2px; background: #dde1ea; transform-origin: bottom; animation: grow .7s var(--bounce) both; }
+  .bars i.now { background: var(--blue); }
+  @keyframes grow { from { transform: scaleY(0); } }
+  .bars-x { display: flex; justify-content: space-between; font-size: 10px; color: var(--faint); font-weight: 600; margin-top: 4px; }
+  .dur { margin-top: 16px; }
+  .durs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .durs button { height: 44px; border-radius: 14px; background: var(--bg); font-weight: 700; font-size: 14px; transition: background .2s, color .2s; }
+  .durs button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+  .cta { width: 100%; height: 56px; margin-top: 16px; border-radius: 18px; background: var(--blue); color: #fff; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 14px 26px -14px rgba(47, 85, 255, .9); transition: transform .2s var(--bounce), background .2s; }
+  .cta:hover { background: var(--blue-d); }
+  .cta:active { transform: scale(.97); }
+  .cta span { opacity: .75; font-weight: 600; }
+
+  /* session */
+  .meter-card { margin-top: 8px; padding: 18px; border-radius: 24px; background: var(--ink); color: #fff; position: relative; overflow: hidden; }
+  .meter-card::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .03) 0 12px, transparent 12px 24px); }
+  .mc-top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .mc-top small { font-size: 12px; color: #aab2c8; font-weight: 600; }
+  .plate { padding: 4px 9px; border-radius: 8px; background: #fff; color: var(--ink); font: 800 13px var(--mono); letter-spacing: .06em; box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 1px #fff; }
+  .mc-mid { position: relative; display: grid; grid-template-columns: 112px 1fr; gap: 16px; align-items: center; margin-top: 14px; }
+  .dial { position: relative; width: 112px; height: 112px; }
+  .dial svg { width: 100%; height: 100%; transform: rotate(-90deg); display: block; }
+  .dial circle { fill: none; stroke-width: 8; stroke-linecap: round; }
+  .dial .fill { stroke: var(--lime); transition: stroke-dashoffset 1s linear; }
+  .dial div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .dial b { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .dial small { font-size: 10px; color: #aab2c8; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .elapsed small { display: block; font-size: 12px; color: #aab2c8; font-weight: 600; }
+  .elapsed strong { display: block; font: 700 30px/36px var(--mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .elapsed .cost { margin-top: 8px; font: 800 22px/26px var(--sans); color: var(--lime); font-variant-numeric: tabular-nums; }
+  .elapsed .cost sup { font-size: 13px; opacity: .6; vertical-align: 6px; }
+  .mc-bot { position: relative; display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(255, 255, 255, .18); font-size: 13px; color: #aab2c8; }
+  .mc-bot b { color: #fff; }
+  .ext { margin-top: 14px; padding: 16px; border-radius: 22px; background: var(--bg); }
+  .ext-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .ext-h h3 { font-size: 15px; font-weight: 800; }
+  .ext-h output { font-size: 20px; font-weight: 800; color: var(--blue); font-variant-numeric: tabular-nums; }
+  .ext p { font-size: 13px; color: var(--soft); margin-top: 2px; }
+  .ext p b { color: var(--ink); }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin-top: 8px; background: transparent; cursor: pointer; display: block; --p: 20%; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--blue) var(--p), #dde1ea var(--p)); }
+  input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--blue) var(--p), #dde1ea var(--p)); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 6px var(--blue) inset, 0 4px 10px rgba(16, 22, 42, .3); }
+  input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 5px solid var(--blue); }
+  input[type="range"]:focus-visible { outline: none; }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px var(--blue) inset, 0 0 0 4px rgba(47, 85, 255, .3); }
+  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); font-weight: 600; }
+  .row2 { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 14px; }
+  .row2 .cta { margin: 0; }
+  .sec-btn { height: 56px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 800; color: #d0402b; }
+
+  /* other tabs */
+  .page { position: absolute; inset: 0 0 var(--tab); z-index: 30; background: var(--bg); overflow: hidden auto; scrollbar-width: none; padding: 56px 18px 24px; animation: paneIn .35s var(--ease); }
+  .page[hidden] { display: none; }
+  .page h1 { font-size: 30px; line-height: 36px; font-weight: 800; letter-spacing: -.02em; }
+  .page .sub { color: var(--soft); font-size: 14px; margin-top: 2px; }
+  .month { margin-top: 16px; padding: 16px; border-radius: 22px; background: var(--ink); color: #fff; }
+  .month small { color: #aab2c8; font-size: 12px; font-weight: 600; }
+  .month strong { display: block; font-size: 34px; line-height: 40px; font-weight: 800; }
+  .mbars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; align-items: end; height: 60px; margin-top: 10px; }
+  .mbars i { border-radius: 3px; background: rgba(255, 255, 255, .18); transform-origin: bottom; animation: grow .7s var(--bounce) both; }
+  .mbars i.hi { background: var(--lime); }
+  .hist { margin-top: 16px; display: grid; gap: 10px; }
+  .hist li { display: grid; grid-template-columns: 42px 1fr auto; gap: 12px; align-items: center; padding: 12px; border-radius: 18px; background: #fff; }
+  .hist .gp { width: 42px; height: 42px; border-radius: 13px; background: var(--blue-l); color: var(--blue); display: grid; place-items: center; font-weight: 900; }
+  .hist b { display: block; font-size: 14px; }
+  .hist small { font-size: 12px; color: var(--soft); }
+  .hist strong { font-size: 15px; }
+  .wcard { margin-top: 16px; height: 190px; border-radius: 24px; padding: 18px; color: #fff; position: relative; overflow: hidden; background: linear-gradient(135deg, #2f55ff, #1a2a8a 70%); }
+  .wcard::before { content: ""; position: absolute; right: -60px; bottom: -80px; width: 240px; height: 240px; border-radius: 50%; border: 30px solid rgba(215, 255, 95, .22); }
+  .wcard small { font-size: 12px; opacity: .8; font-weight: 600; }
+  .wcard strong { display: block; font-size: 40px; line-height: 46px; font-weight: 800; margin-top: 4px; }
+  .wcard .num { position: absolute; left: 18px; bottom: 18px; font: 600 14px var(--mono); letter-spacing: .12em; opacity: .85; }
+  .wcard .logo { position: absolute; right: 18px; top: 18px; width: 34px; height: 34px; border-radius: 11px; background: var(--lime); color: var(--ink); display: grid; place-items: center; font-weight: 900; }
+  .opts { margin-top: 16px; border-radius: 22px; background: #fff; padding: 4px 16px; }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+  .opt:last-child { border: 0; }
+  .opt small { display: block; color: var(--soft); font-size: 12px; font-weight: 500; }
+  .switch { flex: none; position: relative; width: 50px; height: 30px; border-radius: 99px; background: #d5d8e0; transition: background .25s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); transition: transform .25s var(--bounce); }
+  .switch[aria-checked="true"] { background: var(--open); }
+  .switch[aria-checked="true"]::after { transform: translateX(20px); }
+
+  /* tab bar */
+  .tabs { position: absolute; inset: auto 0 0; z-index: 35; height: var(--tab); display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 18px env(safe-area-inset-bottom); background: #fff; border-top: 1px solid var(--line); }
+  .tabs button { display: grid; justify-items: center; align-content: start; gap: 3px; padding-top: 4px; font-size: 11px; font-weight: 700; color: var(--faint); transition: color .2s; position: relative; }
+  .tabs button[aria-selected="true"] { color: var(--blue); }
+  .tabs .dot { position: absolute; top: 0; right: calc(50% - 18px); width: 9px; height: 9px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 2px #fff; display: none; }
+  .tabs .dot.on { display: block; animation: beat 1.6s infinite; }
+  .app { --tab: calc(78px + env(safe-area-inset-bottom)); }
+
+  .toast { position: absolute; left: 50%; top: 104px; z-index: 50; translate: -50% 0; padding: 10px 16px; border-radius: 14px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 700; opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s var(--ease); pointer-events: none; white-space: nowrap; box-shadow: 0 10px 24px -10px rgba(16, 22, 42, .6); }
+  .toast.on { opacity: 1; transform: none; }
+
+  @media (max-width: 360px) { .stats b { font-size: 14px; } .rate strong { font-size: 34px; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="map" id="map" aria-hidden="true">
+    <svg id="msvg" viewBox="0 0 400 880">
+      <rect width="400" height="880" fill="#eceee6"/>
+      <g id="blocks"></g>
+      <rect x="262" y="322" width="76" height="86" rx="8" fill="#cfe5c0"/>
+      <g id="trees" fill="#a9d293"></g>
+      <path d="M-30 660 C 70 628 150 700 250 690 S 380 640 440 668 L440 752 C 360 728 300 776 220 772 S 60 712 -30 744Z" fill="#b9d7ee"/>
+      <path d="M-30 680 C 70 650 150 720 250 708" fill="none" stroke="#d3e6f5" stroke-width="2" stroke-dasharray="10 14" opacity=".8"/>
+      <g id="streets"></g>
+      <g id="spots"></g>
+      <g id="labels"></g>
+      <g id="cars"></g>
+      <g id="route-g"></g>
+      <g id="pins"></g>
+      <g id="me" transform="translate(150 372)">
+        <circle class="me-ring" r="16"/>
+        <circle r="10" fill="#fff" filter="drop-shadow(0 2px 3px rgba(16,22,42,.3))"/>
+        <circle r="6.5" fill="#2f55ff"/>
+      </g>
+    </svg>
+  </div>
+
+  <div class="status" aria-hidden="true"><span>6:52</span><span class="sig"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx=".5"/><rect x="5" y="5.5" width="3" height="6.5" rx=".5"/><rect x="10" y="3" width="3" height="9" rx=".5"/><rect x="15" y="0" width="3" height="12" rx=".5"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="2.5" fill="none" stroke="currentColor"/><rect x="2" y="2" width="14" height="8" rx="1"/><rect x="24" y="4" width="2" height="4" rx="1"/></svg></span></div>
+
+  <div class="top" id="top">
+    <div class="search">
+      <span class="brand" aria-hidden="true">B</span>
+      <button type="button" class="where" id="where" aria-label="Change destination: Lumen Hall, Cordwain Avenue"><small>Parking near</small><b>Lumen Hall · Cordwain Ave</b></button>
+      <span class="ava" aria-hidden="true">RT</span>
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="Sort and filter garages">
+      <span class="chip live" role="status"><i></i><span class="n" id="street-n">38</span>&nbsp;open on street</span>
+      <button type="button" class="chip" data-s="near" aria-pressed="true">Closest</button>
+      <button type="button" class="chip" data-s="cheap" aria-pressed="false">Cheapest</button>
+      <button type="button" class="chip" data-s="space" aria-pressed="false">Most space</button>
+      <button type="button" class="chip" data-f="ev" aria-pressed="false">EV charging</button>
+    </div>
+  </div>
+
+  <button type="button" class="fab" id="locate" aria-label="Center on my car"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L4 11l7 2 2 7z" fill="currentColor" stroke-width="1.6"/></svg></button>
+
+  <section class="sheet" id="sheet" aria-label="Garages">
+    <div class="grab" id="grab">
+      <button type="button" class="handle" id="handle" aria-label="Expand or collapse the garage list"></button>
+      <div class="sh-h" id="sh-list">
+        <div><h2>4 garages nearby</h2><small id="list-sub">Sorted by walking distance to Lumen Hall</small></div>
+      </div>
+      <div class="sh-h" id="sh-detail" hidden>
+        <button type="button" class="back" id="back" aria-label="Back to all garages"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div style="flex:1;min-width:0"><h2 id="d-name">Mercer Street Garage</h2><p class="addr" id="d-addr">212 Mercer St · Level 1–5</p></div>
+      </div>
+      <div class="sh-h" id="sh-session" hidden>
+        <div><small>Parking now</small><h2 id="s-name">Mercer Street Garage</h2></div>
+      </div>
+    </div>
+    <div class="body" id="body">
+      <div class="pane" id="p-list"><ul class="gl" id="gl"></ul></div>
+
+      <div class="pane" id="p-detail" hidden>
+        <div class="rate"><div><small>Hourly rate after 6 PM</small><strong id="d-rate">$3.20<sub>/hr</sub></strong></div><div class="eta"><small>You arrive</small><b id="d-eta">in 2 min</b></div></div>
+        <div class="stats">
+          <div><b id="d-free">18</b><small>free</small></div>
+          <div><b id="d-walk">3 min</b><small>walk</small></div>
+          <div><b id="d-h">2.1 m</b><small>height</small></div>
+          <div><b id="d-ev">6</b><small>EV bays</small></div>
+        </div>
+        <div class="busy"><h3>How busy it gets <span>today</span></h3><div class="bars" id="d-bars"></div><div class="bars-x"><span>2 PM</span><span>Now</span><span>Midnight</span></div></div>
+        <div class="dur"><h3>Pay for <span id="d-total">$6.40 total</span></h3>
+          <div class="durs" id="durs" role="group" aria-label="Session length">
+            <button type="button" data-h="1" aria-pressed="false">1 h</button><button type="button" data-h="2" aria-pressed="true">2 h</button><button type="button" data-h="3" aria-pressed="false">3 h</button><button type="button" data-h="4" aria-pressed="false">4 h</button>
+          </div>
+        </div>
+        <button type="button" class="cta" id="start"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8v8M10 8h3a2.5 2.5 0 0 1 0 5h-3"/></svg>Start parking <span id="start-p">· until 8:52 PM</span></button>
+      </div>
+
+      <div class="pane" id="p-session" hidden>
+        <div class="meter-card">
+          <div class="mc-top"><small id="s-bay">Level 2 · Bay 2-14</small><span class="plate">KRW 482</span></div>
+          <div class="mc-mid">
+            <div class="dial"><svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="48" stroke="rgba(255,255,255,.12)"/><circle class="fill" id="s-arc" cx="56" cy="56" r="48" stroke-dasharray="301.6" stroke-dashoffset="0"/></svg><div><b id="s-left">2:00</b><small>left</small></div></div>
+            <div class="elapsed"><small>Parked for</small><strong id="s-el">00:00:00</strong><div class="cost" id="s-cost">$0.00</div></div>
+          </div>
+          <div class="mc-bot"><span>Started <b id="s-start">6:52 PM</b></span><span>Paid until <b id="s-end">8:52 PM</b></span></div>
+        </div>
+        <div class="ext">
+          <div class="ext-h"><h3>Extend your time</h3><output id="x-out" for="x-range">+30 min</output></div>
+          <input type="range" id="x-range" min="15" max="180" step="15" value="30" aria-label="Extra time in minutes">
+          <div class="ticks" aria-hidden="true"><span>15 min</span><span>3 hours</span></div>
+          <p id="x-txt">New end <b>9:22 PM</b> · adds <b>$1.60</b></p>
+        </div>
+        <div class="row2"><button type="button" class="sec-btn" id="end">End now</button><button type="button" class="cta" id="extend">Extend · $1.60</button></div>
+      </div>
+    </div>
+  </section>
+
+  <main class="page" id="pg-hist" hidden aria-labelledby="h-hist">
+    <h1 id="h-hist">Sessions</h1><p class="sub">December · 9 sessions</p>
+    <div class="month"><small>Spent this month</small><strong>$41.80</strong><div class="mbars" id="mbars" aria-hidden="true"></div></div>
+    <ul class="hist" id="hist"></ul>
+  </main>
+  <main class="page" id="pg-wallet" hidden aria-labelledby="h-wallet">
+    <h1 id="h-wallet">Wallet</h1><p class="sub">Pay for parking without a card at the gate</p>
+    <div class="wcard"><span class="logo" aria-hidden="true">B</span><small>Bayline credit</small><strong id="bal">$24.60</strong><span class="num">•••• 7731 · R. TAVANI</span></div>
+    <div class="opts">
+      <div class="opt"><p>Auto top-up<small>Add $20 when credit drops below $5</small></p><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Auto top-up"></button></div>
+      <div class="opt"><p>Session reminders<small>Nudge me 15 minutes before time runs out</small></p><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Session reminders"></button></div>
+      <div class="opt"><p>Business receipts<small>Email monthly PDF to accounts@orrin.studio</small></p><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Business receipts"></button></div>
+    </div>
+  </main>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" id="t-map" aria-selected="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z M9 4v13.5M15 6.5V20"/></svg>Map<span class="dot" id="live-dot"></span></button>
+    <button type="button" role="tab" id="t-hist" aria-selected="false" aria-controls="pg-hist" tabindex="-1"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Sessions</button>
+    <button type="button" role="tab" id="t-wallet" aria-selected="false" aria-controls="pg-wallet" tabindex="-1"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h2"/></svg>Wallet</button>
+  </nav>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var NS = "http://www.w3.org/2000/svg";
+  var NOW = 18 * 60 + 52; // a fixed "6:52 PM" so the demo reads the same every time
+  function clock(min) { min = ((Math.round(min) % 1440) + 1440) % 1440; var h = Math.floor(min / 60), m = min % 60; return (h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + (h >= 12 ? " PM" : " AM"); }
+  function money(v) { return "$" + v.toFixed(2); }
+  function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove("on"); }, 2400); }
+  var seed = 11; function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+
+  /* ---------- streets ---------- */
+  // [x1, y1, x2, y2, width, name]
+  var STREETS = [
+    [55, 0, 55, 640, 10, "Linnet St"], [150, 0, 150, 880, 16, "Mercer St"], [250, 0, 250, 640, 10, "Quill Ln"], [345, 0, 345, 880, 12, "Tallow Way"],
+    [0, 90, 400, 90, 10, "Saddler Rd"], [0, 200, 400, 200, 16, "Cordwain Ave"], [0, 310, 400, 310, 10, "Ropewalk"], [0, 420, 400, 420, 14, "Harbour Row"],
+    [0, 530, 400, 530, 10, "Gilder St"], [0, 620, 400, 620, 10, "Quayside"], [0, 810, 400, 810, 12, "Southbank Rd"]
+  ];
+  var VX = [55, 150, 250, 345], HY = [90, 200, 310, 420, 530, 620, 810];
+  var sh = "", bl = "", tr = "";
+  // buildings inside each block
+  var xs = [0].concat(VX, [400]), ys = [0].concat(HY, [880]);
+  for (var a = 0; a < xs.length - 1; a++) for (var b = 0; b < ys.length - 1; b++) {
+    var x0 = xs[a] + 12, x1 = xs[a + 1] - 12, y0 = ys[b] + 12, y1 = ys[b + 1] - 12;
+    if (x1 - x0 < 10 || y1 - y0 < 10) continue;
+    if (ys[b] === 620) continue; // river
+    if (xs[a] === 250 && ys[b] === 310) continue; // park
+    bl += '<rect x="' + (x0 - 4) + '" y="' + (y0 - 4) + '" width="' + (x1 - x0 + 8) + '" height="' + (y1 - y0 + 8) + '" rx="6" fill="#e2e5da"/>';
+    var cx = x0;
+    while (cx < x1 - 8) {
+      var w = Math.min(x1 - cx, 16 + rnd() * 22), hh = (y1 - y0) / 2 - 2;
+      bl += '<rect x="' + cx.toFixed(1) + '" y="' + y0 + '" width="' + (w - 3).toFixed(1) + '" height="' + (hh * (.7 + rnd() * .3)).toFixed(1) + '" rx="2.5" fill="#d6dacd"/>';
+      bl += '<rect x="' + cx.toFixed(1) + '" y="' + (y1 - hh * (.6 + rnd() * .4)).toFixed(1) + '" width="' + (w - 3).toFixed(1) + '" height="' + (hh * .6).toFixed(1) + '" rx="2.5" fill="#d9ddd0"/>';
+      cx += w;
+    }
+  }
+  for (var t = 0; t < 22; t++) tr += '<circle cx="' + (268 + rnd() * 66).toFixed(1) + '" cy="' + (326 + rnd() * 80).toFixed(1) + '" r="' + (5 + rnd() * 5).toFixed(1) + '" opacity="' + (.6 + rnd() * .4).toFixed(2) + '"/>';
+  STREETS.forEach(function (s) { sh += '<line x1="' + s[0] + '" y1="' + s[1] + '" x2="' + s[2] + '" y2="' + s[3] + '" stroke="#d3d7ca" stroke-width="' + (s[4] + 3) + '"/>'; });
+  STREETS.forEach(function (s) {
+    sh += '<line x1="' + s[0] + '" y1="' + s[1] + '" x2="' + s[2] + '" y2="' + s[3] + '" stroke="#fff" stroke-width="' + s[4] + '"/>';
+    if (s[4] >= 14) sh += '<line x1="' + s[0] + '" y1="' + s[1] + '" x2="' + s[2] + '" y2="' + s[3] + '" stroke="#f1d98a" stroke-width="1" stroke-dasharray="8 8"/>';
+  });
+  $("blocks").innerHTML = bl; $("trees").innerHTML = tr; $("streets").innerHTML = sh;
+  var lb = "";
+  lb += '<text class="lbl big" x="200" y="196">Cordwain Ave</text><text class="lbl" x="16" y="306">Ropewalk</text><text class="lbl big" x="262" y="416">Harbour Row</text>';
+  lb += '<text class="lbl" x="276" y="86">Saddler Rd</text><text class="lbl" x="16" y="526">Gilder St</text>';
+  lb += '<text class="lbl big" transform="translate(146 150) rotate(-90)">Mercer St</text><text class="lbl" transform="translate(246 560) rotate(-90)">Quill Ln</text><text class="lbl" transform="translate(51 260) rotate(-90)">Linnet St</text><text class="lbl" transform="translate(341 600) rotate(-90)">Tallow Way</text>';
+  lb += '<text class="lbl" x="272" y="368" style="fill:#5f8a4c">Tannery</text><text class="lbl" x="276" y="378" style="fill:#5f8a4c">Green</text>';
+  lb += '<text class="lbl water" x="140" y="712">River Wend</text>';
+  lb += '<g transform="translate(166 352)"><rect x="-6" y="-14" width="78" height="20" rx="10" fill="#10162a"/><text x="4" y="0" style="font:700 9px -apple-system,system-ui,sans-serif;fill:#d7ff5f">★</text><text x="16" y="0" style="font:700 9px -apple-system,system-ui,sans-serif;fill:#fff">Lumen Hall</text></g>';
+  $("labels").innerHTML = lb;
+
+  /* ---------- live street spots ---------- */
+  var spots = [], sp = "";
+  [[150, 0, 880, 1], [250, 0, 640, 1], [55, 0, 640, 1], [200, 0, 400, 0], [420, 0, 400, 0], [310, 0, 400, 0], [530, 0, 400, 0], [90, 0, 400, 0]].forEach(function (L) {
+    var st = STREETS.filter(function (s) { return L[3] ? s[0] === L[0] && s[0] === s[2] : s[1] === L[0] && s[1] === s[3]; })[0], off = st[4] / 2 + 4;
+    for (var p = L[1] + 8; p < L[2] - 8; p += 13) {
+      var cross = (L[3] ? HY : VX).some(function (c) { return Math.abs(c - p) < 20; });
+      if (cross || (L[3] && p > 600 && p < 780) || rnd() < .25) continue;
+      [-1, 1].forEach(function (side) {
+        var x = L[3] ? L[0] + side * off : p, y = L[3] ? p : L[0] + side * off, w = L[3] ? 4.5 : 9, h = L[3] ? 9 : 4.5;
+        var open = rnd() < .3;
+        spots.push(open);
+        sp += '<rect class="spot' + (open ? " o" : "") + '" x="' + (x - w / 2).toFixed(1) + '" y="' + (y - h / 2).toFixed(1) + '" width="' + w + '" height="' + h + '" rx="1.6"/>';
+      });
+    }
+  });
+  $("spots").innerHTML = sp;
+  var spotEls = $("spots").children;
+  function streetCount() { var n = 0; for (var i = 0; i < spots.length; i++) if (spots[i]) n++; $("street-n").textContent = n; }
+  streetCount();
+  function flipSpot() {
+    var i = Math.floor(Math.random() * spots.length), n = 0;
+    for (var k = 0; k < spots.length; k++) if (spots[k]) n++;
+    // keep roughly a third open
+    if (n > spots.length * .36 && !spots[i]) return flipSpot();
+    spots[i] = !spots[i];
+    var el = spotEls[i]; el.classList.toggle("o", spots[i]);
+    if (!reduced) { el.classList.remove("pop"); void el.getBBox(); el.classList.add("pop"); }
+    streetCount();
+  }
+
+  /* ---------- garages ---------- */
+  var ME = [150, 372];
+  var G = [
+    { id: "mercer", name: "Mercer Street Garage", addr: "212 Mercer St · Levels 1–5", x: 205, y: 262, rate: 3.2, free: 18, total: 140, h: "2.1 m", ev: 6, walk: 3, route: [[150, 372], [150, 262], [198, 262]], bay: "Level 2 · Bay 2-14", busy: [4, 5, 6, 6, 7, 8, 9, 8, 6, 4, 3, 2] },
+    { id: "quill", name: "Quillgate Car Park", addr: "4 Quill Ln · Open air", x: 300, y: 146, rate: 2.4, free: 7, total: 64, h: "No limit", ev: 0, walk: 6, route: [[150, 372], [150, 200], [250, 200], [250, 146], [293, 146]], bay: "Row C · Bay 31", busy: [5, 6, 8, 8, 9, 9, 10, 9, 8, 6, 4, 3] },
+    { id: "harbour", name: "Harbour Row Lot", addr: "18 Harbour Row · Surface lot", x: 100, y: 474, rate: 1.9, free: 26, total: 90, h: "No limit", ev: 2, walk: 9, route: [[150, 372], [150, 420], [100, 420], [100, 467]], bay: "Bay 57", busy: [3, 3, 4, 4, 5, 5, 6, 6, 5, 4, 2, 2] },
+    { id: "tannery", name: "Old Tannery Deck", addr: "Tallow Way at Harbour Row · Covered", x: 300, y: 476, rate: 4.1, free: 42, total: 220, h: "2.3 m", ev: 12, walk: 7, route: [[150, 372], [150, 420], [345, 420], [345, 476], [307, 476]], bay: "Deck 3 · Bay 3-08", busy: [2, 3, 4, 5, 6, 7, 7, 6, 5, 3, 2, 1] }
+  ];
+  var sort = "near", evOnly = false, sel = null, hours = 2;
+  var PIN = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>';
+  function pins() {
+    var s = "";
+    G.forEach(function (g) {
+      var label = "$" + g.rate.toFixed(2), w = 54;
+      s += '<g class="pin" data-id="' + g.id + '" transform="translate(' + g.x + " " + g.y + ')"><g class="pb">' +
+        '<rect class="bg" x="' + (-w / 2) + '" y="-30" width="' + w + '" height="22" rx="11"/><path class="tail" d="M-5 -9 L0 -2 L5 -9z"/>' +
+        '<circle class="p" cx="' + (-w / 2 + 11) + '" cy="-19" r="8"/><text class="pl" x="' + (-w / 2 + 11) + '" y="-16" text-anchor="middle">P</text>' +
+        '<text x="' + (-w / 2 + 22) + '" y="-15.5">' + label + "</text></g></g>";
+    });
+    $("pins").innerHTML = s;
+  }
+  pins();
+  [].forEach.call($("pins").children, function (p) { p.addEventListener("click", function () { if (!session) select(p.dataset.id); }); });
+  function freeClass(g) { return g.free / g.total < .1 ? " low" : ""; }
+  function list() {
+    var arr = G.filter(function (g) { return !evOnly || g.ev > 0; });
+    arr.sort(function (a, b) { return sort === "cheap" ? a.rate - b.rate : sort === "space" ? b.free - a.free : a.walk - b.walk; });
+    $("gl").innerHTML = arr.map(function (g) {
+      return '<li><button type="button" class="g" data-id="' + g.id + '"><span class="gp" aria-hidden="true">P' + (g.ev ? "<em>" + PIN + "</em>" : "") + '</span><span><b>' + g.name + "</b><small>" + g.walk + " min walk · " + g.addr.split(" · ")[1] + '</small><span class="meter' + freeClass(g) + '"><span class="track"><i style="width:' + Math.round(g.free / g.total * 100 * 2.2) + '%"></i></span><span class="n" data-n="' + g.id + '">' + g.free + "</span>&nbsp;free</span></span>" +
+        '<span class="price"><strong>$' + g.rate.toFixed(2) + "</strong><small>per hour</small></span></button></li>";
+    }).join("");
+    $("list-sub").textContent = sort === "cheap" ? "Sorted by hourly price" : sort === "space" ? "Sorted by free spaces right now" : "Sorted by walking distance to Lumen Hall";
+    document.querySelector("#sh-list h2").textContent = arr.length + (arr.length === 1 ? " garage" : " garages") + " nearby";
+    [].forEach.call($("pins").children, function (p) { p.classList.toggle("dim", evOnly && !G.filter(function (g) { return g.id === p.dataset.id; })[0].ev); });
+  }
+  list();
+  $("gl").addEventListener("click", function (e) { var b = e.target.closest(".g"); if (b) select(b.dataset.id); });
+  $("filters").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.s) { sort = b.dataset.s; [].forEach.call(this.querySelectorAll("[data-s]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }
+    if (b.dataset.f) { evOnly = !evOnly; b.setAttribute("aria-pressed", String(evOnly)); }
+    if (sel || session) return;
+    list(); snap(1);
+  });
+  function tickFree() {
+    var g = G[Math.floor(Math.random() * G.length)], d = Math.random() < .5 ? -1 : 1;
+    g.free = Math.max(1, Math.min(g.total, g.free + d));
+    var n = document.querySelector('[data-n="' + g.id + '"]');
+    if (n) {
+      n.textContent = g.free; var bar = n.parentNode.querySelector(".track i"); bar.style.width = Math.round(g.free / g.total * 100 * 2.2) + "%";
+      n.parentNode.className = "meter" + freeClass(g);
+      if (!reduced) { n.classList.remove("tick"); void n.offsetWidth; n.classList.add("tick"); }
+    }
+    if (sel && sel.id === g.id) $("d-free").textContent = g.free;
+  }
+
+  /* ---------- route ---------- */
+  function routeD(pts) { return "M" + pts.map(function (p) { return p[0] + " " + p[1]; }).join("L"); }
+  function drawRoute(g) {
+    var d = routeD(g.route);
+    $("route-g").innerHTML = '<path class="route-c" d="' + d + '"/><path class="route" id="rt" d="' + d + '"/><path class="route-f" d="' + d + '"/>' +
+      '<g transform="translate(' + g.route[g.route.length - 1].join(" ") + ')"><circle r="5" fill="#fff" stroke="#2f55ff" stroke-width="3"/></g>';
+    var rt = $("rt"), L = rt.getTotalLength();
+    if (reduced) return;
+    rt.style.strokeDasharray = L; rt.style.strokeDashoffset = L;
+    rt.parentNode.querySelector(".route-c").style.cssText = "stroke-dasharray:" + L + ";stroke-dashoffset:" + L + ";transition:stroke-dashoffset 1s cubic-bezier(.6,0,.2,1)";
+    rt.parentNode.querySelector(".route-f").style.opacity = 0;
+    void rt.getBBox();
+    rt.style.transition = "stroke-dashoffset 1s cubic-bezier(.6,0,.2,1)";
+    requestAnimationFrame(function () {
+      rt.style.strokeDashoffset = 0; rt.parentNode.querySelector(".route-c").style.strokeDashoffset = 0;
+      setTimeout(function () { var f = rt.parentNode && rt.parentNode.querySelector(".route-f"); if (f) { f.style.transition = "opacity .4s"; f.style.opacity = .9; } }, 900);
+    });
+  }
+
+  /* ---------- panes ---------- */
+  var session = null;
+  function pane(name) {
+    ["list", "detail", "session"].forEach(function (n) { $("p-" + n).hidden = n !== name; $("sh-" + n).hidden = n !== name; });
+    $("body").scrollTop = 0;
+    $("live-dot").classList.toggle("on", !!session);
+  }
+  function select(id) {
+    sel = G.filter(function (g) { return g.id === id; })[0];
+    [].forEach.call($("pins").children, function (p) { p.classList.toggle("sel", p.dataset.id === id); p.classList.toggle("dim", p.dataset.id !== id); });
+    $("d-name").textContent = sel.name; $("d-addr").textContent = sel.addr;
+    $("d-rate").innerHTML = "$" + sel.rate.toFixed(2) + "<sub>/hr</sub>";
+    $("d-eta").textContent = "in " + Math.max(1, Math.round(sel.walk / 2)) + " min";
+    $("d-free").textContent = sel.free; $("d-walk").textContent = sel.walk + " min"; $("d-h").textContent = sel.h; $("d-ev").textContent = sel.ev || "None";
+    var now = 5;
+    $("d-bars").innerHTML = sel.busy.map(function (v, i) { return '<i class="' + (i === now ? "now" : "") + '" style="height:' + v * 10 + "%;animation-delay:" + i * 35 + 'ms"></i>'; }).join("");
+    price();
+    pane("detail"); drawRoute(sel);
+    focusY = (ME[1] + sel.y) / 2; focusTop = Math.min(ME[1], sel.y) - 40;
+    $("top").classList.add("compact");
+    snap(1);
+  }
+  function price() {
+    [].forEach.call($("durs").children, function (b) { b.setAttribute("aria-pressed", String(+b.dataset.h === hours)); });
+    $("d-total").textContent = money(sel.rate * hours) + " total";
+    $("start-p").textContent = "· until " + clock(NOW + hours * 60);
+  }
+  $("durs").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { hours = +b.dataset.h; price(); } });
+  $("back").addEventListener("click", back);
+  function back() {
+    sel = null; $("route-g").innerHTML = "";
+    [].forEach.call($("pins").children, function (p) { p.classList.remove("sel", "dim"); });
+    list(); pane("list"); focusY = 330; focusTop = null; $("top").classList.remove("compact"); snap(1);
+  }
+
+  /* ---------- session meter ---------- */
+  $("start").addEventListener("click", function () {
+    session = { g: sel, start: Date.now(), paid: hours * 60, startMin: NOW };
+    $("s-name").textContent = sel.name; $("s-bay").textContent = sel.bay;
+    $("s-start").textContent = clock(NOW);
+    pane("session"); meter(); extTxt();
+    $("route-g").querySelector(".route-f") && ($("route-g").querySelector(".route-f").style.opacity = .5);
+    snap(2);
+    toast("Parking started at " + sel.name.split(" ")[0] + " " + sel.name.split(" ")[1]);
+  });
+  function meter() {
+    if (!session) return;
+    var s = Math.floor((Date.now() - session.start) / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60;
+    $("s-el").textContent = (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m + ":" + (ss < 10 ? "0" : "") + ss;
+    var c = session.g.rate * s / 3600, cents = Math.floor(c * 100) / 100, mil = Math.floor(c * 1000) % 10;
+    $("s-cost").innerHTML = "$" + cents.toFixed(2) + "<sup>" + mil + "</sup>";
+    var leftS = Math.max(0, session.paid * 60 - s), lh = Math.floor(leftS / 3600), lm = Math.ceil((leftS % 3600) / 60);
+    if (lm === 60) { lh++; lm = 0; }
+    $("s-left").textContent = lh + ":" + (lm < 10 ? "0" : "") + lm;
+    $("s-arc").setAttribute("stroke-dashoffset", (301.6 * (1 - leftS / (session.paid * 60))).toFixed(1));
+    $("s-end").textContent = clock(session.startMin + session.paid);
+  }
+  function extTxt() {
+    var r = $("x-range"), v = +r.value, p = (v - 15) / 165 * 100;
+    r.style.setProperty("--p", p + "%");
+    var lab = v < 60 ? "+" + v + " min" : "+" + Math.floor(v / 60) + " h" + (v % 60 ? " " + (v % 60) + " min" : "");
+    $("x-out").textContent = lab; r.setAttribute("aria-valuetext", lab);
+    var add = session ? session.g.rate * v / 60 : 0;
+    $("x-txt").innerHTML = "New end <b>" + clock((session ? session.startMin + session.paid : NOW) + v) + "</b> · adds <b>" + money(add) + "</b>";
+    $("extend").textContent = "Extend · " + money(add);
+  }
+  $("x-range").addEventListener("input", extTxt);
+  $("extend").addEventListener("click", function () {
+    var v = +$("x-range").value; session.paid += v; meter(); extTxt();
+    toast("Extended to " + clock(session.startMin + session.paid));
+  });
+  $("end").addEventListener("click", function () {
+    var s = Math.max(1, Math.floor((Date.now() - session.start) / 1000));
+    toast("Session ended · " + money(Math.max(.01, session.g.rate * s / 3600)) + " charged");
+    session = null; back();
+  });
+  setInterval(meter, 1000);
+
+  /* ---------- sheet drag ---------- */
+  var sheet = $("sheet"), map = $("map"), snapI = 1, curY = 0, focusY = 330, focusTop = null;
+  function sheetH() { return sheet.offsetHeight; }
+  function snaps() { var H = sheetH(), tabs = $("tabs").offsetHeight, full = $("app").offsetHeight; return [H - 104, Math.max(0, H - Math.round((full - tabs) * .47)), H - Math.min(H, Math.round((full - tabs) * .62)), 0]; }
+  function setY(y, dragging) {
+    curY = y; sheet.style.transform = "translateY(" + y + "px)";
+    sheet.classList.toggle("drag", !!dragging); map.classList.toggle("drag", !!dragging);
+    var app = $("app"), vis = sheetH() - y, availB = app.offsetHeight - $("tabs").offsetHeight - vis, availT = (sel || session) ? 118 : 160;
+    var scale = map.offsetWidth / 400, mapH = 880 * scale;
+    var ty = (availT + availB) / 2 - focusY * scale;
+    if (focusTop !== null && focusTop * scale + ty < availT) ty = availT - focusTop * scale;
+    ty = Math.min(0, Math.max(Math.min(0, availB - mapH + 40), ty));
+    map.style.transform = "translateY(" + ty.toFixed(1) + "px)";
+    $("locate").style.transform = "translateY(" + (availB - 62) + "px)";
+    $("locate").style.opacity = availB < 220 ? 0 : 1;
+    $("body").style.paddingBottom = (Math.max(0, y) + 24) + "px";
+    $("handle").setAttribute("aria-expanded", String(y < snaps()[1] - 10));
+  }
+  function snap(i) { snapI = i; setY(snaps()[i]); }
+  $("locate").style.top = "0px";
+  var drag = null;
+  $("grab").addEventListener("pointerdown", function (e) {
+    if (e.target.closest(".back")) return;
+    drag = { y0: e.clientY, s0: curY, t: performance.now(), last: e.clientY, v: 0, moved: false };
+    this.setPointerCapture(e.pointerId);
+  });
+  $("grab").addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    var dy = e.clientY - drag.y0; if (Math.abs(dy) > 4) drag.moved = true;
+    var now = performance.now(); drag.v = (e.clientY - drag.last) / Math.max(1, now - drag.t); drag.last = e.clientY; drag.t = now;
+    var S = snaps(), y = drag.s0 + dy;
+    if (y < 0) y = y / 3; if (y > S[0]) y = S[0] + (y - S[0]) / 3;
+    setY(y, true);
+  });
+  function endDrag() {
+    if (!drag) return;
+    var S = snaps(), target = curY + drag.v * 180, best = 0, moved = drag.moved;
+    drag = null;
+    if (!moved) { setY(curY); return; }
+    S.forEach(function (s, i) { if (Math.abs(s - target) < Math.abs(S[best] - target)) best = i; });
+    snap(best);
+  }
+  $("grab").addEventListener("pointerup", endDrag);
+  $("grab").addEventListener("pointercancel", endDrag);
+  $("handle").addEventListener("click", function () { snap(snapI >= 2 ? 1 : 3); });
+  $("locate").addEventListener("click", function () { focusY = 340; setY(curY); toast("Your car · Mercer St at Ropewalk"); });
+  $("where").addEventListener("click", function () { toast("Destination search is a demo here"); });
+  addEventListener("resize", function () { setY(snaps()[snapI]); });
+  snap(1);
+
+  /* ---------- cars driving by ---------- */
+  var CARS = [
+    { lane: [146, 0, 146, 880], c: "#ff7a45", v: 46, o: 0 }, { lane: [154, 880, 154, 0], c: "#10162a", v: 38, o: .4 },
+    { lane: [0, 196, 400, 196], c: "#2f55ff", v: 52, o: .2 }, { lane: [400, 204, 0, 204], c: "#ffffff", v: 40, o: .7 },
+    { lane: [0, 417, 400, 417], c: "#14b86a", v: 34, o: .5 }, { lane: [342, 880, 342, 0], c: "#f1c84b", v: 30, o: .1 }
+  ];
+  $("cars").innerHTML = CARS.map(function (c) {
+    var vert = c.lane[0] === c.lane[2];
+    return '<g><rect x="' + (vert ? -3 : -6) + '" y="' + (vert ? -6 : -3) + '" width="' + (vert ? 6 : 12) + '" height="' + (vert ? 12 : 6) + '" rx="2" fill="' + c.c + '" stroke="rgba(16,22,42,.25)" stroke-width=".6"/></g>';
+  }).join("");
+  var carEls = $("cars").children;
+  function cars(t) {
+    for (var i = 0; i < CARS.length; i++) {
+      var c = CARS[i], L = c.lane, len = Math.abs(L[2] - L[0]) + Math.abs(L[3] - L[1]), k = ((t * c.v / len) + c.o) % 1;
+      var x = L[0] + (L[2] - L[0]) * k, y = L[1] + (L[3] - L[1]) * k;
+      // stop near the car icon so traffic never drives through "you"
+      carEls[i].setAttribute("transform", "translate(" + x.toFixed(1) + " " + y.toFixed(1) + ")");
+    }
+  }
+
+  /* ---------- one loop ---------- */
+  var raf = 0, last = 0, T = 0, flipT = 0, freeT = 0;
+  function loop(ts) {
+    var dt = last ? Math.min(.05, (ts - last) / 1000) : 0; last = ts; T += dt;
+    cars(T);
+    flipT += dt; if (flipT > .55) { flipT = 0; flipSpot(); }
+    freeT += dt; if (freeT > 1.8) { freeT = 0; tickFree(); }
+    raf = requestAnimationFrame(loop);
+  }
+  if (reduced) { cars(3); setInterval(function () { flipSpot(); tickFree(); }, 3000); }
+  else {
+    T = 2; raf = requestAnimationFrame(loop);
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
+      else if (!raf) { last = 0; raf = requestAnimationFrame(loop); }
+    });
+  }
+
+  /* ---------- history + wallet ---------- */
+  var H = [["Mercer Street Garage", "Fri 18 Dec · 2h 10m", 6.93], ["Quillgate Car Park", "Wed 16 Dec · 45 min", 1.8], ["Harbour Row Lot", "Sat 12 Dec · 3h 30m", 6.65], ["Old Tannery Deck", "Thu 10 Dec · 1h 15m", 5.13], ["Mercer Street Garage", "Mon 7 Dec · 1h 50m", 5.87]];
+  $("hist").innerHTML = H.map(function (h) { return '<li><span class="gp" aria-hidden="true">P</span><div><b>' + h[0] + "</b><small>" + h[1] + "</small></div><strong>" + money(h[2]) + "</strong></li>"; }).join("");
+  $("mbars").innerHTML = [2, 0, 5, 1, 0, 6, 3, 0, 4, 2, 7, 0, 5, 3].map(function (v, i) { return '<i class="' + (v >= 6 ? "hi" : "") + '" style="height:' + (8 + v * 12) + "%;animation-delay:" + i * 30 + 'ms"></i>'; }).join("");
+  document.querySelectorAll(".switch").forEach(function (s) { s.addEventListener("click", function () { s.setAttribute("aria-checked", String(s.getAttribute("aria-checked") !== "true")); }); });
+
+  var tabs = [].slice.call(document.querySelectorAll('[role="tab"]'));
+  function show(tab) {
+    tabs.forEach(function (t) { var on = t === tab; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; });
+    $("pg-hist").hidden = tab.id !== "t-hist"; $("pg-wallet").hidden = tab.id !== "t-wallet";
+  }
+  $("tabs").addEventListener("click", function (e) { var t = e.target.closest('[role="tab"]'); if (t) show(t); });
+  $("tabs").addEventListener("keydown", function (e) {
+    var i = tabs.indexOf(document.activeElement); if (i < 0) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); var n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]; n.focus(); show(n); }
+  });
+})();
+</script>
+</body>
+</html>

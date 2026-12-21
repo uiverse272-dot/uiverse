@@ -1,0 +1,840 @@
+<!doctype html>
+<!-- Pixel office map — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Nookhouse, a cozy pixel-art office for a remote team, drawn tile by tile on a canvas. Walk your avatar
+     with the arrow keys, WASD, the on-screen pad or by clicking a tile; teammates type at desks, wander to
+     the kitchen and chat in bubbles. Walk up to someone to Wave or Chat, or click them for a profile card
+     with a live day calendar. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nookhouse — Larkspur Labs HQ</title>
+<style>
+  :root {
+    --ink: #2a2233; --soft: #6c6177; --faint: #a39aac; --paper: #fffaf2; --line: #eadfce;
+    --accent: #3d7a5c; --accent-d: #2c5d45; --accent-l: #e2f0e7; --sun: #f2b84b; --berry: #d9534f; --plum: #7d64c9;
+    --sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --round: "SF Pro Rounded", ui-rounded, "Avenir Next", -apple-system, "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.45, .64, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: #93c66d; color: var(--ink); font: 500 14px/20px var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+  svg.i { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  canvas#world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: none; outline: none; }
+  canvas#world.hand { cursor: pointer; }
+
+  .chip { background: rgba(255, 250, 242, .94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 14px; box-shadow: 0 0 0 2px rgba(42, 34, 51, .9), 0 6px 0 -1px rgba(42, 34, 51, .35); }
+  .hud { position: fixed; left: 16px; right: 16px; top: 16px; z-index: 10; display: flex; align-items: flex-start; gap: 12px; pointer-events: none; }
+  .hud > * { pointer-events: auto; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; }
+  .brand b { display: block; font: 800 15px/1 var(--round); letter-spacing: -.01em; }
+  .brand small { display: block; font-size: 12px; color: var(--soft); margin-top: 3px; line-height: 1; }
+  .logo { width: 34px; height: 34px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .2); }
+  .where { display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 50px; margin: 0 auto; font-size: 13.5px; color: var(--soft); white-space: nowrap; }
+  .where b { color: var(--ink); font-weight: 700; }
+  .where i { width: 10px; height: 10px; background: var(--accent); box-shadow: 0 0 0 2px var(--accent-l); }
+  .right { display: flex; gap: 10px; }
+  .crew { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 10px; height: 50px; font-size: 13px; color: var(--soft); }
+  .crew .stack { display: flex; }
+  .crew button { position: relative; border-radius: 8px; transition: transform .18s; }
+  .crew button:hover, .crew button:focus-visible { z-index: 1; transform: translateY(-3px); }
+  .crew canvas { width: 28px; height: 28px; border-radius: 8px; background: #f4ead9; box-shadow: 0 0 0 2px var(--paper); margin-right: -6px; image-rendering: pixelated; }
+  .crew b { color: var(--ink); margin-left: 6px; }
+  .mystat { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 14px; font-weight: 700; font-size: 13px; }
+  .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+
+  .hint { position: fixed; left: 16px; bottom: 16px; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 9px 14px; font-size: 13px; color: var(--soft); }
+  .hint kbd { font: 700 11px/1 var(--mono); color: var(--ink); background: #fff; border-radius: 5px; padding: 4px 6px; box-shadow: 0 0 0 1.5px var(--ink), 0 2px 0 1px var(--ink); margin: 0 1px; }
+  .mini { position: fixed; right: 16px; bottom: 16px; z-index: 10; padding: 6px; }
+  .mini canvas { display: block; width: 176px; height: 128px; border-radius: 9px; image-rendering: pixelated; cursor: pointer; }
+  .mini span { position: absolute; left: 14px; top: 12px; font: 800 10px/1 var(--round); letter-spacing: .08em; color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, .5); pointer-events: none; }
+
+  /* proximity prompt */
+  .near { position: fixed; z-index: 12; display: flex; gap: 6px; padding: 6px; transform: translate(-50%, 0); opacity: 0; pointer-events: none; transition: opacity .18s, transform .25s var(--spring); }
+  .near.on { opacity: 1; pointer-events: auto; transform: translate(-50%, 4px); }
+  .near button, .pbtn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 9px; font-weight: 700; font-size: 13px; transition: transform .12s, background .2s; }
+  .near button:active, .pbtn:active { transform: translateY(2px); }
+  .near .w, .pbtn.pri { background: var(--accent); color: #fff; box-shadow: 0 3px 0 var(--accent-d); }
+  .near .c, .pbtn.sec { background: #f1e8da; box-shadow: 0 3px 0 #d8cab4; }
+  .near kbd { font: 700 10px/1 var(--mono); background: rgba(255, 255, 255, .25); border-radius: 4px; padding: 3px 4px; }
+  .near .c kbd { background: #fff; }
+
+  /* profile popover */
+  .pop { position: fixed; z-index: 20; width: 300px; padding: 14px; border-radius: 18px; background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 0 8px 0 -1px rgba(42, 34, 51, .4), 0 30px 60px -20px rgba(42, 34, 51, .5); opacity: 0; transform: translateY(8px) scale(.96); transition: opacity .18s, transform .26s var(--spring); pointer-events: none; }
+  .pop.on { opacity: 1; transform: none; pointer-events: auto; }
+  .pop .hd { display: flex; gap: 12px; align-items: center; }
+  .pop .por { width: 52px; height: 52px; border-radius: 13px; background: #f4ead9; image-rendering: pixelated; box-shadow: inset 0 0 0 2px rgba(42, 34, 51, .08); flex: none; }
+  .pop h3 { font: 800 16px/20px var(--round); }
+  .pop .role { font-size: 12.5px; color: var(--soft); line-height: 16px; }
+  .pop .st { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12.5px; font-weight: 650; }
+  .pop .x { position: absolute; right: 10px; top: 10px; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--soft); }
+  .pop .x:hover { background: #f1e8da; color: var(--ink); }
+  .pop .acts { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; margin-top: 12px; }
+  .pop .acts .pbtn { justify-content: center; }
+  .pop .acts .sq { width: 36px; padding: 0; justify-content: center; }
+  .cal { position: relative; margin-top: 14px; height: 174px; overflow: hidden; border-top: 2px dashed var(--line); padding-top: 4px; }
+  .cal .hr { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid #efe6d8; }
+  .cal .hr span { position: absolute; left: 0; top: -8px; width: 40px; font: 600 10.5px/16px var(--sans); color: var(--faint); background: var(--paper); }
+  .cal .ev { position: absolute; left: 46px; right: 2px; border-radius: 8px; padding: 4px 8px; font-size: 12px; line-height: 15px; overflow: hidden; border-left: 3px solid; }
+  .cal .ev b { display: block; font-weight: 700; }
+  .cal .ev span { color: var(--soft); font-size: 11px; }
+  .cal .now { position: absolute; left: 40px; right: 0; height: 0; border-top: 2px solid var(--berry); z-index: 2; transition: top 1s linear; }
+  .cal .now::before { content: attr(data-t); position: absolute; left: -42px; top: -9px; font: 700 10px/16px var(--mono); color: #fff; background: var(--berry); padding: 0 4px; border-radius: 5px; }
+  .cal .now::after { content: ""; position: absolute; left: -2px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--berry); }
+
+  /* chat */
+  .chat { position: fixed; right: 16px; bottom: 160px; z-index: 22; width: 300px; border-radius: 18px; background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 0 8px 0 -1px rgba(42, 34, 51, .4); overflow: hidden; transform: translateY(12px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .28s var(--spring); }
+  .chat.on { transform: none; opacity: 1; pointer-events: auto; }
+  .chat header { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; border-bottom: 2px solid var(--line); font-weight: 750; }
+  .chat header canvas { width: 30px; height: 30px; border-radius: 8px; background: #f4ead9; image-rendering: pixelated; }
+  .chat header small { display: block; font-weight: 500; color: var(--faint); font-size: 11.5px; line-height: 14px; }
+  .chat header .x { margin-left: auto; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: var(--soft); }
+  .msgs { height: 176px; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .msgs p { max-width: 82%; padding: 7px 10px; border-radius: 12px 12px 12px 4px; background: #f1e8da; font-size: 13px; line-height: 17px; animation: msg .3s var(--spring); }
+  .msgs p.me { align-self: flex-end; background: var(--accent); color: #fff; border-radius: 12px 12px 4px 12px; }
+  .msgs p.typing { color: var(--soft); font-style: italic; }
+  @keyframes msg { from { opacity: 0; transform: translateY(6px) scale(.95); } }
+  .chat form { display: flex; gap: 6px; padding: 8px; border-top: 2px solid var(--line); }
+  .chat input { flex: 1; min-width: 0; height: 36px; border-radius: 10px; border: 2px solid var(--line); padding: 0 10px; background: #fff; outline: 0; }
+  .chat input:focus { border-color: var(--accent); }
+  .chat form button { width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 3px 0 var(--accent-d); }
+
+  .toast { position: fixed; left: 50%; top: 82px; z-index: 30; transform: translate(-50%, -8px); padding: 9px 14px; font-weight: 700; font-size: 13px; opacity: 0; transition: opacity .2s, transform .3s var(--spring); pointer-events: none; white-space: nowrap; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  /* d-pad (touch) */
+  .pad { position: fixed; left: 16px; bottom: 16px; z-index: 11; width: 150px; height: 150px; display: none; }
+  .pad button { position: absolute; width: 50px; height: 50px; border-radius: 14px; background: rgba(255, 250, 242, .94); box-shadow: 0 0 0 2px var(--ink), 0 4px 0 var(--ink); display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .pad button.down-on, .pad button:active { transform: translateY(3px); box-shadow: 0 0 0 2px var(--ink), 0 1px 0 var(--ink); background: #fff; }
+  .pad [data-d="up"] { left: 50px; top: 0; } .pad [data-d="down"] { left: 50px; top: 100px; } .pad [data-d="left"] { left: 0; top: 50px; } .pad [data-d="right"] { left: 100px; top: 50px; }
+  .pad svg { width: 22px; height: 22px; }
+
+  @media (max-width: 900px) {
+    .where { display: none; }
+    .crew span { display: none; }
+  }
+  @media (max-width: 760px), (pointer: coarse) {
+    .pad { display: block; }
+    .hint { display: none; }
+    .mini { display: none; }
+  }
+  @media (max-width: 600px) {
+    .hud { left: 10px; right: 10px; top: 10px; gap: 8px; }
+    .brand { padding: 6px 10px 6px 6px; }
+    .brand small { display: none; }
+    .logo { width: 30px; height: 30px; }
+    .crew { height: 42px; padding: 0 8px; }
+    .crew b { display: none; }
+    .crew button:nth-child(n+4) { display: none; }
+    .mystat { height: 42px; padding: 0 11px; }
+    .mystat span { display: none; }
+    .pop { left: 10px !important; right: 10px; top: auto !important; bottom: 10px; width: auto; }
+    .chat { left: 10px; right: 10px; width: auto; bottom: 10px; }
+    .toast { top: 64px; }
+    .pad { left: 12px; bottom: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="world" tabindex="0" aria-label="Pixel office map. Use arrow keys or WASD to walk, click a tile to walk there, click a teammate for their profile."></canvas>
+
+<div class="hud">
+  <div class="brand chip"><span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges"><path fill="#fff" d="M1 4h1V3h1V2h1V1h2v1h1v1h1v1h1v5H6V6H4v3H1z"/><path fill="#f2b84b" d="M4 6h2v3H4z"/></svg></span><div><b>Nookhouse</b><small>Larkspur Labs HQ</small></div></div>
+  <div class="where chip" aria-live="polite"><i></i><span>You're in <b id="zone">the hallway</b></span></div>
+  <div class="right">
+    <div class="crew chip"><div class="stack" id="stack"></div><span><b id="count">14</b> here</span></div>
+    <button type="button" class="mystat chip" id="mystat" aria-label="Change your status"><i class="dot" id="mydot" style="background:#4caf6e"></i><span id="mytxt">Available</span></button>
+  </div>
+</div>
+
+<div class="hint chip"><span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk</span><span>·</span><span>click a tile to go there</span></div>
+<div class="mini chip"><canvas id="mini" width="176" height="128" aria-label="Minimap, click to walk there"></canvas><span>MAP</span></div>
+
+<div class="near chip" id="near"><button type="button" class="w" id="nwave">👋 Wave <kbd>E</kbd></button><button type="button" class="c" id="nchat">Chat <kbd>C</kbd></button></div>
+
+<div class="pop" id="pop" role="dialog" aria-label="Teammate profile"></div>
+
+<div class="chat" id="chat" role="dialog" aria-label="Chat">
+  <header><canvas id="chatpor" width="16" height="16"></canvas><div><span id="chatname">Chat</span><small id="chatsub">Product team</small></div><button type="button" class="x" id="chatx" aria-label="Close chat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="msgs" id="msgs" aria-live="polite"></div>
+  <form id="chatform"><input id="chatin" placeholder="Say something nice" aria-label="Message" autocomplete="off"><button type="submit" aria-label="Send"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+</div>
+
+<div class="pad" id="pad" aria-label="Movement pad">
+  <button type="button" data-d="up" aria-label="Walk up"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+  <button type="button" data-d="left" aria-label="Walk left"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button type="button" data-d="right" aria-label="Walk right"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  <button type="button" data-d="down" aria-label="Walk down"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+</div>
+<div class="toast chip" id="toast" role="status"></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var T = 16, MW = 44, MH = 32;
+
+  /* ---------- deterministic noise ---------- */
+  function rnd(a, b) { var h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+  /* ---------- the map ---------- */
+  // ground: g grass . wood c sage carpet k kitchen tile b quiet carpet p path w water #wall
+  var G = [], block = [];
+  for (var y = 0; y < MH; y++) { G.push([]); block.push([]); for (var x = 0; x < MW; x++) { G[y].push("g"); block[y].push(false); } }
+  function fill(x0, y0, x1, y1, t) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) G[y][x] = t; }
+  function box(x0, y0, x1, y1) { for (var x = x0; x <= x1; x++) { G[y0][x] = "#"; G[y1][x] = "#"; } for (var y = y0; y <= y1; y++) { G[y][x0] = "#"; G[y][x1] = "#"; } }
+  fill(4, 2, 39, 27, "."); box(4, 2, 39, 27);
+  box(4, 2, 14, 10); fill(5, 3, 13, 9, "c"); G[6][14] = "."; G[7][14] = ".";
+  box(4, 10, 14, 19); fill(5, 11, 13, 18, "b"); G[14][14] = "."; G[15][14] = ".";
+  box(30, 2, 39, 10); fill(31, 3, 38, 9, "k"); G[6][30] = "."; G[7][30] = ".";
+  G[27][20] = "."; G[27][21] = ".";
+  fill(19, 28, 22, 31, "p"); fill(23, 29, 30, 29, "p"); fill(31, 28, 35, 30, "w");
+  for (var yy = 0; yy < MH; yy++) for (var xx = 0; xx < MW; xx++) if (G[yy][xx] === "#" || G[yy][xx] === "w") block[yy][xx] = true;
+
+  /* furniture: [type, x, y, w, h, opts] — drawn into the static layer, blocking unless it's a seat */
+  var F = [];
+  function put(t, x, y, w, h, o) { F.push({ t: t, x: x, y: y, w: w || 1, h: h || 1, o: o || {} }); }
+  var SEATS = { chair: 1, stool: 1, sofa: 1, bean: 1, bench: 1, mat: 1, flowers: 1, rug: 1 };
+  // product team (y 3..9) and engineering (y 12..18): rows of 2-wide desks
+  [17, 20, 23, 26].forEach(function (x, i) {
+    put("desk", x, 4, 2, 1, { s: i }); put("chair", x, 5, 1, 1, { d: "up" }); put("chair", x + 1, 5, 1, 1, { d: "up" });
+    put("chair", x, 7, 1, 1, { d: "down" }); put("chair", x + 1, 7, 1, 1, { d: "down" }); put("desk", x, 8, 2, 1, { s: i + 2, f: 1 });
+    put("desk", x, 13, 2, 1, { s: i + 1 }); put("chair", x, 14, 1, 1, { d: "up" }); put("chair", x + 1, 14, 1, 1, { d: "up" });
+    put("chair", x, 16, 1, 1, { d: "down" }); put("chair", x + 1, 16, 1, 1, { d: "down" }); put("desk", x, 17, 2, 1, { s: i + 3, f: 1 });
+  });
+  [31, 34, 37].forEach(function (x, i) {
+    put("desk", x, 13, 2, 1, { s: i + 5 }); put("chair", x, 14, 1, 1, { d: "up" }); put("chair", x + 1, 14, 1, 1, { d: "up" });
+    put("chair", x, 16, 1, 1, { d: "down" }); put("chair", x + 1, 16, 1, 1, { d: "down" }); put("desk", x, 17, 2, 1, { s: i + 6, f: 1 });
+  });
+  put("plant", 16, 3); put("plant", 28, 3); put("plant", 16, 12); put("plant", 28, 18); put("plant", 30, 12); put("plant", 38, 18, 1, 1, { big: 1 });
+  put("board", 19, 2, 6, 1); put("board", 32, 11, 4, 1, { wall: 1 });
+  // Fern room (meeting)
+  put("table", 7, 5, 4, 2); [7, 8, 9, 10].forEach(function (x) { put("chair", x, 4, 1, 1, { d: "down" }); put("chair", x, 7, 1, 1, { d: "up" }); });
+  put("chair", 6, 5, 1, 1, { d: "right" }); put("chair", 11, 6, 1, 1, { d: "left" });
+  put("tv", 7, 2, 4, 1); put("plant", 5, 3); put("plant", 13, 9); put("plant", 5, 9, 1, 1, { big: 1 });
+  // Quiet room: booths, shelves, bean bags
+  [6, 9, 12].forEach(function (x) { put("booth", x, 12, 1, 1); put("chair", x, 13, 1, 1, { d: "up" }); });
+  put("shelf", 5, 18, 3, 1); put("bean", 10, 17, 1, 1, { c: "#e7a04b" }); put("bean", 12, 16, 1, 1, { c: "#8db86b" }); put("plant", 13, 18);
+  // Kitchen
+  put("counter", 31, 3, 6, 1); put("fridge", 37, 3, 2, 1); put("island", 33, 6, 3, 1);
+  put("stool", 33, 7); put("stool", 34, 7); put("stool", 35, 7); put("cooler", 31, 9); put("plant", 38, 9); put("table2", 37, 6, 1, 1); put("stool", 37, 7);
+  // Lounge
+  fill(6, 21, 17, 26, "."); put("rug", 6, 21, 11, 5);
+  put("sofa", 8, 21, 3, 1, { d: "down" }); put("ctable", 8, 23, 3, 1); put("sofa", 8, 25, 3, 1, { d: "up" }); put("arm", 12, 23, 1, 1);
+  put("pong", 14, 22, 3, 2); put("shelf", 5, 21, 1, 3, { v: 1 }); put("plant", 17, 21, 1, 1, { big: 1 }); put("plant", 5, 26);
+  // Library nook
+  put("shelf", 21, 21, 6, 1); put("arm", 22, 23); put("arm", 25, 23); put("ctable", 23, 23, 2, 1); put("plant", 27, 23, 1, 1, { big: 1 }); put("lamp", 20, 23);
+  // Game corner
+  put("arcade", 31, 21); put("arcade", 32, 21); put("vend", 38, 21); put("bean", 34, 24, 1, 1, { c: "#d9534f" }); put("bean", 36, 24, 1, 1, { c: "#7d64c9" }); put("foos", 33, 22, 2, 1); put("plant", 38, 26);
+  // Garden
+  [[0, 3], [1, 7], [0, 12], [1, 17], [0, 22], [1, 26], [41, 4], [42, 9], [41, 14], [42, 20], [41, 25], [2, 30], [9, 30], [14, 29], [38, 30], [42, 29], [27, 30], [6, 0], [13, 0], [24, 0], [33, 0], [40, 0]].forEach(function (p) { put("tree", p[0], p[1], 2, 2); });
+  put("bench", 24, 28, 2, 1); put("flowers", 16, 28, 2, 1); put("flowers", 26, 31, 2, 1); put("flowers", 36, 28, 2, 1); put("flowers", 6, 29, 2, 1); put("bench", 10, 28, 2, 1);
+  F.forEach(function (f) { if (SEATS[f.t]) return; for (var j = 0; j < f.h; j++) for (var i = 0; i < f.w; i++) if (block[f.y + j] && f.x + i < MW) block[f.y + j][f.x + i] = true; });
+  // trees only block their trunk row
+  F.forEach(function (f) { if (f.t === "tree") { block[f.y][f.x] = false; block[f.y][f.x + 1] = false; } });
+  function seatAt(x, y) { for (var i = 0; i < F.length; i++) { var f = F[i]; if (SEATS[f.t] && x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h) return f; } return null; }
+
+  var ZONES = [
+    { n: "Product team", x0: 15, y0: 3, x1: 29, y1: 9, lx: 22, ly: 2.7 },
+    { n: "Engineering", x0: 15, y0: 11, x1: 29, y1: 19, lx: 22, ly: 11.55 },
+    { n: "Support", x0: 30, y0: 11, x1: 38, y1: 19, lx: 34.5, ly: 11.55 },
+    { n: "Fern room", x0: 5, y0: 3, x1: 13, y1: 9, lx: 9, ly: 2.7 },
+    { n: "Quiet room", x0: 5, y0: 11, x1: 13, y1: 18, lx: 9, ly: 10.7 },
+    { n: "Kitchen", x0: 31, y0: 3, x1: 38, y1: 9, lx: 34.5, ly: 2.7 },
+    { n: "Lounge", x0: 5, y0: 20, x1: 18, y1: 26, lx: 11.5, ly: 20.2 },
+    { n: "Library nook", x0: 19, y0: 20, x1: 29, y1: 26, lx: 24, ly: 20.2 },
+    { n: "Game corner", x0: 30, y0: 20, x1: 38, y1: 26, lx: 34.5, ly: 20.2 },
+    { n: "Garden", x0: 0, y0: 28, x1: 43, y1: 31, lx: 22, ly: 28.25 }
+  ];
+  function zoneOf(x, y) { for (var i = 0; i < ZONES.length; i++) { var z = ZONES[i]; if (x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1) return z.n; } return (x < 4 || x > 39 || y < 2 || y > 27) ? "Garden" : "the hallway"; }
+
+  /* ---------- static layer ---------- */
+  var bg = document.createElement("canvas"); bg.width = MW * T; bg.height = MH * T;
+  var o = bg.getContext("2d");
+  function px(x, y, w, h, c) { o.fillStyle = c; o.fillRect(x, y, w, h); }
+  function tile(x, y) {
+    var t = G[y][x], X = x * T, Y = y * T, i, j;
+    if (t === "g") {
+      px(X, Y, T, T, "#93c66d");
+      for (i = 0; i < 6; i++) { var a = rnd(x * 7 + i, y * 3), b = rnd(x * 3, y * 11 + i); px(X + (a * 15 | 0), Y + (b * 14 | 0), 1, 2, i % 2 ? "#7fb55b" : "#a6d47f"); }
+      if (rnd(x, y) > .93) { px(X + 6, Y + 7, 2, 2, rnd(y, x) > .5 ? "#fff4f1" : "#ffd36b"); px(X + 7, Y + 6, 1, 1, "#e98aa0"); }
+    } else if (t === "." ) {
+      px(X, Y, T, T, "#dfab76");
+      for (j = 0; j < 4; j++) { px(X, Y + j * 4 + 3, T, 1, "#cd9762"); px(X + ((x * 5 + y * 3 + j * 7) % 16), Y + j * 4, 1, 3, "#cd9762"); }
+      if (rnd(x, y) > .8) px(X + 4, Y + 1, 3, 1, "#e9bb8b");
+    } else if (t === "c") {
+      px(X, Y, T, T, "#7fae9f"); for (j = 0; j < 4; j++) for (i = 0; i < 4; i++) if ((i + j) % 2) px(X + i * 4 + 1, Y + j * 4 + 1, 1, 1, "#71a091");
+    } else if (t === "b") {
+      px(X, Y, T, T, "#9aa3d6"); for (j = 0; j < 8; j++) px(X + ((j * 5 + x) % 15), Y + j * 2, 2, 1, "#8b95cb");
+    } else if (t === "k") {
+      for (j = 0; j < 2; j++) for (i = 0; i < 2; i++) px(X + i * 8, Y + j * 8, 8, 8, (i + j + x + y) % 2 ? "#f4ede1" : "#e5d9c6");
+    } else if (t === "p") {
+      px(X, Y, T, T, "#93c66d"); px(X + 1, Y + 1, 6, 5, "#ddd3bf"); px(X + 9, Y + 2, 6, 5, "#d5cab4"); px(X + 2, Y + 9, 5, 6, "#d5cab4"); px(X + 9, Y + 9, 6, 5, "#ddd3bf");
+    } else if (t === "w") {
+      px(X, Y, T, T, "#6db3d3");
+      for (i = 0; i < 3; i++) px(X + ((x * 5 + i * 6) % 12), Y + 3 + i * 5, 4, 1, "#a9dbee");
+      if (G[y - 1] && G[y - 1][x] !== "w") px(X, Y, T, 2, "#5a9cbb");
+    } else if (t === "#") {
+      var below = G[y + 1] && G[y + 1][x] !== "#";
+      if (below) {
+        px(X, Y, T, 5, "#f3ead9"); px(X, Y + 5, T, 11, "#c9b293"); px(X, Y + 5, T, 1, "#8f7a60"); px(X, Y + 15, T, 1, "#a78f71");
+        for (i = 0; i < 2; i++) px(X + i * 8 + 3, Y + 9, 2, 1, "#b9a183");
+        if ((y === 2 || y === 10) && x % 3 === 1 && x > 4 && x < 39 && !(x > 6 && x < 12 && y === 2) && !(x > 18 && x < 26)) { px(X + 2, Y + 6, 12, 8, "#7d6a52"); px(X + 3, Y + 7, 10, 6, "#bfe3f2"); px(X + 3, Y + 7, 4, 2, "#e8f7fd"); px(X + 8, Y + 7, 1, 6, "#7d6a52"); }
+        if (y === 27) { px(X + 2, Y + 6, 12, 8, "#7d6a52"); px(X + 3, Y + 7, 10, 6, "#bfe3f2"); px(X + 3, Y + 7, 3, 3, "#e8f7fd"); }
+      } else { px(X, Y, T, T, "#e9dec9"); px(X, Y, T, 1, "#f6efe1"); px(X, Y, 1, T, "#d7c8ae"); px(X + 15, Y, 1, T, "#d7c8ae"); }
+    }
+  }
+  for (var ty = 0; ty < MH; ty++) for (var tx = 0; tx < MW; tx++) tile(tx, ty);
+  // doors: little mats
+  [[14, 6], [14, 7], [14, 14], [14, 15], [30, 6], [30, 7]].forEach(function (d) { px(d[0] * T, d[1] * T + 3, T, 10, "#c79a6b"); px(d[0] * T + 1, d[1] * T + 4, T - 2, 8, "#b5875a"); });
+  [[20, 27], [21, 27]].forEach(function (d) { px(d[0] * T, d[1] * T, T, T, "#cfe6ee"); px(d[0] * T, d[1] * T, T, 2, "#7d6a52"); px(d[0] * T + 7, d[1] * T, 2, T, "#9fc6d4"); });
+
+  var SCR = ["#7fd1c7", "#f2b179", "#9bb5f5", "#f59bb0", "#b6e07f", "#f7d774", "#c3a7f7", "#7fc8e8", "#f2a3a3"];
+  function furn(f) {
+    var X = f.x * T, Y = f.y * T, W = f.w * T, H = f.h * T, i;
+    switch (f.t) {
+      case "desk":
+        px(X, Y + 2, W, 11, "#5c4a3d"); px(X + 1, Y + 2, W - 2, 8, "#f1e6d3"); px(X + 1, Y + 10, W - 2, 2, "#c9b69a");
+        for (i = 0; i < 2; i++) {
+          var mx = X + i * 16 + 4;
+          if (f.o.f) { px(mx, Y + 2, 8, 2, "#3b3346"); px(mx + 2, Y + 7, 5, 2, "#ddd2c0"); }
+          else { px(mx - 1, Y - 3, 10, 8, "#2f2838"); px(mx, Y - 2, 8, 5, SCR[(f.o.s + i * 3) % SCR.length]); px(mx, Y - 2, 3, 1, "rgba(255,255,255,.6)"); px(mx + 3, Y + 5, 2, 2, "#2f2838"); px(mx + 1, Y + 8, 6, 2, "#ffffff"); }
+        }
+        if (f.o.s % 2) { px(X + 13, Y + 4, 3, 3, "#d9534f"); px(X + 13, Y + 4, 3, 1, "#ef8d6f"); }
+        break;
+      case "chair":
+        if (f.o.d === "up") { px(X + 3, Y + 4, 10, 8, "#3f3a52"); px(X + 4, Y + 5, 8, 5, "#6a7fb2"); px(X + 3, Y + 11, 10, 3, "#3f3a52"); }
+        else if (f.o.d === "down") { px(X + 3, Y + 2, 10, 4, "#3f3a52"); px(X + 4, Y + 3, 8, 2, "#7f93c4"); px(X + 3, Y + 6, 10, 7, "#3f3a52"); px(X + 4, Y + 7, 8, 5, "#6a7fb2"); }
+        else { px(X + 3, Y + 3, 10, 10, "#3f3a52"); px(X + 4, Y + 4, 8, 8, "#6a7fb2"); px(f.o.d === "left" ? X + 11 : X + 3, Y + 3, 2, 10, "#3f3a52"); }
+        break;
+      case "plant":
+        var big = f.o.big;
+        px(X + 4, Y + 9, 8, 6, "#5a3a2c"); px(X + 5, Y + 9, 6, 5, "#c8714f"); px(X + 5, Y + 9, 6, 1, "#e08b62");
+        px(X + 3, Y + (big ? -6 : 1), 10, big ? 15 : 8, "#3f7a3f"); px(X + 4, Y + (big ? -5 : 2), 8, big ? 12 : 6, "#5f9e52");
+        px(X + 1, Y + (big ? -1 : 4), 4, 4, "#5f9e52"); px(X + 11, Y + (big ? -2 : 3), 4, 4, "#5f9e52"); px(X + 5, Y + (big ? -4 : 3), 3, 2, "#8fcb6c"); px(X + 9, Y + (big ? 1 : 5), 2, 2, "#8fcb6c");
+        break;
+      case "board":
+        if (f.o.wall) { px(X + 2, Y + 6, W - 4, 9, "#5c4a3d"); px(X + 3, Y + 7, W - 6, 7, "#fbf7ef"); }
+        else { px(X + 2, Y + 5, W - 4, 10, "#5c4a3d"); px(X + 3, Y + 6, W - 6, 8, "#fbf7ef"); }
+        var notes = ["#ffd36b", "#f59bb0", "#9bd3f5", "#b6e07f"];
+        for (i = 0; i < (f.w * 2 - 1); i++) px(X + 6 + i * 7, Y + 8 + (i % 2) * 2, 5, 4, notes[i % 4]);
+        break;
+      case "tv": px(X + 4, Y + 5, W - 8, 9, "#2f2838"); px(X + 5, Y + 6, W - 10, 7, "#3d5a80"); px(X + 8, Y + 8, 10, 3, "#7fd1c7"); px(X + 22, Y + 8, 14, 1, "#e8f7fd"); px(X + 22, Y + 10, 9, 1, "#9bb5f5"); break;
+      case "table":
+        px(X + 1, Y + 2, W - 2, H - 3, "#6b4a33"); px(X + 2, Y + 2, W - 4, H - 7, "#b98256"); px(X + 2, Y + H - 5, W - 4, 2, "#9a6a45");
+        px(X + 10, Y + 7, 9, 6, "#e9e3d6"); px(X + 11, Y + 8, 7, 4, "#5aa5c9"); px(X + 38, Y + 9, 4, 4, "#fff"); px(X + 26, Y + 14, 8, 2, "#f1e6d3");
+        break;
+      case "booth":
+        px(X + 1, Y + 1, 14, 9, "#5c4a3d"); px(X + 2, Y + 2, 12, 6, "#f1e6d3"); px(X + 4, Y - 2, 8, 6, "#2f2838"); px(X + 5, Y - 1, 6, 3, "#c3a7f7");
+        px(X - 1, Y - 2, 2, 16, "#b9a183"); px(X + 15, Y - 2, 2, 16, "#b9a183");
+        break;
+      case "shelf":
+        if (f.o.v) { px(X + 2, Y, 12, H, "#6b4a33"); for (i = 0; i < f.h * 3; i++) { px(X + 3, Y + 2 + i * 5, 10, 4, "#8f6545"); px(X + 4, Y + 2 + i * 5, 2, 4, SCR[i % 9]); px(X + 7, Y + 3 + i * 5, 2, 3, SCR[(i + 4) % 9]); } }
+        else { px(X, Y + 2, W, 13, "#6b4a33"); for (i = 0; i < f.w * 4; i++) px(X + 2 + i * 4, Y + 4 + (i % 3), 3, 9 - (i % 3), SCR[(i * 5) % 9]); px(X, Y + 9, W, 1, "#4a3426"); }
+        break;
+      case "bean": px(X + 2, Y + 5, 12, 9, "rgba(0,0,0,.15)"); px(X + 2, Y + 3, 12, 10, f.o.c); px(X + 4, Y + 4, 5, 3, "rgba(255,255,255,.3)"); px(X + 2, Y + 11, 12, 2, "rgba(0,0,0,.15)"); break;
+      case "counter":
+        px(X, Y, W, 14, "#9f8b70"); px(X, Y, W, 9, "#efe6d6"); px(X, Y + 9, W, 1, "#cdbfa8");
+        px(X + 4, Y + 2, 10, 5, "#a9bcc8"); px(X + 6, Y + 3, 6, 3, "#c8d8e2"); px(X + 22, Y - 4, 8, 11, "#3b3346"); px(X + 24, Y - 2, 4, 3, "#d9534f"); px(X + 25, Y + 3, 2, 3, "#f1e6d3");
+        px(X + 40, Y + 2, 5, 5, "#e08b62"); px(X + 47, Y + 3, 5, 4, "#ffd36b"); px(X + 64, Y + 1, 18, 6, "#f7f2e8"); px(X + 66, Y + 2, 14, 1, "#d9534f");
+        break;
+      case "fridge": px(X + 2, Y - 8, W - 4, 22, "#8c9aa6"); px(X + 3, Y - 7, W - 6, 20, "#e8eef2"); px(X + 3, Y, W - 6, 1, "#b9c4cc"); px(X + W - 8, Y - 5, 1, 4, "#8c9aa6"); px(X + W - 8, Y + 3, 1, 6, "#8c9aa6"); px(X + 6, Y - 5, 4, 4, "#f59bb0"); break;
+      case "island": px(X, Y + 1, W, 13, "#6b4a33"); px(X + 1, Y + 1, W - 2, 9, "#d6b48c"); px(X + 6, Y + 3, 6, 4, "#ffd36b"); px(X + 18, Y + 3, 4, 4, "#f1e6d3"); px(X + 30, Y + 4, 8, 3, "#e08b62"); break;
+      case "table2": px(X + 2, Y + 3, 12, 10, "#6b4a33"); px(X + 3, Y + 3, 10, 7, "#d6b48c"); px(X + 6, Y + 5, 3, 3, "#fff"); break;
+      case "stool": px(X + 4, Y + 5, 8, 7, "#3f3a52"); px(X + 5, Y + 5, 6, 4, "#e08b62"); break;
+      case "cooler": px(X + 4, Y - 4, 8, 6, "#9bd3f5"); px(X + 5, Y - 3, 3, 4, "#d6effb"); px(X + 3, Y + 2, 10, 12, "#e8eef2"); px(X + 3, Y + 13, 10, 1, "#8c9aa6"); px(X + 6, Y + 5, 4, 2, "#5aa5c9"); break;
+      case "rug":
+        px(X + 2, Y + 2, W - 4, H - 4, "#c8644a"); px(X + 4, Y + 4, W - 8, H - 8, "#e08b62"); px(X + 7, Y + 7, W - 14, H - 14, "#d8774f");
+        for (i = 0; i < (W - 16) / 6; i++) { px(X + 8 + i * 6, Y + 5, 2, 1, "#f6c7a5"); px(X + 8 + i * 6, Y + H - 6, 2, 1, "#f6c7a5"); }
+        break;
+      case "sofa":
+        if (f.o.d === "down") { px(X, Y + 1, W, 13, "#7a3f31"); px(X + 1, Y + 2, W - 2, 5, "#c65f45"); for (i = 0; i < f.w; i++) px(X + 2 + i * 16, Y + 7, 12, 6, "#e47c5c"); }
+        else { px(X, Y + 2, W, 13, "#7a3f31"); for (i = 0; i < f.w; i++) px(X + 2 + i * 16, Y + 3, 12, 6, "#e47c5c"); px(X + 1, Y + 9, W - 2, 5, "#c65f45"); }
+        break;
+      case "ctable": px(X + 3, Y + 3, W - 6, 10, "#4a3426"); px(X + 4, Y + 3, W - 8, 7, "#8f6545"); px(X + 10, Y + 5, 4, 3, "#fff"); px(X + W - 16, Y + 4, 6, 4, "#7fd1c7"); break;
+      case "arm": px(X + 1, Y + 2, 14, 12, "#3d5a80"); px(X + 3, Y + 4, 10, 8, "#5d7fae"); px(X + 1, Y + 2, 14, 3, "#2f4766"); break;
+      case "pong":
+        px(X + 1, Y + 2, W - 2, H - 4, "#245c48"); px(X + 2, Y + 3, W - 4, H - 6, "#3f8f6b"); px(X + W / 2 - 1, Y + 1, 2, H - 2, "#f4f0e8"); px(X + 2, Y + H / 2 - 1, W - 4, 1, "#d8efe3");
+        px(X + 10, Y + 9, 3, 3, "#ffd36b"); px(X + W - 12, Y + 15, 4, 3, "#d9534f");
+        break;
+      case "lamp": px(X + 7, Y + 2, 2, 12, "#3b3346"); px(X + 3, Y - 4, 10, 7, "#f2b84b"); px(X + 4, Y - 3, 8, 3, "#ffe3a1"); px(X + 4, Y + 13, 8, 2, "#3b3346"); break;
+      case "arcade": px(X + 1, Y - 8, 14, 22, "#2a2233"); px(X + 2, Y - 7, 12, 20, "#5b48a8"); px(X + 3, Y - 5, 10, 7, "#1a1622"); px(X + 4, Y - 4, 8, 5, "#7ef0c6"); px(X + 6, Y - 3, 2, 2, "#ffd36b"); px(X + 4, Y + 5, 2, 2, "#d9534f"); px(X + 9, Y + 5, 2, 2, "#f2b84b"); break;
+      case "vend": px(X + 1, Y - 8, 14, 22, "#7a2e2a"); px(X + 2, Y - 7, 12, 20, "#d9534f"); px(X + 3, Y - 5, 8, 14, "#f6e7dc"); for (i = 0; i < 4; i++) px(X + 4, Y - 4 + i * 3, 6, 2, SCR[i + 2]); px(X + 12, Y - 2, 1, 4, "#ffd36b"); break;
+      case "foos": px(X + 1, Y + 1, W - 2, 14, "#4a3426"); px(X + 2, Y + 2, W - 4, 11, "#5fae57"); for (i = 0; i < 4; i++) { px(X + 5 + i * 7, Y + 1, 1, 14, "#cfd6dc"); px(X + 4 + i * 7, Y + 5 + (i % 2) * 3, 3, 2, i % 2 ? "#d9534f" : "#3d5a80"); } break;
+      case "tree":
+        px(X + 13, Y + 18, 6, 12, "#7a4e33"); px(X + 13, Y + 18, 2, 12, "#5e3b26");
+        px(X + 3, Y + 28, 26, 4, "rgba(40,70,30,.25)");
+        px(X + 4, Y + 2, 24, 18, "#3f7a3f"); px(X + 1, Y + 6, 30, 11, "#3f7a3f"); px(X + 8, Y - 2, 16, 6, "#3f7a3f");
+        px(X + 5, Y + 3, 22, 14, "#5f9e52"); px(X + 2, Y + 7, 6, 8, "#5f9e52"); px(X + 9, Y - 1, 14, 5, "#5f9e52");
+        px(X + 8, Y + 1, 8, 4, "#8fcb6c"); px(X + 5, Y + 6, 4, 3, "#8fcb6c"); px(X + 20, Y + 9, 4, 3, "#79b85f");
+        break;
+      case "bench": px(X + 1, Y + 4, W - 2, 3, "#8f6545"); px(X + 1, Y + 8, W - 2, 4, "#b98256"); px(X + 3, Y + 12, 2, 3, "#4a3426"); px(X + W - 5, Y + 12, 2, 3, "#4a3426"); break;
+      case "flowers": for (i = 0; i < 8; i++) { var fx = X + 2 + (i * 7) % (W - 4), fy = Y + 3 + (i * 5) % 10; px(fx, fy + 2, 1, 3, "#3f7a3f"); px(fx - 1, fy, 3, 3, ["#f59bb0", "#ffd36b", "#fff4f1", "#c3a7f7"][i % 4]); } break;
+    }
+  }
+  F.filter(function (f) { return f.t === "rug"; }).forEach(furn);
+  F.filter(function (f) { return f.t !== "rug" && f.t !== "tree"; }).sort(function (a, b) { return a.y - b.y; }).forEach(furn);
+  var treesTop = F.filter(function (f) { return f.t === "tree"; });
+
+  /* ---------- characters ---------- */
+  var SKIN = ["#f6d2b6", "#e8b48f", "#c98e64", "#9a6440", "#6e4429"];
+  var HAIR = ["#2b1d16", "#5a3a24", "#b06a2c", "#e6c47e", "#a33b2b", "#3b3f4a", "#d9d4cc", "#2f4766"];
+  var SHIRT = ["#e47c5c", "#5d7fae", "#5fae57", "#f2b84b", "#8a6fd1", "#e46f95", "#3aa6a6", "#f4f0e8", "#d9534f"];
+  var PANTS = ["#3b3346", "#2f4766", "#5c4a3d", "#4a5a3a", "#6b5b7b"];
+  var STAT = {
+    free: { t: "Available", c: "#4caf6e" }, focus: { t: "Focusing", c: "#7d64c9" }, meet: { t: "In a meeting", c: "#d9534f" }, away: { t: "Away", c: "#f2b84b" }
+  };
+  function look(sk, hc, hs, sh, pa) { return { sk: SKIN[sk], hc: HAIR[hc], hs: hs, sh: SHIRT[sh], pa: PANTS[pa] }; }
+  var people = [
+    { n: "Odessa Pell", r: "Design lead", z: "Product team", st: "focus", l: look(1, 0, 1, 4, 0), at: [17, 5], cal: [[13 * 60, 13 * 60 + 30, "Lunch walk"], [14 * 60, 15 * 60, "Design crit", 1], [16 * 60, 16 * 60 + 45, "1:1 with Rafi"]] },
+    { n: "Rafi Quarry", r: "Product manager", z: "Product team", st: "free", l: look(2, 1, 0, 1, 1), at: [21, 7], cal: [[13 * 60 + 30, 14 * 60 + 15, "Roadmap sync"], [15 * 60 + 30, 16 * 60, "Customer call", 1], [16 * 60, 16 * 60 + 45, "1:1 with Odessa"]] },
+    { n: "Mina Sato-Greer", r: "Product designer", z: "Product team", st: "focus", l: look(0, 0, 2, 5, 0), at: [24, 5], cal: [[14 * 60, 15 * 60, "Design crit", 1], [16 * 60 + 30, 17 * 60 + 30, "Prototype review"]] },
+    { n: "Ola Brandt", r: "Frontend engineer", z: "Engineering", st: "focus", l: look(0, 3, 0, 2, 0), at: [18, 14], cal: [[13 * 60, 15 * 60 + 30, "Focus: checkout v2", 1], [16 * 60, 16 * 60 + 30, "Pairing with Tobiah"]] },
+    { n: "Desmond Achebe-Lowe", r: "Backend engineer", z: "Engineering", st: "free", l: look(4, 0, 3, 6, 1), at: [23, 16], cal: [[13 * 60 + 15, 13 * 60 + 45, "Standup"], [15 * 60, 16 * 60, "Incident review", 1]] },
+    { n: "Billie Fosse", r: "Engineering manager", z: "Engineering", st: "free", l: look(1, 4, 1, 0, 4), at: [26, 14], cal: [[14 * 60, 14 * 60 + 30, "Hiring sync"], [15 * 60, 16 * 60, "Incident review", 1], [17 * 60, 17 * 60 + 30, "Team retro"]] },
+    { n: "Tobiah Renn", r: "Platform engineer", z: "Engineering", st: "focus", l: look(2, 5, 0, 8, 0), at: [20, 16], cal: [[13 * 60, 14 * 60, "Deploy window"], [16 * 60, 16 * 60 + 30, "Pairing with Ola", 1]] },
+    { n: "Carmen Ilyas", r: "Support lead", z: "Support", st: "free", l: look(3, 0, 1, 3, 1), at: [31, 14], cal: [[13 * 60 + 30, 14 * 60 + 30, "Queue triage"], [15 * 60, 15 * 60 + 45, "Escalations", 1]] },
+    { n: "Pieter Mahone", r: "Support engineer", z: "Support", st: "away", l: look(0, 2, 0, 7, 2), at: [35, 16], cal: [[14 * 60 + 30, 15 * 60 + 30, "Dentist (away)", 1], [16 * 60, 17 * 60, "Docs sprint"]] },
+    { n: "Yusra Kell", r: "Data analyst", z: "Fern room", st: "meet", l: look(2, 0, 2, 6, 0), at: [8, 4], stay: 1, cal: [[14 * 60 + 30, 15 * 60 + 45, "Metrics deep-dive", 1], [16 * 60 + 30, 17 * 60, "Office hours"]] },
+    { n: "Arturo Bello-Vance", r: "Recruiter", z: "Fern room", st: "meet", l: look(3, 1, 4, 1, 1), at: [9, 7], stay: 1, cal: [[14 * 60 + 30, 15 * 60 + 45, "Metrics deep-dive", 1], [16 * 60, 16 * 60 + 30, "Phone screen"]] },
+    { n: "Ingrid Solano", r: "Office & ops", z: "Kitchen", st: "free", l: look(1, 6, 1, 2, 4), at: [34, 7], cal: [[13 * 60, 13 * 60 + 30, "Snack order"], [15 * 60 + 30, 16 * 60 + 15, "Vendor call", 1]] },
+    { n: "Zuri Abara", r: "Content designer", z: "Lounge", st: "free", l: look(4, 0, 4, 5, 2), at: [9, 21], cal: [[14 * 60, 15 * 60, "Writing block"], [16 * 60 + 30, 17 * 60, "Copy review", 1]] },
+    { n: "Felix Darrow", r: "QA engineer", z: "Engineering", st: "free", l: look(0, 1, 0, 3, 0), at: [27, 16], cal: [[13 * 60 + 30, 14 * 60, "Release checklist"], [15 * 60, 16 * 60, "Incident review", 1]] }
+  ];
+  var me = { n: "Juno Castellane", r: "You", st: "free", l: look(1, 7, 0, 0, 0), at: [22, 10], me: 1 };
+  [me].concat(people).forEach(function (p) {
+    p.x = p.at[0]; p.y = p.at[1]; p.tx = p.x; p.ty = p.y; p.path = []; p.dir = "down"; p.home = p.at.slice(); p.walk = 0; p.timer = 2 + Math.random() * 6; p.bub = null; p.wave = 0; p.first = p.n.split(" ")[0];
+    var s = seatAt(p.x, p.y); p.sit = s && s.t === "chair" ? s.o.d : s ? "down" : null; if (p.sit) p.dir = p.sit;
+  });
+  people.forEach(function (p, i) { if (p.sit && p.st !== "away") { p.typing = p.sit === "up" || i % 3 === 0; } });
+  people[11].bub = { t: "☕", life: 99 }; people[12].bub = { t: "📖", life: 99 }; people[9].bub = { t: "💬", life: 99 }; people[4].bub = { t: "🎉", life: 6 };
+
+  function sprite(c, p, X, Y, frame) {
+    // X,Y = top-left of a 16x22 box, in world pixels; c = context
+    var L = p.l, d = p.dir, sit = p.sit && !p.path.length, k = 0;
+    function r(x, y, w, h, col) { c.fillStyle = col; c.fillRect(X + x, Y + y, w, h); }
+    var step = frame % 2, bob = sit ? 3 : (p.path.length && step ? -1 : 0);
+    Y += bob;
+    // outline silhouette
+    r(3, 0, 10, 10, "#2a2233"); r(2, 9, 12, sit ? 6 : 7, "#2a2233"); if (!sit) r(4, 15, 8, 6, "#2a2233");
+    // legs
+    if (!sit) {
+      var l1 = p.path.length ? (step ? -1 : 0) : 0, l2 = p.path.length ? (step ? 0 : -1) : 0;
+      if (d === "left" || d === "right") { r(6, 15 + l1, 3, 5, L.pa); r(6, 19 + l1, 4, 1, "#2a2233"); r(8, 15 + l2, 2, 4, L.pa); }
+      else { r(5, 15, 2, 5 + l1, L.pa); r(9, 15, 2, 5 + l2, L.pa); r(5, 19 + l1, 2, 1, "#2a2233"); r(9, 19 + l2, 2, 1, "#2a2233"); }
+    }
+    // body + arms
+    r(3, 10, 10, sit ? 5 : 6, L.sh); r(3, 10, 10, 1, "rgba(255,255,255,.25)");
+    var wave = p.wave > 0;
+    if (d !== "left") r(2, 10 + (p.path.length && step ? 1 : 0), 1, 4, L.sh), r(2, 14 + (p.path.length && step ? 1 : 0), 1, 1, L.sk);
+    if (wave) { var wv = Math.floor(p.wave * 8) % 2; r(13, 4 + wv, 2, 6, L.sh); r(13, 2 + wv, 2, 2, L.sk); r(12 + wv * 2, 1 + wv, 2, 2, L.sk); }
+    else if (d !== "right") r(13, 10 + (p.path.length && !step ? 1 : 0), 1, 4, L.sh), r(13, 14 + (p.path.length && !step ? 1 : 0), 1, 1, L.sk);
+    // head
+    r(4, 1, 8, 8, L.sk);
+    var hc = L.hc;
+    if (d === "up") { r(4, 0, 8, 7, hc); if (L.hs === 1) r(3, 1, 10, 9, hc); if (L.hs === 2) r(6, -2, 4, 3, hc); }
+    else {
+      r(4, 0, 8, 3, hc);
+      if (d === "down") { r(4, 3, 1, 2, hc); r(11, 3, 1, 2, hc); r(6, 4, 1, 2, "#2a2233"); r(9, 4, 1, 2, "#2a2233"); r(5, 6, 1, 1, "rgba(233,120,120,.45)"); r(10, 6, 1, 1, "rgba(233,120,120,.45)"); }
+      if (d === "left") { r(8, 2, 4, 4, hc); r(5, 4, 1, 2, "#2a2233"); }
+      if (d === "right") { r(4, 2, 4, 4, hc); r(10, 4, 1, 2, "#2a2233"); }
+      if (L.hs === 1) { r(3, 1, 1, 8, hc); r(12, 1, 1, 8, hc); }
+      if (L.hs === 2) r(6, -2, 4, 3, hc);
+      if (L.hs === 3) r(4, 0, 8, 1, hc);
+      if (L.hs === 4) { r(3, 0, 1, 4, hc); r(12, 0, 1, 4, hc); r(5, -1, 6, 1, hc); }
+    }
+    if (p.focusHp) { r(3, 2, 1, 4, "#2a2233"); r(12, 2, 1, 4, "#2a2233"); r(4, -1, 8, 1, "#2a2233"); }
+  }
+  people.forEach(function (p) { p.focusHp = p.st === "focus"; });
+
+  function portrait(cv, p) {
+    var c = cv.getContext("2d"); cv.width = 16; cv.height = 16; c.imageSmoothingEnabled = false;
+    var save = { dir: p.dir, path: p.path, sit: p.sit, wave: p.wave }; p.dir = "down"; p.path = []; p.sit = null; p.wave = 0;
+    c.clearRect(0, 0, 16, 16); sprite(c, p, 0, 3, 0);
+    p.dir = save.dir; p.path = save.path; p.sit = save.sit; p.wave = save.wave;
+  }
+
+  /* ---------- pathing ---------- */
+  function walkable(x, y) { return x >= 0 && y >= 0 && x < MW && y < MH && !block[y][x]; }
+  function bfs(sx, sy, gx, gy) {
+    if (!walkable(gx, gy)) return null;
+    var prev = {}, q = [[sx, sy]], k = sx + "," + sy; prev[k] = null;
+    while (q.length) {
+      var c = q.shift();
+      if (c[0] === gx && c[1] === gy) { var out = [], cur = gx + "," + gy; while (cur) { var s = cur.split(","); out.unshift([+s[0], +s[1]]); cur = prev[cur]; } out.shift(); return out; }
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+        var nx = c[0] + d[0], ny = c[1] + d[1], nk = nx + "," + ny;
+        if (walkable(nx, ny) && !(nk in prev)) { prev[nk] = c[0] + "," + c[1]; q.push([nx, ny]); }
+      });
+    }
+    return null;
+  }
+  function nearestWalkable(gx, gy) {
+    for (var r = 0; r < 4; r++) for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) if (walkable(gx + dx, gy + dy)) return [gx + dx, gy + dy];
+    return null;
+  }
+  function goTo(p, gx, gy) {
+    var path = bfs(Math.round(p.x), Math.round(p.y), gx, gy);
+    if (!path) return false;
+    p.path = path; p.sit = null; p.typing = false;
+    if (reduced && path.length) { var e = path[path.length - 1]; p.x = e[0]; p.y = e[1]; p.path = []; arrive(p); }
+    return true;
+  }
+  function arrive(p) {
+    var s = seatAt(Math.round(p.x), Math.round(p.y));
+    p.sit = s ? (s.t === "chair" ? s.o.d : s.t === "sofa" ? s.o.d : s.t === "bench" || s.t === "flowers" || s.t === "rug" ? null : "down") : null;
+    if (p.sit) p.dir = p.sit;
+    if (p.me) { onMeMoved(); return; }
+    if (p.x === p.home[0] && p.y === p.home[1]) { p.typing = p.st !== "away"; p.bub = null; }
+  }
+
+  /* ---------- ambient life ---------- */
+  var POI = [
+    [32, 4, "☕"], [34, 4, "🥐"], [36, 4, "🍵"], [33, 7, "🍕"], [35, 7, "🥗"], [31, 8, "💧"], [37, 7, "🍩"],
+    [9, 22, "📺"], [10, 22, "😂"], [12, 23, "📚"], [14, 21, "🏓"], [9, 24, "💬"], [22, 23, "📖"], [25, 23, "🎧"],
+    [31, 22, "🕹️"], [34, 24, "😴"], [36, 24, "🎶"], [33, 21, "⚽"], [24, 28, "🌱"], [25, 28, "☀️"], [11, 28, "🐦"], [20, 30, "🌷"]
+  ];
+  function taken(x, y, who) { var all = [me].concat(people); for (var i = 0; i < all.length; i++) { var q = all[i]; if (q !== who && ((Math.round(q.x) === x && Math.round(q.y) === y) || (q.path.length && q.path[q.path.length - 1][0] === x && q.path[q.path.length - 1][1] === y))) return true; } return false; }
+  function think(p, dt) {
+    if (p.stay || p.chatting) return;
+    p.timer -= dt;
+    if (p.timer > 0 || p.path.length) return;
+    var atHome = Math.round(p.x) === p.home[0] && Math.round(p.y) === p.home[1];
+    if (atHome && Math.random() < .55) {
+      var tries = 0, poi;
+      do { poi = POI[Math.floor(Math.random() * POI.length)]; tries++; } while (taken(poi[0], poi[1], p) && tries < 8);
+      if (!taken(poi[0], poi[1], p) && goTo(p, poi[0], poi[1])) { p.pend = poi[2]; p.bub = null; }
+      p.timer = 9 + Math.random() * 8;
+    } else if (!atHome) {
+      if (goTo(p, p.home[0], p.home[1])) p.bub = null;
+      p.timer = 10 + Math.random() * 10;
+    } else p.timer = 5 + Math.random() * 6;
+  }
+
+  /* ---------- view ---------- */
+  var cv = $("world"), ctx = cv.getContext("2d"), dpr = 1, VW = 0, VH = 0, S = 3, camX = 0, camY = 0;
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight;
+    cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
+    S = VW >= 1100 ? 3 : VW >= 700 ? 2.5 : 2;
+    centerCam(true); draw();
+  }
+  function centerCam(snap) {
+    var wx = me.x * T + 8, wy = me.y * T + 4, tx = wx - VW / S / 2, ty = wy - VH / S / 2;
+    var maxX = MW * T - VW / S, maxY = MH * T - VH / S;
+    tx = maxX < 0 ? maxX / 2 : Math.max(0, Math.min(maxX, tx)); ty = maxY < 0 ? maxY / 2 : Math.max(0, Math.min(maxY, ty));
+    if (snap) { camX = tx; camY = ty; } else { camX += (tx - camX) * .12; camY += (ty - camY) * .12; }
+  }
+  function toScreen(wx, wy) { return [(wx - camX) * S, (wy - camY) * S]; }
+  function rnd2(v) { return Math.round(v * S) / S; }
+
+  var frameT = 0, nearP = null, hoverP = null, popP = null;
+  function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function draw() {
+    var c = ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#93c66d"; c.fillRect(0, 0, cv.width, cv.height);
+    var cx = rnd2(camX), cy = rnd2(camY), k = dpr * S;
+    c.setTransform(k, 0, 0, k, -cx * k, -cy * k); c.imageSmoothingEnabled = false;
+    c.drawImage(bg, 0, 0);
+    var frame = Math.floor(frameT * 6);
+    var all = [me].concat(people).slice().sort(function (a, b) { return a.y - b.y; });
+    // proximity ring
+    if (nearP) {
+      var pr = .5 + .5 * Math.sin(frameT * 5);
+      c.globalAlpha = .55 + .3 * pr; c.strokeStyle = "#fffaf2"; c.lineWidth = 1.5;
+      c.beginPath(); c.ellipse(nearP.x * T + 8, nearP.y * T + 15, 11 + pr * 2, 5 + pr, 0, 0, Math.PI * 2); c.stroke();
+      c.globalAlpha = 1;
+    }
+    all.forEach(function (p) {
+      var X = Math.round(p.x * T), Y = Math.round(p.y * T) - 7;
+      c.fillStyle = "rgba(42,34,51,.22)"; c.fillRect(X + 3, Y + 20, 10, 2); c.fillRect(X + 4, Y + 19, 8, 4);
+      if (p.me) { c.fillStyle = "rgba(255,250,242,.55)"; c.fillRect(X + 2, Y + 20, 12, 2); }
+      sprite(c, p, X, Y, frame);
+    });
+    treesTop.forEach(function (f) { furn(f === f ? f : f); });
+    // tree canopies drawn after people so you can walk "behind" them
+    treesTop.forEach(function (f) { drawTree(c, f); });
+
+    // screen-space overlays
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.textBaseline = "middle"; c.textAlign = "center";
+    ZONES.forEach(function (z) {
+      var s = toScreen(z.lx * T, z.ly * T); if (s[0] < -100 || s[0] > VW + 100 || s[1] < -30 || s[1] > VH + 30) return;
+      c.font = "700 12px " + getComputedStyle(document.body).fontFamily;
+      var w = c.measureText(z.n).width + 18;
+      c.fillStyle = "rgba(255,250,242,.86)"; roundRect(c, s[0] - w / 2, s[1] - 11, w, 22, 11); c.fill();
+      c.fillStyle = "#6c6177"; c.fillText(z.n, s[0], s[1] + .5);
+    });
+    all.forEach(function (p) {
+      var s = toScreen(p.x * T + 8, p.y * T - 9);
+      if (s[0] < -60 || s[0] > VW + 60 || s[1] < -60 || s[1] > VH + 60) return;
+      var tagY = s[1] - 10;
+      if (p.me || p === hoverP || p === nearP || p === popP) {
+        c.font = "700 11.5px " + getComputedStyle(document.body).fontFamily;
+        var label = p.me ? "You" : p.first, w = c.measureText(label).width + 26;
+        c.fillStyle = "rgba(42,34,51,.88)"; roundRect(c, s[0] - w / 2, tagY - 10, w, 20, 7); c.fill();
+        c.fillStyle = (p.me ? STAT[myStat] : STAT[p.st]).c; c.beginPath(); c.arc(s[0] - w / 2 + 10, tagY, 3.5, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#fff"; c.fillText(label, s[0] + 5, tagY + .5);
+        tagY -= 24;
+      }
+      if (p.bub || p.typing) {
+        var bw = p.bub ? 34 : 34, bh = 24, bx = s[0] - bw / 2 + 14, by = tagY - 14;
+        c.fillStyle = "#2a2233"; roundRect(c, bx - 2, by - 2, bw + 4, bh + 4, 9); c.fill();
+        c.fillStyle = "#fffaf2"; roundRect(c, bx, by, bw, bh, 7); c.fill();
+        c.fillStyle = "#2a2233"; c.fillRect(bx + 4, by + bh, 6, 4); c.fillStyle = "#fffaf2"; c.fillRect(bx + 6, by + bh, 3, 2);
+        if (p.bub) { c.font = "15px system-ui, sans-serif"; c.fillStyle = "#2a2233"; c.fillText(p.bub.t, bx + bw / 2, by + bh / 2 + 1); }
+        else for (var i = 0; i < 3; i++) { var a = reduced ? .7 : .35 + .65 * Math.max(0, Math.sin(frameT * 6 - i * .9)); c.fillStyle = "rgba(42,34,51," + a + ")"; c.fillRect(Math.round(bx + 8 + i * 7), Math.round(by + 10 - (reduced ? 0 : Math.max(0, Math.sin(frameT * 6 - i * .9)) * 2)), 4, 4); }
+      }
+    });
+    drawMini();
+  }
+  function drawTree(c, f) {
+    var X = f.x * T, Y = f.y * T;
+    function r(x, y, w, h, col) { c.fillStyle = col; c.fillRect(X + x, Y + y, w, h); }
+    r(13, 18, 6, 12, "#7a4e33"); r(13, 18, 2, 12, "#5e3b26");
+    r(4, 2, 24, 18, "#3f7a3f"); r(1, 6, 30, 11, "#3f7a3f"); r(8, -2, 16, 6, "#3f7a3f");
+    r(5, 3, 22, 14, "#5f9e52"); r(2, 7, 6, 8, "#5f9e52"); r(9, -1, 14, 5, "#5f9e52");
+    r(8, 1, 8, 4, "#8fcb6c"); r(5, 6, 4, 3, "#8fcb6c"); r(20, 9, 4, 3, "#79b85f");
+  }
+  // we drew trees into bg above for shadows; redraw them on top each frame (cheap)
+  var mini = $("mini"), mc = mini.getContext("2d");
+  function drawMini() {
+    if (!mini.offsetParent) return;
+    var sx = mini.width / (MW * T), sy = mini.height / (MH * T);
+    mc.imageSmoothingEnabled = true; mc.drawImage(bg, 0, 0, mini.width, mini.height);
+    people.forEach(function (p) { mc.fillStyle = STAT[p.st].c; mc.fillRect(Math.round(p.x * T * sx) + 1, Math.round(p.y * T * sy) + 1, 3, 3); });
+    mc.fillStyle = "#fff"; mc.fillRect(Math.round(me.x * T * sx), Math.round(me.y * T * sy), 5, 5); mc.fillStyle = "#2a2233"; mc.fillRect(Math.round(me.x * T * sx) + 1, Math.round(me.y * T * sy) + 1, 3, 3);
+    mc.strokeStyle = "rgba(255,255,255,.9)"; mc.lineWidth = 1.5; mc.strokeRect(camX * sx, camY * sy, VW / S * sx, VH / S * sy);
+  }
+  mini.addEventListener("click", function (e) {
+    var b = mini.getBoundingClientRect(), x = Math.floor((e.clientX - b.left) / b.width * MW), y = Math.floor((e.clientY - b.top) / b.height * MH);
+    var w = nearestWalkable(x, y); if (w) { goTo(me, w[0], w[1]); kick(); }
+  });
+
+  /* ---------- update ---------- */
+  var keys = {}, last = 0, raf = 0;
+  function update(dt) {
+    frameT += dt;
+    // keyboard / pad steering for "you"
+    if (!me.path.length) {
+      var dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+      if (dx || dy) {
+        if (dx && dy) dy = 0;
+        me.dir = dx > 0 ? "right" : dx < 0 ? "left" : dy > 0 ? "down" : "up"; me.sit = null;
+        var nx = Math.round(me.x) + dx, ny = Math.round(me.y) + dy;
+        if (walkable(nx, ny)) { me.path = [[nx, ny]]; if (reduced) { me.x = nx; me.y = ny; me.path = []; onMeMoved(); } }
+      }
+    }
+    [me].concat(people).forEach(function (p) {
+      if (p.wave > 0) p.wave = Math.max(0, p.wave - dt);
+      if (p.bub && p.bub.life < 50) { p.bub.life -= dt; if (p.bub.life <= 0) p.bub = null; }
+      if (!p.path.length) { if (!p.me && !reduced) think(p, dt); return; }
+      var sp = (p.me ? 5.2 : 3) * dt;
+      while (sp > 0 && p.path.length) {
+        var g = p.path[0], ddx = g[0] - p.x, ddy = g[1] - p.y, d = Math.abs(ddx) + Math.abs(ddy);
+        if (Math.abs(ddx) > .01) p.dir = ddx > 0 ? "right" : "left"; else if (Math.abs(ddy) > .01) p.dir = ddy > 0 ? "down" : "up";
+        if (d <= sp) { p.x = g[0]; p.y = g[1]; p.path.shift(); sp -= d; if (p.me) onMeStep(); }
+        else { p.x += Math.sign(ddx) * Math.min(sp, Math.abs(ddx)); p.y += Math.sign(ddy) * Math.min(sp, Math.abs(ddy)); sp = 0; }
+      }
+      if (!p.path.length) { arrive(p); if (p.pend) { p.bub = { t: p.pend, life: 7 }; p.pend = null; } }
+    });
+    centerCam(false);
+    checkNear();
+    if (popP) placePop();
+  }
+  function tick(t) {
+    raf = 0;
+    var dt = Math.min(.05, (t - (last || t)) / 1000); last = t;
+    update(dt); draw();
+    if (!reduced) loop();
+  }
+  function loop() { if (!raf && !document.hidden && !reduced) raf = requestAnimationFrame(tick); }
+  function kick() { if (reduced) { update(0); centerCam(true); draw(); } else loop(); }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { last = 0; loop(); } });
+
+  /* ---------- you ---------- */
+  var lastZone = "";
+  function onMeStep() {
+    var z = zoneOf(Math.round(me.x), Math.round(me.y));
+    if (z !== lastZone) { lastZone = z; $("zone").textContent = z; }
+  }
+  function onMeMoved() { onMeStep(); checkNear(); }
+  function checkNear() {
+    var best = null, bd = 9;
+    people.forEach(function (p) { var d = Math.abs(p.x - me.x) + Math.abs(p.y - me.y); if (d < 2.6 && d < bd) { bd = d; best = p; } });
+    if (best !== nearP) {
+      nearP = best;
+      $("near").classList.toggle("on", !!best);
+      if (best) { $("nwave").innerHTML = "👋 Wave " + best.first + " <kbd>E</kbd>"; }
+    }
+    if (nearP) { var s = toScreen(nearP.x * T + 8, nearP.y * T + 16); var n = $("near"); n.style.left = Math.max(110, Math.min(VW - 110, s[0])) + "px"; n.style.top = Math.min(VH - 60, s[1] + 4) + "px"; }
+  }
+
+  var waveLines = ["👋 hiii", "👋 hey Juno!", "👋 o/", "🙌 yo!", "😄 hello!"];
+  function wave(p) {
+    me.wave = 1.4; me.dir = p.x > me.x ? "right" : p.x < me.x ? "left" : me.dir;
+    setTimeout(function () { p.wave = 1.4; p.bub = { t: "👋", life: 2.4 }; kick(); }, reduced ? 0 : 500);
+    toast("You waved at " + p.first);
+    kick();
+  }
+
+  /* ---------- input ---------- */
+  var KEYMAP = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
+  addEventListener("keydown", function (e) {
+    if (e.target.closest && e.target.closest("input")) return;
+    var d = KEYMAP[e.code];
+    if (d) { keys[d] = true; e.preventDefault(); closePop(); kick(); return; }
+    if (e.code === "KeyE" && nearP) wave(nearP);
+    if (e.code === "KeyC" && nearP) { e.preventDefault(); openChat(nearP); }
+    if (e.key === "Escape") { closePop(); closeChat(); }
+  });
+  addEventListener("keyup", function (e) { var d = KEYMAP[e.code]; if (d) keys[d] = false; });
+  addEventListener("blur", function () { keys = {}; });
+
+  function hitPerson(clientX, clientY) {
+    var wx = clientX / S + camX, wy = clientY / S + camY, hit = null;
+    people.forEach(function (p) { var X = p.x * T, Y = p.y * T - 7; if (wx >= X + 1 && wx <= X + 15 && wy >= Y - 2 && wy <= Y + 22) hit = p; });
+    return hit;
+  }
+  cv.addEventListener("pointermove", function (e) {
+    var h = hitPerson(e.clientX, e.clientY);
+    if (h !== hoverP) { hoverP = h; cv.classList.toggle("hand", !!h); if (reduced) draw(); }
+  });
+  cv.addEventListener("click", function (e) {
+    cv.focus({ preventScroll: true });
+    var h = hitPerson(e.clientX, e.clientY);
+    if (h) { openPop(h); return; }
+    closePop();
+    var x = Math.floor((e.clientX / S + camX) / T), y = Math.floor((e.clientY / S + camY) / T);
+    var w = walkable(x, y) ? [x, y] : nearestWalkable(x, y);
+    if (w && goTo(me, w[0], w[1])) { me.clickT = 1; kick(); }
+  });
+
+  // touch pad: hold to walk
+  $("pad").querySelectorAll("button").forEach(function (b) {
+    var d = b.dataset.d;
+    b.addEventListener("pointerdown", function (e) { e.preventDefault(); keys[d] = true; b.classList.add("down-on"); closePop(); kick(); b.setPointerCapture(e.pointerId); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (ev) { b.addEventListener(ev, function () { keys[d] = false; b.classList.remove("down-on"); }); });
+    b.addEventListener("click", function (e) { if (!e.detail) { keys[d] = true; update(0); keys[d] = false; kick(); } });
+  });
+
+  $("nwave").addEventListener("click", function () { if (nearP) wave(nearP); });
+  $("nchat").addEventListener("click", function () { if (nearP) openChat(nearP); });
+
+  /* ---------- profile popover ---------- */
+  var pop = $("pop"), clock = 15 * 60 + 14, clockT = 0;
+  function hm(m, short) { var h = Math.floor(m / 60), mm = Math.floor(m % 60); return (h % 12 || 12) + (short && !mm ? "" : ":" + (mm < 10 ? "0" : "") + mm) + (h < 12 ? " AM" : " PM"); }
+  var CAL0 = 13 * 60, PXM = 1.46; // 1pm start, px per minute
+  function openPop(p) {
+    popP = p; closeChat();
+    var st = STAT[p.st], ev = p.cal.map(function (e) {
+      var col = e[3] ? st.c : "#b9a183";
+      return '<div class="ev" style="top:' + ((e[0] - CAL0) * PXM + 4) + "px;height:" + Math.max(20, (e[1] - e[0]) * PXM - 3) + "px;border-color:" + col + ";background:" + col + '1f"><b>' + e[2] + "</b><span>" + hm(e[0]) + " – " + hm(e[1]) + "</span></div>";
+    }).join("");
+    var hrs = ""; for (var h = 13; h <= 18; h++) hrs += '<div class="hr" style="top:' + ((h * 60 - CAL0) * PXM + 4) + 'px"><span>' + hm(h * 60, 1) + "</span></div>";
+    pop.innerHTML = '<button type="button" class="x" data-x aria-label="Close profile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+      '<div class="hd"><canvas class="por" width="16" height="16"></canvas><div><h3>' + p.n + '</h3><div class="role">' + p.r + " · " + p.z + '</div><div class="st"><i class="dot" style="background:' + st.c + '"></i>' + st.t + (p.st === "focus" ? " · headphones on" : "") + "</div></div></div>" +
+      '<div class="acts"><button type="button" class="pbtn pri" data-a="wave">👋 Wave</button><button type="button" class="pbtn sec sq" data-a="chat" aria-label="Chat with ' + p.first + '"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></button><button type="button" class="pbtn sec sq" data-a="go" aria-label="Walk to ' + p.first + '"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.4-6-11a6 6 0 0 1 12 0c0 5.6-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg></button></div>' +
+      '<div class="cal" id="cal">' + hrs + ev + '<div class="now" id="now"></div></div>';
+    portrait(pop.querySelector(".por"), p);
+    var calEl = pop.querySelector(".cal"); calEl.scrollTop = 0;
+    pop.classList.add("on"); placePop(); setNow(true);
+    pop.querySelector("[data-a=wave]").focus({ preventScroll: true });
+    if (reduced) draw();
+  }
+  function setNow(scroll) {
+    var n = $("now"); if (!n) return;
+    var y = (clock - CAL0) * PXM + 4; n.style.top = y + "px"; n.setAttribute("data-t", hm(clock).replace(" PM", "").replace(" AM", ""));
+    var cal = $("cal"); var off = Math.max(0, Math.min(y - 70, (18 * 60 - CAL0) * PXM + 30 - cal.clientHeight));
+    [].forEach.call(cal.children, function (ch) { ch.style.transform = "translateY(" + (-off) + "px)"; });
+  }
+  function placePop() {
+    if (innerWidth <= 600) return;
+    var s = toScreen(popP.x * T + 8, popP.y * T - 8), w = pop.offsetWidth, h = pop.offsetHeight;
+    var x = s[0] + 70, y = s[1] - h / 2;
+    if (x + w > VW - 12) x = s[0] - 34 - w;
+    y = Math.max(78, Math.min(VH - h - 12, y));
+    pop.style.left = Math.round(Math.max(12, Math.min(VW - w - 12, x))) + "px"; pop.style.top = Math.round(y) + "px";
+  }
+  function closePop() { if (!popP) return; popP = null; pop.classList.remove("on"); if (reduced) draw(); }
+  pop.addEventListener("click", function (e) {
+    if (e.target.closest("[data-x]")) { closePop(); cv.focus({ preventScroll: true }); return; }
+    var a = e.target.closest("[data-a]"); if (!a || !popP) return;
+    var p = popP;
+    if (a.dataset.a === "wave") wave(p);
+    if (a.dataset.a === "chat") openChat(p);
+    if (a.dataset.a === "go") { var spot = nearestFree(p); if (spot) { goTo(me, spot[0], spot[1]); closePop(); kick(); } }
+  });
+  function nearestFree(p) {
+    var px0 = Math.round(p.x), py0 = Math.round(p.y), best = null, bd = 99;
+    for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) { var x = px0 + dx, y = py0 + dy, d = Math.abs(dx) + Math.abs(dy); if (d && walkable(x, y) && !taken(x, y, me) && !seatAt(x, y) && d < bd && bfs(Math.round(me.x), Math.round(me.y), x, y)) { bd = d; best = [x, y]; } }
+    return best;
+  }
+
+  /* ---------- chat ---------- */
+  var chat = $("chat"), chatP = null, logs = {};
+  var REPLIES = ["Ha, yes. Give me ten minutes and I'm all yours.", "Oh nice! Can you drop it in the crit doc?", "Coffee in the kitchen after this?", "On it. Headphones off at 4.", "Totally. Let's pair on it tomorrow morning."];
+  function openChat(p) {
+    closePop(); chatP = p; p.chatting = true;
+    portrait($("chatpor"), p); $("chatname").textContent = p.n; $("chatsub").textContent = STAT[p.st].t + " · " + p.z;
+    logs[p.n] = logs[p.n] || [[0, "Hey Juno! " + (p.st === "focus" ? "Heads-down on something, but go ahead 🙂" : "What's up?")]];
+    $("msgs").innerHTML = logs[p.n].map(function (m) { return '<p class="' + (m[0] ? "me" : "") + '">' + m[1] + "</p>"; }).join("");
+    chat.classList.add("on"); $("chatin").focus({ preventScroll: true });
+    p.bub = { t: "💬", life: 99 }; kick();
+  }
+  function closeChat() { if (!chatP) return; chatP.chatting = false; if (chatP.bub && chatP.bub.t === "💬") chatP.bub = null; chatP = null; chat.classList.remove("on"); kick(); }
+  $("chatx").addEventListener("click", function () { closeChat(); cv.focus({ preventScroll: true }); });
+  $("chatform").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = $("chatin").value.trim(); if (!v || !chatP) return;
+    var p = chatP, m = $("msgs"), esc = v.replace(/[<>&]/g, function (c) { return { "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]; });
+    logs[p.n].push([1, esc]); m.insertAdjacentHTML("beforeend", '<p class="me">' + esc + "</p>"); $("chatin").value = "";
+    m.insertAdjacentHTML("beforeend", '<p class="typing">' + p.first + " is typing…</p>"); m.scrollTop = m.scrollHeight;
+    setTimeout(function () {
+      var t = m.querySelector(".typing"); if (t) t.remove();
+      var r = REPLIES[(logs[p.n].length) % REPLIES.length]; logs[p.n].push([0, r]);
+      if (chatP === p) { m.insertAdjacentHTML("beforeend", "<p>" + r + "</p>"); m.scrollTop = m.scrollHeight; }
+    }, 1100);
+  });
+
+  /* ---------- your status ---------- */
+  var myStat = "free", ORDER = ["free", "focus", "away"];
+  $("mystat").addEventListener("click", function () {
+    myStat = ORDER[(ORDER.indexOf(myStat) + 1) % ORDER.length];
+    $("mydot").style.background = STAT[myStat].c; $("mytxt").textContent = STAT[myStat].t;
+    me.focusHp = myStat === "focus"; toast("Status: " + STAT[myStat].t); kick(); if (reduced) draw();
+  });
+
+  var tT = 0;
+  function toast(m) { var t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tT); tT = setTimeout(function () { t.classList.remove("on"); }, 1900); }
+
+  // crew avatars in the HUD
+  people.slice(0, 5).forEach(function (p) {
+    var b = document.createElement("button"), c = document.createElement("canvas");
+    b.type = "button";
+    b.setAttribute("aria-label", "Open " + p.n + "’s profile");
+    b.addEventListener("click", function () { openPop(p); });
+    c.width = 16; c.height = 16; portrait(c, p);
+    b.appendChild(c); $("stack").appendChild(b);
+  });
+  $("count").textContent = people.length + 1;
+
+  // live clock for the calendar now-line (one simulated minute every 2s)
+  setInterval(function () { if (document.hidden) return; clock += .5; if (clock > 17 * 60 + 50) clock = 15 * 60; if (popP) setNow(); }, 1000);
+
+  addEventListener("resize", resize);
+  resize(); onMeStep();
+  if (reduced) draw(); else loop();
+})();
+</script>
+</body>
+</html>

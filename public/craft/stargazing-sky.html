@@ -1,0 +1,689 @@
+<!doctype html>
+<!-- Stargazing sky map — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A sky map phone app called Skyfold: drag the twinkling star field to look around (it glides on with
+     inertia), tap Jupiter for its card, scrub the time slider to turn the sky through the night, open
+     Tonight for the moon phase and the best viewing hours, and switch on red night mode to keep your
+     eyes dark-adapted. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Skyfold — Kestrel Moor tonight</title>
+<style>
+  :root {
+    --bg: #060914; --panel: rgba(16, 22, 42, .72); --solid: #0d1328; --line: rgba(160, 180, 255, .14); --ink: #eef1ff; --soft: #b4bdda; --muted: #8590b3;
+    --gold: #ffcf7a; --gold-d: #3a2a08; --teal: #6fe3d0; --rose: #ff8f8f;
+    --sans: "Avenir Next", Avenir, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.3, 1.35, .5, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: #03050c; color: var(--ink); font: 500 15px/1.35 var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  ul { list-style: none; }
+  svg { display: block; }
+  .i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .phone { position: relative; height: 100%; max-width: 430px; margin: 0 auto; overflow: hidden; overflow: clip; background: var(--bg); isolation: isolate; }
+  @media (min-width: 431px) { .phone { box-shadow: 0 0 0 1px #141a30; } }
+  #sky { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #sky.grab { cursor: grabbing; }
+  .status { position: absolute; inset: 0 0 auto; z-index: 30; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0; font-size: 15px; font-weight: 700; pointer-events: none; }
+  .status svg { fill: currentColor; }
+  .sig { display: flex; align-items: center; gap: 6px; }
+
+  /* top bar */
+  .top { position: absolute; z-index: 10; top: 50px; left: 14px; right: 14px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+  .top > * { pointer-events: auto; }
+  .glass { background: var(--panel); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); box-shadow: inset 0 0 0 1px var(--line); }
+  .loc { display: flex; align-items: center; gap: 10px; min-width: 0; height: 48px; padding: 0 14px 0 8px; border-radius: 24px; }
+  .loc .logo { width: 32px; height: 32px; flex: none; }
+  .loc b { display: block; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .loc small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .top .sp { flex: 1; }
+  .round { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; flex: none; color: var(--soft); transition: background-color .2s, color .2s; }
+  .round:active { transform: scale(.95); }
+  .round[aria-pressed="true"] { background: rgba(255, 70, 50, .28); color: #ff8a7a; box-shadow: inset 0 0 0 1px rgba(255, 90, 70, .5); }
+
+  .facing { position: absolute; z-index: 10; top: 108px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12.5px; font-weight: 600; color: var(--soft); white-space: nowrap; pointer-events: none; }
+  .facing svg { width: 14px; height: 14px; color: var(--gold); }
+
+  /* time slider */
+  .time { position: absolute; z-index: 10; left: 12px; right: 12px; bottom: 92px; padding: 12px 16px 14px; border-radius: 22px; transition: transform .35s var(--ease), opacity .3s; }
+  .time.away { transform: translateY(24px); opacity: 0; pointer-events: none; }
+  .time-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .time-h b { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+  .time-h small { color: var(--muted); font-size: 12px; font-weight: 600; margin-left: 6px; }
+  .now-btn { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px; background: rgba(255, 207, 122, .14); color: var(--gold); font-size: 13px; font-weight: 700; transition: opacity .2s; }
+  .now-btn[aria-pressed="true"] i { animation: live 1.6s ease-in-out infinite; }
+  .now-btn i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  @keyframes live { 50% { opacity: .25; } }
+  .range { position: relative; margin-top: 10px; height: 34px; }
+  .range input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
+  .track { position: absolute; left: 0; right: 0; top: 13px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #3b3f7a 0%, #141a3a 25%, #090c1e 50%, #141a3a 78%, #4b3c6e 100%); box-shadow: inset 0 0 0 1px var(--line); }
+  .ticks { position: absolute; left: 0; right: 0; top: 26px; display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); font-weight: 600; pointer-events: none; }
+  .thumb { position: absolute; top: 5px; left: 0; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 4px rgba(255, 207, 122, .2), 0 4px 12px rgba(0, 0, 0, .5); pointer-events: none; }
+  .range input:focus-visible ~ .thumb { box-shadow: 0 0 0 4px var(--ink); }
+
+  /* tab bar */
+  .tabs { position: absolute; z-index: 20; left: 0; right: 0; bottom: 0; height: 80px; display: flex; padding: 6px 12px 18px; background: linear-gradient(180deg, rgba(6, 9, 20, .0), rgba(6, 9, 20, .92) 30%); }
+  .tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 14px; color: var(--muted); font-size: 11.5px; font-weight: 700; transition: color .2s; }
+  .tabs button[aria-selected="true"] { color: var(--gold); }
+  .tabs button:hover { color: var(--ink); }
+
+  /* planet card */
+  .card { position: absolute; z-index: 15; left: 12px; right: 12px; bottom: 92px; padding: 16px; border-radius: 26px; background: rgba(13, 19, 40, .94); box-shadow: inset 0 0 0 1px var(--line), 0 -10px 40px rgba(0, 0, 0, .5); transform: translateY(calc(100% + 120px)); transition: transform .45s var(--spring); }
+  .card.open { transform: none; }
+  .card-h { display: flex; gap: 14px; align-items: center; }
+  .card-h svg.planet { width: 72px; height: 72px; flex: none; }
+  .card-h h2 { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+  .card-h p { color: var(--muted); font-size: 13px; }
+  .card-h .x { margin-left: auto; align-self: flex-start; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .06); color: var(--soft); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 14px; }
+  .stats div { padding: 8px 6px; border-radius: 12px; background: rgba(255, 255, 255, .04); text-align: center; }
+  .stats small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .stats b { font-size: 15px; }
+  .moons { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--soft); font-size: 13px; }
+  .moons svg { width: 120px; height: 16px; flex: none; }
+  .card-a { display: flex; gap: 8px; margin-top: 14px; }
+  .pill { flex: 1; height: 44px; border-radius: 14px; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .pill.gold { background: var(--gold); color: var(--gold-d); }
+  .pill.dim { background: rgba(255, 255, 255, .07); color: var(--ink); }
+  .pill .i { width: 18px; height: 18px; }
+
+  .tip { position: absolute; z-index: 12; padding: 7px 11px; border-radius: 12px; font-size: 12.5px; pointer-events: none; white-space: nowrap; opacity: 0; transform: translate(-50%, calc(-100% - 14px)) scale(.9); transition: opacity .2s, transform .25s var(--spring); }
+  .tip.show { opacity: 1; transform: translate(-50%, calc(-100% - 14px)); }
+  .tip b { display: block; font-size: 13.5px; }
+  .tip small { color: var(--muted); }
+
+  /* panes (Tonight, Log) */
+  .pane { position: absolute; inset: 0; z-index: 9; overflow-y: auto; scrollbar-width: none; padding: 104px 16px 110px; background: radial-gradient(120% 50% at 50% 0%, #17204a 0%, #0a0f24 45%, #060914 100%); opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+  .pane::-webkit-scrollbar { display: none; }
+  .pane.on { opacity: 1; visibility: visible; transition: opacity .3s; }
+  .pane h1 { font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+  .pane > p { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .box { margin-top: 14px; padding: 16px; border-radius: 22px; background: rgba(255, 255, 255, .045); box-shadow: inset 0 0 0 1px var(--line); }
+  .box h2 { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .moon { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
+  .moon svg { width: 104px; height: 104px; flex: none; }
+  .moon b { display: block; font-size: 20px; font-weight: 700; }
+  .moon .kv { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin-top: 8px; font-size: 13px; color: var(--soft); }
+  .moon .kv span:nth-child(odd) { color: var(--muted); }
+  .chart { display: flex; align-items: flex-end; gap: 5px; height: 110px; margin-top: 14px; }
+  .chart i { flex: 1; border-radius: 6px 6px 3px 3px; background: rgba(150, 170, 230, .22); transform-origin: bottom; }
+  .chart i.best { background: linear-gradient(180deg, var(--gold), #e39b3c); box-shadow: 0 0 16px rgba(255, 207, 122, .3); }
+  .pane.on .chart i { animation: grow .7s var(--ease) both; animation-delay: calc(var(--d) * 35ms); }
+  @keyframes grow { from { transform: scaleY(.05); } }
+  .hours { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--muted); font-weight: 600; }
+  .best-l { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; }
+  .best-l b { color: var(--gold); }
+  .best-l .i { color: var(--gold); width: 18px; height: 18px; }
+  .list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .list li:first-child { border-top: 0; }
+  .list .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: rgba(255, 255, 255, .06); flex: none; }
+  .list .ic svg { width: 30px; height: 30px; }
+  .list .tx { flex: 1; min-width: 0; }
+  .list b { display: block; font-size: 15px; }
+  .list small { display: block; color: var(--muted); font-size: 12.5px; }
+  .list .when { text-align: right; font-size: 13px; font-weight: 700; color: var(--soft); white-space: nowrap; }
+  .list .when small { font-weight: 600; }
+  .list li.new { animation: rise .5s var(--ease); }
+  @keyframes rise { from { opacity: 0; transform: translateY(-8px); } }
+  .lnk { color: var(--gold); font-weight: 700; font-size: 13px; padding: 6px 0; }
+
+  /* red night mode */
+  .red { position: absolute; inset: 0; z-index: 40; pointer-events: none; background: #ff1e10; mix-blend-mode: multiply; opacity: 0; transition: opacity .5s; }
+  .phone.night .red { opacity: 1; }
+
+  .toast { position: absolute; z-index: 35; left: 50%; top: 104px; translate: -50% -10px; padding: 9px 14px; border-radius: 14px; font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .25s, translate .3s var(--ease); white-space: nowrap; }
+  .toast.show { opacity: 1; translate: -50% 0; }
+
+  @media (max-height: 700px) {
+    .time { bottom: 84px; padding: 10px 14px 12px; }
+    .time-h b { font-size: 18px; }
+    .tabs { height: 72px; padding-bottom: 12px; }
+    .card { bottom: 84px; padding: 14px; }
+    .card-h svg.planet { width: 58px; height: 58px; }
+    .moons { display: none; }
+    .facing { top: 104px; }
+    .pane { padding-top: 100px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <canvas id="sky" aria-label="Sky map. Drag to look around, tap Jupiter for details." role="img"></canvas>
+
+  <div class="status" aria-hidden="true">
+    <span>22:30</span>
+    <span class="sig">
+      <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="12" height="9" rx="2"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".5"/></svg>
+    </span>
+  </div>
+
+  <div class="top">
+    <div class="loc glass">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#1b2450"/><path d="M6 21c4-1 7-4 10-10 2 5 5 8 10 9" fill="none" stroke="#ffcf7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="11" r="2.2" fill="#ffcf7a"/><circle cx="9" cy="9" r="1" fill="#eef1ff"/><circle cx="23" cy="8" r="1.2" fill="#eef1ff"/></svg>
+      <span><b>Kestrel Moor</b><small>52.4° N · Bortle 3 · clear</small></span>
+    </div>
+    <span class="sp"></span>
+    <button class="round glass" id="redBtn" aria-pressed="false" aria-label="Red night mode"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  </div>
+  <div class="facing glass" id="facing" aria-live="polite"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 11 13 8 11 5 13Z" fill="currentColor"/></svg><span id="facingTxt">Facing S · 40° up</span></div>
+
+  <div class="tip glass" id="tip" aria-live="polite"></div>
+  <div class="toast glass" id="toast" role="status"></div>
+
+  <section class="time glass" id="time" aria-label="Time of night">
+    <div class="time-h">
+      <div><b id="clock">22:30</b><small id="dayLbl">Mon 21 Dec</small></div>
+      <button class="now-btn" id="nowBtn" aria-pressed="true"><i></i><span>Live</span></button>
+    </div>
+    <div class="range">
+      <div class="track"></div>
+      <div class="ticks" aria-hidden="true"><span>18:00</span><span>21:00</span><span>00:00</span><span>03:00</span><span>06:00</span></div>
+      <input type="range" id="slider" min="0" max="720" step="1" value="270" aria-label="Time, from 18:00 to 06:00" aria-valuetext="22:30">
+      <span class="thumb" id="thumb"></span>
+    </div>
+  </section>
+
+  <section class="card" id="card" aria-label="Jupiter details" aria-hidden="true">
+    <div class="card-h">
+      <svg class="planet" viewBox="0 0 80 80" aria-hidden="true">
+        <defs><clipPath id="jc"><circle cx="40" cy="40" r="30"/></clipPath><radialGradient id="jg" cx="35%" cy="35%" r="75%"><stop offset="0" stop-color="#f6e2c0"/><stop offset="1" stop-color="#b88a5a"/></radialGradient><radialGradient id="jh" cx="50%" cy="50%" r="50%"><stop offset=".6" stop-color="#ffcf7a" stop-opacity=".35"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient></defs>
+        <circle cx="40" cy="40" r="40" fill="url(#jh)"/>
+        <g clip-path="url(#jc)"><circle cx="40" cy="40" r="30" fill="url(#jg)"/>
+          <path d="M8 27c10 3 22-2 32 0s22 3 34-1v5c-12 3-22 1-34-1S18 32 8 31Z" fill="#a8703f" opacity=".75"/>
+          <path d="M8 44c12 2 22-3 34-1s20 2 32 0v6c-12 2-20 1-32-1S20 49 8 48Z" fill="#9a6034" opacity=".7"/>
+          <path d="M8 36h64v3H8Z" fill="#e9c99c" opacity=".7"/><path d="M8 54c14 2 30-1 64 1v3H8Z" fill="#b07a48" opacity=".5"/>
+          <ellipse cx="50" cy="47" rx="6" ry="3.4" fill="#c2552f"/>
+          <circle cx="40" cy="40" r="30" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="8" transform="translate(4 4)"/></g>
+      </svg>
+      <div><h2>Jupiter</h2><p>Gas giant · in Cancer · 4.3 AU away</p></div>
+      <button class="x" id="cardX" aria-label="Close Jupiter details"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="stats">
+      <div><small>Bright</small><b>−2.7</b></div>
+      <div><small>Rises</small><b>17:04</b></div>
+      <div><small>Highest</small><b>01:12</b></div>
+      <div><small>Sets</small><b>08:58</b></div>
+    </div>
+    <div class="moons"><svg viewBox="0 0 120 16" aria-hidden="true"><circle cx="8" cy="8" r="1.8" fill="#dfe6ff"/><circle cx="26" cy="8" r="1.6" fill="#dfe6ff"/><circle cx="60" cy="8" r="5" fill="#f2d7a8"/><circle cx="78" cy="8" r="1.5" fill="#dfe6ff"/><circle cx="108" cy="8" r="1.9" fill="#dfe6ff"/></svg>Four moons in steady binoculars</div>
+    <div class="card-a">
+      <button class="pill gold" id="centre"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Centre on map</button>
+      <button class="pill dim" id="logIt"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Log it</button>
+    </div>
+  </section>
+
+  <section class="pane" id="p-tonight" aria-label="Tonight">
+    <h1>Tonight</h1>
+    <p>Mon 21 Dec · sunset 15:52 · dark from 17:58</p>
+    <div class="box">
+      <h2>Moon</h2>
+      <div class="moon">
+        <svg viewBox="0 0 110 110" id="moonSvg" aria-hidden="true"></svg>
+        <div><b>Waxing gibbous</b><span style="color:var(--muted);font-size:13px">78% lit · full on Thursday</span>
+          <div class="kv"><span>Rises</span><span>13:12</span><span>Sets</span><span>03:41</span><span>Age</span><span>10.6 days</span></div></div>
+      </div>
+    </div>
+    <div class="box">
+      <h2>Best viewing hours</h2>
+      <div class="chart" id="chart" role="img" aria-label="Viewing quality by hour, best between 03:00 and 06:00 after moonset"></div>
+      <div class="hours"><span>18</span><span>21</span><span>00</span><span>03</span><span>06</span></div>
+      <div class="best-l"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/><circle cx="12" cy="12" r="3.5"/></svg><span>Darkest <b>03:45 – 06:00</b>, after moonset. Cloud clears from 21:00.</span></div>
+    </div>
+    <div class="box">
+      <h2>Worth a look</h2>
+      <ul class="list" id="worth"></ul>
+    </div>
+  </section>
+
+  <section class="pane" id="p-log" aria-label="Observing log">
+    <h1>Log</h1>
+    <p>14 sessions · 37 objects this year</p>
+    <div class="box"><ul class="list" id="log"></ul></div>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="t-sky" aria-selected="true"><svg class="i" viewBox="0 0 24 24"><path d="m12 3 1.9 5.6H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.6h6.1Z"/></svg>Sky</button>
+    <button role="tab" id="t-tonight" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>Tonight</button>
+    <button role="tab" id="t-log" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5Z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg>Log</button>
+  </nav>
+
+  <div class="red" aria-hidden="true"></div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const D = Math.PI / 180, LAT = 52.4 * D;
+
+  /* ———— catalogue: [ra hours, dec deg, mag, name?, tint?] ———— */
+  const CONS = {
+    Orion: { s: [[5.92, 7.4, .5, "Betelgeuse", "#ffb27a"], [5.42, 6.35, 1.6, "Bellatrix"], [5.53, -.3, 2.2, "Mintaka"], [5.6, -1.2, 1.7, "Alnilam"], [5.68, -1.94, 1.7, "Alnitak"], [5.8, -9.67, 2.1, "Saiph"], [5.24, -8.2, .1, "Rigel", "#bcd3ff"], [5.59, 9.93, 3.4, "Meissa"]],
+      l: [[7, 0], [7, 1], [0, 4], [1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [5, 6]] },
+    Taurus: { s: [[4.6, 16.5, .9, "Aldebaran", "#ffbf86"], [5.44, 28.6, 1.7, "Elnath"], [5.63, 21.1, 3], [4.48, 15.9, 3.4], [4.33, 15.6, 3.6], [4.38, 17.5, 3.8], [4.48, 19.2, 3.5]], l: [[2, 0], [0, 3], [3, 4], [4, 5], [5, 6], [6, 1]] },
+    Gemini: { s: [[7.58, 31.9, 1.6, "Castor"], [7.75, 28, 1.1, "Pollux", "#ffd9a8"], [6.63, 16.4, 1.9, "Alhena"], [6.73, 25.1, 3], [6.38, 22.5, 2.9], [7.33, 22, 3.5], [7.07, 20.6, 3.8]], l: [[0, 1], [0, 3], [3, 4], [1, 5], [5, 6], [6, 2]] },
+    Auriga: { s: [[5.28, 46, .1, "Capella", "#fff1c2"], [6, 44.9, 1.9], [6, 37.2, 2.6], [4.95, 33.2, 2.7], [5.03, 43.8, 3]], l: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]], x: [[2, [5.44, 28.6]], [3, [5.44, 28.6]]] },
+    "Canis Major": { s: [[6.75, -16.7, -1.46, "Sirius", "#cfe0ff"], [6.38, -17.96, 2], [7.14, -26.4, 1.8], [6.98, -28.97, 1.5], [7.4, -29.3, 2.4], [7.06, -15.6, 4.1]], l: [[1, 0], [0, 5], [0, 2], [2, 3], [2, 4]] },
+    "Canis Minor": { s: [[7.65, 5.2, .4, "Procyon", "#fff4d8"], [7.45, 8.3, 2.9]], l: [[0, 1]] },
+    Cassiopeia: { s: [[.15, 59.1, 2.3], [.68, 56.5, 2.2, "Schedar"], [.95, 60.7, 2.2], [1.43, 60.2, 2.7], [1.91, 63.7, 3.4]], l: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+    "Big Dipper": { s: [[11.06, 61.75, 1.8, "Dubhe"], [11.03, 56.4, 2.4], [11.9, 53.7, 2.4], [12.26, 57, 3.3], [12.9, 55.96, 1.8, "Alioth"], [13.4, 54.9, 2.2, "Mizar"], [13.8, 49.3, 1.9]], l: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]] },
+    "Little Dipper": { s: [[2.53, 89.26, 2, "Polaris", "#fff6dc"], [17.5, 86.6, 4.4], [16.77, 82, 4.2], [15.73, 77.8, 4.3], [14.85, 74.2, 2.1, "Kochab"], [15.35, 71.8, 3], [16.3, 75.75, 5]], l: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]] },
+    Perseus: { s: [[3.4, 49.9, 1.8, "Mirfak"], [3.14, 40.96, 2.1, "Algol"], [3.08, 53.5, 2.9], [3.72, 47.8, 3], [3.96, 40, 2.9], [3.9, 31.9, 2.85]], l: [[2, 0], [0, 3], [3, 4], [4, 5], [0, 1]] },
+    Leo: { s: [[10.14, 11.97, 1.35, "Regulus"], [10.33, 19.84, 2, "Algieba"], [11.82, 14.57, 2.1, "Denebola"], [11.24, 20.5, 2.6], [11.24, 15.4, 3.3], [10.12, 16.76, 3.5], [10.28, 23.4, 3.4], [9.76, 23.8, 3]], l: [[0, 5], [5, 1], [1, 6], [6, 7], [1, 3], [3, 2], [2, 4], [4, 0], [3, 4]] },
+    Pleiades: { s: [[3.79, 24.1, 2.9, "Alcyone"], [3.75, 24.1, 3.7], [3.82, 24.05, 3.6], [3.76, 24.37, 4.3], [3.74, 24.4, 3.9], [3.77, 23.95, 4.2]], l: [], small: true },
+  };
+  const JUP = { ra: 8.9, dec: 18.2 };
+  const named = [];
+  Object.entries(CONS).forEach(([k, c]) => c.s.forEach((s) => s[3] && named.push({ ra: s[0], dec: s[1], mag: s[2], name: s[3], con: k })));
+  const BLURB = { Betelgeuse: "Red supergiant · 550 light years", Rigel: "Blue supergiant · 860 light years", Sirius: "Brightest star · 8.6 light years", Aldebaran: "Orange giant · eye of the Bull", Capella: "Yellow pair · 43 light years", Polaris: "Pole star · barely moves all night", Procyon: "Little Dog · 11 light years", Pollux: "Orange giant · 34 light years", Castor: "Six stars in one", Algol: "The Demon Star · dims every 2.9 days", Alcyone: "Brightest of the Seven Sisters", Regulus: "Heart of the Lion · rising late", Dubhe: "Pointer to Polaris", Mizar: "A double you can split by eye" };
+
+  /* ———— view state ———— */
+  const cv = $("sky"), cx = cv.getContext("2d");
+  let W = 0, H = 0, dpr = 1;
+  let S = 4;                      // px per degree
+  let vx = -130, vy = 255;        // map point at screen centre (pole is the map origin)
+  let velX = 0, velY = 0;
+  let mins = 270, live = !reduced; // minutes after 18:00
+  const lstOf = (m) => (((6.0 + ((18 + m / 60) - 24) * 1.00274) % 24) + 24) % 24;
+  let lst = lstOf(mins);
+
+  function project(ra, dec) {
+    const a = (lst - ra) * 15 * D, r = (90 - dec) * S;
+    return [W / 2 + (r * Math.sin(a) - vx), H / 2 + (r * Math.cos(a) - vy)];
+  }
+
+  /* ———— background layer: faint stars + milky way, prerendered around the pole ———— */
+  const RMAP = 128;               // degrees from pole drawn
+  let bg = null, bgScale = 1;
+  function seeded(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
+  function buildBg() {
+    bgScale = dpr;
+    const size = Math.ceil(RMAP * S * 2 * bgScale);
+    bg = document.createElement("canvas"); bg.width = bg.height = size;
+    const g = bg.getContext("2d"), c = size / 2, k = S * bgScale;
+    const pt = (ra, dec) => { const a = -ra * 15 * D, r = (90 - dec) * k; return [c + r * Math.sin(a), c + r * Math.cos(a)]; };
+    const rnd = seeded(7);
+    // milky way
+    const MW = [[18.9, -5], [19.6, 10], [20.3, 30], [21, 43], [22, 52], [23, 58], [0, 62], [1, 63], [2, 61], [3, 57], [4, 50], [5, 40], [5.7, 28], [6.3, 15], [6.8, 0], [7.3, -12], [7.8, -25], [8.3, -36]];
+    g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < MW.length - 1; i++) {
+      for (let j = 0; j < 22; j++) {
+        const f = j / 22, ra = MW[i][0] + (((MW[i + 1][0] - MW[i][0] + 24) % 24) * f), dec = MW[i][1] + (MW[i + 1][1] - MW[i][1]) * f;
+        const [x, y] = pt(ra, dec + (rnd() - .5) * 10);
+        const r = (6 + rnd() * 10) * k;
+        const gr = g.createRadialGradient(x, y, 0, x, y, r);
+        const hue = rnd() < .5 ? "120,140,220" : "170,150,210";
+        gr.addColorStop(0, `rgba(${hue},${0.035 + rnd() * 0.03})`); gr.addColorStop(1, `rgba(${hue},0)`);
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+        for (let n = 0; n < 7; n++) { const [sx, sy] = pt(ra + (rnd() - .5) * .9, dec + (rnd() - .5) * 12); g.fillStyle = `rgba(220,226,255,${0.2 + rnd() * 0.35})`; g.fillRect(sx, sy, bgScale * .8, bgScale * .8); }
+      }
+    }
+    g.globalCompositeOperation = "source-over";
+    // faint field stars
+    for (let i = 0; i < 1700; i++) {
+      const ra = rnd() * 24, dec = Math.asin(rnd() * 1.6 - .6) / D;
+      if (90 - dec > RMAP) continue;
+      const [x, y] = pt(ra, dec);
+      const m = rnd();
+      g.fillStyle = `rgba(${200 + rnd() * 55 | 0},${210 + rnd() * 45 | 0},255,${0.18 + m * 0.4})`;
+      g.beginPath(); g.arc(x, y, (0.35 + m * 0.55) * bgScale, 0, 7); g.fill();
+    }
+  }
+
+  /* live mid-bright twinklers */
+  const rnd = seeded(42);
+  const field = Array.from({ length: 240 }, () => ({ ra: rnd() * 24, dec: Math.asin(rnd() * 1.6 - .6) / D, mag: 3 + rnd() * 1.6, ph: rnd() * 6.28, sp: 1 + rnd() * 3 }));
+  const conStars = [];
+  Object.values(CONS).forEach((c) => c.s.forEach((s) => conStars.push({ ra: s[0], dec: s[1], mag: s[2], tint: s[4], ph: rnd() * 6.28, sp: 1.5 + rnd() * 3 })));
+
+  /* glow sprite */
+  const glow = document.createElement("canvas"); glow.width = glow.height = 64;
+  (() => { const g = glow.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,.9)"); gr.addColorStop(.18, "rgba(220,230,255,.35)"); gr.addColorStop(1, "rgba(200,215,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); })();
+
+  /* ———— horizon (fixed in this frame: depends only on latitude) ———— */
+  let horizon = [];
+  function buildHorizon() {
+    horizon = [];
+    for (let i = 0; i <= 120; i++) {
+      const az = (i / 120) * 360 * D;
+      const dec = Math.asin(Math.cos(LAT) * Math.cos(az));
+      const ha = Math.atan2(-Math.sin(az), -Math.sin(LAT) * Math.cos(az));
+      const r = (90 - dec / D);
+      horizon.push([r * Math.sin(ha), r * Math.cos(ha), i]);
+    }
+  }
+  const CARD = { 0: "N", 30: "E", 60: "S", 90: "W" };
+
+  /* ———— size ———— */
+  function size() {
+    const rc = cv.getBoundingClientRect();
+    W = rc.width; H = rc.height; dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    S = W < 380 ? 3.7 : 4;
+    buildBg(); buildHorizon(); clampView();
+    draw(performance.now() / 1000);
+  }
+  function clampView() {
+    const r = Math.hypot(vx, vy), max = 118 * S;
+    if (r > max) { vx *= max / r; vy *= max / r; velX = velY = 0; }
+  }
+
+  /* ———— draw ———— */
+  let meteor = null, nextMeteor = 2.5;
+  function draw(t) {
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // sky gradient, brighter toward the south horizon glow
+    const g = cx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#050815"); g.addColorStop(.6, "#0a1130"); g.addColorStop(1, "#1a1f45");
+    cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    const px = W / 2 - vx, py = H / 2 - vy;
+    // prerendered layer
+    cx.save();
+    cx.translate(px, py); cx.rotate(-lst * 15 * D); cx.scale(1 / bgScale, 1 / bgScale);
+    cx.drawImage(bg, -bg.width / 2, -bg.height / 2);
+    cx.restore();
+    // grid: celestial equator + a few dec rings
+    cx.strokeStyle = "rgba(120,150,255,.07)"; cx.lineWidth = 1;
+    [60, 30, 0].forEach((d) => { cx.beginPath(); cx.arc(px, py, (90 - d) * S, 0, 7); cx.stroke(); });
+    cx.strokeStyle = "rgba(255,207,122,.10)"; cx.setLineDash([3, 6]); cx.beginPath(); cx.arc(px, py, 90 * S, 0, 7); cx.stroke(); cx.setLineDash([]);
+    // constellation lines
+    cx.lineWidth = 1.1; cx.strokeStyle = "rgba(150,180,255,.32)";
+    cx.beginPath();
+    Object.values(CONS).forEach((c) => {
+      const P = c.s.map((s) => project(s[0], s[1]));
+      c.l.forEach(([a, b]) => { gapLine(P[a], P[b]); });
+      (c.x || []).forEach(([a, rd]) => gapLine(P[a], project(rd[0], rd[1])));
+    });
+    cx.stroke();
+    // twinkling stars
+    field.forEach((s) => star(s, t, .75));
+    conStars.forEach((s) => star(s, t, 1));
+    // labels
+    cx.font = "600 10.5px " + getComputedStyle(document.body).fontFamily;
+    cx.textAlign = "center";
+    Object.entries(CONS).forEach(([k, c]) => {
+      let x = 0, y = 0; c.s.forEach((s) => { const p = project(s[0], s[1]); x += p[0]; y += p[1]; }); x /= c.s.length; y /= c.s.length;
+      if (x < -60 || x > W + 60 || y < -20 || y > H + 20) return;
+      cx.fillStyle = "rgba(170,190,240,.55)";
+      cx.fillText(k.toUpperCase().split("").join(String.fromCharCode(8202)), x, y + (c.small ? -12 : 18));
+    });
+    // Jupiter
+    const [jx, jy] = project(JUP.ra, JUP.dec);
+    jpos = [jx, jy];
+    if (jx > -40 && jx < W + 40 && jy > -40 && jy < H + 40) {
+      const pulse = reduced ? .5 : (t * .6) % 1;
+      cx.strokeStyle = `rgba(255,207,122,${.55 * (1 - pulse)})`; cx.lineWidth = 1.5;
+      cx.beginPath(); cx.arc(jx, jy, 8 + pulse * 18, 0, 7); cx.stroke();
+      cx.globalAlpha = .9; cx.drawImage(glow, jx - 22, jy - 22, 44, 44); cx.globalAlpha = 1;
+      cx.fillStyle = "#ffe7b8"; cx.beginPath(); cx.arc(jx, jy, 3.6, 0, 7); cx.fill();
+      cx.fillStyle = "rgba(255,207,122,.95)"; cx.font = "700 12px " + getComputedStyle(document.body).fontFamily; cx.textAlign = "left";
+      cx.fillText("Jupiter", jx + 12, jy + 4);
+    }
+    // meteor
+    if (meteor) {
+      const f = (t - meteor.t0) / meteor.d;
+      if (f >= 1) meteor = null;
+      else {
+        const hx = meteor.x + meteor.dx * f, hy = meteor.y + meteor.dy * f, tl = Math.min(f, .3);
+        const gr = cx.createLinearGradient(hx, hy, hx - meteor.dx * tl, hy - meteor.dy * tl);
+        gr.addColorStop(0, `rgba(255,255,255,${(1 - f) * .95})`); gr.addColorStop(1, "rgba(255,255,255,0)");
+        cx.strokeStyle = gr; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(hx, hy); cx.lineTo(hx - meteor.dx * tl, hy - meteor.dy * tl); cx.stroke();
+      }
+    }
+    // ground below the horizon
+    cx.beginPath();
+    cx.rect(-10, -10, W + 20, H + 20);
+    horizon.forEach(([mx, my], i) => { const x = W / 2 + mx * S - vx, y = H / 2 + my * S - vy; i ? cx.lineTo(x, y) : cx.moveTo(x, y); });
+    cx.closePath();
+    cx.fillStyle = "rgba(5,7,14,.86)"; cx.fill("evenodd");
+    cx.beginPath();
+    horizon.forEach(([mx, my], i) => { const x = W / 2 + mx * S - vx, y = H / 2 + my * S - vy; i ? cx.lineTo(x, y) : cx.moveTo(x, y); });
+    cx.strokeStyle = "rgba(111,227,208,.55)"; cx.lineWidth = 1.5; cx.stroke();
+    cx.font = "800 13px " + getComputedStyle(document.body).fontFamily; cx.textAlign = "center";
+    horizon.forEach(([mx, my, i]) => {
+      if (!(i in CARD)) return;
+      const x = W / 2 + mx * S - vx, y = H / 2 + my * S - vy;
+      if (x < 0 || x > W || y < 0 || y > H) return;
+      cx.fillStyle = "rgba(111,227,208,.9)"; cx.fillText(CARD[i], x, y + 18);
+    });
+  }
+  function gapLine(a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < 12) return;
+    const g = 5 / l;
+    cx.moveTo(a[0] + dx * g, a[1] + dy * g); cx.lineTo(b[0] - dx * g, b[1] - dy * g);
+  }
+  function star(s, t, k) {
+    const [x, y] = project(s.ra, s.dec);
+    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) return;
+    const tw = reduced ? 1 : .72 + .28 * Math.sin(t * s.sp + s.ph) * Math.sin(t * s.sp * .37 + s.ph * 2);
+    const r = Math.max(.6, (3.1 - s.mag * .55)) * k;
+    if (s.mag < 2.2) { const gs = r * (7 + tw * 3); cx.globalAlpha = .55 * tw; cx.drawImage(glow, x - gs / 2, y - gs / 2, gs, gs); }
+    cx.globalAlpha = Math.min(1, .45 + tw * .55);
+    cx.fillStyle = s.tint || "#f4f6ff";
+    cx.beginPath(); cx.arc(x, y, r * (.85 + tw * .15), 0, 7); cx.fill();
+    cx.globalAlpha = 1;
+  }
+  let jpos = [-999, -999];
+
+  /* ———— facing readout ———— */
+  const DIRS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+  function facing() {
+    const ha = Math.atan2(vx, vy), dec = (90 - Math.hypot(vx, vy) / S) * D;
+    const alt = Math.asin(Math.sin(LAT) * Math.sin(dec) + Math.cos(LAT) * Math.cos(dec) * Math.cos(ha));
+    let az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(LAT) - Math.tan(dec) * Math.cos(LAT)) / D + 180;
+    az = (az + 360) % 360;
+    const txt = `Facing ${DIRS[Math.round(az / 22.5) % 16]} · ${Math.round(alt / D)}° up`;
+    if ($("facingTxt").textContent !== txt) $("facingTxt").textContent = txt;
+  }
+
+  /* ———— time ———— */
+  const hhmm = (m) => { const t = (18 * 60 + Math.round(m)) % 1440; return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); };
+  function paintTime() {
+    const m = Math.round(mins);
+    $("clock").textContent = hhmm(m);
+    $("dayLbl").textContent = mins >= 360 ? "Tue 22 Dec" : "Mon 21 Dec";
+    $("slider").value = m;
+    $("slider").setAttribute("aria-valuetext", hhmm(m));
+    $("thumb").style.left = (m / 720 * 100) + "%";
+  }
+  function setLive(on) { live = on && !reduced; $("nowBtn").setAttribute("aria-pressed", live); $("nowBtn").querySelector("span").textContent = live ? "Live" : "Now"; }
+  $("slider").addEventListener("input", (e) => { mins = +e.target.value; target = null; setLive(false); lst = lstOf(mins); paintTime(); kick(); });
+  let target = null;
+  $("nowBtn").addEventListener("click", () => { if (live) return; target = 270; setLive(true); if (reduced) { mins = 270; lst = lstOf(mins); paintTime(); } kick(); });
+
+  /* ———— drag with inertia ———— */
+  let drag = null;
+  cv.addEventListener("pointerdown", (e) => {
+    cv.setPointerCapture(e.pointerId); cv.classList.add("grab");
+    drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), lt: performance.now(), moved: false };
+    velX = velY = 0; pan = null;
+  });
+  cv.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y, now = performance.now(), dt = Math.max(1, now - drag.lt);
+    drag.x = e.clientX; drag.y = e.clientY; drag.lt = now;
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) drag.moved = true;
+    vx -= dx; vy -= dy; clampView();
+    velX = velX * .6 + (-dx / dt * 16) * .4; velY = velY * .6 + (-dy / dt * 16) * .4;
+    hideTip(); kick();
+  });
+  const up = (e) => {
+    if (!drag) return;
+    cv.classList.remove("grab");
+    if (!drag.moved && performance.now() - drag.t0 < 400) { tap(e.clientX, e.clientY); velX = velY = 0; }
+    if (performance.now() - drag.lt > 80) velX = velY = 0;
+    if (reduced) velX = velY = 0;
+    drag = null; kick();
+  };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("wheel", (e) => { e.preventDefault(); vx += e.deltaX; vy += e.deltaY; clampView(); kick(); }, { passive: false });
+  // keyboard panning for the canvas
+  cv.tabIndex = 0;
+  cv.addEventListener("keydown", (e) => {
+    const d = { ArrowLeft: [-30, 0], ArrowRight: [30, 0], ArrowUp: [0, -30], ArrowDown: [0, 30] }[e.key];
+    if (d) { e.preventDefault(); vx += d[0]; vy += d[1]; clampView(); kick(); }
+    if (e.key === "Enter" || e.key === "j") openCard();
+  });
+
+  function tap(clientX, clientY) {
+    const rc = cv.getBoundingClientRect(), x = clientX - rc.left, y = clientY - rc.top;
+    if (Math.hypot(x - jpos[0], y - jpos[1]) < 28) { openCard(); return; }
+    let best = null, bd = 24;
+    named.forEach((s) => { const [sx, sy] = project(s.ra, s.dec); const d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; best = s; } });
+    if (best) showTip(best); else { hideTip(); closeCard(); }
+  }
+  let tipStar = null, tipT = 0;
+  function showTip(s) {
+    tipStar = s;
+    $("tip").innerHTML = `<b>${s.name}</b><small>${BLURB[s.name] || s.con + " · mag " + s.mag.toFixed(1)}</small>`;
+    $("tip").classList.add("show");
+    clearTimeout(tipT); tipT = setTimeout(hideTip, 2800);
+    placeTip();
+  }
+  function placeTip() { if (!tipStar) return; const [x, y] = project(tipStar.ra, tipStar.dec); $("tip").style.left = Math.max(80, Math.min(W - 80, x)) + "px"; $("tip").style.top = y + "px"; }
+  function hideTip() { tipStar = null; $("tip").classList.remove("show"); }
+
+  /* ———— planet card ———— */
+  function openCard() { hideTip(); $("card").classList.add("open"); $("card").setAttribute("aria-hidden", "false"); $("time").classList.add("away"); setTimeout(() => $("cardX").focus({ preventScroll: true }), 50); }
+  function closeCard() { if (!$("card").classList.contains("open")) return; $("card").classList.remove("open"); $("card").setAttribute("aria-hidden", "true"); $("time").classList.remove("away"); }
+  $("cardX").addEventListener("click", closeCard);
+  let pan = null;
+  $("centre").addEventListener("click", () => {
+    const a = (lst - JUP.ra) * 15 * D, r = (90 - JUP.dec) * S;
+    const tx = r * Math.sin(a), ty = r * Math.cos(a) + 60;
+    if (reduced) { vx = tx; vy = ty; } else pan = { tx, ty };
+    velX = velY = 0; kick();
+  });
+  $("logIt").addEventListener("click", () => {
+    addLog(["jup", "Jupiter", "Tonight · naked eye", hhmm(mins)], true);
+    toast("Jupiter saved to your log");
+  });
+  function toast(t) { $("toast").textContent = t; $("toast").classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => $("toast").classList.remove("show"), 1800); }
+
+  /* ———— night mode ———— */
+  $("redBtn").addEventListener("click", () => {
+    const on = $("phone").classList.toggle("night");
+    $("redBtn").setAttribute("aria-pressed", on);
+    toast(on ? "Red night mode on" : "Red night mode off");
+  });
+
+  /* ———— tabs ———— */
+  const tabs = ["t-sky", "t-tonight", "t-log"];
+  function selectTab(id) {
+    tabs.forEach((t) => $(t).setAttribute("aria-selected", t === id));
+    $("p-tonight").classList.toggle("on", id === "t-tonight");
+    $("p-log").classList.toggle("on", id === "t-log");
+    const sky = id === "t-sky";
+    $("time").style.visibility = sky ? "" : "hidden";
+    $("facing").style.visibility = sky ? "" : "hidden";
+    if (!sky) { closeCard(); hideTip(); }
+    paused = !sky; kick();
+  }
+  document.querySelector(".tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) selectTab(b.id); });
+  document.querySelector(".tabs").addEventListener("keydown", (e) => {
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return;
+    const i = tabs.indexOf(document.activeElement.id); if (i < 0) return;
+    const n = tabs[(i + d + 3) % 3]; $(n).focus(); selectTab(n);
+  });
+
+  /* ———— tonight content ———— */
+  (function moon() {
+    const k = .78, r = 40, c = 55, rx = r * (2 * k - 1);
+    $("moonSvg").innerHTML = `<defs><radialGradient id="mg" cx="40%" cy="40%" r="70%"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#d8d2c2"/></radialGradient><radialGradient id="mh"><stop offset=".55" stop-color="#fff3d6" stop-opacity=".25"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient><clipPath id="mc"><path d="M${c} ${c - r}A${r} ${r} 0 0 1 ${c} ${c + r}A${rx} ${r} 0 0 1 ${c} ${c - r}Z"/></clipPath></defs>
+      <circle cx="${c}" cy="${c}" r="54" fill="url(#mh)"/>
+      <circle cx="${c}" cy="${c}" r="${r}" fill="#1b2140"/>
+      <g clip-path="url(#mc)"><circle cx="${c}" cy="${c}" r="${r}" fill="url(#mg)"/>
+      <g fill="#b9b1a0" opacity=".55"><circle cx="66" cy="44" r="6"/><circle cx="58" cy="68" r="8"/><circle cx="74" cy="60" r="3.5"/><circle cx="48" cy="40" r="4"/><circle cx="44" cy="58" r="5"/><circle cx="80" cy="47" r="2.5"/></g></g>`;
+    const score = [2, 3, 4, 6, 6, 5, 5, 5, 5, 6, 8, 9, 9];
+    $("chart").innerHTML = score.map((v, i) => `<i style="height:${v * 10 + 8}%;--d:${i}" class="${i >= 10 ? "best" : ""}"></i>`).join("");
+    const W_ = [
+      ["jup", "Jupiter", "East, climbing · naked eye", "now", "till 08:58"],
+      ["neb", "Orion Nebula", "Under the belt · binoculars", "23:40", "highest"],
+      ["cl", "Pleiades", "Seven Sisters · naked eye", "now", "high"],
+      ["met", "Ursids meteor shower", "Peaks before dawn · ~10 an hour", "04:00", "tomorrow"],
+    ];
+    $("worth").innerHTML = W_.map((w) => `<li><span class="ic">${icon(w[0])}</span><span class="tx"><b>${w[1]}</b><small>${w[2]}</small></span><span class="when">${w[3]}<small>${w[4]}</small></span></li>`).join("") + '<li><button class="lnk" id="seeJ">Show Jupiter on the map →</button></li>';
+    $("seeJ").addEventListener("click", () => { selectTab("t-sky"); $("centre").click(); openCard(); });
+  })();
+  function icon(k) {
+    return {
+      jup: '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="9" fill="#e6c08e"/><path d="M6.5 12.5h17M6 16.5h18" stroke="#a8703f" stroke-width="2"/><ellipse cx="18" cy="18.5" rx="2" ry="1.1" fill="#c2552f"/></svg>',
+      neb: '<svg viewBox="0 0 30 30"><ellipse cx="15" cy="15" rx="10" ry="7" fill="#6fe3d0" opacity=".25"/><ellipse cx="14" cy="15" rx="6" ry="4" fill="#ff8fb0" opacity=".35"/><circle cx="15" cy="15" r="1.5" fill="#fff"/></svg>',
+      cl: '<svg viewBox="0 0 30 30" fill="#dfe6ff"><circle cx="11" cy="12" r="1.8"/><circle cx="16" cy="10" r="1.4"/><circle cx="19" cy="14" r="2"/><circle cx="14" cy="17" r="1.3"/><circle cx="10" cy="19" r="1.2"/><circle cx="20" cy="20" r="1.1"/></svg>',
+      met: '<svg viewBox="0 0 30 30"><path d="M7 8l14 14" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".9"/><path d="M12 6l9 9M6 13l7 7" stroke="#ffcf7a" stroke-width="1.2" stroke-linecap="round" opacity=".6"/><circle cx="21" cy="22" r="2" fill="#fff"/></svg>',
+      gal: '<svg viewBox="0 0 30 30"><ellipse cx="15" cy="15" rx="11" ry="4" fill="#b4c2ff" opacity=".3" transform="rotate(-30 15 15)"/><ellipse cx="15" cy="15" rx="5" ry="2" fill="#e5eaff" opacity=".7" transform="rotate(-30 15 15)"/></svg>',
+      sat: '<svg viewBox="0 0 30 30"><ellipse cx="15" cy="15" rx="12" ry="3.5" fill="none" stroke="#e8d3a6" stroke-width="1.4" transform="rotate(-18 15 15)"/><circle cx="15" cy="15" r="6" fill="#e8cf9a"/></svg>',
+    }[k];
+  }
+  const LOG = [
+    ["met", "Geminids", "14 Dec · 31 meteors in an hour", "02:10"],
+    ["neb", "Orion Nebula", "12 Dec · 10×50 binoculars", "23:05"],
+    ["gal", "Andromeda Galaxy", "6 Dec · averted vision", "21:40"],
+    ["sat", "Saturn's rings", "28 Nov · 90 mm scope", "19:15"],
+    ["cl", "Double Cluster", "28 Nov · binoculars", "20:02"],
+  ];
+  function addLog(e, top) {
+    const li = document.createElement("li");
+    if (top) li.className = "new";
+    li.innerHTML = `<span class="ic">${icon(e[0])}</span><span class="tx"><b>${e[1]}</b><small>${e[2]}</small></span><span class="when">${e[3]}</span>`;
+    top ? $("log").prepend(li) : $("log").append(li);
+  }
+  LOG.forEach((e) => addLog(e));
+
+  /* ———— loop ———— */
+  let raf = 0, last = 0, paused = false;
+  function frame(now) {
+    raf = 0;
+    const t = now / 1000, dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
+    let moving = false;
+    if (!drag && (Math.abs(velX) > .05 || Math.abs(velY) > .05)) {
+      vx += velX * dt * 60; vy += velY * dt * 60; clampView();
+      const f = Math.pow(.93, dt * 60); velX *= f; velY *= f; moving = true;
+    }
+    if (pan) {
+      const k = 1 - Math.pow(.88, dt * 60);
+      vx += (pan.tx - vx) * k; vy += (pan.ty - vy) * k;
+      if (Math.hypot(pan.tx - vx, pan.ty - vy) < .5) pan = null;
+    }
+    if (target != null) {
+      mins += (target - mins) * (1 - Math.pow(.9, dt * 60));
+      if (Math.abs(target - mins) < .3) { mins = target; target = null; }
+      lst = lstOf(mins); paintTime();
+    } else if (live) {
+      mins += dt * 2; // two sky-minutes per second
+      if (mins > 720) mins = 0;
+      lst = lstOf(mins); paintTime();
+    }
+    if (!reduced && !meteor && t > nextMeteor) {
+      const a = (200 + Math.random() * 60) * D, len = 160 + Math.random() * 120;
+      meteor = { x: W * (.2 + Math.random() * .7), y: H * (.12 + Math.random() * .3), dx: Math.cos(a) * -len, dy: Math.abs(Math.sin(a)) * len, t0: t, d: .75 };
+      nextMeteor = t + 5 + Math.random() * 6;
+    }
+    if (!paused) { draw(t); facing(); placeTip(); }
+    if (!document.hidden && !paused && (!reduced || moving || pan || target != null || drag)) raf = requestAnimationFrame(frame);
+  }
+  function kick() { if (!raf && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else kick(); });
+  new ResizeObserver(() => { size(); kick(); }).observe(cv);
+
+  setLive(live);
+  paintTime();
+  size();
+  facing();
+  if (reduced) $("nowBtn").querySelector("span").textContent = "Now";
+  kick();
+})();
+</script>
+</body>
+</html>

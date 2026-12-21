@@ -1,0 +1,284 @@
+<!doctype html>
+<!-- Hospital ward dashboard — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A fictional day shift at Alderglen. Pick a bed to follow its moving traces and acknowledge calls.
+     Move nurse assignments by dragging a badge or using the selector. All readings are simulated. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alderglen · Ward 4</title>
+<style>
+:root{--page:#edf2f5;--paper:#fff;--ink:#122c3e;--soft:#567080;--rule:#dce6ec;--teal:#007569;--blue:#1856ae;--navy:#103449;--amber:#a34706}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{border:0;background:none;padding:0;transition:background .2s,transform .2s}
+button:active{transform:scale(.98)}
+:focus-visible{outline:3px solid #378dda;outline-offset:3px}
+h1,h2,p,h3{margin:0}h1{font-size:26px;font-weight:650;letter-spacing:-.9px}h2{font-size:17px;letter-spacing:-.35px}h3{font-size:14px}
+small,.muted,time{font-size:12.5px;color:var(--soft)}b{font-weight:600}
+.row,.between,header,.brand,.badge,.stat,.legend,.agent,.assign,.head,.tab,.key,.event{display:flex;align-items:center;gap:10px}
+.between,.head,header{justify-content:space-between}
+header{height:68px;padding:0 max(3.2vw,calc(50% - 760px));border-bottom:1px solid var(--rule);background:var(--paper)}
+.brand{font-size:20px;font-weight:650;letter-spacing:-.5px}.brand small{font-size:14px;font-weight:500;letter-spacing:0;margin-left:10px;border-left:1px solid var(--rule);padding-left:18px}
+.logo{width:33px;height:33px}
+.icon{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;flex:none}
+.avatar{display:grid;place-items:center;background:#d5eae5;color:#095e53;width:36px;aspect-ratio:1;border-radius:50%;font-size:13px;font-weight:650}
+header .row{gap:22px}header time{font-size:14px;color:var(--ink);min-width:60px}
+.sim,.tab{font-size:12px;font-weight:550;background:#eef4f7;border-radius:8px;padding:7px 10px;color:#465f70}
+main{width:min(93.6%,1520px);margin:auto;padding:19px 0 26px}
+.head{margin-bottom:15px}.head .row{gap:18px}
+.head small{font-size:14px}.shift{padding:9px 14px;background:var(--paper);border-radius:10px;border:1px solid var(--rule);font-weight:550}
+.sun{stroke:#bc650a}
+.stats,.panel,.monitor{background:var(--paper);border-radius:16px;border:1px solid var(--rule);box-shadow:0 2px 3px #19395003}
+.stats{display:grid;grid-template-columns:1.5fr repeat(3,1fr);padding:17px 0;margin-bottom:17px}
+.stat{justify-content:space-between;padding:0 clamp(14px,2vw,32px);border-left:1px solid var(--rule)}
+.stat:first-child{border:0}.stat b{font-size:25px;display:block;line-height:1.15;letter-spacing:-.8px;margin-top:4px}
+.stat b span{font-size:16px;letter-spacing:0;color:var(--soft);font-weight:450}
+.stat .icon{width:42px;height:42px;padding:10px;background:#e6f5ef;color:#027560;border-radius:13px}
+.stat:nth-child(3) .icon{background:#e9f1ff;color:#3267b0}
+.stat:last-child .icon{background:#fff1df;color:var(--amber)}
+.segments{display:flex;gap:3px;height:33px;width:48%}.segments i{flex:1;border-radius:3px;background:#2b9884}.segments i.empty{background:#dce6ea}
+.layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(335px,1fr);gap:17px;align-items:stretch}
+.panel{padding:20px 22px;min-width:0}.legend{gap:4px}
+.key{gap:6px;padding:7px 10px;border-radius:8px;color:var(--soft);font-size:12.5px}
+.key:hover,.key[aria-pressed=true]{background:#edf3f7;color:#142e40}
+.dot{display:inline-block;border-radius:50%;width:8px;height:8px;flex:none;background:var(--c,#289681)}
+#beds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:16px 0}
+.bed{--tone:#e5f5ef;--hue:#217d6d;position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;border:1px solid #d8e7e6;background:#f7fbfa;border-radius:12px;min-height:105px;padding:11px 13px;text-align:left;gap:8px;transition:opacity .2s,border-color .2s,transform .2s}
+.bed:hover{border-color:var(--teal);transform:translateY(-2px)}
+.bed .dot{background:var(--hue)}
+.bed.empty{--tone:#edf1f5;--hue:#7a93a2;background:#fafbfd;border-style:dashed;border-color:#c8d7de}
+.bed.alert{--tone:#ffe6c7;--hue:#be5706;background:#fff5e9;border-color:#f1bd7f}
+.alert .dot{animation:call 1.6s infinite}
+@keyframes call{0%{box-shadow:0 0 0 0 #e9904199}100%{box-shadow:0 0 0 8px #e9904100}}
+.bed[aria-pressed=true]{box-shadow:0 0 0 1px var(--blue);border-color:var(--blue)}
+.bed,.pick{width:100%}.pick{text-align:left}
+.number{color:var(--soft);font-size:12px;font-weight:600}
+.bed .id{display:block;font-size:21px;font-weight:620;letter-spacing:-.5px;line-height:1.2}
+.bed .emptyText{font-size:16px;color:#678292;line-height:25px}
+.bed .mini{width:37px;height:45px;position:absolute;top:13px;right:12px;color:var(--hue)}
+.bed.over{outline:3px dashed var(--teal)}
+.bed.dim{opacity:.28}.bed.dim:hover{opacity:.9}
+.agent{font-size:12px;gap:6px;cursor:grab;position:relative;z-index:1;color:#3e5866;padding-right:5px}
+.agent .avatar{width:22px;font-size:10px;background:var(--bg);color:var(--fg)}
+.agent:hover{text-decoration:underline}
+.bed .ready{font-size:12px;color:#627c8d;padding:3px 0}
+.help{gap:6px;color:var(--soft);font-size:12px;line-height:1.5}
+.help svg{width:16px;height:16px}
+aside{display:flex;flex-direction:column;gap:14px;min-width:0}
+.monitor{overflow:hidden;background:var(--navy);color:#fff;padding:20px 22px;flex:auto;display:flex;flex-direction:column;justify-content:space-between;gap:15px}
+.monitor small{color:#bfd1dc}.monitor h2{font-size:21px;letter-spacing:-.4px}
+.monitor .tab{color:#c4f0df;background:#214a58;padding:7px 10px;gap:7px}
+.tab .dot{background:#66deb2}
+.chart{display:grid;grid-template-columns:98px minmax(0,1fr);align-items:center;gap:8px}
+.reading{font-size:32px;font-weight:550;letter-spacing:-1px;line-height:1.22}
+.chart small{display:block;font-size:12px;margin-bottom:3px;letter-spacing:0}
+.unit{font-size:12px;letter-spacing:0;margin-left:4px}
+.trace{width:100%;height:66px;background:linear-gradient(#b3e2f510 1px,transparent 1px) 0 0/100% 16px,linear-gradient(90deg,#b3e2f510 1px,transparent 1px) 0 0/16px 100%;overflow:visible}
+.trace path{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.heart{color:#7aebbf}.oxygen{color:#8ecbff}
+.assign{border-top:1px solid #ffffff30;padding-top:14px;justify-content:space-between;flex-wrap:wrap}
+select{background:#254a60;color:white;border:1px solid #46687b;padding:9px 11px;border-radius:8px;font-size:13px;max-width:100%}
+#calls{background:#fff;padding:16px 20px}.callRow{margin-top:12px;gap:8px}
+#calls .icon{color:#b56113}.callRow b{font-size:13px;display:block}.callRow small{font-size:12px}
+.ack{padding:10px 13px;border-radius:9px;background:#fff1de;color:#974206;font-size:12px;font-weight:600}
+.ack:hover{background:#ffe0b0}#next{font-size:12px;color:var(--blue);padding:4px}
+.timeline{margin-top:17px}
+#log{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px;gap:12px}
+.event{font-size:13px;align-items:center;gap:12px}.event .icon{color:var(--teal);background:#e5f5ef;width:34px;height:34px;border-radius:10px;padding:8px}
+.event.out .icon{color:var(--blue);background:#edf4ff;transform:rotate(180deg)}
+.event small{display:block;margin-top:2px}.event b{display:block}
+.event:first-child{animation:in .4s ease both}
+@keyframes in{from{transform:translateY(5px);opacity:0}}
+#free{margin:auto 0;text-align:center;padding:20px 0}#free p{margin:12px 0 16px}
+#free button{background:#e2f5ec;color:#0e493d;padding:12px 18px;border-radius:9px}
+#notice{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:86%;padding:12px 18px;background:#102e43;color:white;border-radius:12px;box-shadow:0 4px 15px #12243433;z-index:4}
+[hidden]{display:none!important}
+@media(min-width:1280px) and (min-height:940px){.bed{min-height:clamp(110px,13vh,144px)}main{padding-top:28px}.panel{padding:25px}}
+@media(min-width:1280px) and (min-height:1100px){body{min-height:100vh;display:flex;flex-direction:column}main{flex:1;display:flex;flex-direction:column;gap:22px;padding:28px 0 32px;margin:0 auto}.head,.stats,.timeline{margin:0}.layout{flex:1}.layout>.panel{display:flex;flex-direction:column}#beds{flex:1;grid-auto-rows:1fr;gap:16px}.bed{min-height:140px;padding:18px 20px}.trace{height:110px}}
+@media(max-width:1100px){.panel{padding:16px}.layout{grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr);gap:12px}.key{padding:6px}.bed{padding:11px 9px}.bed .mini{width:28px;right:8px}.monitor{padding:16px}.chart{grid-template-columns:82px 1fr}.stat{padding:0 16px}.stat .icon{width:34px;height:34px;padding:7px}#beds{gap:8px}}
+@media(max-width:925px){.layout{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1.35fr 1fr;align-items:start}.monitor{min-height:320px}.chart{grid-template-columns:90px 1fr}.stats{grid-template-columns:repeat(4,1fr)}.segments{display:none}.stat .icon{display:none}#log{grid-template-columns:repeat(2,1fr)}.bed .mini{width:36px;right:12px}#calls{padding:16px}.callRow{flex-wrap:wrap}}
+@media(max-width:665px){header{height:60px;padding:0 15px}.brand{font-size:17px}.brand small,header time,.head small{display:none}header .row{gap:8px}.logo{width:28px}.avatar{width:31px}.sim{font-size:11px}.shift{padding:8px;font-size:12px}.shift .icon{width:16px}main{width:calc(100% - 26px);padding-top:14px}.head h1{font-size:22px}.stats{grid-template-columns:1fr 1fr;gap:0;padding:0;margin-bottom:12px}.stat{padding:10px 15px;border:none}.stat:nth-child(odd){border-right:1px solid var(--rule)}.stat:nth-child(n+3){border-top:1px solid var(--rule)}.stat b{font-size:21px}.stat .icon{display:block}.segments{display:flex;width:39%;gap:2px;height:24px}.panel{padding:15px 13px}.bed .mini{width:32px}.bed{padding:10px 12px}#beds{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}.mapHead{display:block}.legend{margin-top:8px;justify-content:space-between}.key{padding:8px 5px;gap:5px;font-size:12px}aside{display:flex}.monitor,#calls{width:100%}.event{gap:7px;font-size:12px}.event small{font-size:11px}#log{gap:16px}.event .icon{display:none}}
+@media(max-width:370px){.stat{padding:10px}.stat .icon{display:none}.key{font-size:11px;padding:6px 3px}.bed .mini{right:7px;width:26px}.brand{gap:5px}.agent{font-size:11px}.shift{gap:5px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+ <path id="arrival" d="M14 3h7v18h-7M2 12h14m-5-5 5 5-5 5"/>
+ <path id="bell" d="M10 20q2 3 4 0M4 17h16c-5-5 0-12-8-13-8 1-3 8-8 13ZM12 2V4"/>
+ <path id="team" d="M15 21v-3q0-4-6-4t-6 4v3M5 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M16 4q6 4 0 7M17 14q5 1 5 6"/>
+ <path id="bed" d="M3 19V5m0 10h18v4M3 10h14q4 0 4 4v1M6 10V7h4v3"/>
+ <g id="miniBed"><rect x="3" y="4" width="30" height="35" rx="6" fill="var(--tone)" stroke="currentColor" stroke-width="1.5"/><rect x="8" y="7" width="20" height="9" rx="3" fill="#fff" stroke="currentColor" stroke-width="1.2"/><path d="M3 20h30M3 23h30M8 39v3M28 39v3" stroke="currentColor" stroke-width="1.5"/><path d="M4 24H32V34Q32 38 28 38H8Q4 38 4 34Z" fill="currentColor" opacity=".2"/></g>
+</defs></svg>
+<header><div class="brand"><svg class="logo" viewBox="0 0 36 36" fill="#087e76"><path d="M4 12H12V4Q18-3 24 4V12H32Q39 18 32 24H24V32Q18 39 12 32V24H4Q-3 18 4 12"/><path d="M18 28Q6 16 11 10Q15 7 18 12Q21 7 25 10Q30 16 18 28" fill="white"/></svg>Alderglen<small>Nursing station</small></div>
+<div class="row"><span class="sim">Simulated shift</span><time id="time">08:42:00</time><span class="avatar">LN</span></div></header>
+<main>
+ <div class="head"><div class="row"><h1>Ward 04</h1><small>East wing &nbsp; / &nbsp; General care</small></div><div class="shift row"><svg class="icon sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>07:00 – 19:00</div></div>
+ <section class="stats" aria-label="Ward totals">
+  <div class="stat"><div><small>Occupancy</small><b id="count"></b></div><div class="segments" id="gauge"></div></div>
+  <div class="stat"><div><small>Available beds</small><b id="available"></b></div><svg class="icon" viewBox="0 0 24 24"><use href="#bed"/></svg></div>
+  <div class="stat"><div><small>Nurses on duty</small><b>4</b></div><svg class="icon" viewBox="0 0 24 24"><use href="#team"/></svg></div>
+  <div class="stat"><div><small>Open calls</small><b id="waiting"></b></div><svg class="icon" viewBox="0 0 24 24"><use href="#bell"/></svg></div>
+ </section>
+ <div class="layout">
+  <section class="panel">
+   <div class="between mapHead"><h2>Bed map</h2><div class="legend">
+    <button class="key" data-filter="all" aria-pressed="true">All beds</button>
+    <button class="key" data-filter="in"><i class="dot"></i>Occupied</button>
+    <button class="key" data-filter="alert"><i class="dot" style="--c:#d97421"></i>Calling</button>
+    <button class="key" data-filter="empty"><i class="dot" style="--c:#8ca0ac"></i>Available</button>
+   </div></div>
+   <div id="beds"></div>
+   <div class="row help"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>Drag a nurse badge to another bed, or select a bed to change its nurse.</div>
+  </section>
+  <aside>
+   <section class="monitor" id="monitor" tabindex="-1">
+    <div class="between"><div><small>Patient monitor</small><h2 id="patient"></h2></div><button class="tab" id="pause" aria-pressed="false"><i class="dot"></i>Live Ⅱ</button></div>
+    <div id="free" hidden><p>Available for the next admission</p><button id="admit">Simulate admission</button></div>
+    <div class="chart heart"><div class="reading"><small>Heart rate</small><span id="hr"></span><span class="unit">bpm</span></div><svg viewBox="0 0 280 68" class="trace" preserveAspectRatio="none"><path id="pulse"/></svg></div>
+    <div class="chart oxygen"><div class="reading"><small>SpO₂</small><span id="ox"></span><span class="unit">%</span></div><svg viewBox="0 0 280 68" class="trace" preserveAspectRatio="none"><path id="wave"/></svg></div>
+    <label class="assign"><span>Assigned nurse</span><select id="nurse"></select></label>
+   </section>
+   <section class="panel" id="calls"><div class="between"><h2 class="row"><svg class="icon" viewBox="0 0 24 24"><use href="#bell"/></svg>Call bell</h2><button id="next">Simulate call</button></div><div id="alertList" aria-live="polite"></div></section>
+  </aside>
+ </div>
+ <section class="panel timeline">
+  <div class="between"><h2>Ward activity</h2><small>Latest first</small></div><div id="log"></div>
+ </section>
+</main>
+<output id="notice" hidden></output>
+<script>
+const $=id=>document.getElementById(id);
+const motion=matchMedia('(prefers-reduced-motion: reduce)');
+const nurses=[
+ ['Safa M.','#dceae7','#056053'],['Lin N.','#dceafd','#264b89'],
+ ['Will T.','#f7e3d2','#85350e'],['Ada K.','#f2e5ef','#783768']
+];
+const beds=['P.B.','N.T.','E.R.',null,'J.A.','V.S.','D.F.','A.J.',null,'B.H.','K.W.',null]
+ .map((initials,i)=>({initials,nurse:[0,0,1,1,2,1,3,3,2,2,0,3][i],call:i===5}));
+const activity=[['08:40','Admission',7],['08:31','Discharge',3],['08:12','Admission',5],['07:55','Discharge',8]];
+const bedNo=i=>'Bed '+String(i+1).padStart(2,'0');
+const state=b=>!b.initials?'empty':b.call?'alert':'in';
+let selected=5,filter='all',noticeTimer,dragged=null;
+$('nurse').innerHTML=nurses.map(([name],i)=>`<option value="${i}">${name}</option>`).join('');
+function say(text){
+ clearTimeout(noticeTimer);$('notice').textContent=text;$('notice').hidden=false;
+ noticeTimer=setTimeout(()=>$('notice').hidden=true,2200);
+}
+function log(){
+ $('log').innerHTML=activity.slice(0,4).map(([time,action,i])=>`<div class="event ${action==='Discharge'?'out':''}"><svg class="icon" viewBox="0 0 24 24"><use href="#arrival"/></svg><div><b>${action}</b><small>${bedNo(i)} &nbsp;·&nbsp; ${time}</small></div></div>`).join('');
+}
+function updateGrid(){
+ const n=beds.filter(b=>b.initials).length;
+ $('count').innerHTML=n+' <span>/ 12</span>';$('available').textContent=12-n;
+ $('gauge').innerHTML=beds.map((_,i)=>'<i class="'+(i<n?'':'empty')+'"></i>').join('');
+ $('waiting').textContent=beds.filter(b=>b.call).length;
+ const list=$('alertList');list.replaceChildren();
+ beds.forEach((b,i)=>{
+  const btn=$('b'+i),s=state(b),[name,bg,fg]=nurses[b.nurse];
+  btn.className='bed '+s+(filter==='all'||filter===s?'':' dim');
+  btn.setAttribute('aria-pressed',selected===i);
+  btn.setAttribute('aria-label',bedNo(i)+' '+(b.initials||'available')+(b.call?' calling':'')+(b.initials?', nurse '+name:''));
+  btn.innerHTML=`<span class="number row"><i class="dot"></i>${bedNo(i)}</span>
+   <svg class="mini" viewBox="0 0 36 44" aria-hidden="true"><use href="#miniBed"/></svg>
+   <span class="id ${!b.initials?'emptyText':''}">${b.initials||'Free'}</span>`+
+   (b.initials?`<span class="agent" draggable="true" style="--bg:${bg};--fg:${fg}"><span class="avatar">${name[0]+name.split(' ')[1][0]}</span>${name}</span>`:'<span class="ready">Available</span>');
+  if(!b.call)return;
+  const row=document.createElement('div');row.className='between callRow';
+  row.innerHTML=`<div><b>${bedNo(i)} · ${b.initials}</b><small>Assistance requested</small></div><button class="ack">Acknowledge</button>`;
+  row.querySelector('button').addEventListener('click',()=>{b.call=false;record('Call answered',i);updateGrid();say(bedNo(i)+' acknowledged')});
+  list.append(row);
+ });
+ if(!list.children.length)list.innerHTML='<p class="muted" style="margin-top:12px">All calls acknowledged.</p>';
+}
+function select(i,scroll=false){
+ selected=i;
+ const b=beds[i];
+ $('patient').textContent=bedNo(i)+' · '+(b.initials||'Available');
+ $('nurse').value=b.nurse;
+ document.querySelectorAll('.assign,.chart,#pause').forEach(el=>el.hidden=!b.initials);
+ $('free').hidden=!!b.initials;
+ document.querySelectorAll('.bed').forEach((el,n)=>el.setAttribute('aria-pressed',i===n));
+ draw();
+ if(scroll&&matchMedia('(max-width:925px)').matches){
+  $('monitor').focus({preventScroll:true});
+  $('monitor').scrollIntoView({block:'center',behavior:motion.matches?'instant':'smooth'});
+ }
+}
+function record(label,i){
+ activity.unshift([$('time').textContent.slice(0,5),label,i]);activity.length=4;log();
+}
+function assign(i,nurse){
+ if(!beds[i].initials){say('Pick an occupied bed');return}
+ beds[i].nurse=nurse;select(i);updateGrid();
+ say(nurses[nurse][0]+' assigned to '+bedNo(i));record('Nurse assigned',i);
+}
+beds.forEach((b,i)=>{
+ const el=document.createElement('button');
+ el.id='b'+i;
+ el.addEventListener('click',()=>select(i,true));
+ el.addEventListener('dragstart',e=>{
+  if(!e.target.closest('.agent'))return;
+  dragged=b.nurse;e.dataTransfer.setData('text/plain',nurses[dragged][0]);e.dataTransfer.effectAllowed='copy';
+ });
+ el.addEventListener('dragover',e=>{if(dragged!==null&&b.initials){e.preventDefault();el.classList.add('over')}});
+ el.addEventListener('dragleave',e=>{if(!el.contains(e.relatedTarget))el.classList.remove('over')});
+ el.addEventListener('drop',e=>{e.preventDefault();if(dragged!==null)assign(i,dragged)});
+ el.addEventListener('dragend',()=>{dragged=null;document.querySelectorAll('.over').forEach(node=>node.classList.remove('over'))});
+ $('beds').append(el);
+});
+document.querySelectorAll('.key').forEach(el=>el.addEventListener('click',()=>{
+ filter=el.dataset.filter;
+ document.querySelectorAll('.key').forEach(k=>k.setAttribute('aria-pressed',el===k));updateGrid();
+}));
+$('nurse').addEventListener('change',()=>assign(selected,+$('nurse').value));
+$('admit').addEventListener('click',()=>{
+ const b=beds[selected];if(b.initials)return;
+ b.initials=['L.C.','M.H.','O.G.'][beds.filter(v=>!v.initials).length-1];
+ record('Admission',selected);updateGrid();select(selected);say('Admission recorded');
+});
+let cursor=3;
+function call(){
+ if(beds.filter(b=>b.call).length>=2){say('Answer an open call first');return}
+ do{cursor=(cursor+5)%12}while(!beds[cursor].initials||beds[cursor].call);
+ beds[cursor].call=true;updateGrid();
+}
+$('next').addEventListener('click',call);
+setInterval(()=>{if(!document.hidden&&!motion.matches&&!beds.some(b=>b.call))call()},26000);
+const start=Date.now();
+setInterval(()=>{$('time').textContent=new Date((8*60+42)*60000+Date.now()-start).toISOString().slice(11,19)},1000);
+// Traces are decorative periodic curves, seeded by bed number.
+let paused=false,elapsed=0,last=0,frame;
+function draw(){
+ if(!beds[selected].initials)return;
+ let pulse='',wave='';
+ const rate=68+selected*7%19;
+ $('hr').textContent=rate+Math.round(2*Math.sin(elapsed+selected));
+ $('ox').textContent=97+Math.round(Math.sin(elapsed*.55+selected));
+ for(let x=0;x<=280;x+=1){
+  const angle=((x+elapsed*92)/(5600/rate)+selected*.1)%1;
+  const bump=(a,b)=>Math.exp(-(((angle-a)/b)**2));
+  const p=38-4*bump(.16,.055)+5*bump(.32,.025)-30*bump(.365,.022)+15*bump(.41,.03)-9*bump(.65,.09);
+  const y=49-35*bump(.33,.14)-9*bump(.59,.13)+Math.sin(x/21+elapsed*4);
+  pulse+=(x?'L':'M')+x+' '+p.toFixed(1);wave+=(x?'L':'M')+x+' '+y.toFixed(1);
+ }
+ $('pulse').setAttribute('d',pulse);$('wave').setAttribute('d',wave);
+}
+function loop(t){
+ if(last)elapsed+=Math.min(.1,(t-last)/1000);last=t;draw();
+ frame=requestAnimationFrame(loop);
+}
+function animate(){
+ cancelAnimationFrame(frame);last=0;
+ if(!paused&&!document.hidden&&!motion.matches)frame=requestAnimationFrame(loop);
+ $('pause').innerHTML=paused?'Resume ▷':'<i class="dot"></i>Live Ⅱ';
+ $('pause').setAttribute('aria-pressed',paused);
+ $('pause').hidden=motion.matches||!beds[selected].initials;
+}
+$('pause').addEventListener('click',()=>{paused=!paused;animate()});
+motion.addEventListener('change',animate);document.addEventListener('visibilitychange',animate);
+updateGrid();log();select(selected);animate();
+</script>
+</body></html>

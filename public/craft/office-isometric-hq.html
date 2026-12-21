@@ -1,0 +1,727 @@
+<!doctype html>
+<!-- Isometric HQ — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A three-floor isometric virtual headquarters for Kitefield, an invented remote team: tiny people walk
+     between low-poly pastel rooms and ride a glass lift. Explode or stack the building, click a floor to zoom,
+     click a room to see who is there and join, follow the live activity feed, and relight it for day or night. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kitefield HQ — virtual office</title>
+<style>
+  :root {
+    --bg: #f4f1ec; --card: #ffffff; --ink: #1d2438; --soft: #646d82; --line: #e7e2da; --line2: #d9d2c6;
+    --accent: #ff7a59; --accent-ink: #b8401f; --blue: #4a6cf7; --green: #22a06b;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  ul { list-style: none; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  svg.i { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) 372px; grid-template-rows: 64px minmax(0, 1fr); height: 100vh; min-height: 620px; }
+
+  /* top bar */
+  .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 20px; background: var(--card); border-bottom: 1px solid var(--line); position: relative; z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; letter-spacing: -.01em; white-space: nowrap; }
+  .brand svg { width: 30px; height: 30px; }
+  .brand em { font-style: normal; font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 6px; background: #fff0ea; color: var(--accent-ink); letter-spacing: .04em; }
+  .crumbs { display: flex; align-items: center; gap: 6px; color: var(--soft); font-weight: 600; white-space: nowrap; overflow: hidden; min-width: 0; }
+  .crumbs button { padding: 4px 8px; border-radius: 8px; }
+  .crumbs button:hover { background: var(--bg); color: var(--ink); }
+  .crumbs b { color: var(--ink); padding: 4px 2px; overflow: hidden; text-overflow: ellipsis; }
+  .crumbs .sep { opacity: .45; }
+  .tools { margin-inline-start: auto; display: flex; align-items: center; gap: 10px; }
+  .seg { display: flex; padding: 3px; border-radius: 12px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 9px; font-weight: 650; color: var(--soft); transition: background .25s var(--ease), color .25s; }
+  .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(29,36,56,.12); }
+  .daynight { position: relative; width: 66px; height: 36px; border-radius: 20px; background: #d9ecff; box-shadow: inset 0 0 0 1px rgba(29,36,56,.08); transition: background .8s var(--ease); }
+  .daynight i { position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; border-radius: 50%; background: #ffc44d; box-shadow: 0 0 0 4px rgba(255,196,77,.25); transition: transform .8s var(--ease), background .8s, box-shadow .8s; }
+  .daynight[aria-pressed="true"] { background: #2a2f5c; }
+  .daynight[aria-pressed="true"] i { transform: translateX(30px); background: #f3f0ff; box-shadow: inset -7px -3px 0 #c8c3f0, 0 0 0 4px rgba(243,240,255,.12); }
+  .me { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 22px; box-shadow: inset 0 0 0 1px var(--line); font-weight: 650; white-space: nowrap; }
+  .me .av { width: 30px; height: 30px; }
+  .me small { display: block; font-size: 11px; font-weight: 600; color: var(--green); line-height: 1; }
+  .me span { line-height: 1.15; }
+
+  /* stage */
+  .stage { position: relative; overflow: hidden; background: linear-gradient(180deg, #e6f0f8 0%, #f6efe6 70%, #f2e7da 100%); }
+  .sky-n { position: absolute; inset: 0; background: linear-gradient(180deg, #121733 0%, #23285a 62%, #392f5f 100%); opacity: 0; transition: opacity 1.2s var(--ease); }
+  .night .sky-n { opacity: 1; }
+  .stars i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; opacity: 0; transition: opacity 1.2s; }
+  .night .stars i { opacity: .8; animation: tw 3s ease-in-out infinite alternate; }
+  @keyframes tw { to { opacity: .2; } }
+  .orb { position: absolute; top: 46px; right: 64px; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #fff3c4, #ffc75a); box-shadow: 0 0 60px 20px rgba(255,199,90,.35); transition: transform 1.2s var(--ease), opacity 1.2s; }
+  .orb.moon { background: radial-gradient(circle at 40% 40%, #ffffff, #d9d5f5); box-shadow: 0 0 50px 12px rgba(217,213,245,.25); opacity: 0; transform: translateY(60px); }
+  .night .orb.sun { opacity: 0; transform: translateY(60px); }
+  .night .orb.moon { opacity: 1; transform: none; }
+  .cloud { position: absolute; left: 0; fill: #fff; opacity: .9; animation: drift 70s linear infinite; transition: opacity 1.2s; }
+  .night .cloud { opacity: .08; }
+  @keyframes drift { from { transform: translateX(-200px); } to { transform: translateX(1500px); } }
+
+  #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+  .base { transition: filter 1.2s var(--ease); }
+  .night .base { filter: brightness(.6) saturate(1.1) hue-rotate(-14deg) contrast(1.05); }
+  .glass { fill: rgba(196, 224, 246, .36); stroke: rgba(255,255,255,.85); stroke-width: .7; transition: fill 1.2s var(--ease); }
+  .night .glass { fill: rgba(255, 196, 120, .5); stroke: rgba(255, 230, 190, .7); }
+  .mull { stroke: rgba(255,255,255,.75); stroke-width: .8; transition: stroke 1.2s; }
+  .night .mull { stroke: rgba(80, 60, 70, .55); }
+  .lamp { opacity: 0; transition: opacity 1.2s var(--ease); pointer-events: none; }
+  .night .lamp { opacity: .85; }
+  .room-hit { cursor: pointer; transition: filter .2s; }
+  .room-hit:hover { filter: brightness(1.05) saturate(1.2); }
+  .sel { fill: none; stroke: #ff7a59; stroke-width: 2.2; stroke-dasharray: 6 5; opacity: 0; pointer-events: none; animation: march 1s linear infinite; }
+  .sel.on { opacity: 1; }
+  @keyframes march { to { stroke-dashoffset: -11; } }
+  .flabel { cursor: pointer; }
+  .flabel rect { fill: #fff; stroke: var(--line2); }
+  .flabel text { font: 700 11px var(--sans); fill: var(--ink); }
+  .flabel .n { font-weight: 600; fill: var(--soft); }
+  .night .flabel rect { fill: #262b52; stroke: #3d4378; }
+  .night .flabel text { fill: #eef0ff; }
+  .night .flabel .n { fill: #a9afd8; }
+  .pp { cursor: pointer; }
+  .pp .you { font: 800 8px var(--sans); fill: #fff; }
+  .bub { opacity: 0; transition: opacity .3s; }
+  .pp.talk .bub { opacity: 1; }
+  .bub circle { animation: dot 1.2s ease-in-out infinite; }
+  .bub circle:nth-child(3) { animation-delay: .15s; }
+  .bub circle:nth-child(4) { animation-delay: .3s; }
+  @keyframes dot { 0%, 60%, 100% { opacity: .35; } 30% { opacity: 1; } }
+
+  .hint { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.82); backdrop-filter: blur(8px); box-shadow: 0 1px 0 rgba(29,36,56,.06), inset 0 0 0 1px var(--line); font-size: 12px; font-weight: 600; color: var(--soft); transition: background 1.2s, color 1.2s; }
+  .hint b { color: var(--ink); }
+  .night .hint { background: rgba(30,34,70,.8); color: #b5badf; box-shadow: inset 0 0 0 1px #3d4378; }
+  .night .hint b { color: #fff; }
+  .back { position: absolute; left: 16px; top: 16px; display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px 0 10px; border-radius: 12px; background: var(--card); box-shadow: 0 6px 18px rgba(29,36,56,.12), inset 0 0 0 1px var(--line); font-weight: 700; opacity: 0; transform: translateY(-8px); pointer-events: none; transition: opacity .3s, transform .3s var(--ease); }
+  .back.on { opacity: 1; transform: none; pointer-events: auto; }
+  .tip { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; padding: 8px 10px; border-radius: 10px; background: #1d2438; color: #fff; font-size: 12px; white-space: nowrap; box-shadow: 0 8px 22px rgba(0,0,0,.2); opacity: 0; transform: translate(-50%, -100%); transition: opacity .15s; }
+  .tip.on { opacity: 1; }
+  .tip small { display: block; color: #aab3cc; font-weight: 600; }
+
+  /* sidebar */
+  .side { display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow: hidden; background: var(--bg); border-inline-start: 1px solid var(--line); min-height: 0; }
+  .card { background: var(--card); border-radius: 16px; box-shadow: 0 1px 2px rgba(29,36,56,.05), inset 0 0 0 1px var(--line); padding: 14px; }
+  .card h2 { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 750; text-transform: uppercase; letter-spacing: .07em; color: var(--soft); margin-bottom: 10px; }
+  .card h2 button { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 700; color: var(--blue); padding: 2px 6px; border-radius: 6px; }
+  .floors li + li { margin-top: 4px; }
+  .fbtn { width: 100%; display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; text-align: start; transition: background .2s; }
+  .fbtn:hover { background: var(--bg); }
+  .fbtn[aria-current="true"] { background: #fff2ec; box-shadow: inset 0 0 0 1px #ffd4c4; }
+  .fbtn .lv { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+  .fbtn b { display: block; font-weight: 700; }
+  .fbtn small { color: var(--soft); font-size: 12px; }
+  .stack { display: flex; align-items: center; }
+  .stack .av { width: 24px; height: 24px; margin-inline-start: -7px; box-shadow: 0 0 0 2px #fff; border-radius: 50%; }
+  .stack em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--soft); margin-inline-start: 6px; min-width: 14px; }
+  .av { display: block; border-radius: 50%; flex: none; }
+
+  .room-top { display: flex; align-items: center; gap: 12px; }
+  .room-ic { width: 44px; height: 44px; border-radius: 12px; flex: none; display: grid; place-items: center; }
+  .room-ic svg { width: 30px; height: 30px; }
+  .room-top b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+  .room-top small { color: var(--soft); font-weight: 600; font-size: 12px; }
+  .room-desc { margin: 10px 0 8px; color: var(--soft); font-size: 13px; }
+  .occ { display: grid; gap: 2px; min-height: 40px; }
+  .occ li { display: flex; align-items: center; gap: 10px; padding: 5px 0; animation: in .4s var(--ease); }
+  .occ .av { width: 30px; height: 30px; }
+  .occ b { font-weight: 700; display: block; line-height: 1.2; }
+  .occ small { color: var(--soft); font-size: 12px; }
+  .occ .empty { color: var(--soft); font-size: 13px; padding: 8px 0; }
+  .more { font-size: 12px; font-weight: 700; color: var(--soft); padding-top: 2px; }
+  .acts { display: flex; gap: 8px; margin-top: 12px; }
+  .btn { flex: 1; height: 40px; border-radius: 11px; font-weight: 750; display: flex; align-items: center; justify-content: center; gap: 6px; transition: transform .15s, background .2s; }
+  .btn:active { transform: scale(.97); }
+  .btn.pri { background: var(--ink); color: #fff; }
+  .btn.pri:hover { background: #2c3552; }
+  .btn.pri.here { background: #e6f6ee; color: #11724a; box-shadow: inset 0 0 0 1px #b9e5cf; }
+  .btn.sec { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+  .btn.sec:hover { background: #ece7df; }
+
+  .feed { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .live { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 1.6s ease-out infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(34,160,107,.5); } 100% { box-shadow: 0 0 0 7px rgba(34,160,107,0); } }
+  #feed { flex: 1; min-height: 0; overflow: hidden; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+  #feed li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line); animation: in .5s var(--ease); }
+  #feed li:first-child { border-top: 0; }
+  #feed .av { width: 28px; height: 28px; }
+  #feed p { font-size: 13px; color: var(--soft); line-height: 1.35; }
+  #feed p b { color: var(--ink); font-weight: 700; }
+  #feed time { font-size: 11px; color: var(--soft); font-weight: 600; white-space: nowrap; padding-top: 2px; }
+  @keyframes in { from { opacity: 0; transform: translateY(-6px); } }
+
+  @media (max-width: 1100px) {
+    .app { grid-template-columns: minmax(0, 1fr) 320px; }
+    .crumbs { display: none; }
+  }
+  @media (max-width: 860px) {
+    .app { display: block; height: auto; min-height: 0; }
+    .top { position: sticky; top: 0; height: 60px; padding: 0 12px; gap: 8px; }
+    .stage { height: clamp(400px, 118vw, 620px); }
+    .side { border: 0; overflow: visible; padding: 12px; }
+    #feed { max-height: 360px; }
+    .me span { display: none; }
+    .me { padding: 3px; }
+    .orb { top: 20px; right: 22px; width: 44px; height: 44px; }
+  }
+  @media (max-width: 560px) {
+    .brand b { display: none; }
+    .seg button { padding: 0 9px; }
+    .seg button span { display: none; }
+    .daynight { width: 58px; }
+    .daynight[aria-pressed="true"] i { transform: translateX(22px); }
+    .hint { left: 10px; right: 10px; bottom: 10px; justify-content: center; font-size: 11px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    .cloud { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 13 16 30 4 13z" fill="#ff7a59"/><path d="M16 2 28 13 16 16z" fill="#ffb199"/><path d="M4 13 16 16 16 30z" fill="#e2603f"/><path d="M16 16 28 13 16 30z" fill="#c94e30"/></svg>
+      <b>Kitefield</b><em>HQ</em>
+    </div>
+    <nav class="crumbs" aria-label="Location">
+      <button type="button" id="crumbAll">Whole building</button><span class="sep" id="crumbSep1" hidden>/</span><b id="crumbFloor" hidden></b>
+    </nav>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Building view">
+        <button type="button" id="btnStack" aria-pressed="false" aria-label="Stack floors"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Stacked</span></button>
+        <button type="button" id="btnExplode" aria-pressed="true" aria-label="Explode floors"><svg class="i" viewBox="0 0 24 24"><path d="M12 2 4 6l8 4 8-4z"/><path d="m4 12 8 4 8-4"/><path d="m4 18 8 4 8-4"/></svg><span>Exploded</span></button>
+      </div>
+      <button type="button" class="daynight" id="btnNight" aria-pressed="false" aria-label="Night lighting"><i></i></button>
+      <div class="me" id="me"><span>Sam R.<small>Available</small></span></div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="sky-n"></div>
+    <div class="stars" id="stars" aria-hidden="true"></div>
+    <div class="orb sun" aria-hidden="true"></div>
+    <div class="orb moon" aria-hidden="true"></div>
+    <svg class="cloud" style="top:70px;animation-delay:-20s" width="120" height="40" viewBox="0 0 120 40" aria-hidden="true"><path d="M10 34 24 18l14 6 16-16 18 12 14-6 20 20z"/></svg>
+    <svg class="cloud" style="top:150px;animation-delay:-52s;animation-duration:95s" width="90" height="30" viewBox="0 0 120 40" aria-hidden="true"><path d="M8 34 26 14l16 8 20-14 16 12 14-4 18 22z"/></svg>
+    <svg id="scene" viewBox="-300 -398 700 760" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Isometric view of the Kitefield headquarters">
+      <defs>
+        <radialGradient id="lampG"><stop offset="0" stop-color="#ffd58a" stop-opacity=".95"/><stop offset="1" stop-color="#ffb35c" stop-opacity="0"/></radialGradient>
+      </defs>
+      <g id="root"><g id="ground" class="base"></g><g id="floors"></g><g id="lift"></g></g>
+    </svg>
+    <button type="button" class="back" id="back"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>Whole building</button>
+    <div class="hint" id="hint"><b id="onlineN">17 online</b><span>Click a floor to zoom, a room to join</span></div>
+    <div class="tip" id="tip" role="status"></div>
+  </main>
+
+  <aside class="side" aria-label="Building panel">
+    <section class="card">
+      <h2>Floors <button type="button" id="allBtn">Whole building</button></h2>
+      <ul class="floors" id="floorList"></ul>
+    </section>
+    <section class="card" id="roomCard" aria-live="polite"></section>
+    <section class="card feed">
+      <h2>Activity <span class="live"><i></i>Live</span></h2>
+      <ul id="feed"></ul>
+    </section>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const NS = "http://www.w3.org/2000/svg";
+  const $ = (s) => document.querySelector(s);
+  const U = 22, C = U * 0.8660254, S = U * 0.5, W = 14, D = 10;
+  const GAP_STACK = 3.2, GAP_EXPLODE = 7.2;
+  const P = (x, y, z = 0) => [(x - y) * C, (x + y) * S - z * U];
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const pts = (a) => a.map((p) => r1(p[0]) + "," + r1(p[1])).join(" ");
+  function shade(hex, k) {
+    const n = parseInt(hex.slice(1), 16);
+    const f = (v) => Math.max(0, Math.min(255, Math.round(v * (1 - k))));
+    return "#" + ((1 << 24) | (f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).slice(1);
+  }
+  const poly = (p, fill, extra = "") => `<polygon points="${pts(p)}" fill="${fill}" stroke="${fill}" stroke-width=".5" stroke-linejoin="round"${extra}/>`;
+  function box(x, y, z, w, d, h, c) {
+    return poly([P(x, y + d, z + h), P(x + w, y + d, z + h), P(x + w, y + d, z), P(x, y + d, z)], shade(c, .08)) +
+      poly([P(x + w, y, z + h), P(x + w, y + d, z + h), P(x + w, y + d, z), P(x + w, y, z)], shade(c, .2)) +
+      poly([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)], c);
+  }
+  function pyr(cx, cy, z, s, h, c) {
+    const a = P(cx, cy, z + h), A = P(cx - s, cy - s, z), B = P(cx + s, cy - s, z), Cc = P(cx + s, cy + s, z), Dd = P(cx - s, cy + s, z);
+    return poly([A, B, a], shade(c, -.08)) + poly([A, Dd, a], shade(c, -.02)) + poly([Dd, Cc, a], shade(c, .1)) + poly([B, Cc, a], shade(c, .24));
+  }
+  const flat = (x, y, w, d, c, z = 0, extra = "") => poly([P(x, y, z), P(x + w, y, z), P(x + w, y + d, z), P(x, y + d, z)], c, extra);
+  const WOOD = "#e9c9a1", WHITE = "#ffffff", DARK = "#4b4f6b", POT = "#e59a74", LEAF = "#6fbf8e";
+
+  // furniture kit, each returns [sortKey, svg]
+  const F = {
+    desk: (x, y, w = 1.6, d = .9, mon = true) => [x + y + w / 2 + d / 2, box(x, y, 0, w, d, .72, WHITE) + (mon ? box(x + w * .3, y + .12, .72, w * .4, .08, .5, DARK) : "") + box(x + w * .35, y + d + .15, 0, .5, .5, .42, "#9aa7ff")],
+    plant: (x, y, s = 1) => [x + y + .4, box(x - .2 * s, y - .2 * s, 0, .4 * s, .4 * s, .35 * s, POT) + pyr(x, y, .35 * s, .38 * s, 1.1 * s, LEAF)],
+    tree: (x, y) => [x + y + .5, box(x - .12, y - .12, 0, .24, .24, .7, "#a8774f") + pyr(x, y, .55, .8, 1.3, "#7cc796") + pyr(x, y, 1.35, .55, 1.2, "#8fd3a5")],
+    sofa: (x, y, w, c) => [x + y + w / 2, box(x, y, 0, w, .2, .8, shade(c, .05)) + box(x, y + .2, 0, w, .7, .38, c)],
+    tbl: (x, y, w, d, c = WOOD, h = .7) => [x + y + w / 2 + d / 2, box(x, y, 0, w, d, h, c)],
+    stool: (x, y, c = "#ffb199") => [x + y, box(x, y, 0, .45, .45, .42, c)],
+    shelf: (x, y, w, d, h, c) => [x + y + w / 2 + d / 2, box(x, y, 0, w, d, h, c) + (w > d ? "" : [.25, .55, .85, 1.15].filter((z) => z < h).map((z) => poly([P(x + w, y + .2, z), P(x + w, y + d - .2, z), P(x + w, y + d - .2, z + .18), P(x + w, y + .2, z + .18)], ["#ff9f80", "#7fa3ff", "#ffd56b", "#7cc796"][Math.round(z * 3) % 4])).join(""))],
+    screen: (x, y, w) => [x + y - .5, box(x, y, 0, w, .1, 1.5, DARK) + poly([P(x + .12, y + .1, .25), P(x + w - .12, y + .1, .25), P(x + w - .12, y + .1, 1.35), P(x + .12, y + .1, 1.35)], "#7fa3ff")],
+    screenX: (x, y, d) => [x + y - .5, box(x, y, 0, .1, d, 1.5, DARK) + poly([P(x + .1, y + .12, .25), P(x + .1, y + d - .12, .25), P(x + .1, y + d - .12, 1.35), P(x + .1, y + .12, 1.35)], "#ffb199")],
+  };
+
+  const FLOORS = [
+    { id: 0, code: "L1", name: "Commons", tint: "#d3efe1" },
+    { id: 1, code: "L2", name: "Make", tint: "#ffe1cf" },
+    { id: 2, code: "L3", name: "Roof", tint: "#e3dcfb" },
+  ];
+  const ROOMS = [
+    { id: "lobby", f: 0, name: "Lobby", x: 0, y: 0, w: 5, top: 1, c: "#d3efe1", kind: "join", desc: "Front door of HQ. Say hi to whoever is on the desk.",
+      furn: () => [F.tbl(1.2, 1.3, 2.4, .8, WHITE, .85), F.sofa(.7, 2.9, 2, "#ff9f80"), F.plant(4.3, .7), F.plant(.6, .6, .8)] },
+    { id: "cafe", f: 0, name: "Café", x: 5, y: 0, w: 5, top: 1, c: "#ffe1cf", kind: "cafe", desc: "Grab a virtual flat white. No meetings past the counter.",
+      furn: () => [[5.5 + .5 + 1.9, box(5.5, .5, 0, 3, .7, .9, WOOD) + box(6, .6, .9, .5, .4, .5, DARK) + box(7.6, .6, .9, .3, .3, .25, WHITE)], F.tbl(5.8, 2.5, .8, .8, WHITE), F.stool(5.9, 3.5), F.tbl(8.1, 2.5, .8, .8, WHITE), F.stool(8.2, 3.5, "#9aa7ff"), F.plant(9.5, .6)] },
+    { id: "game", f: 0, name: "Game room", x: 10, y: 0, w: 4, top: 1, c: "#e3dcfb", kind: "game", desc: "Ping-pong and a shelf of board games. Loser picks the playlist.",
+      furn: () => [[13.3, box(10.7, 1.3, 0, 2.4, 1.4, .7, "#4fb88b") + poly([P(11.9, 1.3, .7), P(11.9, 2.7, .7), P(11.9, 2.7, .95), P(11.9, 1.3, .95)], "#ffffff", ' opacity=".8"')], F.shelf(13.3, .35, .45, 1.8, 1.4, "#c1b5f0")] },
+    { id: "townhall", f: 0, name: "Town hall", x: 0, y: 5.6, w: 8, top: 0, c: "#d6e9fb", kind: "join", desc: "All-hands every Thursday at 4pm. Empty seats are fine.",
+      furn: () => [F.screenX(.25, 6.3, 3.1), F.tbl(.6, 6.2, 1.3, 3.4, "#a9cdf1", .3), ...[3, 4.6, 6.2].flatMap((x) => [F.tbl(x, 6.3, .6, 1.3, WOOD, .4), F.tbl(x, 8.1, .6, 1.3, WOOD, .4)])] },
+    { id: "help", f: 0, name: "Help desk", x: 8, y: 5.6, w: 6, top: 0, c: "#fbf0c6", kind: "join", desc: "IT, people ops and lost & found. Knock any time.",
+      furn: () => [F.desk(9, 6.4, 2.6, .8), F.shelf(13.3, 6.2, .5, 2.4, 1.3, "#efdc94"), F.plant(12.9, 9.3), F.sofa(9, 8.7, 2, "#9aa7ff")] },
+
+    { id: "studio", f: 1, name: "Studio", x: 0, y: 0, w: 6, top: 1, c: "#ffe1cf", kind: "huddle", desc: "Open studio for design and research. Music on low.",
+      furn: () => [F.desk(.8, .9), F.desk(3.2, .9), F.desk(.8, 2.6, 1.6, .9, false), F.desk(3.2, 2.6), F.plant(5.4, .6)] },
+    { id: "pods", f: 1, name: "Pairing pods", x: 6, y: 0, w: 4, top: 1, c: "#d3efe1", kind: "pair", desc: "Two-seat pods with a shared screen and one keyboard rule.",
+      furn: () => [F.desk(6.6, .8, 1.2, 1), F.desk(8.4, .8, 1.2, 1), F.plant(9.5, 3.6, .8)] },
+    { id: "huddle", f: 1, name: "Huddle", x: 10, y: 0, w: 4, top: 1, c: "#e3dcfb", kind: "huddle", desc: "Drop-in huddle room. Door open means come in.",
+      furn: () => [F.screen(10.6, .25, 2.2), F.tbl(11.2, 1.5, 1.6, 1.4, WOOD, .68), F.stool(10.6, 1.9, "#9aa7ff"), F.stool(13.1, 1.9, "#9aa7ff"), F.stool(11.8, 3.2, "#ffb199")] },
+    { id: "eng", f: 1, name: "Engineering", x: 0, y: 5.6, w: 8, top: 0, c: "#d6e9fb", kind: "focus", desc: "Engineering floor. Headphones on means heads-down.",
+      furn: () => [1, 3.4, 5.8].flatMap((x) => [F.desk(x, 6.3), F.desk(x, 8.2)]) },
+    { id: "library", f: 1, name: "Focus library", x: 8, y: 5.6, w: 6, top: 0, c: "#fbf0c6", kind: "quiet", desc: "Silent focus library. Chat is muted in here.",
+      furn: () => [F.shelf(13.35, 6, .45, 3.6, 1.6, "#c1b5f0"), F.tbl(9.1, 7.2, 2.4, 1, WOOD), F.stool(9.4, 8.5, "#7cc796"), F.stool(10.7, 8.5, "#7cc796"), F.plant(8.6, 9.4, .8)] },
+
+    { id: "board", f: 2, name: "Boardroom", x: 0, y: 0, w: 6, top: 1, c: "#e3dcfb", kind: "huddle", desc: "Planning, reviews and the big whiteboard.",
+      furn: () => [F.screen(1.8, .25, 2.4), F.tbl(1, 1.6, 4, 1.3, WHITE), ...[1.3, 2.5, 3.7].map((x) => F.stool(x, 3.1, "#c1b5f0"))] },
+    { id: "nook", f: 2, name: "Quiet nook", x: 6, y: 0, w: 4, top: 1, c: "#d3efe1", kind: "quiet", desc: "One armchair, no notifications. Back in 25.",
+      furn: () => [F.sofa(7, 1.4, 1.1, "#8fc9ae"), [9.3, box(8.6, .6, 0, .12, .12, 1.4, DARK) + pyr(8.66, .66, 1.25, .3, .35, "#ffd56b")], F.plant(9.4, 3.5, .9)] },
+    { id: "deck", f: 2, name: "Sun deck", x: 10, y: 0, w: 4, top: 1, c: "#f6e2c6", kind: "join", desc: "For 1:1 walks and long calls in the sun.",
+      furn: () => [F.tbl(10.6, 1.1, .8, 2, WHITE, .3), F.tbl(12.2, 1.1, .8, 2, WHITE, .3), [13, box(11.75, 2, 0, .1, .1, 1.6, DARK) + pyr(11.8, 2.05, 1.5, 1, .45, "#ff9f80")]] },
+    { id: "garden", f: 2, name: "Roof garden", x: 0, y: 5.6, w: 9, top: 0, c: "#d4ebbb", kind: "join", desc: "Cameras off, birds on. Good for thinking out loud.",
+      furn: () => [F.tree(1.4, 7.1), F.tree(3.4, 9), F.tree(7.4, 7), F.tbl(4.1, 6.3, 2, .6, "#c9a27a", .4), [10.8, pyr(4.6, 6.6, .4, .35, .6, "#7cc796") + pyr(5.5, 6.6, .4, .35, .7, "#8fd3a5")], F.tbl(5.2, 8.6, 1.8, .5, WOOD, .38)] },
+    { id: "podcast", f: 2, name: "Podcast booth", x: 9, y: 5.6, w: 5, top: 0, c: "#d6e9fb", kind: "rec", desc: "Soundproof booth for recordings and product demos.",
+      furn: () => [F.tbl(10.4, 7, 2, 1, DARK), [17.5, box(10.8, 7.3, .7, .1, .1, .45, "#ff7a59") + box(11.9, 7.3, .7, .1, .1, .45, "#ff7a59")], F.stool(10.7, 8.3, "#ffb199"), F.stool(11.9, 8.3, "#ffb199"), F.shelf(13.4, 6.1, .4, 3.4, 1.7, "#a9cdf1")] },
+  ];
+  ROOMS.forEach((r) => { r.d = 4.4; r.y0 = r.top ? 0 : 5.6; r.door = { x: r.x + r.w / 2, y: r.top ? 4.2 : 5.8 }; });
+  const RM_BY = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
+  const ICONS = {
+    join: '<path d="M8 21v-6h8v6M4 10l8-6 8 6v11H4z"/>', cafe: '<path d="M5 8h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 9h2a2 2 0 0 1 0 4h-2M8 3v2M11 3v2"/>',
+    game: '<circle cx="9" cy="10" r="5"/><path d="m12.5 13.5 6 6M18 5h.01"/>', huddle: '<path d="M4 6h16v10H8l-4 4z"/>', pair: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    focus: '<path d="m8 9-3 3 3 3M16 9l3 3-3 3M13 6l-2 12"/>', quiet: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><rect x="3" y="15" width="4" height="6" rx="1"/><rect x="17" y="15" width="4" height="6" rx="1"/>',
+    rec: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  };
+
+  const PEOPLE = [
+    ["omar", "Omar K.", "#ff7a59", "#c98d64", "#2b1d16", "Hosting standup", "studio"],
+    ["lina", "Lina S.", "#4a6cf7", "#f1c7a5", "#6b3b22", "Designing onboarding", "studio"],
+    ["theo", "Theo B.", "#22a06b", "#e8b896", "#d9a441", "Reviewing PRs", "eng"],
+    ["priya", "Priya N.", "#9b6cf2", "#a86f4c", "#1d1310", "On a call", "huddle"],
+    ["jun", "Jun W.", "#e6a21a", "#f3d2b3", "#141414", "Heads-down", "library"],
+    ["sade", "Sade O.", "#e4578a", "#7a4a32", "#121010", "Pairing", "pods"],
+    ["mateo", "Mateo R.", "#2b9fd6", "#d6a07a", "#3a2418", "Pairing", "pods"],
+    ["ines", "Ines F.", "#ff7a59", "#f0c3a0", "#a34f2a", "Coffee break", "cafe"],
+    ["yusuf", "Yusuf A.", "#4a6cf7", "#b97f58", "#1a1210", "Available", "cafe"],
+    ["hana", "Hana M.", "#22a06b", "#f3cfb0", "#2a1a14", "On the front desk", "lobby"],
+    ["felix", "Felix D.", "#e6a21a", "#ecc09c", "#c48a3a", "Playing ping-pong", "game"],
+    ["noor", "Noor E.", "#9b6cf2", "#c58f69", "#24170f", "Planning Q1", "board"],
+    ["ravi", "Ravi P.", "#2b9fd6", "#9a6444", "#0f0c0a", "Planning Q1", "board"],
+    ["clara", "Clara V.", "#e4578a", "#f5d6bd", "#e0b36a", "Recording a demo", "podcast"],
+    ["aiko", "Aiko T.", "#ff7a59", "#f2d0b4", "#18120f", "Sketching", "garden"],
+    ["bram", "Bram L.", "#22a06b", "#e9bf9b", "#5a3a22", "Quiet time", "nook"],
+    ["you", "Sam R.", "#1d2438", "#e7b48f", "#3b2618", "Available", "eng"],
+  ].map(([id, name, shirt, skin, hair, status, room]) => ({ id, name, first: name.split(" ")[0], shirt, skin, hair, status, room, floor: RM_BY[room].f, x: 0, y: 0, path: [], mode: "idle", next: 0, talk: false, dest: null }));
+  const BY = Object.fromEntries(PEOPLE.map((p) => [p.id, p]));
+  const ME = BY.you;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  function spot(r) { return { x: rand(r.x + .7, r.x + r.w - .7), y: rand(r.y0 + .9, r.y0 + r.d - .6) }; }
+  PEOPLE.forEach((p, i) => { const s = spot(RM_BY[p.room]); p.x = s.x; p.y = s.y; p.next = 2 + i * .7; });
+
+  function avatar(p, size = 30) {
+    return `<svg class="av" width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="${p.shirt}"/><path d="M6 40a14 12 0 0 1 28 0z" fill="${shade(p.shirt, .25)}"/><circle cx="20" cy="18" r="9" fill="${p.skin}"/><path d="M11 17a9 9 0 0 1 18 0c-3-3-6-4-9-4s-6 1-9 4z" fill="${p.hair}"/><circle cx="17" cy="19" r="1.1" fill="#1d2438"/><circle cx="23" cy="19" r="1.1" fill="#1d2438"/></svg>`;
+  }
+
+  // ---------- build the scene ----------
+  const floorsG = $("#floors"), liftG = $("#lift"), ground = $("#ground"), root = $("#root");
+  const svgEl = (tag, attrs = {}, html = "") => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (html) e.innerHTML = html; return e; };
+
+  // ground plate, path and trees
+  ground.innerHTML = box(-1.6, -1.6, -1.25, 19.4, 13.2, .8, "#dfe9d6") + flat(-1.6, 4.4, 15.6, 1.2, "#f2ece2", -.45) + flat(16.3, -1.6, 1.4, 13.2, "#f2ece2", -.45) +
+    [[-.9, 11], [16.8, 10.6], [-1, -.9], [6, 11.2], [11, 11.1]].map(([x, y]) => `<g transform="translate(0,${.45 * U})">${F.tree(x, y)[1]}</g>`).join("");
+
+  const floorEls = FLOORS.map((fl) => {
+    const g = svgEl("g", { "data-floor": fl.id, class: "floor" });
+    const base = svgEl("g", { class: "base" });
+    let h = box(0, 0, -.45, W, D, .45, "#f6f2ec") + flat(0, 4.4, W, 1.2, fl.id === 2 ? "#f3e6d3" : "#fbf9f5");
+    h += `<line x1="${r1(P(.4, 5)[0])}" y1="${r1(P(.4, 5)[1])}" x2="${r1(P(13.6, 5)[0])}" y2="${r1(P(13.6, 5)[1])}" stroke="#e6dccd" stroke-width="1.4" stroke-dasharray="3 5" stroke-linecap="round"/>`;
+    const rooms = ROOMS.filter((r) => r.f === fl.id);
+    rooms.forEach((r) => { h += flat(r.x + .06, r.y0 + .06, r.w - .12, r.d - .12, r.c, .001, ` class="room-hit" data-room="${r.id}"`); });
+    const items = [];
+    // walls: back outer walls, partitions, corridor walls with door gaps
+    const WALL = "#ffffff", wallH = fl.id === 2 ? .5 : 1.3;
+    items.push([-9, box(0, -.16, 0, W, .16, wallH, WALL) + box(-.16, -.16, 0, .16, D + .16, wallH, WALL)]);
+    rooms.forEach((r) => {
+      if (r.x > 0) items.push([r.x + r.y0 + .2, box(r.x - .06, r.y0, 0, .12, r.d, fl.id === 2 ? .4 : .9, WALL)]);
+      const wy = r.top ? 4.3 : 5.6, seg = (r.w - 1.5) / 2;
+      items.push([r.x + wy + seg / 2, box(r.x, wy, 0, seg, .1, .5, WALL)]);
+      items.push([r.x + seg + 1.5 + wy + seg / 2, box(r.x + seg + 1.5, wy, 0, seg, .1, .5, WALL)]);
+      r.furn().forEach((it) => items.push(it));
+    });
+    items.sort((a, b) => a[0] - b[0]);
+    h += items.map((i) => i[1]).join("");
+    rooms.forEach((r) => { h += flat(r.x + .2, r.y0 + .2, r.w - .4, r.d - .4, "none", .01, ` class="sel" data-sel="${r.id}"`); });
+    base.innerHTML = h;
+    // lamp pools (night only), drawn above the dimmed base
+    const lamps = svgEl("g", { class: "lamp" }, rooms.map((r) => { const c = P(r.x + r.w / 2, r.y0 + r.d / 2); return `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="${r.w * C * .62}" ry="${r.w * S * .62}" fill="url(#lampG)" opacity=".55"/>`; }).join(""));
+    const people = svgEl("g", { class: "people" });
+    // glass shell: visible when stacked
+    const sh = fl.id === 2 ? .8 : GAP_STACK - .45;
+    let sg = poly([P(0, D, 0), P(W, D, 0), P(W, D, sh), P(0, D, sh)], "", ' class="glass"').replace(/ fill="" stroke="" stroke-width=".5"/, "") +
+      poly([P(W, 0, 0), P(W, D, 0), P(W, D, sh), P(W, 0, sh)], "", ' class="glass"').replace(/ fill="" stroke="" stroke-width=".5"/, "");
+    for (let x = 1.75; x < W; x += 1.75) { const a = P(x, D, 0), b = P(x, D, sh); sg += `<line class="mull" x1="${r1(a[0])}" y1="${r1(a[1])}" x2="${r1(b[0])}" y2="${r1(b[1])}"/>`; }
+    for (let y = 1.25; y < D; y += 1.25) { const a = P(W, y, 0), b = P(W, y, sh); sg += `<line class="mull" x1="${r1(a[0])}" y1="${r1(a[1])}" x2="${r1(b[0])}" y2="${r1(b[1])}"/>`; }
+    const shell = svgEl("g", { class: "shell", "pointer-events": "none" }, sg);
+    // label pill
+    const lp = P(0, D, 0);
+    const label = svgEl("g", { class: "flabel", transform: `translate(${r1(lp[0] - 108)},${r1(lp[1] - 46)})`, "data-floor": fl.id },
+      `<rect width="100" height="40" rx="12"/><text x="12" y="17">${fl.code} · ${fl.name}</text><text class="n" x="12" y="31" data-count="${fl.id}">0 here</text>`);
+    g.append(base, lamps, people, shell, label);
+    floorsG.append(g);
+    return { g, base, people, shell, label, y: 0, op: 1 };
+  });
+
+  // glass lift tower (in front of the right face)
+  const LX = 14.3, LY = 4, LW = 1.7, LD = 1.9;
+  liftG.innerHTML = `<g class="base" id="shaftBack"></g><g id="cab"></g><g id="shaftFront" pointer-events="none"></g>`;
+  const cab = $("#cab");
+  cab.innerHTML = `<g class="base">${box(LX + .1, LY + .1, 0, LW - .2, LD - .2, .12, "#c9c0b3")}${poly([P(LX + .1, LY + .1, .12), P(LX + .1, LY + LD - .1, .12), P(LX + .1, LY + LD - .1, 2.3), P(LX + .1, LY + .1, 2.3)], "#ffd0c0")}${box(LX + .1, LY + .1, 2.3, LW - .2, LD - .2, .14, "#ff7a59")}</g>
+    <g id="rider" opacity="0" transform="translate(${r1(P(LX + .85, LY + 1)[0])},${r1(P(LX + .85, LY + 1)[1])})"><rect x="-3.5" y="-15" width="7" height="12" rx="3.5" id="riderBody" fill="#4a6cf7"/><circle cy="-18" r="3.8" fill="#e8b896"/></g>
+    ${poly([P(LX + .1, LY + LD - .1, .12), P(LX + LW - .1, LY + LD - .1, .12), P(LX + LW - .1, LY + LD - .1, 2.3), P(LX + .1, LY + LD - .1, 2.3)], "rgba(255,255,255,.35)")}`;
+  const shaftBack = $("#shaftBack"), shaftFront = $("#shaftFront");
+  function drawShaft(gap) {
+    const top = gap * 2 + 1.4, bot = -.45;
+    shaftBack.innerHTML = box(LX - .1, LY - .1, bot - .2, LW + .2, LD + .2, .2, "#c9c0b3") + poly([P(LX, LY, bot), P(LX + LW, LY, bot), P(LX + LW, LY, top), P(LX, LY, top)], "#dbe9f4") + poly([P(LX, LY, bot), P(LX, LY + LD, bot), P(LX, LY + LD, top), P(LX, LY, top)], "#cfe1ef");
+    const fa = [P(LX, LY + LD, bot), P(LX + LW, LY + LD, bot), P(LX + LW, LY + LD, top), P(LX, LY + LD, top)];
+    const fb = [P(LX + LW, LY, bot), P(LX + LW, LY + LD, bot), P(LX + LW, LY + LD, top), P(LX + LW, LY, top)];
+    let s = `<polygon class="glass" points="${pts(fa)}"/><polygon class="glass" points="${pts(fb)}"/>` + box(LX - .1, LY - .1, top, LW + .2, LD + .2, .25, "#ffffff");
+    for (let i = 0; i < 3; i++) { const z = i * gap; const a = P(LX, LY + LD, z), b = P(LX + LW, LY + LD, z), c = P(LX + LW, LY, z); s += `<polyline class="mull" fill="none" points="${pts([a, b, c])}"/>`; }
+    shaftFront.innerHTML = s;
+  }
+
+  // people sprites
+  PEOPLE.forEach((p) => {
+    const g = svgEl("g", { class: "pp", "data-id": p.id });
+    const you = p === ME;
+    g.innerHTML = `<ellipse rx="5.5" ry="2.6" fill="rgba(29,36,56,.22)"/><g class="bob">${you ? '<ellipse rx="9" ry="4.4" fill="none" stroke="#ff7a59" stroke-width="1.6"/>' : ""}<rect x="-3.6" y="-15" width="7.2" height="13" rx="3.6" fill="${p.shirt}"/><circle cy="-18.5" r="4" fill="${p.skin}"/><path d="M-4 -19a4 4 0 0 1 8 0c-1.5-1.3-2.6-1.8-4-1.8s-2.5.5-4 1.8z" fill="${p.hair}"/>` +
+      (you ? '<g transform="translate(0,-34)"><rect x="-12" y="-6" width="24" height="12" rx="6" fill="#ff7a59"/><text class="you" text-anchor="middle" y="3">YOU</text></g>' : `<g class="bub" transform="translate(7,-30)"><rect x="-1" y="-6" width="16" height="11" rx="5.5" fill="#fff" stroke="#d9d2c6" stroke-width=".6"/><circle cx="3.5" cy="-.5" r="1.2" fill="#646d82"/><circle cx="7" cy="-.5" r="1.2" fill="#646d82"/><circle cx="10.5" cy="-.5" r="1.2" fill="#646d82"/></g>`) + "</g>";
+    p.g = g; p.bob = g.querySelector(".bob");
+    floorEls[p.floor].people.append(g);
+  });
+
+  // ---------- state ----------
+  const st = { gap: GAP_EXPLODE, gapT: GAP_EXPLODE, zoom: null, k: 1, kT: 1, fx: 50, fy: 5, fxT: 50, fyT: 5, sel: "studio", night: false };
+  const VB = { x: -300, y: -398, w: 700, h: 760 };
+  const VC = { x: VB.x + VB.w / 2, y: VB.y + VB.h / 2 };
+  st.fx = st.fxT = VC.x; st.fy = st.fyT = VC.y;
+  const lift = { level: 1, from: 1, to: 1, t: 1, dur: 1, busy: false, queue: [], rider: null };
+
+  function occupants(roomId) { return PEOPLE.filter((p) => p.room === roomId && p.mode === "idle"); }
+  function floorCount(f) { return PEOPLE.filter((p) => p.floor === f && p.mode !== "lift").length; }
+
+  // ---------- feed ----------
+  const feedEl = $("#feed");
+  const t0 = Date.now();
+  function addFeed(p, html, ago) {
+    const li = document.createElement("li");
+    li.dataset.t = ago ? Date.now() - ago * 60000 : Date.now();
+    li.innerHTML = `${avatar(p, 28)}<p>${html}</p><time></time>`;
+    feedEl.prepend(li);
+    while (feedEl.children.length > 9) feedEl.lastChild.remove();
+    stampFeed();
+  }
+  function stampFeed() {
+    feedEl.querySelectorAll("li").forEach((li) => {
+      const m = Math.floor((Date.now() - li.dataset.t) / 60000);
+      li.querySelector("time").textContent = m < 1 ? "now" : m + "m";
+    });
+  }
+  function arrivalText(p, r) {
+    const others = occupants(r.id).filter((o) => o !== p).length;
+    const b = `<b>${p.first}</b>`, rn = `<b>${r.name}</b>`;
+    switch (r.kind) {
+      case "huddle": return others ? `${b} joined the huddle in ${rn}` : `${b} started a huddle in ${rn}`;
+      case "cafe": return `${b} grabbed a coffee in ${rn}`;
+      case "game": return others ? `${b} challenged ${occupants(r.id).find((o) => o !== p).first} to ping-pong` : `${b} is warming up in the ${rn}`;
+      case "quiet": return `${b} went heads-down in ${rn}`;
+      case "pair": return others ? `${b} is pairing with ${occupants(r.id).find((o) => o !== p).first}` : `${b} opened a pairing pod`;
+      case "rec": return `${b} started recording in ${rn}`;
+      case "focus": return `${b} sat down in ${rn}`;
+      default: return `${b} walked into ${rn}`;
+    }
+  }
+  const STATUS = { huddle: "In a huddle", cafe: "Coffee break", game: "Playing ping-pong", quiet: "Heads-down", pair: "Pairing", rec: "Recording", focus: "Coding", join: "Available" };
+  addFeed(BY.clara, "<b>Clara</b> started recording in <b>Podcast booth</b>", 14);
+  addFeed(BY.noor, "<b>Noor</b> started a huddle in <b>Boardroom</b>", 9);
+  addFeed(BY.jun, "<b>Jun</b> went heads-down in <b>Focus library</b>", 6);
+  addFeed(BY.sade, "<b>Sade</b> is pairing with <b>Mateo</b>", 3);
+  addFeed(BY.omar, "<b>Omar</b> started a huddle in <b>Studio</b>", 1);
+
+  // ---------- movement ----------
+  function route(p, room) {
+    const r = RM_BY[room], cur = RM_BY[p.room], target = spot(r);
+    const path = [];
+    if (p.mode === "idle" && cur) { path.push({ ...cur.door }, { x: cur.door.x, y: 5 }); }
+    if (r.f !== p.floor) {
+      path.push({ x: 13.35, y: 5 });
+      p.dest = { room, floor: r.f, after: [{ x: r.door.x, y: 5 }, { ...r.door }, target] };
+    } else {
+      p.dest = { room, floor: r.f, after: null };
+      path.push({ x: r.door.x, y: 5 }, { ...r.door }, target);
+    }
+    p.path = path; p.mode = "walk"; p.talk = false; p.room = null; p.g.classList.remove("talk");
+    if (RM) { // no walking: arrive at once
+      if (r.f !== p.floor) { p.floor = r.f; floorEls[r.f].people.append(p.g); }
+      p.x = target.x; p.y = target.y; p.path = []; arrive(p);
+    }
+    refreshCounts();
+    if (st.sel === (cur && cur.id)) renderRoom();
+  }
+  function arrive(p) {
+    const r = RM_BY[p.dest.room];
+    p.mode = "idle"; p.room = r.id; p.dest = null; p.next = performance.now() / 1000 + rand(7, 16);
+    p.status = STATUS[r.kind];
+    const occ = occupants(r.id);
+    if (occ.length > 1 && ["huddle", "pair", "join", "cafe", "game"].includes(r.kind)) { occ.forEach((o) => { o.talk = false; o.g.classList.remove("talk"); }); p.talk = true; p.g.classList.add("talk"); }
+    if (p === ME) { addFeed(p, `<b>You</b> joined <b>${r.name}</b>`); $("#me small").textContent = r.name; }
+    else addFeed(p, arrivalText(p, r));
+    refreshCounts();
+    if (st.sel === r.id) renderRoom();
+  }
+  function step(p, dt) {
+    if (p.mode !== "walk") return;
+    let move = 2.1 * dt;
+    while (move > 0 && p.path.length) {
+      const t = p.path[0], dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy);
+      if (d <= move) { p.x = t.x; p.y = t.y; p.path.shift(); move -= d; }
+      else { p.x += dx / d * move; p.y += dy / d * move; move = 0; }
+    }
+    if (!p.path.length) {
+      if (p.dest && p.dest.after) { p.mode = "wait"; lift.queue.push(p); }
+      else arrive(p);
+    }
+  }
+  function liftTick(dt) {
+    if (lift.t < 1) {
+      lift.t = Math.min(1, lift.t + dt / lift.dur);
+      const e = lift.t < .5 ? 2 * lift.t * lift.t : 1 - Math.pow(-2 * lift.t + 2, 2) / 2;
+      lift.level = lift.from + (lift.to - lift.from) * e;
+      if (lift.t === 1) liftArrived();
+      return;
+    }
+    if (!lift.busy && lift.queue.length) {
+      const p = lift.queue[0]; lift.busy = true;
+      if (Math.round(lift.level) !== p.floor) moveLift(p.floor); else board(p);
+    }
+  }
+  function moveLift(to) { lift.from = lift.level; lift.to = to; lift.t = RM ? 1 : 0; lift.dur = .7 + Math.abs(to - lift.level) * .75; if (RM) { lift.level = to; liftArrived(); } }
+  function board(p) {
+    lift.rider = p; p.mode = "lift"; p.g.style.display = "none";
+    $("#riderBody").setAttribute("fill", p.shirt); $("#rider").setAttribute("opacity", "1");
+    addFeed(p, `<b>${p.first}</b> took the lift to <b>${FLOORS[p.dest.floor].code} ${FLOORS[p.dest.floor].name}</b>`);
+    moveLift(p.dest.floor);
+    refreshCounts();
+  }
+  function liftArrived() {
+    const p = lift.queue[0];
+    if (!p) { lift.busy = false; return; }
+    if (!lift.rider) { board(p); return; }
+    // drop off
+    lift.queue.shift(); lift.rider = null; $("#rider").setAttribute("opacity", "0");
+    p.floor = p.dest.floor; floorEls[p.floor].people.append(p.g); p.g.style.display = "";
+    p.x = 13.35; p.y = 5; p.path = p.dest.after; p.dest.after = null; p.mode = "walk";
+    lift.busy = false;
+    if (RM) { const t = p.path[p.path.length - 1]; p.x = t.x; p.y = t.y; p.path = []; arrive(p); }
+  }
+  function wander(now) {
+    const idle = PEOPLE.filter((p) => p !== ME && p.mode === "idle" && now > p.next);
+    if (!idle.length) return;
+    const p = idle[Math.floor(Math.random() * idle.length)];
+    const sameFloor = Math.random() < .72;
+    const pool = ROOMS.filter((r) => r.id !== p.room && (sameFloor ? r.f === p.floor : r.f !== p.floor));
+    route(p, pool[Math.floor(Math.random() * pool.length)].id);
+  }
+
+  // ---------- UI ----------
+  const FLOOR_TINT = ["#d3efe1", "#ffe1cf", "#e3dcfb"], FLOOR_INK = ["#11724a", "#b8401f", "#5a3fb8"];
+  const floorList = $("#floorList");
+  floorList.innerHTML = FLOORS.slice().reverse().map((f) => `<li><button type="button" class="fbtn" data-floor="${f.id}"><span class="lv" style="background:${FLOOR_TINT[f.id]};color:${FLOOR_INK[f.id]}">${f.code}</span><span><b>${f.name}</b><small>${ROOMS.filter((r) => r.f === f.id).map((r) => r.name).slice(0, 2).join(", ")}</small></span><span class="stack" data-stack="${f.id}"></span></button></li>`).join("");
+  function refreshCounts() {
+    FLOORS.forEach((f) => {
+      const ps = PEOPLE.filter((p) => p.floor === f.id && p.mode !== "lift");
+      const t = floorEls[f.id].label.querySelector("[data-count]"); t.textContent = ps.length + " here";
+      floorList.querySelector(`[data-stack="${f.id}"]`).innerHTML = ps.slice(0, 3).map((p) => avatar(p, 24)).join("") + `<em>${ps.length > 3 ? "+" + (ps.length - 3) : ""}</em>`;
+    });
+    $("#onlineN").textContent = PEOPLE.length + " online";
+  }
+
+  const roomCard = $("#roomCard");
+  function renderRoom() {
+    const r = RM_BY[st.sel];
+    const occ = occupants(r.id), fl = FLOORS[r.f];
+    const here = ME.room === r.id || (ME.dest && ME.dest.room === r.id);
+    const walking = ME.dest && ME.dest.room === r.id;
+    roomCard.innerHTML = `<div class="room-top"><span class="room-ic" style="background:${r.c};color:${FLOOR_INK[r.f]}"><svg class="i" viewBox="0 0 24 24">${ICONS[r.kind]}</svg></span><span><b>${r.name}</b><small>${fl.code} · ${fl.name} · ${occ.length} ${occ.length === 1 ? "person" : "people"}</small></span></div>
+      <p class="room-desc">${r.desc}</p>
+      <ul class="occ">${occ.length ? occ.slice(0, 3).map((p) => `<li>${avatar(p, 30)}<span><b>${p === ME ? "You" : p.name}</b><small>${p.status}</small></span></li>`).join("") : '<li class="empty">Nobody here right now. Be the first.</li>'}</ul>
+      ${occ.length > 3 ? `<p class="more">+${occ.length - 3} more</p>` : ""}
+      <div class="acts"><button type="button" class="btn pri${here ? " here" : ""}" id="joinBtn">${walking ? "Walking over…" : here ? "You're here" : "Join room"}</button><button type="button" class="btn sec" id="viewBtn">${st.zoom === r.f ? "Whole building" : "View floor"}</button></div>`;
+  }
+  roomCard.addEventListener("click", (e) => {
+    if (e.target.closest("#joinBtn")) {
+      const r = RM_BY[st.sel];
+      if (ME.room === r.id || (ME.dest && ME.dest.room === r.id) || ME.mode === "wait" || ME.mode === "lift") return;
+      route(ME, r.id); if (st.zoom !== r.f) zoomTo(r.f); else renderRoom();
+    } else if (e.target.closest("#viewBtn")) {
+      const r = RM_BY[st.sel]; zoomTo(st.zoom === r.f ? null : r.f);
+    }
+  });
+
+  function selectRoom(id) {
+    st.sel = id;
+    document.querySelectorAll(".sel").forEach((s) => s.classList.toggle("on", s.dataset.sel === id));
+    renderRoom();
+  }
+  function fitK() {
+    const rc = $("#scene").getBoundingClientRect();
+    const sc = Math.min(rc.width / VB.w, rc.height / VB.h);
+    const vw = rc.width / sc, vh = rc.height / sc;
+    return Math.min(vw / 520, vh / 340, 2.4);
+  }
+  function zoomTo(f) {
+    st.zoom = f;
+    if (f === null) { st.kT = 1; st.fxT = VC.x; st.fyT = VC.y; }
+    else { st.kT = fitK(); const c = P(7.6, 5); st.fxT = c[0]; st.fyT = c[1] - f * st.gapT * U - 10; }
+    document.querySelectorAll(".fbtn").forEach((b) => b.setAttribute("aria-current", String(+b.dataset.floor === f)));
+    $("#back").classList.toggle("on", f !== null);
+    $("#crumbSep1").hidden = $("#crumbFloor").hidden = f === null;
+    if (f !== null) $("#crumbFloor").textContent = `${FLOORS[f].code} · ${FLOORS[f].name}`;
+    if (f !== null && RM_BY[st.sel].f !== f) selectRoom((ROOMS.find((r) => r.f === f && occupants(r.id).length) || ROOMS.find((r) => r.f === f)).id);
+    else renderRoom();
+    kick();
+  }
+  function setExplode(on) {
+    st.gapT = on ? GAP_EXPLODE : GAP_STACK;
+    $("#btnExplode").setAttribute("aria-pressed", String(on)); $("#btnStack").setAttribute("aria-pressed", String(!on));
+    if (st.zoom !== null) { const c = P(7.6, 5); st.fyT = c[1] - st.zoom * st.gapT * U - 10; }
+    kick();
+  }
+  $("#btnExplode").addEventListener("click", () => setExplode(true));
+  $("#btnStack").addEventListener("click", () => setExplode(false));
+  $("#btnNight").addEventListener("click", (e) => {
+    st.night = !st.night; e.currentTarget.setAttribute("aria-pressed", String(st.night));
+    $("#app").classList.toggle("night", st.night);
+    addFeed(ME, st.night ? "<b>HQ</b> switched to evening lights" : "<b>HQ</b> switched to daylight");
+  });
+  $("#back").addEventListener("click", () => zoomTo(null));
+  $("#crumbAll").addEventListener("click", () => zoomTo(null));
+  $("#allBtn").addEventListener("click", () => zoomTo(null));
+  floorList.addEventListener("click", (e) => { const b = e.target.closest(".fbtn"); if (b) zoomTo(+b.dataset.floor); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && st.zoom !== null) zoomTo(null); });
+
+  const scene = $("#scene");
+  scene.addEventListener("click", (e) => {
+    const pp = e.target.closest(".pp");
+    if (pp) { const p = BY[pp.dataset.id]; if (p.room) selectRoom(p.room); return; }
+    const hit = e.target.closest("[data-room]"), fg = e.target.closest(".floor");
+    if (!fg) return;
+    const f = +fg.dataset.floor;
+    if (st.zoom !== null && st.zoom !== f) return;
+    if (hit) selectRoom(hit.dataset.room);
+    if (st.zoom === null) zoomTo(f);
+  });
+  const tip = $("#tip"), stage = $("#stage");
+  scene.addEventListener("pointerover", (e) => {
+    const pp = e.target.closest(".pp");
+    if (!pp) return;
+    const p = BY[pp.dataset.id], rc = pp.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    tip.innerHTML = `${p === ME ? "You (Sam R.)" : p.name}<small>${p.mode === "idle" ? p.status : "Walking"}</small>`;
+    tip.style.left = rc.left - sr.left + rc.width / 2 + "px"; tip.style.top = rc.top - sr.top - 6 + "px"; tip.classList.add("on");
+  });
+  scene.addEventListener("pointerout", (e) => { if (e.target.closest(".pp")) tip.classList.remove("on"); });
+
+  // stars
+  const stars = $("#stars");
+  for (let i = 0; i < 46; i++) { const s = document.createElement("i"); s.style.left = Math.random() * 100 + "%"; s.style.top = Math.random() * 55 + "%"; s.style.animationDelay = -Math.random() * 3 + "s"; stars.append(s); }
+
+  // ---------- frame ----------
+  let last = performance.now(), raf = 0, lastWander = 0;
+  function frame(now) {
+    raf = 0;
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    const ease = RM ? 1 : 1 - Math.exp(-dt * 6);
+    st.gap += (st.gapT - st.gap) * ease;
+    st.k += (st.kT - st.k) * ease; st.fx += (st.fxT - st.fx) * ease; st.fy += (st.fyT - st.fy) * ease;
+    root.setAttribute("transform", `translate(${r1(VC.x)},${r1(VC.y)}) scale(${st.k.toFixed(4)}) translate(${r1(-st.fx)},${r1(-st.fy)})`);
+    const shellOp = Math.max(0, Math.min(1, (GAP_EXPLODE - st.gap) / (GAP_EXPLODE - GAP_STACK)));
+    floorEls.forEach((fe, i) => {
+      const opT = st.zoom === null || st.zoom === i ? 1 : 0;
+      fe.op += (opT - fe.op) * ease;
+      fe.g.setAttribute("transform", `translate(0,${r1(-i * st.gap * U)})`);
+      fe.g.style.opacity = fe.op.toFixed(3);
+      fe.g.style.pointerEvents = fe.op < .5 ? "none" : "";
+      fe.shell.style.opacity = (st.zoom === i ? 0 : shellOp).toFixed(3);
+      fe.label.style.opacity = st.zoom === null ? 1 : 0;
+    });
+    liftG.style.opacity = ground.style.opacity = st.zoom === null ? 1 : 0;
+    if (Math.abs(st.gap - (drawShaft.g || 0)) > .01) { drawShaft(st.gap); drawShaft.g = st.gap; }
+    const t = now / 1000;
+    if (!RM) {
+      PEOPLE.forEach((p) => step(p, dt));
+      liftTick(dt);
+      if (t - lastWander > 2.3) { lastWander = t; wander(t); }
+    }
+    cab.setAttribute("transform", `translate(0,${r1(-lift.level * st.gap * U)})`);
+    PEOPLE.forEach((p, i) => {
+      const s = P(p.x, p.y);
+      p.g.setAttribute("transform", `translate(${r1(s[0])},${r1(s[1])})`);
+      const by = p.mode === "walk" && !RM ? -Math.abs(Math.sin(t * 9 + i)) * 1.6 : 0;
+      p.bob.setAttribute("transform", `translate(0,${by.toFixed(2)})`);
+    });
+    // depth order inside each floor
+    if (Math.floor(t * 4) !== frame.tick) {
+      frame.tick = Math.floor(t * 4);
+      floorEls.forEach((fe) => { const ps = [...fe.people.children].sort((a, b) => { const A = BY[a.dataset.id], B = BY[b.dataset.id]; return A.x + A.y - B.x - B.y; }); ps.forEach((n) => fe.people.append(n)); });
+    }
+    if (!RM && !document.hidden) raf = requestAnimationFrame(frame);
+  }
+  function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) kick(); });
+  window.addEventListener("resize", () => { if (st.zoom !== null) zoomTo(st.zoom); kick(); });
+
+  if (RM) { // still frame, people hop between rooms without walking
+    setInterval(() => { const p = PEOPLE.filter((q) => q !== ME && q.mode === "idle"); const q = p[Math.floor(Math.random() * p.length)]; const pool = ROOMS.filter((r) => r.id !== q.room); route(q, pool[Math.floor(Math.random() * pool.length)].id); kick(); }, 4000);
+  }
+  // seed: a few people already in conversation, one heading for the lift
+  ["omar", "noor", "sade", "ines"].forEach((id) => { BY[id].talk = true; BY[id].g.classList.add("talk"); });
+  BY.yusuf.next = 0; BY.felix.next = 0;
+  setInterval(stampFeed, 30000);
+  $("#me").insertAdjacentHTML("afterbegin", avatar(ME, 30));
+  refreshCounts(); selectRoom("studio");
+  if (!RM) setTimeout(() => route(BY.yusuf, "huddle"), 300);
+  kick();
+})();
+</script>
+</body>
+</html>

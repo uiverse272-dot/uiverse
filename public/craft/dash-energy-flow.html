@@ -1,0 +1,636 @@
+<!doctype html>
+<!-- Home energy dashboard — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Brightwell, an invented home-energy app, for a house with solar panels and a battery. Particles run
+     between solar, battery, home and grid at rates that match the live numbers. Switch appliances on and
+     off to watch the flows reroute, set the battery's reserve, and flip the chart between day, week and month. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brightwell — Fenwick House</title>
+<style>
+  :root {
+    --bg: #f2f4ef; --card: #ffffff; --card2: #f7f8f5; --line: #e4e8e1; --line2: #d6dcd3;
+    --text: #17201b; --soft: #47524b; --muted: #6b766f;
+    --solar: #f09a0c; --solar-ink: #a35f00; --solar-soft: #fff2db;
+    --bat: #13a26a; --bat-ink: #0b7a4e; --bat-soft: #dff5ea;
+    --grid: #6a5cf6; --grid-ink: #4b3ed6; --grid-soft: #ecebff;
+    --home: #22302a;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.2, .7, .2, 1);
+    --lift: 0 1px 2px rgba(23, 32, 27, .04), 0 8px 24px -12px rgba(23, 32, 27, .12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; }
+  ul { list-style: none; }
+  svg { display: block; }
+  :focus-visible { outline: 2px solid var(--grid); outline-offset: 2px; border-radius: 8px; }
+  .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  header { display: flex; align-items: center; gap: 16px; height: 60px; padding: 0 28px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -.01em; }
+  .home { display: flex; flex-direction: column; padding-left: 16px; margin-left: 2px; border-left: 1px solid var(--line2); line-height: 1.25; }
+  .home b { font-size: 14px; }
+  .home span { color: var(--muted); font-size: 12.5px; }
+  .hr { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; background: var(--card); box-shadow: var(--lift); color: var(--soft); white-space: nowrap; font-size: 13px; }
+  .pill b { color: var(--text); font-weight: 650; }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--bat); box-shadow: 0 0 0 3px var(--bat-soft); }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: #dfe7dc; display: grid; place-items: center; font-weight: 700; font-size: 12px; color: #2c4a37; }
+
+  .grid { display: grid; gap: 16px; padding: 0 28px 20px; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr) 340px; grid-template-rows: auto auto; grid-template-areas: "flow side apps" "chart chart apps"; }
+  .card { background: var(--card); border-radius: 20px; box-shadow: var(--lift); border: 1px solid rgba(23, 32, 27, .04); min-width: 0; }
+  .ch { display: flex; align-items: center; gap: 10px; padding: 18px 20px 0; }
+  .ch h2 { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+  .ch p { color: var(--muted); font-size: 12.5px; }
+  .ch .r { margin-left: auto; }
+
+  /* flow */
+  .flow { grid-area: flow; display: flex; flex-direction: column; }
+  .flow .stage { position: relative; flex: 1; padding: 6px 10px 12px; display: grid; place-items: center; }
+  #flowsvg { width: 100%; max-width: 640px; height: auto; aspect-ratio: 600 / 420; overflow: visible; }
+  #flowsvg text { font-family: var(--sans); }
+  .nm { font-size: 12px; font-weight: 650; letter-spacing: .08em; fill: var(--muted); text-transform: uppercase; }
+  .vl { font-size: 22px; font-weight: 700; fill: var(--text); letter-spacing: -.02em; }
+  .vl tspan { font-size: 13px; font-weight: 550; fill: var(--muted); }
+  .lp text { font-size: 12px; font-weight: 700; }
+  .lp { transition: opacity .35s; }
+  .lane { transition: opacity .4s; }
+  .sunrays { transform-box: fill-box; transform-origin: center; animation: spin 24s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .live-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--bat-ink); background: var(--bat-soft); padding: 4px 10px; border-radius: 999px; font-weight: 600; }
+  .live-tag i { width: 6px; height: 6px; border-radius: 50%; background: var(--bat); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  /* side: battery + today */
+  .side { grid-area: side; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .batt { padding-bottom: 14px; }
+  .bigpct { display: flex; align-items: baseline; gap: 10px; padding: 10px 20px 0; }
+  .bigpct b { font-size: 40px; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+  .bigpct b small { font-size: 22px; color: var(--muted); font-weight: 600; }
+  .bigpct span { color: var(--muted); font-size: 13px; }
+  .bigpct span b { font-size: 13px; letter-spacing: 0; color: var(--bat-ink); font-weight: 650; }
+  .bigpct span b.out { color: var(--solar-ink); }
+  .cell { position: relative; margin: 12px 20px 0; height: 46px; border-radius: 14px; background: var(--card2); border: 2px solid var(--line2); padding: 4px; }
+  .cell::after { content: ""; position: absolute; right: -9px; top: 50%; width: 6px; height: 20px; margin-top: -10px; border-radius: 0 4px 4px 0; background: var(--line2); }
+  .fillwrap { position: relative; height: 100%; border-radius: 10px; overflow: hidden; }
+  .fill { position: absolute; inset: 0; transform-origin: left; background: linear-gradient(90deg, #0f9a62, #2fd08d); border-radius: 10px; }
+  .fill.low { background: linear-gradient(90deg, #e2840a, #f6b23e); }
+  .shine { position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); animation: shine 2.2s linear infinite; }
+  .shine.rev { animation-direction: reverse; }
+  .shine.off { display: none; }
+  @keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+  .reserve-mark { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--text); border-radius: 1px; opacity: .55; }
+  .ticks { display: flex; justify-content: space-between; margin: 6px 22px 0; color: var(--muted); font-size: 11px; }
+  .reserve { display: flex; align-items: center; gap: 12px; margin: 12px 20px 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--soft); }
+  .reserve label { white-space: nowrap; }
+  .reserve output { font-weight: 650; color: var(--text); min-width: 36px; text-align: right; }
+  input[type=range] { flex: 1; min-width: 0; appearance: none; -webkit-appearance: none; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--text) var(--p, 20%), var(--line) var(--p, 20%)); cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 2px solid var(--text); box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid var(--text); }
+
+  .today { padding-bottom: 16px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; padding: 12px 20px 0; }
+  .stat .k { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .stat .k i { width: 8px; height: 8px; border-radius: 3px; }
+  .stat .v { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+  .stat .v small { font-size: 12px; color: var(--muted); font-weight: 600; margin-left: 2px; }
+  .selfbar { margin: 12px 20px 0; height: 8px; border-radius: 4px; background: var(--grid-soft); overflow: hidden; display: flex; }
+  .selfbar i { display: block; height: 100%; background: var(--solar); transition: width .6s var(--ease); }
+  .selfbar i + i { background: var(--bat); }
+  .selfnote { margin: 8px 20px 0; color: var(--muted); font-size: 12px; }
+  .selfnote b { color: var(--text); }
+
+  /* chart */
+  .chart { grid-area: chart; display: flex; flex-direction: column; min-height: 312px; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--card2); border: 1px solid var(--line); }
+  .seg button { height: 28px; padding: 0 14px; border-radius: 7px; color: var(--muted); font-size: 13px; font-weight: 600; transition: background-color .2s, color .2s, box-shadow .2s; }
+  .seg button[aria-pressed="true"] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(23, 32, 27, .12); }
+  .legend { display: flex; gap: 14px; color: var(--muted); font-size: 12.5px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--solar); }
+  .legend i.u { background: none; border: 2px solid var(--grid); border-radius: 50%; }
+  .legend i.f { background: repeating-linear-gradient(135deg, #f5c77a 0 2px, transparent 2px 4px); border: 1px solid #f5c77a; }
+  .plot { position: relative; flex: 1; min-height: 220px; margin: 8px 12px 0 8px; }
+  #chart { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #chart text { font: 11px var(--sans); fill: var(--muted); }
+  .tip { position: absolute; top: 0; left: 0; pointer-events: none; padding: 8px 10px; border-radius: 10px; background: var(--home); color: #fff; font-size: 12px; line-height: 1.5; white-space: nowrap; opacity: 0; transition: opacity .15s; box-shadow: 0 10px 24px rgba(0, 0, 0, .18); }
+  .tip.on { opacity: 1; }
+  .tip b { display: block; font-weight: 650; color: #cfe1d6; font-size: 11.5px; }
+  .tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; background: var(--solar); }
+  .tip i.u { background: #a69dff; }
+  .sums { display: flex; gap: 28px; padding: 6px 20px 16px; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 12px; flex-wrap: wrap; }
+  .sums div { color: var(--muted); font-size: 12px; }
+  .sums b { display: block; color: var(--text); font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+
+  /* appliances */
+  .apps { grid-area: apps; display: flex; flex-direction: column; }
+  .apps ul { padding: 10px 10px 6px; }
+  .ap { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; transition: background-color .2s; }
+  .ap:hover { background: var(--card2); }
+  .ap .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--card2); color: var(--muted); transition: background-color .25s, color .25s; }
+  .ap.on .ic { background: var(--solar-soft); color: var(--solar-ink); }
+  .ap .t b { display: block; font-size: 13.5px; font-weight: 650; }
+  .ap .t span { color: var(--muted); font-size: 12px; }
+  .ap.on .t span em { color: var(--solar-ink); font-style: normal; font-weight: 600; }
+  .sw { position: relative; width: 44px; height: 26px; border-radius: 13px; background: var(--line2); transition: background-color .25s; flex: none; }
+  .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .25s var(--ease); }
+  .sw[aria-checked="true"] { background: var(--text); }
+  .sw[aria-checked="true"]::after { transform: translateX(18px); }
+  .bottom { margin-top: auto; }
+  .tariff { margin: 0 20px 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .tr-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; }
+  .tr-h span { color: var(--muted); font-size: 12px; text-align: right; }
+  .tr-bar { position: relative; display: flex; gap: 2px; height: 12px; margin-top: 10px; }
+  .tr-bar i { border-radius: 4px; }
+  .tr-now { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px #fff; }
+  .tr-l { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font-size: 11px; }
+  .tipbox { margin: 0 20px 20px; padding: 14px; border-radius: 14px; background: var(--solar-soft); color: #6b4300; font-size: 12.5px; line-height: 1.45; display: flex; gap: 10px; }
+  .tipbox b { color: #3e2700; }
+  .tipbox svg { color: var(--solar); margin-top: 1px; }
+
+  @media (min-width: 1241px) and (min-height: 820px) {
+    .grid { height: calc(100vh - 60px); grid-template-rows: auto minmax(0, 1fr); }
+    .chart { min-height: 0; }
+    .plot { min-height: 150px; }
+  }
+  @media (max-width: 1240px) {
+    .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "flow side" "chart chart" "apps apps"; }
+    .chart { min-height: 380px; }
+    .apps ul { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+    .apps .bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; margin: 0 20px 20px; }
+    .apps .bottom > * { margin: 0 !important; }
+  }
+  @media (max-width: 760px) {
+    header { padding: 0 16px; gap: 12px; }
+    .home, .pill.wx { display: none; }
+    .grid { padding: 0 12px 16px; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "flow" "side" "apps" "chart"; }
+    .apps ul, .apps .bottom { display: block; }
+    .apps .bottom > .tariff { margin-bottom: 14px !important; }
+    .nm { font-size: 19px; }
+    .vl { font-size: 34px; }
+    .vl tspan { font-size: 20px; }
+    .lp text { font-size: 18px; }
+    .lp rect { transform-box: fill-box; transform-origin: center; transform: scale(1.45, 1.4); }
+    .ch { flex-wrap: wrap; padding: 16px 16px 0; }
+    .legend { order: 3; width: 100%; flex-wrap: wrap; gap: 10px; }
+    .sums { gap: 16px 22px; padding: 12px 16px 14px; }
+    .chart { min-height: 360px; }
+  }
+  @media (max-width: 420px) {
+    .pill.clock span { display: none; }
+    .bigpct b { font-size: 38px; }
+    .tipbox { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#17201b"/><circle cx="15" cy="15" r="5.2" fill="#f09a0c"/><path d="M15 4.5v3M15 22.5v3M4.5 15h3M22.5 15h3M7.6 7.6l2.1 2.1M20.3 20.3l2.1 2.1M7.6 22.4l2.1-2.1M20.3 9.7l2.1-2.1" stroke="#f09a0c" stroke-width="1.8" stroke-linecap="round"/></svg>
+    Brightwell
+  </div>
+  <div class="home"><b>Fenwick House</b><span>14 Orchard Close · 6.4 kWp solar · 13.5 kWh battery</span></div>
+  <div class="hr">
+    <span class="pill wx"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="color:#f09a0c"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg><b>22°</b> mostly sunny</span>
+    <span class="pill clock"><i class="dot"></i><span>Sat 14 Jun ·</span> <b id="clock">13:24</b></span>
+    <span class="avatar" role="img" aria-label="Signed in as Juno Fenwick">JF</span>
+  </div>
+</header>
+
+<main class="grid">
+  <section class="card flow" aria-label="Live energy flow">
+    <div class="ch"><div><h2>Energy flow</h2><p id="flowsum">Solar is covering the house and charging the battery</p></div><span class="r live-tag"><i></i>Live</span></div>
+    <div class="stage"><svg id="flowsvg" viewBox="0 0 600 420" role="img" aria-label="Diagram of power moving between solar panels, battery, home and grid"></svg></div>
+  </section>
+
+  <div class="side">
+    <section class="card batt" aria-label="Battery">
+      <div class="ch"><h2>Battery</h2><p class="r" id="bstate">Charging</p></div>
+      <div class="bigpct"><b id="bpct">68<small>%</small></b><span id="bnote"><b>+2.40 kW</b> · full by 15:10</span></div>
+      <div class="cell" aria-hidden="true"><div class="fillwrap"><div class="fill" id="bfill"></div><div class="shine" id="bshine"></div></div><span class="reserve-mark" id="rmark"></span></div>
+      <div class="ticks" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100%</span></div>
+      <div class="reserve"><label for="reserve">Backup reserve</label><input type="range" id="reserve" min="0" max="80" step="5" value="20"><output id="rout" for="reserve">20%</output></div>
+    </section>
+    <section class="card today" aria-label="Today so far">
+      <div class="ch"><h2>Today so far</h2><p class="r" id="saved">Saved £3.84</p></div>
+      <div class="stats">
+        <div class="stat"><div class="k"><i style="background:var(--solar)"></i>Produced</div><div class="v" id="tProd">0<small>kWh</small></div></div>
+        <div class="stat"><div class="k"><i style="background:var(--home)"></i>Used</div><div class="v" id="tUse">0<small>kWh</small></div></div>
+        <div class="stat"><div class="k"><i style="background:var(--grid)"></i>Sent to grid</div><div class="v" id="tExp">0<small>kWh</small></div></div>
+        <div class="stat"><div class="k"><i style="background:#b9b2ff"></i>Bought</div><div class="v" id="tImp">0<small>kWh</small></div></div>
+      </div>
+      <div class="selfbar" aria-hidden="true"><i id="sbS"></i><i id="sbB"></i></div>
+      <p class="selfnote" id="selfnote"><b>84%</b> self-powered today</p>
+    </section>
+  </div>
+
+  <section class="card chart" aria-label="Production and use chart">
+    <div class="ch">
+      <div><h2>Production vs use</h2><p id="chartsub">Today, in kW</p></div>
+      <div class="legend" aria-hidden="true"><span><i></i>Solar</span><span><i class="u"></i>Home use</span><span><i class="f"></i>Forecast</span></div>
+      <div class="seg r" role="group" aria-label="Chart range">
+        <button type="button" data-r="day" aria-pressed="true">Day</button><button type="button" data-r="week" aria-pressed="false">Week</button><button type="button" data-r="month" aria-pressed="false">Month</button>
+      </div>
+    </div>
+    <div class="plot" id="plot"><svg id="chart" aria-hidden="true"></svg><div class="tip" id="tip"></div></div>
+    <div class="sums">
+      <div><b id="sP">31.2 kWh</b><span id="lP">solar today</span></div><div><b id="sU">18.4 kWh</b><span id="lU">used today</span></div><div><b id="sS">86%</b>self-powered</div><div><b id="sE">£4.10</b>earned from export</div>
+    </div>
+  </section>
+
+  <section class="card apps" aria-label="Appliances">
+    <div class="ch"><div><h2>Appliances</h2><p>Switch one on to see where its power comes from</p></div></div>
+    <ul id="apps"></ul>
+    <div class="bottom">
+    <div class="tariff">
+      <div class="tr-h"><b>Rates today</b><span id="rateNow">Now 24p / kWh · selling at 15p</span></div>
+      <div class="tr-bar" aria-hidden="true"><i style="flex:5;background:#cfe9dc"></i><i style="flex:11;background:#e9ece6"></i><i style="flex:3;background:#ffd9a8"></i><i style="flex:5;background:#e9ece6"></i><span class="tr-now" id="trNow"></span></div>
+      <div class="tr-l" aria-hidden="true"><span>00</span><span>05 · 9p</span><span>16 · 38p peak</span><span>24</span></div>
+    </div>
+    <div class="tipbox"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span id="advice"><b>Good time for the washing.</b> You're sending spare sun to the grid for 15p a unit — it's worth 24p to you.</span></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const NS = "http://www.w3.org/2000/svg";
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const g = (h, m, s) => Math.exp(-((h - m) ** 2) / (2 * s * s));
+
+  /* ———— energy model ———— */
+  const CAP = 13.5, MAXC = 2.4, MAXD = 3.2, IMP = 0.24, EXP = 0.15;
+  const solarFn = (h, d = 6) => {
+    const s = Math.max(0, Math.sin((Math.PI * (h - 4.9)) / 16.2));
+    const df = [0.82, 0.95, 0.6, 0.9, 1, 0.74, 1][((d % 7) + 7) % 7];
+    const cloud = 1 - 0.16 * Math.max(0, Math.sin(h * 2.2 + d * 1.9)) * (d % 2 ? 1 : 0.5) - (d === 2 ? 0.25 * g(h, 12, 2.5) : 0);
+    return 6.1 * df * Math.pow(s, 1.5) * cloud;
+  };
+  const useFn = (h, d = 6) => {
+    const wk = d === 0 || d === 6;
+    return 0.42 + 1.3 * g(h, wk ? 8.4 : 7.2, 0.7) + 1.53 * g(h, 13.2, 1.4) * (wk ? 1 : 0.35) + 0.5 * g(h, 13.4, 0.8) * (wk ? 1 : 0.2) + 1.2 * g(h, 18, 0.6) + 1.9 * g(h, 19.5, 1.3) + 0.4 * g(h, 21.5, 1) + (d % 3 === 0 ? 2.8 * g(h, 1.5, 1.1) : 0);
+  };
+
+  const APPS = [
+    { id: "hp", n: "Heat pump · hot water", p: 1.6, on: true, base: true, note: "Tank 48° → 55°", ico: '<path d="M12 3v10"/><circle cx="12" cy="17" r="4"/><path d="M8 7h2M14 7h2M8 10h2M14 10h2"/>' },
+    { id: "wm", n: "Washing machine", p: 0.5, on: true, base: true, note: "Cotton 40° · 52 min left", ico: '<rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="13" r="4.5"/><path d="M7.5 6.5h2"/>' },
+    { id: "ev", n: "Driveway charger", p: 7.2, on: false, note: "Car plugged in · 41% charged", ico: '<rect x="5" y="3" width="10" height="18" rx="2"/><path d="M15 8h2.5a1.5 1.5 0 0 1 1.5 1.5V15a1.5 1.5 0 0 0 3 0V9l-2-2"/><path d="M10.5 8l-2 4h3l-2 4"/>' },
+    { id: "dw", n: "Dishwasher", p: 1.2, on: false, note: "Eco cycle ready to start", ico: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M4 8h16M8 5.5h.01M11 5.5h.01"/><path d="M8 13c1-1 2 1 3 0s2 1 3 0 2 1 3 0"/>' },
+    { id: "ov", n: "Oven", p: 2.2, on: false, note: "Off", ico: '<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="6" y="10" width="12" height="7" rx="1.5"/><path d="M7 7h.01M10 7h.01M13 7h4"/>' },
+    { id: "ac", n: "Air con · loft office", p: 0.9, on: false, note: "Room at 25°", ico: '<rect x="3" y="5" width="18" height="8" rx="2"/><path d="M7 10h10M8 16l-1 3M12 16v3M16 16l1 3"/>' },
+  ];
+  const baseOn = APPS.filter((a) => a.base).reduce((s, a) => s + a.p, 0);
+
+  let hNow = 13 + 24 / 60;            // simulated clock, hours
+  let soc = 68, reserve = 20;
+  const tot = { prod: 0, use: 0, exp: 0, imp: 0, fromSun: 0, fromBat: 0 };
+  // integrate the morning so the "today" numbers start populated
+  (() => {
+    let s = 34;
+    for (let h = 0; h < hNow; h += 1 / 60) {
+      const f = flowsAt(h, s, useFn(h));
+      s += ((f.sb * 0.95 - f.bh) / CAP) * 100 / 60;
+      s = Math.max(5, Math.min(100, s));
+      accumulate(f, 1 / 60);
+    }
+  })();
+  function flowsAt(h, s, load) {
+    const sun = solarFn(h);
+    const f = { sun, load, sh: 0, sb: 0, sg: 0, bh: 0, gh: 0 };
+    if (sun >= load) {
+      f.sh = load; const extra = sun - load;
+      f.sb = s < 99.5 ? Math.min(extra, MAXC) : 0;
+      f.sg = extra - f.sb;
+    } else {
+      f.sh = sun; const need = load - sun;
+      f.bh = s > reserve + 0.2 ? Math.min(need, MAXD) : 0;
+      f.gh = need - f.bh;
+    }
+    return f;
+  }
+  function accumulate(f, dh) {
+    tot.prod += f.sun * dh; tot.use += f.load * dh; tot.exp += f.sg * dh; tot.imp += f.gh * dh; tot.fromSun += f.sh * dh; tot.fromBat += f.bh * dh;
+  }
+  // the model's use curve already includes the appliances that run by default, so add only the difference
+  const liveLoad = (h) => Math.max(0.3, useFn(h) + APPS.reduce((s, a) => s + (a.on ? a.p : 0), 0) - baseOn);
+
+  /* ———— flow diagram ———— */
+  const fs = $("#flowsvg");
+  const N = { S: [120, 140], G: [480, 140], B: [120, 300], H: [480, 300] };
+  const COL = { S: "#f09a0c", B: "#13a26a", G: "#6a5cf6", H: "#22302a" };
+  const LANES = [
+    { k: "sg", a: [160, 140], b: [440, 140], c: COL.S, lp: [300, 140] },
+    { k: "sb", a: [120, 180], b: [120, 260], c: COL.S, lp: [120, 220] },
+    { k: "sh", a: [152, 164], b: [448, 276], c: COL.S, lp: [300, 220] },
+    { k: "bh", a: [160, 300], b: [440, 300], c: COL.B, lp: [300, 300] },
+    { k: "gh", a: [480, 180], b: [480, 260], c: COL.G, lp: [480, 220] },
+  ];
+  const gTrack = el("g", {}, fs), gLane = el("g", {}, fs), gPart = el("g", {}, fs), gNode = el("g", {}, fs), gPill = el("g", {}, fs);
+  for (const L of LANES) {
+    L.len = Math.hypot(L.b[0] - L.a[0], L.b[1] - L.a[1]);
+    el("line", { x1: L.a[0], y1: L.a[1], x2: L.b[0], y2: L.b[1], stroke: "#e9ece6", "stroke-width": 10, "stroke-linecap": "round" }, gTrack);
+    L.lane = el("line", { class: "lane", x1: L.a[0], y1: L.a[1], x2: L.b[0], y2: L.b[1], stroke: L.c, "stroke-width": 10, "stroke-linecap": "round", opacity: 0 }, gLane);
+    L.parts = [];
+    const n = Math.floor(L.len / 24);
+    for (let i = 0; i < n; i++) {
+      const pg = el("g", { opacity: 0 }, gPart);
+      el("circle", { r: 7, fill: L.c, opacity: 0.18 }, pg);
+      el("circle", { r: 3.6, fill: L.c }, pg);
+      L.parts.push(pg);
+    }
+    L.off = 0; L.vis = 0;
+    const pg = el("g", { class: "lp", opacity: 0, transform: `translate(${L.lp[0]} ${L.lp[1]})` }, gPill);
+    el("rect", { x: -34, y: -13, width: 68, height: 26, rx: 13, fill: "#fff", stroke: L.c, "stroke-width": 1.5 }, pg);
+    L.pt = el("text", { x: 0, y: 4.3, "text-anchor": "middle", fill: L.c }, pg);
+    L.pill = pg;
+  }
+  // nodes
+  const node = (k, label, icon, lx, ly, anchor) => {
+    const [x, y] = N[k];
+    const gg = el("g", { transform: `translate(${x} ${y})` }, gNode);
+    gg.innerHTML = `<rect x="-40" y="-40" width="80" height="80" rx="26" fill="#fff" stroke="${COL[k]}" stroke-opacity=".28" stroke-width="2"/><rect x="-32" y="-32" width="64" height="64" rx="20" fill="${k === "H" ? "#eef1ec" : k === "S" ? "#fff2db" : k === "B" ? "#dff5ea" : "#ecebff"}"/>${icon}`;
+    const t = el("text", { x: lx, y: ly, "text-anchor": anchor, class: "nm" }, gNode); t.textContent = label;
+    const v = el("text", { x: lx, y: ly + 27, "text-anchor": anchor, class: "vl" }, gNode);
+    return { g: gg, t, v };
+  };
+  const nS = node("S", "Solar", `<g class="sunrays" stroke="#f09a0c" stroke-width="3" stroke-linecap="round"><path d="M0 -20v-5M0 20v5M-20 0h-5M20 0h5M-14 -14l-3.5 -3.5M14 14l3.5 3.5M-14 14l-3.5 3.5M14 -14l3.5 -3.5"/></g><circle r="10" fill="#f09a0c"/>`, 120, 64, "middle");
+  const nG = node("G", "Grid", `<g fill="none" stroke="#6a5cf6" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M-9 20L0 -20L9 20M-13 -10h26M-15 0h30M-6 7l12 8M6 7l-12 8"/></g>`, 480, 64, "middle");
+  const nB = node("B", "Battery", `<rect x="-12" y="-20" width="24" height="40" rx="5" fill="none" stroke="#13a26a" stroke-width="2.6"/><rect x="-5" y="-25" width="10" height="5" rx="1.5" fill="#13a26a"/><rect id="bico" x="-8" y="-16" width="16" height="32" rx="2" fill="#13a26a"/>`, 120, 374, "middle");
+  const nH = node("H", "Home", `<path d="M-20 -2L0 -20L20 -2M-14 -7V18H14V-7" fill="none" stroke="#22302a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><rect x="-6" y="3" width="12" height="15" rx="2" fill="#f6b23e"/>`, 480, 374, "middle");
+  const bico = fs.querySelector("#bico");
+  // centre chip
+  const chip = el("g", { transform: "translate(300 220)" }, gPill);
+  const kw = (v) => (v >= 10 ? v.toFixed(1) : v.toFixed(2));
+
+  /* ———— appliances ———— */
+  const ul = $("#apps");
+  for (const a of APPS) {
+    const li = document.createElement("li");
+    li.className = "ap" + (a.on ? " on" : "");
+    li.innerHTML = `<span class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${a.ico}</svg></span><span class="t"><b id="l-${a.id}">${a.n}</b><span>${a.on ? `<em>${a.p.toFixed(1)} kW</em> · ` : ""}${a.note}</span></span><button type="button" class="sw" role="switch" aria-checked="${a.on}" aria-labelledby="l-${a.id}"></button>`;
+    const sw = li.querySelector(".sw"), sub = li.querySelector(".t span");
+    sw.addEventListener("click", () => {
+      a.on = !a.on; sw.setAttribute("aria-checked", a.on); li.classList.toggle("on", a.on);
+      if (a.id === "dw") a.note = a.on ? "Eco cycle · 1 h 50 min left" : "Eco cycle ready to start";
+      if (a.id === "ov") a.note = a.on ? "Fan 200° · preheating" : "Off";
+      if (a.id === "ev") a.note = a.on ? "Charging · 41% → 80% by 17:05" : "Car plugged in · 41% charged";
+      sub.innerHTML = `${a.on ? `<em>${a.p.toFixed(1)} kW</em> · ` : ""}${a.note}`;
+      if (still) tick(0);
+    });
+    ul.appendChild(li);
+  }
+
+  /* ———— battery reserve ———— */
+  const rs = $("#reserve");
+  const setReserve = () => { reserve = +rs.value; $("#rout").textContent = reserve + "%"; rs.style.setProperty("--p", (reserve / 80) * 100 + "%"); $("#rmark").style.left = `calc(${reserve}% - 1px)`; };
+  rs.addEventListener("input", () => { setReserve(); if (still) tick(0); });
+  setReserve();
+
+  /* ———— live paint ———— */
+  const hm = (h) => { h = ((h % 24) + 24) % 24; const m = Math.floor(h * 60 + 1e-6); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+  let cur = null, smooth = null, lastText = 0;
+  function paintFlow(dt) {
+    for (const L of LANES) {
+      const p = smooth[L.k], on = p > 0.03;
+      L.vis += ((on ? 1 : 0) - L.vis) * (still ? 1 : Math.min(1, dt * 5));
+      L.lane.setAttribute("opacity", (0.16 * L.vis).toFixed(3));
+      L.pill.setAttribute("opacity", (L.vis > 0.5 ? 1 : 0));
+      const speed = Math.min(220, 30 * p);
+      L.off = (L.off + speed * dt) % 24;
+      const ux = (L.b[0] - L.a[0]) / L.len, uy = (L.b[1] - L.a[1]) / L.len;
+      L.parts.forEach((pg, i) => {
+        const d = (i * 24 + L.off) % (L.parts.length * 24);
+        const u = d / L.len;
+        if (u > 1) { pg.setAttribute("opacity", 0); return; }
+        const fade = Math.sin(Math.PI * Math.min(1, u)) ** 0.6;
+        pg.setAttribute("transform", `translate(${(L.a[0] + ux * d).toFixed(1)} ${(L.a[1] + uy * d).toFixed(1)}) scale(${(0.75 + Math.min(0.5, p / 8)).toFixed(2)})`);
+        pg.setAttribute("opacity", (fade * L.vis).toFixed(3));
+      });
+    }
+  }
+  function paintText() {
+    const f = cur;
+    for (const L of LANES) L.pt.textContent = kw(f[L.k]) + " kW";
+    nS.v.innerHTML = `${kw(f.sun)}<tspan dx="4">kW</tspan>`;
+    nH.v.innerHTML = `${kw(f.load)}<tspan dx="4">kW</tspan>`;
+    const bp = f.sb - f.bh;
+    nB.v.innerHTML = `${Math.round(soc)}%<tspan dx="6">${bp > 0.02 ? "+" + kw(bp) + " kW" : bp < -0.02 ? "−" + kw(-bp) + " kW" : "idle"}</tspan>`;
+    const gp = f.sg - f.gh;
+    nG.v.innerHTML = gp > 0.02 ? `${kw(gp)}<tspan dx="4">kW out</tspan>` : gp < -0.02 ? `${kw(-gp)}<tspan dx="4">kW in</tspan>` : `0<tspan dx="4">kW</tspan>`;
+    nG.t.textContent = gp > 0.02 ? "Grid · selling" : gp < -0.02 ? "Grid · buying" : "Grid";
+    bico.setAttribute("height", (32 * soc / 100).toFixed(1)); bico.setAttribute("y", (16 - 32 * soc / 100).toFixed(1));
+    bico.setAttribute("fill", soc < 25 ? "#f09a0c" : "#13a26a");
+    // summary line
+    let s;
+    if (f.sun < 0.05) s = f.bh > 0.02 ? "Night: the battery is running the house" : "Night: buying from the grid at the off-peak rate";
+    else if (f.gh > 0.02 && f.bh > 0.02) s = "Big load — sun and battery can't keep up, topping up from the grid";
+    else if (f.gh > 0.02) s = soc <= reserve + 0.3 ? `Battery is holding its ${reserve}% reserve — buying the rest from the grid` : "Sun can't cover it all — buying the rest from the grid";
+    else if (f.bh > 0.02) s = "Sun plus battery are covering the house";
+    else if (f.sg > 0.02 && f.sb > 0.02) s = "Sun is covering the house, filling the battery and selling the rest";
+    else if (f.sg > 0.02) s = "Battery is full — selling the spare sun to the grid";
+    else s = "Solar is covering the house and charging the battery";
+    $("#flowsum").textContent = s;
+    // battery card
+    $("#bpct").innerHTML = `${Math.round(soc)}<small>%</small>`;
+    $("#bfill").style.transform = `scaleX(${(soc / 100).toFixed(4)})`;
+    $("#bfill").classList.toggle("low", soc < 25);
+    const sh = $("#bshine");
+    sh.className = "shine" + (bp > 0.02 ? "" : bp < -0.02 ? " rev" : " off");
+    $("#bstate").textContent = bp > 0.02 ? "Charging" : bp < -0.02 ? "Powering the house" : soc > 99 ? "Full" : "Holding";
+    if (bp > 0.02) $("#bnote").innerHTML = `<b>+${kw(bp)} kW</b> · full by ${hm(hNow + ((100 - soc) / 100) * CAP / (bp * 0.95))}`;
+    else if (bp < -0.02) $("#bnote").innerHTML = `<b class="out">−${kw(-bp)} kW</b> · ${Math.max(0, ((soc - reserve) / 100) * CAP / -bp).toFixed(1)} h to ${reserve}% reserve`;
+    else $("#bnote").innerHTML = soc > 99 ? "<b>Full</b> · spare sun goes to the grid" : `<b>Idle</b> · reserve ${reserve}% kept for outages`;
+    // today
+    const put = (id, v) => ($(id).innerHTML = `${v.toFixed(1)}<small>kWh</small>`);
+    put("#tProd", tot.prod); put("#tUse", tot.use); put("#tExp", tot.exp); put("#tImp", tot.imp);
+    const self = tot.use ? (tot.fromSun + tot.fromBat) / tot.use : 1;
+    $("#sbS").style.width = ((tot.fromSun / tot.use) * 100).toFixed(1) + "%";
+    $("#sbB").style.width = ((tot.fromBat / tot.use) * 100).toFixed(1) + "%";
+    $("#selfnote").innerHTML = `<b>${Math.round(self * 100)}% self-powered</b> today · ${Math.round((tot.fromSun / tot.use) * 100)}% straight from the sun, ${Math.round((tot.fromBat / tot.use) * 100)}% from the battery`;
+    $("#saved").textContent = `Saved £${((tot.fromSun + tot.fromBat) * IMP + tot.exp * EXP).toFixed(2)}`;
+    $("#clock").textContent = hm(hNow);
+    $("#trNow").style.left = (hNow / 24 * 100).toFixed(2) + "%";
+    const rate = hNow < 5 ? 9 : hNow >= 16 && hNow < 19 ? 38 : 24;
+    $("#rateNow").textContent = `Now ${rate}p / kWh · selling at 15p`;
+    $("#advice").innerHTML = f.gh > 0.4 ? `<b>You're buying ${kw(f.gh)} kW right now.</b> Pausing the ${APPS.find((a) => a.id === "ev").on ? "car charger until the evening off-peak rate" : "biggest appliance for an hour"} would save about £${(f.gh * IMP).toFixed(2)} an hour.`
+      : f.sg > 0.3 ? `<b>Good time for the dishwasher.</b> You're selling ${kw(f.sg)} kW of spare sun for 15p a unit — it's worth 24p to you.`
+      : `<b>Nicely balanced.</b> Everything running now is covered by your own sun${f.bh > 0.02 ? " and battery" : ""}.`;
+  }
+
+  /* ———— chart ———— */
+  const cs = $("#chart"), plot = $("#plot"), tip = $("#tip");
+  const M = 168;
+  let range = "day", shown = null, anim = null;
+  function series(r) {
+    const P = [], U = [];
+    if (r === "day") { for (let i = 0; i <= 96; i++) { const h = i / 4; P.push(solarFn(h)); U.push(useFn(h) + (Math.abs(h - hNow) < 0.13 ? APPS.reduce((s, a) => s + (a.on ? a.p : 0), 0) - baseOn : 0)); } return { P, U, now: hNow / 24, unit: "kW" }; }
+    if (r === "week") { for (let i = 0; i <= 168; i++) { const d = Math.floor(i / 24), h = i % 24; P.push(solarFn(h, d)); U.push(useFn(h, d)); } return { P, U, now: (6 * 24 + hNow) / 168, unit: "kW" }; }
+    for (let d = 0; d < 30; d++) {
+      let p = 0, u = 0; for (let h = 0; h < 24; h += 0.5) { p += solarFn(h, d) * 0.5; u += useFn(h, d) * 0.5; }
+      P.push(p * (0.85 + 0.25 * Math.sin(d * 1.3) ** 2)); U.push(u * (0.92 + 0.1 * Math.cos(d * 0.9)));
+    }
+    return { P, U, now: (13 + hNow / 24) / 29, unit: "kWh" };
+  }
+  const resample = (a) => { const out = []; for (let i = 0; i < M; i++) { const x = (i / (M - 1)) * (a.length - 1), j = Math.floor(x), f = x - j; out.push(a[j] * (1 - f) + (a[Math.min(a.length - 1, j + 1)] || 0) * f); } return out; };
+  const ease = (t) => 1 - Math.pow(1 - t, 3);
+  function target() {
+    const s = series(range); const P = resample(s.P), U = resample(s.U);
+    const top = Math.max(...P, ...U); const step = range === "month" ? (top > 40 ? 10 : 5) : top > 6 ? 2 : 1;
+    return { P, U, now: s.now, unit: s.unit, max: Math.ceil((top * 1.08) / step) * step, step, raw: s };
+  }
+  function setRange(r, instant) {
+    range = r;
+    document.querySelectorAll("[data-r]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.r === r));
+    $("#chartsub").textContent = r === "day" ? "Today, in kW · dashed is forecast" : r === "week" ? "Last 7 days, in kW" : "June, daily totals in kWh";
+    const to = target();
+    if (!shown || instant || still) { shown = to; anim = null; }
+    else anim = { from: { P: shown.P.slice(), U: shown.U.slice(), max: shown.max, now: shown.now }, to, t: 0 };
+    paintSums(to.raw);
+    drawChart(anim ? 0 : 1);
+  }
+  document.querySelectorAll("[data-r]").forEach((b) => b.addEventListener("click", () => setRange(b.dataset.r)));
+  function paintSums(raw) {
+    let p = 0, u = 0, sc = 0;
+    const k = range === "month" ? 1 : range === "week" ? 1 : 0.25;
+    const lim = range === "day" ? raw.P.length : raw.P.length;
+    for (let i = 0; i < lim; i++) { p += raw.P[i] * k; u += raw.U[i] * k; sc += Math.min(raw.P[i], raw.U[i]) * k; }
+    const days = range === "day" ? 1 : range === "week" ? 7 : 30;
+    const stored = Math.min((p - sc) * 0.95, u - sc, 12 * days);
+    const selfp = Math.round(((sc + stored) / u) * 100);
+    const earn = Math.max(0, p - sc - stored / 0.95) * EXP;
+    const span = range === "day" ? "today" : range === "week" ? "this week" : "in June";
+    $("#lP").textContent = "solar " + span; $("#lU").textContent = "used " + span;
+    countTo("#sP", p, (v) => `${v >= 100 ? Math.round(v) : v.toFixed(1)} kWh`);
+    countTo("#sU", u, (v) => `${v >= 100 ? Math.round(v) : v.toFixed(1)} kWh`);
+    countTo("#sS", selfp, (v) => `${Math.round(v)}%`);
+    countTo("#sE", earn, (v) => `£${v.toFixed(2)}`);
+  }
+  const counters = {};
+  function countTo(id, v, fmt) {
+    const e = $(id), from = counters[id] ?? v * 0.6;
+    counters[id] = v;
+    if (still) { e.textContent = fmt(v); return; }
+    const t0 = performance.now();
+    const step = (now) => { const k = Math.min(1, (now - t0) / 700); e.textContent = fmt(from + (v - from) * ease(k)); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  let W = 600, H = 240, hoverI = -1;
+  const PAD = { l: 34, r: 10, t: 14, b: 24 };
+  function drawChart(k) {
+    const r = plot.getBoundingClientRect(); W = Math.max(200, r.width); H = Math.max(160, r.height);
+    cs.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    let P, U, max, now;
+    if (anim) {
+      const e = ease(k), f = anim.from, t = anim.to;
+      P = t.P.map((v, i) => f.P[i] + (v - f.P[i]) * e); U = t.U.map((v, i) => f.U[i] + (v - f.U[i]) * e);
+      max = f.max + (t.max - f.max) * e; now = f.now + (t.now - f.now) * e;
+      shown = { P, U, max, now, unit: t.unit, step: t.step, raw: t.raw };
+    } else ({ P, U, max, now } = shown);
+    const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
+    const X = (i) => PAD.l + (i / (M - 1)) * iw, Y = (v) => PAD.t + ih - (v / max) * ih;
+    const line = (a) => a.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join("");
+    const pL = line(P), uL = line(U);
+    const area = pL + `L${X(M - 1)} ${PAD.t + ih}L${X(0)} ${PAD.t + ih}Z`;
+    const nx = PAD.l + now * iw;
+    let grid = "";
+    for (let v = 0; v <= shown.max + 1e-6; v += shown.step) {
+      const y = Y(v); if (y < PAD.t - 2) break;
+      grid += `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${y}" y2="${y}" stroke="#edf0ea"/><text x="${PAD.l - 8}" y="${y + 4}" text-anchor="end">${v}</text>`;
+    }
+    let xl = "";
+    const labs = range === "day" ? ["00", "03", "06", "09", "12", "15", "18", "21", "24"] : range === "week" ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["1", "5", "10", "15", "20", "25", "30"];
+    labs.forEach((t, i) => {
+      let x;
+      if (range === "day") x = PAD.l + (i / 8) * iw;
+      else if (range === "week") x = PAD.l + ((i + 0.5) / 7) * iw;
+      else x = PAD.l + ((+t - 1) / 29) * iw;
+      xl += `<text x="${x}" y="${H - 6}" text-anchor="${range === "day" && i === 0 ? "start" : range === "day" && i === 8 ? "end" : "middle"}">${t}</text>`;
+    });
+    if (range === "week") for (let d = 1; d < 7; d++) xl += `<line x1="${PAD.l + (d / 7) * iw}" x2="${PAD.l + (d / 7) * iw}" y1="${PAD.t}" y2="${PAD.t + ih}" stroke="#f1f3ef"/>`;
+    const ny = Y(P[Math.round(now * (M - 1))] || 0);
+    let hov = "";
+    if (hoverI >= 0) {
+      const hx = X(hoverI);
+      hov = `<line x1="${hx}" x2="${hx}" y1="${PAD.t}" y2="${PAD.t + ih}" stroke="#17201b" stroke-opacity=".25"/><circle cx="${hx}" cy="${Y(P[hoverI])}" r="4.5" fill="#fff" stroke="#f09a0c" stroke-width="2.5"/><circle cx="${hx}" cy="${Y(U[hoverI])}" r="4.5" fill="#fff" stroke="#6a5cf6" stroke-width="2.5"/>`;
+    }
+    const reveal = anim ? PAD.l + iw * Math.min(1, 0.25 + ease(k) * 0.75) : W;
+    cs.innerHTML = `<defs>
+      <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6b23e" stop-opacity=".55"/><stop offset="1" stop-color="#f6b23e" stop-opacity=".04"/></linearGradient>
+      <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff8ea"/><line x1="0" y1="0" x2="0" y2="6" stroke="#f7cf8c" stroke-width="2"/></pattern>
+      <clipPath id="past"><rect x="0" y="0" width="${Math.min(nx, reveal)}" height="${H}"/></clipPath>
+      <clipPath id="fut"><rect x="${nx}" y="0" width="${Math.max(0, reveal - nx)}" height="${H}"/></clipPath>
+    </defs>${grid}${xl}
+      <path d="${area}" fill="url(#ga)" clip-path="url(#past)"/>
+      <path d="${pL}" fill="none" stroke="#f09a0c" stroke-width="2.2" stroke-linejoin="round" clip-path="url(#past)"/>
+      <path d="${area}" fill="url(#hatch)" opacity=".7" clip-path="url(#fut)"/>
+      <path d="${pL}" fill="none" stroke="#f0a83a" stroke-width="2" stroke-dasharray="4 4" clip-path="url(#fut)"/>
+      <path d="${uL}" fill="none" stroke="#6a5cf6" stroke-width="2.4" stroke-linejoin="round" clip-path="url(#past)"/>
+      <path d="${uL}" fill="none" stroke="#a69dff" stroke-width="2" stroke-dasharray="4 4" clip-path="url(#fut)"/>
+      <line x1="${nx}" x2="${nx}" y1="${PAD.t - 4}" y2="${PAD.t + ih}" stroke="#17201b" stroke-width="1.5"/>
+      <rect x="${Math.min(W - PAD.r - 66, Math.max(PAD.l, nx - 33))}" y="${PAD.t - 14}" width="66" height="20" rx="10" fill="#17201b"/>
+      <text x="${Math.min(W - PAD.r - 33, Math.max(PAD.l + 33, nx))}" y="${PAD.t}" text-anchor="middle" style="fill:#fff;font-weight:650">${range === "month" ? "Today" : "Now " + hm(hNow)}</text>
+      <circle cx="${nx}" cy="${ny}" r="5.5" fill="#f09a0c" stroke="#fff" stroke-width="2.5"/>${hov}`;
+  }
+  plot.addEventListener("pointermove", (e) => {
+    const r = plot.getBoundingClientRect(), iw = W - PAD.l - PAD.r;
+    const u = (e.clientX - r.left - PAD.l) / iw;
+    if (u < 0 || u > 1) { hoverI = -1; tip.classList.remove("on"); drawChart(1); return; }
+    hoverI = Math.round(u * (M - 1));
+    const raw = shown.raw, n = raw.P.length, j = Math.round(u * (n - 1));
+    let when;
+    if (range === "day") when = hm((j / 4));
+    else if (range === "week") when = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][Math.min(6, Math.floor(j / 24))] + " " + hm(j % 24);
+    else when = `${j + 1} June`;
+    const fut = u > shown.now;
+    tip.innerHTML = `<b>${when}${fut ? " · forecast" : ""}</b><i></i>Solar ${shown.P[hoverI].toFixed(range === "month" ? 1 : 2)} ${shown.unit}<br><i class="u"></i>Use ${shown.U[hoverI].toFixed(range === "month" ? 1 : 2)} ${shown.unit}`;
+    tip.classList.add("on");
+    const x = e.clientX - r.left;
+    tip.style.transform = `translate(${Math.min(r.width - tip.offsetWidth - 4, Math.max(4, x + 14))}px, ${Math.max(0, e.clientY - r.top - 70)}px)`;
+    drawChart(1);
+  });
+  plot.addEventListener("pointerleave", () => { hoverI = -1; tip.classList.remove("on"); drawChart(1); });
+
+  /* ———— loop ———— */
+  const SIM = 30; // simulated seconds per real second
+  let lastNow = 0, chartClock = 0;
+  function tick(dt) {
+    const dh = (dt * SIM) / 3600;
+    if (dt) hNow = (hNow + dh) % 24;
+    cur = flowsAt(hNow, soc, liveLoad(hNow));
+    if (dt) { soc = Math.max(3, Math.min(100, soc + ((cur.sb * 0.95 - cur.bh) / CAP) * 100 * dh)); accumulate(cur, dh); }
+    if (!smooth || still) smooth = Object.assign({}, cur);
+    else for (const k in cur) smooth[k] += (cur[k] - smooth[k]) * Math.min(1, dt * 4);
+    paintFlow(dt || 0);
+    lastText += dt;
+    if (lastText > 0.25 || !dt) { lastText = 0; paintText(); }
+    if (anim) { anim.t += dt / 0.75; if (anim.t >= 1) { anim = null; shown = target(); drawChart(1); } else drawChart(anim.t); }
+    else { chartClock += dt; if (chartClock > 1 || !dt) { chartClock = 0; if (range === "day") { shown = target(); } else shown.now = target().now; drawChart(1); } }
+  }
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (document.hidden) { lastNow = now; return; }
+    const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0.016; lastNow = now;
+    tick(dt);
+  }
+  addEventListener("resize", () => drawChart(1));
+  setRange("day", true);
+  // chart draws in once on load (finishes well before the poster frame)
+  if (!still) { const z = shown; anim = { from: { P: z.P.map(() => 0), U: z.U.map(() => 0), max: z.max, now: z.now }, to: z, t: 0 }; }
+  tick(0);
+  if (!still) requestAnimationFrame(loop);
+  else { // still frame: place particles evenly along active lanes
+    for (const L of LANES) L.off = 8;
+    paintFlow(0.0001);
+  }
+})();
+</script>
+</body>
+</html>

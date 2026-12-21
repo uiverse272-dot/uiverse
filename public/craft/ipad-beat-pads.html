@@ -1,0 +1,647 @@
+<!doctype html>
+<!-- Beat pads (iPad) — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A beat-maker called Moonbrick: sixteen glowing pads that ripple when you tap them and play drums, bass
+     and chords synthesized live with the Web Audio API (sound starts on your first tap), a 16-step sequencer
+     with a moving playhead, mute and solo per track, three patterns, draggable tempo, swing and volume knobs
+     and a spectrum visualizer. Keys 1-4, Q-R, A-F and Z-V play the pads; Space starts and stops. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moonbrick — Late Tram</title>
+<style>
+  :root {
+    --bg: #0e0c14; --surface: #17141f; --raise: #211d2b; --line: #2c2738; --ink: #f4f0fa; --muted: #9c95ad; --faint: #6b6479;
+    --coral: #ff6f59; --saffron: #ffc145; --mint: #3ee0a1; --sky: #4cc3ff;
+    --round: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.3, 1.5, .5, 1);
+    --pad: min(calc(100vh - 340px), 44vw);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 500 15px/1.35 var(--round); overflow: hidden; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
+    background-image: radial-gradient(70% 50% at 20% 0%, rgba(255, 111, 89, .08), transparent 70%), radial-gradient(60% 60% at 100% 100%, rgba(76, 195, 255, .07), transparent 70%); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  svg { display: block; }
+  .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  :focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .app { display: grid; grid-template-rows: 24px 68px minmax(0, 1fr); height: 100%; max-width: 1600px; margin: 0 auto; overflow: hidden; }
+  .status { display: flex; align-items: center; justify-content: space-between; padding: 0 20px; font-size: 13px; font-weight: 700; }
+  .status span { display: flex; align-items: center; gap: 6px; }
+  .status svg { fill: currentColor; }
+
+  /* ———— top bar ———— */
+  .top { display: flex; align-items: center; gap: 14px; padding: 0 24px; min-width: 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; flex: none; }
+  .brand svg { width: 34px; height: 34px; }
+  .proj { display: flex; flex-direction: column; min-width: 0; padding-left: 14px; border-left: 1px solid var(--line); }
+  .proj b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .proj small { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .banks { display: flex; gap: 4px; padding: 4px; margin-left: auto; border-radius: 14px; background: var(--surface); flex: none; }
+  .bank { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px 0 6px; border-radius: 10px; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; transition: background-color .15s, color .15s; }
+  .bank i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--raise); font-style: normal; font-weight: 800; color: var(--ink); }
+  .bank:hover { color: var(--ink); }
+  .bank[aria-pressed="true"] { background: var(--raise); color: var(--ink); }
+  .bank[aria-pressed="true"] i { background: var(--saffron); color: #241800; }
+  .lcd { display: flex; align-items: baseline; gap: 6px; height: 46px; padding: 0 14px; border-radius: 14px; background: #08070c; box-shadow: inset 0 0 0 1px var(--line); font: 700 22px/46px var(--mono); color: var(--mint); letter-spacing: .02em; flex: none; }
+  .lcd small { font: 700 11px var(--round); color: var(--faint); letter-spacing: .08em; text-transform: uppercase; }
+  .sound { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px; border-radius: 14px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; flex: none; transition: color .2s, background-color .2s; }
+  .sound.on { color: var(--mint); }
+  .sound .bars { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+  .sound .bars i { width: 3px; height: 40%; border-radius: 2px; background: currentColor; }
+  .sound .bars i:nth-child(2) { height: 75%; } .sound .bars i:nth-child(3) { height: 55%; }
+  .sound.on .bars i { animation: eq .9s ease-in-out infinite alternate; }
+  .sound.on .bars i:nth-child(2) { animation-delay: -.3s; }
+  .sound.on .bars i:nth-child(3) { animation-delay: -.6s; }
+  @keyframes eq { from { height: 25%; } to { height: 100%; } }
+
+  /* ———— stage ———— */
+  .stage { display: grid; grid-template-columns: var(--pad) minmax(0, 1fr); grid-template-rows: var(--pad) minmax(0, 1fr); grid-template-areas: "pads seq" "ctrl seq"; gap: 16px; padding: 4px 24px 24px; min-height: 0; }
+  .card { border-radius: 26px; background: var(--surface); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .03); min-width: 0; min-height: 0; }
+
+  /* pads */
+  .padwrap { grid-area: pads; position: relative; }
+  .pads { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 12px; width: 100%; height: 100%; }
+  .pad { --c: var(--coral); position: relative; overflow: hidden; border-radius: 20px; text-align: left; color: var(--ink);
+    background: linear-gradient(160deg, color-mix(in srgb, var(--c) 22%, #1d1926), color-mix(in srgb, var(--c) 8%, #15121c));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent), inset 0 -4px 0 rgba(0, 0, 0, .25); }
+  .pad[data-row="1"] { --c: var(--saffron); }
+  .pad[data-row="2"] { --c: var(--mint); }
+  .pad[data-row="3"] { --c: var(--sky); }
+  .pad .face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 12px; }
+  .pad .glow { position: absolute; inset: 0; opacity: 0; background: radial-gradient(90% 90% at 50% 55%, color-mix(in srgb, var(--c) 95%, #fff), color-mix(in srgb, var(--c) 70%, transparent) 55%, transparent 90%);
+    box-shadow: inset 0 0 0 2px var(--c), 0 0 30px var(--c); pointer-events: none; }
+  .pad .ring { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--c) 70%, #fff); opacity: 0; pointer-events: none; }
+  .pad kbd { align-self: flex-end; font: 700 11px var(--mono); color: color-mix(in srgb, var(--c) 60%, var(--muted)); padding: 2px 6px; border-radius: 6px; background: rgba(0, 0, 0, .25); position: relative; }
+  .pad b { position: relative; font-size: 14px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+  .pad small { display: block; position: relative; font-size: 11px; font-weight: 700; color: color-mix(in srgb, var(--c) 55%, var(--muted)); text-transform: uppercase; letter-spacing: .06em; }
+  .pad:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent), inset 0 -4px 0 rgba(0, 0, 0, .25); }
+  .pad.dim { filter: saturate(.3) brightness(.7); }
+  .hint { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 9px 14px 9px 10px; border-radius: 999px; background: rgba(14, 12, 20, .86); box-shadow: 0 10px 30px rgba(0, 0, 0, .5), inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: opacity .4s, translate .4s var(--ease); }
+  .hint i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--saffron); color: #241800; animation: nudge 1.6s ease-in-out infinite; }
+  .hint i .ico { width: 15px; height: 15px; stroke-width: 2.4; }
+  .hint.gone { opacity: 0; translate: -50% 12px; }
+  @keyframes nudge { 50% { transform: scale(1.15); } }
+
+  /* controls */
+  .ctrl { grid-area: ctrl; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; }
+  .transport { display: flex; align-items: center; gap: 10px; flex: none; }
+  .play { display: grid; place-items: center; width: 66px; height: 66px; border-radius: 50%; background: var(--saffron); color: #241800; box-shadow: 0 8px 24px rgba(255, 193, 69, .3); transition: transform .15s var(--ease), box-shadow .2s; }
+  .play:active { transform: scale(.94); }
+  .play .ico { width: 26px; height: 26px; fill: currentColor; stroke-width: 1.5; }
+  .play[aria-pressed="false"] { background: var(--raise); color: var(--ink); box-shadow: none; }
+  .rec { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--raise); transition: background-color .15s; }
+  .rec i { width: 14px; height: 14px; border-radius: 50%; background: var(--coral); }
+  .rec[aria-pressed="true"] { background: rgba(255, 111, 89, .2); box-shadow: inset 0 0 0 2px var(--coral); }
+  .rec[aria-pressed="true"] i { animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .knobs { display: flex; gap: 6px; }
+  .knob { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 76px; padding: 6px 4px; border-radius: 16px; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .knob:focus-visible { outline-offset: 0; }
+  .knob svg { width: 70px; height: 70px; overflow: visible; }
+  .knob .trk { fill: none; stroke: var(--line); stroke-width: 6; stroke-linecap: round; }
+  .knob .val { fill: none; stroke: var(--k); stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--k) 60%, transparent)); }
+  .knob .cap { fill: var(--raise); stroke: #34303f; stroke-width: 1; }
+  .knob .tick { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+  .knob .kt { display: flex; flex-direction: column; align-items: center; }
+  .knob span { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .knob output { font: 700 15px var(--mono); color: var(--ink); }
+  .knob.drag { background: var(--raise); }
+
+  /* sequencer */
+  .seq { grid-area: seq; display: flex; flex-direction: column; padding: 14px 16px 16px; overflow: hidden; }
+  .viz { position: relative; height: clamp(96px, 20%, 150px); flex: none; border-radius: 18px; background: #0a0910; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+  .viz canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .viz .lbl { position: absolute; left: 12px; top: 10px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+  .seq-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 2px 8px; }
+  .seq-h h2 { font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+  .seq-h p { color: var(--muted); font-size: 12px; font-weight: 600; }
+  .clear { height: 34px; padding: 0 12px; border-radius: 10px; background: var(--raise); color: var(--muted); font-size: 13px; font-weight: 700; transition: color .15s; }
+  .clear:hover { color: var(--ink); }
+  .grid { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: auto auto repeat(16, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px 4px; align-items: stretch; }
+  .tname { display: flex; align-items: center; gap: 8px; padding-right: 8px; min-width: 84px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+  .tname i { width: 8px; height: 26px; border-radius: 4px; background: var(--c); flex: none; transition: opacity .2s; }
+  .tname small { display: block; color: var(--faint); font-size: 11px; font-weight: 700; }
+  .ms { display: flex; align-items: center; gap: 4px; margin-right: 6px; }
+  .ms button { width: 30px; height: 30px; border-radius: 9px; background: var(--raise); color: var(--muted); font-size: 12px; font-weight: 800; transition: background-color .15s, color .15s; }
+  .ms button:hover { color: var(--ink); }
+  .ms .m[aria-pressed="true"] { background: var(--coral); color: #2a0b05; }
+  .ms .s[aria-pressed="true"] { background: var(--saffron); color: #241800; }
+  .step { position: relative; min-height: 22px; border-radius: 8px; background: #1e1a27; transition: background-color .12s, box-shadow .12s; }
+  .step.q { background: #252030; }
+  .step:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent); }
+  .step[aria-pressed="true"] { background: color-mix(in srgb, var(--c) 78%, #000); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25); }
+  .step[aria-pressed="true"]::after { content: attr(data-n); position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font: 800 9px var(--mono); color: rgba(0, 0, 0, .55); }
+  .step .fl { position: absolute; inset: -2px; border-radius: 10px; background: color-mix(in srgb, var(--c) 70%, #fff); opacity: 0; pointer-events: none; box-shadow: 0 0 18px var(--c); }
+  .row-off i { opacity: .35; }
+  .step.off { opacity: .35; }
+  .head { position: absolute; top: -4px; bottom: -4px; left: 0; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 12px rgba(255, 255, 255, .7); pointer-events: none; will-change: transform; z-index: 2; }
+  .head::before { content: ""; position: absolute; top: -5px; left: -4px; border: 6px solid transparent; border-top-color: var(--ink); border-bottom: 0; }
+
+  /* ———— portrait iPad ———— */
+  @media (orientation: portrait) {
+    :root { --pad: min(calc(100vw - 48px - 16px - 210px), calc(100vh - 600px)); }
+    .stage { grid-template-columns: var(--pad) minmax(0, 1fr); grid-template-rows: var(--pad) minmax(0, 1fr); grid-template-areas: "pads ctrl" "seq seq"; }
+    .ctrl { flex-direction: column; justify-content: center; gap: 34px; padding: 18px 12px; }
+    .knobs { flex-direction: column; gap: 6px; }
+    .knob { flex-direction: row; gap: 10px; min-width: 0; padding: 4px 10px 4px 4px; }
+    .knob .kt { align-items: flex-start; }
+    .banks .bank span { display: none; }
+    .bank { padding: 0 6px; }
+  }
+  @media (max-width: 1060px) and (orientation: landscape) { .banks .bank span { display: none; } .bank { padding: 0 6px; } }
+  @media (max-width: 700px) {
+    :root { --pad: calc(100vw - 32px); }
+    body { overflow: auto; }
+    .app { height: auto; grid-template-rows: 24px auto auto; }
+    .top { flex-wrap: wrap; padding: 8px 16px; gap: 10px; }
+    .proj, .lcd { display: none; }
+    .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--pad) auto 560px; grid-template-areas: "pads" "ctrl" "seq"; padding: 4px 16px 24px; }
+    .ctrl { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+    .knobs { flex-direction: row; }
+    .knob { flex-direction: column; padding: 6px 4px; }
+    .knob .kt { align-items: center; }
+    .grid { grid-template-columns: auto repeat(16, minmax(0, 1fr)); gap: 6px 2px; }
+    .ms { display: none; }
+    .tname { min-width: 0; font-size: 12px; } .tname small { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="status" aria-hidden="true">
+    <span>9:41&nbsp;&nbsp;Mon 21 Dec</span>
+    <span>
+      <svg width="18" height="12" viewBox="0 0 18 12"><path d="M9 2.2c2.6 0 5 1 6.8 2.7l1.2-1.3A11.4 11.4 0 0 0 9 .4 11.4 11.4 0 0 0 1 3.6l1.2 1.3A9.6 9.6 0 0 1 9 2.2Zm0 3.6c1.6 0 3 .6 4.2 1.6l1.2-1.3A7.8 7.8 0 0 0 9 4a7.8 7.8 0 0 0-5.4 2.1l1.2 1.3A6 6 0 0 1 9 5.8Zm0 3.6c.7 0 1.3.2 1.8.6L9 12 7.2 10c.5-.4 1.1-.6 1.8-.6Z"/></svg>
+      84%
+      <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="17" height="9" rx="2"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" opacity=".5"/></svg>
+    </span>
+  </div>
+
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#211d2b"/><path d="M21.5 8.5a9 9 0 1 0 4 12.6A7.2 7.2 0 0 1 21.5 8.5Z" fill="#ffc145"/><rect x="17" y="17" width="9" height="9" rx="2.4" fill="#ff6f59"/></svg>
+      Moonbrick
+    </div>
+    <div class="proj"><b id="projName">Late Tram</b><small id="projMeta">Pattern A · 1 bar loop · 6 tracks</small></div>
+    <div class="banks" role="group" aria-label="Patterns" id="banks"></div>
+    <div class="lcd" aria-live="off"><small>Bar</small><span id="lcd">1.1</span></div>
+    <button class="sound" id="sound" aria-label="Sound is off, tap to turn on"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="soundTxt">Sound off</span></button>
+  </header>
+
+  <main class="stage">
+    <section class="padwrap" aria-label="Drum pads">
+      <div class="pads" id="pads"></div>
+      <div class="hint" id="hint"><i><svg class="ico" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></i>Tap any pad to turn the sound on</div>
+    </section>
+
+    <section class="card ctrl" aria-label="Transport">
+      <div class="transport">
+        <button class="play" id="play" aria-pressed="true" aria-label="Stop"><svg class="ico" viewBox="0 0 24 24" id="playIco"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+        <button class="rec" id="rec" aria-pressed="false" aria-label="Record pad taps into the pattern"><i></i></button>
+      </div>
+      <div class="knobs" id="knobs"></div>
+    </section>
+
+    <section class="card seq" aria-label="Sequencer">
+      <div class="viz"><canvas id="viz" aria-hidden="true"></canvas><span class="lbl">Master out</span></div>
+      <div class="seq-h">
+        <div><h2>Sequencer</h2><p id="seqMeta">16 steps · tap a step to toggle it</p></div>
+        <button class="clear" id="clear">Clear pattern</button>
+      </div>
+      <div class="grid" id="grid"><div class="head" id="head" aria-hidden="true"></div></div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ———— sounds and pads ———— */
+  const PADS = [
+    ["Kick", "Deep", "1"], ["Snare", "Brush", "2"], ["Clap", "Stack", "3"], ["Rim", "Click", "4"],
+    ["Hat", "Closed", "Q"], ["Open hat", "Air", "W"], ["Shaker", "Sand", "E"], ["Tom", "Low", "R"],
+    ["Bass C", "Sub", "A"], ["Bass E♭", "Sub", "S"], ["Bass F", "Sub", "D"], ["Bass G", "Sub", "F"],
+    ["C min 9", "Keys", "Z"], ["A♭ maj 7", "Keys", "X"], ["B♭ 6", "Keys", "C"], ["F min 9", "Keys", "V"],
+  ];
+  const KEYS = "1234qwerasdfzxcv";
+  const SHORT = ["Kik", "Snr", "Clap", "Rim", "Hat", "Open", "Shk", "Tom", "C", "E♭", "F", "G", "Cm9", "A♭7", "B♭6", "Fm9"];
+  const COLORS = ["var(--coral)", "var(--saffron)", "var(--mint)", "var(--sky)"];
+  const TRACKS = [
+    { name: "Kick", sub: "Deep", pads: [0], row: 0 },
+    { name: "Snare", sub: "Brush", pads: [1], row: 0 },
+    { name: "Perc", sub: "Clap · rim", pads: [2, 3, 7], row: 0 },
+    { name: "Hats", sub: "Closed · open", pads: [4, 5, 6], row: 1 },
+    { name: "Bass", sub: "Sub", pads: [8, 9, 10, 11], row: 2 },
+    { name: "Keys", sub: "Chords", pads: [12, 13, 14, 15], row: 3 },
+  ];
+  const PATTERNS = [
+    { key: "A", name: "Late Tram", bpm: 92, swing: 22, t: [
+      "1......1..1.....", "....1.......1...", "......2.....1..3", "1.112.1.1.112.13", "1..1..3...2..4.1", "1.......2......." ] },
+    { key: "B", name: "Glasshouse", bpm: 122, swing: 0, t: [
+      "1...1...1...1...", "....1.......1...", "....1.......1.3.", "3.2.3.2.3.2.3.22", "..1...1...3..14.", "1.....1.......2." ] },
+    { key: "C", name: "Sunday Static", bpm: 104, swing: 34, t: [
+      "1..1......1..1..", "....1.......1..1", "..3.....3.3.....", "1.1.1.1.1.1.1.12", "1...1..2..4..3..", "3.......4......." ] },
+  ];
+  let bank = 0;
+  let steps = PATTERNS[0].t.map((s) => [...s].map((c) => (c === "." ? 0 : +c)));
+  const tstate = TRACKS.map(() => ({ mute: false, solo: false }));
+  let bpm = PATTERNS[0].bpm, swing = PATTERNS[0].swing, vol = 72;
+  let playing = !reduced, rec = false;
+
+  /* build pads */
+  const padsEl = $("pads");
+  padsEl.innerHTML = PADS.map((p, i) => `<button class="pad" data-i="${i}" data-row="${i >> 2}" aria-label="${p[0]} pad, key ${p[2]}">
+    <span class="glow"></span><span class="face"><kbd aria-hidden="true">${p[2]}</kbd><span><small>${p[1]}</small><b>${p[0]}</b></span></span></button>`).join("");
+  const padEls = [...padsEl.children];
+
+  /* build banks */
+  $("banks").innerHTML = PATTERNS.map((p, i) => `<button class="bank" data-b="${i}" aria-pressed="${i === 0}" aria-label="Pattern ${p.key}, ${p.name}"><i>${p.key}</i><span>${p.name}</span></button>`).join("");
+
+  /* build sequencer */
+  const grid = $("grid"), head = $("head");
+  const stepEls = [], rowEls = [];
+  TRACKS.forEach((t, r) => {
+    const c = COLORS[t.row];
+    const name = document.createElement("div");
+    name.className = "tname"; name.style.setProperty("--c", c);
+    name.innerHTML = `<i></i><span>${t.name}<small>${t.sub}</small></span>`;
+    const ms = document.createElement("div");
+    ms.className = "ms";
+    ms.innerHTML = `<button class="m" data-r="${r}" aria-pressed="false" aria-label="Mute ${t.name}">M</button><button class="s" data-r="${r}" aria-pressed="false" aria-label="Solo ${t.name}">S</button>`;
+    grid.append(name, ms);
+    rowEls.push(name);
+    stepEls[r] = [];
+    for (let s = 0; s < 16; s++) {
+      const b = document.createElement("button");
+      b.className = "step" + ((s >> 2) % 2 ? " q" : "");
+      b.style.setProperty("--c", c);
+      b.dataset.r = r; b.dataset.s = s;
+      b.innerHTML = '<span class="fl"></span>';
+      grid.append(b);
+      stepEls[r][s] = b;
+    }
+  });
+  function paintSteps() {
+    TRACKS.forEach((t, r) => steps[r].forEach((v, s) => {
+      const b = stepEls[r][s];
+      b.setAttribute("aria-pressed", v ? "true" : "false");
+      b.dataset.n = v && t.pads.length > 1 ? SHORT[t.pads[v - 1]] : "";
+      b.setAttribute("aria-label", `${t.name} step ${s + 1}${v ? ", " + PADS[t.pads[v - 1]][0] : ", off"}`);
+    }));
+  }
+  paintSteps();
+  const audible = (r) => { const any = tstate.some((x) => x.solo); return !tstate[r].mute && (!any || tstate[r].solo); };
+  function paintMS() {
+    TRACKS.forEach((t, r) => {
+      const on = audible(r);
+      rowEls[r].classList.toggle("row-off", !on);
+      stepEls[r].forEach((b) => b.classList.toggle("off", !on));
+      grid.querySelector(`.m[data-r="${r}"]`).setAttribute("aria-pressed", tstate[r].mute);
+      grid.querySelector(`.s[data-r="${r}"]`).setAttribute("aria-pressed", tstate[r].solo);
+    });
+  }
+
+  /* ———— knobs ———— */
+  const KNOBS = [
+    { id: "tempo", label: "Tempo", min: 70, max: 160, get: () => bpm, set: (v) => (bpm = v), fmt: (v) => v + "", unit: "BPM", c: "var(--saffron)" },
+    { id: "swing", label: "Swing", min: 0, max: 60, get: () => swing, set: (v) => (swing = v), fmt: (v) => v + "%", unit: "", c: "var(--mint)" },
+    { id: "vol", label: "Volume", min: 0, max: 100, get: () => vol, set: (v) => { vol = v; setVol(); }, fmt: (v) => v + "", unit: "", c: "var(--sky)" },
+  ];
+  const R = 28, C = 2 * Math.PI * R, ARC = C * 0.75;
+  $("knobs").innerHTML = KNOBS.map((k) => `<div class="knob" id="k-${k.id}" role="slider" tabindex="0" aria-label="${k.label}" aria-valuemin="${k.min}" aria-valuemax="${k.max}" style="--k:${k.c}">
+    <svg viewBox="0 0 70 70" aria-hidden="true"><g transform="rotate(135 35 35)"><circle class="trk" cx="35" cy="35" r="${R}" stroke-dasharray="${ARC} ${C}"/><circle class="val" cx="35" cy="35" r="${R}" stroke-dasharray="0 ${C}"/></g>
+    <circle class="cap" cx="35" cy="35" r="20"/><line class="tick" x1="35" y1="35" x2="35" y2="21"/></svg>
+    <div class="kt"><span>${k.label}</span><output>${k.fmt(k.get())}</output></div></div>`).join("");
+  function paintKnob(k) {
+    const el = $("k-" + k.id), v = k.get(), f = (v - k.min) / (k.max - k.min);
+    el.querySelector(".val").setAttribute("stroke-dasharray", `${Math.max(0.01, ARC * f)} ${C}`);
+    el.querySelector(".tick").setAttribute("transform", `rotate(${-135 + 270 * f} 35 35)`);
+    el.querySelector("output").textContent = k.fmt(v) + (k.unit ? " " + k.unit : "");
+    el.setAttribute("aria-valuenow", v);
+    el.setAttribute("aria-valuetext", k.fmt(v) + (k.unit ? " " + k.unit : ""));
+  }
+  KNOBS.forEach((k) => {
+    const el = $("k-" + k.id);
+    let y0 = 0, v0 = 0;
+    const range = k.max - k.min;
+    el.addEventListener("pointerdown", (e) => { y0 = e.clientY; v0 = k.get(); el.setPointerCapture(e.pointerId); el.classList.add("drag"); e.preventDefault(); el.focus({ preventScroll: true }); });
+    el.addEventListener("pointermove", (e) => {
+      if (!el.hasPointerCapture(e.pointerId)) return;
+      const v = Math.round(Math.min(k.max, Math.max(k.min, v0 + ((y0 - e.clientY) / 180) * range)));
+      if (v !== k.get()) { k.set(v); paintKnob(k); }
+    });
+    const end = (e) => { el.classList.remove("drag"); if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId); };
+    el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+    el.addEventListener("wheel", (e) => { e.preventDefault(); k.set(Math.min(k.max, Math.max(k.min, k.get() - Math.sign(e.deltaY)))); paintKnob(k); }, { passive: false });
+    el.addEventListener("keydown", (e) => {
+      const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+      if (d === undefined) return;
+      e.preventDefault(); e.stopPropagation();
+      k.set(Math.min(k.max, Math.max(k.min, k.get() + d))); paintKnob(k);
+    });
+    paintKnob(k);
+  });
+
+  /* ———— audio (created on the first tap only) ———— */
+  let ac = null, master = null, analyser = null, noiseBuf = null, freqData = null;
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const BASS = [36, 39, 41, 43].map(mtof);
+  const CHORDS = [[60, 63, 67, 70, 74], [56, 60, 63, 67], [58, 62, 65, 67], [53, 56, 60, 63, 67]].map((c) => c.map(mtof));
+  function setVol() { if (master) master.gain.setTargetAtTime(Math.pow(vol / 100, 2) * 0.9, ac.currentTime, 0.03); }
+  function initAudio() {
+    if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ac = new AC();
+    master = ac.createGain();
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.ratio.value = 4;
+    analyser = ac.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.72;
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+    master.connect(comp); comp.connect(analyser); analyser.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    setVol();
+    nextT = ac.currentTime + 0.06; queue.length = 0;
+    $("sound").classList.add("on"); $("soundTxt").textContent = "Sound on"; $("sound").setAttribute("aria-label", "Sound is on");
+    $("hint").classList.add("gone");
+  }
+  function amp(t, a, peak, d) {
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+    g.connect(master);
+    return g;
+  }
+  function tone(t, type, f0, f1, glide, a, peak, d, dest) {
+    const o = ac.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + glide);
+    o.connect(dest || amp(t, a, peak, d)); o.start(t); o.stop(t + a + d + 0.05);
+    return o;
+  }
+  function noise(t, type, freq, q, a, peak, d) {
+    const s = ac.createBufferSource(); s.buffer = noiseBuf;
+    const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    s.connect(f); f.connect(amp(t, a, peak, d)); s.start(t, Math.random() * 0.5); s.stop(t + a + d + 0.05);
+  }
+  const SYNTH = [
+    (t) => { tone(t, "sine", 165, 44, 0.13, 0.002, 1, 0.42); noise(t, "lowpass", 2400, 0.5, 0.001, 0.12, 0.02); },
+    (t) => { noise(t, "highpass", 1500, 0.7, 0.001, 0.55, 0.19); tone(t, "triangle", 210, 150, 0.08, 0.001, 0.35, 0.1); },
+    (t) => { for (let i = 0; i < 3; i++) noise(t + i * 0.011, "bandpass", 1500, 1.4, 0.001, 0.6, 0.02); noise(t + 0.033, "bandpass", 1400, 1, 0.001, 0.55, 0.2); },
+    (t) => { tone(t, "triangle", 1720, 0, 0, 0.001, 0.4, 0.035); noise(t, "highpass", 3000, 0.6, 0.001, 0.2, 0.02); },
+    (t) => noise(t, "highpass", 7600, 0.5, 0.001, 0.3, 0.05),
+    (t) => noise(t, "highpass", 6800, 0.4, 0.003, 0.26, 0.32),
+    (t) => noise(t, "bandpass", 5600, 2.2, 0.012, 0.32, 0.07),
+    (t) => tone(t, "sine", 190, 92, 0.22, 0.002, 0.8, 0.34),
+  ];
+  function bass(t, f) {
+    const g = amp(t, 0.006, 0.55, 0.36);
+    const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 6;
+    lp.frequency.setValueAtTime(1100, t); lp.frequency.exponentialRampToValueAtTime(180, t + 0.25);
+    lp.connect(g);
+    const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.connect(lp); o.start(t); o.stop(t + 0.45);
+    tone(t, "sine", f, 0, 0, 0.006, 0.45, 0.36);
+  }
+  function chord(t, fs) {
+    const g = amp(t, 0.02, 0.32, 0.95);
+    const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1700; lp.Q.value = 0.6; lp.connect(g);
+    const each = ac.createGain(); each.gain.value = 0.14; each.connect(lp);
+    fs.forEach((f) => [-7, 7].forEach((det) => { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = det; o.connect(each); o.start(t); o.stop(t + 1.05); }));
+  }
+  function play(i, t) {
+    if (!ac) return;
+    if (i < 8) SYNTH[i](t); else if (i < 12) bass(t, BASS[i - 8]); else chord(t, CHORDS[i - 12]);
+  }
+
+  /* ———— visual feedback ———— */
+  const SPEC = 48;
+  const energy = new Float32Array(SPEC);
+  const PROFILE = (i) => i < 1 ? [0, 8, 1.1] : i < 4 ? [10, 30, 0.8] : i < 8 ? (i === 7 ? [2, 12, 0.8] : [28, 47, 0.7]) : i < 12 ? [0, 10, 0.9] : [8, 30, 0.6];
+  function flash(i, x, y) {
+    const pad = padEls[i];
+    const glow = pad.firstElementChild;
+    if (reduced) { glow.style.opacity = ".8"; setTimeout(() => (glow.style.opacity = ""), 140); }
+    else {
+      glow.animate([{ opacity: 1 }, { opacity: 0 }], { duration: i >= 12 ? 1000 : 600, easing: "cubic-bezier(.2,.7,.3,1)" });
+      pad.animate([{ transform: "scale(.95)" }, { transform: "scale(1)" }], { duration: 260, easing: "cubic-bezier(.3,1.5,.5,1)" });
+      const ring = document.createElement("span");
+      ring.className = "ring";
+      const w = pad.clientWidth, h = pad.clientHeight;
+      ring.style.left = (x == null ? w / 2 : x) + "px"; ring.style.top = (y == null ? h / 2 : y) + "px";
+      pad.append(ring);
+      const s = Math.max(w, h) / 14;
+      ring.animate([{ opacity: 0.9, transform: "scale(.4)" }, { opacity: 0, transform: `scale(${s})` }], { duration: 620, easing: "cubic-bezier(.1,.6,.3,1)" }).onfinish = () => ring.remove();
+    }
+    const [a, b, g] = PROFILE(i);
+    for (let k = 0; k < SPEC; k++) energy[k] = Math.min(1, energy[k] + 0.12 * g * Math.random());
+    for (let k = a; k <= b; k++) energy[k] = Math.min(1, energy[k] + g * (0.6 + Math.random() * 0.4) * (1 - Math.abs((k - (a + b) / 2) / ((b - a) / 2 + 1)) * 0.5));
+  }
+  function flashStep(r, s) {
+    const fl = stepEls[r][s].firstElementChild;
+    if (reduced) return;
+    fl.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 320, easing: "ease-out" });
+  }
+
+  /* ———— clock and scheduler ———— */
+  const clock = () => (ac ? ac.currentTime : performance.now() / 1000);
+  let nextT = clock() + 0.05, cur = 0, curT = clock(), stepIdx = 0;
+  const queue = [];
+  const stepDur = () => 60 / bpm / 4;
+  function schedule() {
+    const now = clock();
+    if (nextT < now - 0.2) nextT = now + 0.02;
+    while (nextT < now + 0.12) {
+      const s = stepIdx;
+      const t = nextT + (s % 2 ? (swing / 100) * stepDur() * 0.5 : 0);
+      TRACKS.forEach((tr, r) => {
+        const v = steps[r][s];
+        if (!v || !audible(r)) return;
+        const pad = tr.pads[v - 1];
+        play(pad, t);
+        queue.push({ t, pad, r, s });
+      });
+      queue.push({ t: nextT, step: s });
+      nextT += stepDur();
+      stepIdx = (stepIdx + 1) % 16;
+    }
+    queue.sort((a, b) => a.t - b.t);
+  }
+  function drain(now) {
+    while (queue.length && queue[0].t <= now) {
+      const q = queue.shift();
+      if (q.step !== undefined) { cur = q.step; curT = q.t; $("lcd").textContent = `${(bar % 99) + 1}.${(q.step >> 2) + 1}`; if (q.step === 15) bar++; }
+      else { flash(q.pad); flashStep(q.r, q.s); }
+    }
+  }
+  let bar = 0;
+
+  /* playhead geometry */
+  let hx0 = 0, hpitch = 0, hw = 0;
+  function measure() {
+    const a = stepEls[0][0], b = stepEls[0][1];
+    hw = a.offsetWidth; hx0 = a.offsetLeft; hpitch = b.offsetLeft - a.offsetLeft;
+    sizeViz();
+  }
+
+  /* ———— visualizer ———— */
+  const cv = $("viz"), cx = cv.getContext("2d");
+  let VW = 0, VH = 0, dpr = 1;
+  function sizeViz() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    VW = cv.clientWidth; VH = cv.clientHeight;
+    cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
+  }
+  const vizColor = (k) => { const f = k / (SPEC - 1); return f < 0.22 ? "#ff6f59" : f < 0.5 ? "#ffc145" : f < 0.75 ? "#3ee0a1" : "#4cc3ff"; };
+  const shown = new Float32Array(SPEC);
+  function drawViz(now) {
+    if (!VW) return;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.clearRect(0, 0, VW, VH);
+    let live = null;
+    if (analyser) {
+      analyser.getByteFrequencyData(freqData);
+      live = new Float32Array(SPEC);
+      for (let k = 0; k < SPEC; k++) {
+        const lo = Math.floor(Math.pow(freqData.length * 0.7, k / SPEC)), hi = Math.max(lo + 1, Math.floor(Math.pow(freqData.length * 0.7, (k + 1) / SPEC)));
+        let m = 0; for (let j = lo; j < hi; j++) m = Math.max(m, freqData[j]);
+        live[k] = m / 255;
+      }
+    }
+    const gap = 3, bw = (VW - 24 - gap * (SPEC - 1)) / SPEC, mid = VH * 0.58;
+    cx.fillStyle = "rgba(255,255,255,.05)";
+    cx.fillRect(12, mid, VW - 24, 1);
+    for (let k = 0; k < SPEC; k++) {
+      const idle = 0.04 + 0.03 * Math.sin(now * 2 + k * 0.5);
+      const target = Math.max(idle, live ? Math.max(live[k] * 0.95, energy[k] * 0.35) : energy[k]);
+      shown[k] += (target - shown[k]) * (target > shown[k] ? 0.55 : 0.18);
+      const v = shown[k];
+      const h = Math.max(3, v * (mid - 26));
+      const x = 12 + k * (bw + gap);
+      cx.fillStyle = vizColor(k);
+      cx.globalAlpha = 0.35 + v * 0.65;
+      roundBar(x, mid - h, bw, h);
+      cx.globalAlpha = 0.18 * (0.3 + v);
+      roundBar(x, mid + 4, bw, h * 0.45);
+    }
+    cx.globalAlpha = 1;
+    for (let k = 0; k < SPEC; k++) energy[k] *= 0.9;
+  }
+  function roundBar(x, y, w, h) {
+    const r = Math.min(w / 2, 3);
+    cx.beginPath();
+    cx.moveTo(x, y + h); cx.lineTo(x, y + r); cx.quadraticCurveTo(x, y, x + r, y); cx.lineTo(x + w - r, y); cx.quadraticCurveTo(x + w, y, x + w, y + r); cx.lineTo(x + w, y + h);
+    cx.fill();
+  }
+
+  /* ———— main loop ———— */
+  let raf = 0;
+  function frame() {
+    raf = 0;
+    const now = clock();
+    if (playing) { schedule(); drain(now); }
+    const f = playing ? Math.min(1, Math.max(0, (now - curT) / stepDur())) : 0;
+    head.style.transform = `translateX(${hx0 + hpitch * (cur + f) + (playing ? 0 : hw / 2)}px)`;
+    drawViz(now);
+    if (!document.hidden && (!reduced || playing)) raf = requestAnimationFrame(frame);
+  }
+  const kick = () => { if (!raf && !document.hidden) raf = requestAnimationFrame(frame); };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else { nextT = clock() + 0.05; queue.length = 0; kick(); } });
+
+  /* ———— interaction ———— */
+  function hitPad(i, x, y) {
+    initAudio();
+    if (ac) play(i, ac.currentTime + 0.005);
+    flash(i, x, y);
+    if (rec && playing) {
+      const r = TRACKS.findIndex((t) => t.pads.includes(i));
+      const pos = Math.round(cur + Math.min(1, (clock() - curT) / stepDur())) % 16;
+      steps[r][pos] = TRACKS[r].pads.indexOf(i) + 1;
+      paintSteps();
+    }
+    kick();
+  }
+  padsEl.addEventListener("pointerdown", (e) => {
+    const pad = e.target.closest(".pad"); if (!pad) return;
+    const r = pad.getBoundingClientRect();
+    hitPad(+pad.dataset.i, e.clientX - r.left, e.clientY - r.top);
+  });
+  padsEl.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.closest(".pad")) { e.preventDefault(); e.stopPropagation(); hitPad(+e.target.closest(".pad").dataset.i); }
+  });
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".pad")) initAudio(); }, { capture: true });
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const i = KEYS.indexOf(e.key.toLowerCase());
+    if (i >= 0 && !e.target.closest(".knob")) { hitPad(i); return; }
+    if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); togglePlay(); }
+  });
+
+  function togglePlay() {
+    initAudio();
+    playing = !playing;
+    $("play").setAttribute("aria-pressed", playing);
+    $("play").setAttribute("aria-label", playing ? "Stop" : "Play");
+    $("playIco").innerHTML = playing ? '<rect x="6" y="6" width="12" height="12" rx="2"/>' : '<path d="M8 5.5v13l11-6.5z"/>';
+    if (playing) { stepIdx = 0; cur = 0; bar = 0; nextT = clock() + 0.05; curT = nextT; queue.length = 0; } else { queue.length = 0; cur = 0; }
+    kick();
+  }
+  $("play").addEventListener("click", togglePlay);
+  $("rec").addEventListener("click", () => { rec = !rec; $("rec").setAttribute("aria-pressed", rec); if (rec && !playing) togglePlay(); });
+  $("sound").addEventListener("click", () => { initAudio(); });
+
+  grid.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const r = +b.dataset.r;
+    if (b.classList.contains("step")) {
+      const s = +b.dataset.s, n = TRACKS[r].pads.length;
+      steps[r][s] = n > 1 ? (steps[r][s] + 1) % (n + 1) : steps[r][s] ? 0 : 1;
+      paintSteps();
+      if (steps[r][s]) { const pad = TRACKS[r].pads[steps[r][s] - 1]; if (ac) play(pad, ac.currentTime + 0.005); flash(pad); kick(); }
+    } else if (b.classList.contains("m")) { tstate[r].mute = !tstate[r].mute; paintMS(); }
+    else if (b.classList.contains("s")) { tstate[r].solo = !tstate[r].solo; paintMS(); }
+  });
+  $("clear").addEventListener("click", () => { steps = steps.map((row) => row.map(() => 0)); paintSteps(); });
+  $("banks").addEventListener("click", (e) => {
+    const b = e.target.closest(".bank"); if (!b) return;
+    bank = +b.dataset.b;
+    const p = PATTERNS[bank];
+    steps = p.t.map((s) => [...s].map((c) => (c === "." ? 0 : +c)));
+    bpm = p.bpm; swing = p.swing; KNOBS.forEach(paintKnob);
+    [...$("banks").children].forEach((x, i) => x.setAttribute("aria-pressed", i === bank));
+    $("projName").textContent = p.name;
+    $("projMeta").textContent = `Pattern ${p.key} · 1 bar loop · 6 tracks`;
+    document.title = "Moonbrick — " + p.name;
+    paintSteps();
+  });
+  new ResizeObserver(measure).observe(grid);
+  measure();
+  paintMS();
+
+  /* poster: start a beat in, with a few pads already glowing */
+  if (!reduced) {
+    stepIdx = 0; nextT = clock() + 0.02;
+    [0, 4, 8, 12].forEach((i) => flash(i));
+  } else {
+    playing = false;
+    $("play").setAttribute("aria-pressed", "false"); $("play").setAttribute("aria-label", "Play");
+    $("playIco").innerHTML = '<path d="M8 5.5v13l11-6.5z"/>';
+    for (let k = 0; k < SPEC; k++) shown[k] = energy[k] = 0.15 + 0.5 * Math.abs(Math.sin(k * 0.37)) * (1 - k / SPEC);
+  }
+  kick();
+})();
+</script>
+</body>
+</html>

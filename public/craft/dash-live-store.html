@@ -1,0 +1,678 @@
+<!doctype html>
+<!-- Live store sales dashboard — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A glassy live-sales screen for Fernhollow, an invented home and outdoor goods shop: orders arrive on their own,
+     each one flies as an arc across a slowly turning dotted globe to the Rotterdam hub, rolls the revenue counter and
+     lands in the live ticker. Drag the globe to spin it, switch Today / 7 days / 30 days, or pause the live feed. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fernhollow — Live sales</title>
+<style>
+  :root {
+    --bg: #070a14; --glass: rgba(255,255,255,.055); --glass2: rgba(255,255,255,.085); --stroke: rgba(255,255,255,.1);
+    --text: #eef2ff; --soft: #b9c0d8; --muted: #8890ad; --mint: #6ff0c3; --coral: #ff8a65; --violet: #a397ff; --amber: #ffd166;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --ease: cubic-bezier(.2,.8,.2,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); }
+  body { min-height: 100vh; color: var(--text); font: 13px/1.4 var(--sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  :focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; border-radius: 10px; }
+
+  /* ambient blobs */
+  .sky { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+  .sky i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; animation: drift 26s ease-in-out infinite alternate; }
+  .sky i:nth-child(1) { width: 560px; height: 560px; left: -120px; top: -160px; background: #2b3dff; opacity: .35; }
+  .sky i:nth-child(2) { width: 480px; height: 480px; right: -140px; top: 18%; background: #0fb98a; opacity: .28; animation-duration: 32s; animation-delay: -8s; }
+  .sky i:nth-child(3) { width: 520px; height: 520px; left: 30%; bottom: -260px; background: #ff6b4a; opacity: .22; animation-duration: 38s; animation-delay: -14s; }
+  @keyframes drift { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(60px,40px,0) scale(1.12); } }
+
+  .app { position: relative; z-index: 1; max-width: 1480px; margin: 0 auto; padding: 18px 22px 22px; }
+
+  /* header */
+  .top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 750; letter-spacing: -.01em; }
+  .brand svg { width: 34px; height: 34px; }
+  .brand small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .ctrls { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .seg { position: relative; display: flex; padding: 4px; border-radius: 12px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--stroke); }
+  .seg button { position: relative; z-index: 1; height: 30px; padding: 0 14px; border-radius: 9px; color: var(--soft); font-weight: 600; transition: color .2s; }
+  .seg button[aria-selected="true"] { color: #08110d; }
+  .seg .ind { position: absolute; top: 4px; left: 0; height: 30px; border-radius: 9px; background: var(--mint); box-shadow: 0 4px 18px rgba(111,240,195,.35); transition: transform .35s var(--ease), width .35s var(--ease); }
+  .live { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 8px 0 12px; border-radius: 12px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--stroke); font-weight: 600; }
+  .live .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .live[aria-checked="true"] .pulse { background: var(--coral); box-shadow: 0 0 0 0 rgba(255,138,101,.6); animation: ping 1.6s infinite; }
+  @keyframes ping { 70% { box-shadow: 0 0 0 7px rgba(255,138,101,0); } 100% { box-shadow: 0 0 0 0 rgba(255,138,101,0); } }
+  .live .sw { width: 34px; height: 20px; border-radius: 10px; background: rgba(255,255,255,.14); position: relative; transition: background .25s; }
+  .live .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .25s var(--ease); }
+  .live[aria-checked="true"] .sw { background: var(--coral); }
+  .live[aria-checked="true"] .sw::after { transform: translateX(14px); }
+  .me { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 12px; background: linear-gradient(135deg, #a397ff, #6ff0c3); color: #0b1020; }
+
+  /* grid */
+  .grid { display: grid; gap: 14px; grid-template-columns: 1.3fr 1fr .95fr; grid-template-rows: auto minmax(0,1fr) minmax(0,1fr);
+    grid-template-areas: "kpi kpi kpi" "globe funnel ticker" "globe prods ticker"; height: calc(100vh - 92px); min-height: 720px; }
+  .card { position: relative; min-width: 0; min-height: 0; border-radius: 20px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--stroke), 0 20px 50px rgba(0,0,0,.25);
+    backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); padding: 16px 18px; display: flex; flex-direction: column; overflow: hidden; }
+  .card-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+  .card-h h2 { font-size: 14px; font-weight: 650; letter-spacing: -.005em; }
+  .card-h .sub { color: var(--muted); font-size: 12px; }
+  .card-h .end { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+  .kpis { grid-area: kpi; display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 14px; }
+  .kpi { padding: 14px 18px; min-height: 104px; }
+  .kpi h3 { font-size: 12px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .kpi .val { font-size: 28px; font-weight: 720; letter-spacing: -.02em; margin-top: 6px; line-height: 1; display: flex; align-items: center; }
+  .kpi.rev .val { font-size: 38px; }
+  .kpi .delta { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .kpi .delta b { color: var(--mint); font-weight: 650; }
+  .kpi .delta b.dn { color: var(--coral); }
+  .kpi .spark { position: absolute; right: 14px; bottom: 12px; width: 46%; height: 56px; }
+  .kpi.rev .spark path.l { stroke-dasharray: 600; stroke-dashoffset: 600; animation: draw 1s .1s var(--ease) forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .bars { position: absolute; right: 16px; top: 16px; display: flex; align-items: flex-end; gap: 3px; height: 34px; }
+  .bars i { width: 5px; border-radius: 2px; background: var(--violet); opacity: .8; transform-origin: bottom; transition: transform .6s var(--ease); height: 34px; }
+  .ring { position: absolute; right: 16px; top: 14px; width: 48px; height: 48px; }
+  .ring circle { fill: none; stroke-width: 5; }
+  .ring .fg { stroke: var(--amber); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .8s var(--ease); }
+
+  /* odometer */
+  .odo { display: inline-flex; overflow: hidden; height: 1em; line-height: 1; }
+  .odo .d { display: inline-block; height: 1em; overflow: hidden; }
+  .odo .col { display: flex; flex-direction: column; transition: transform .7s var(--ease); }
+  .odo .col span, .odo .s { height: 1em; display: block; }
+
+  /* globe */
+  .globe-card { grid-area: globe; padding-bottom: 14px; }
+  .globe-wrap { position: relative; flex: 1; min-height: 0; margin: 0 -18px; cursor: grab; touch-action: pan-y; }
+  .globe-wrap:active { cursor: grabbing; }
+  .globe-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hint { position: absolute; left: 18px; top: 4px; font-size: 11px; color: var(--muted); }
+  .gfoot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .gstat { padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+  .gstat small { display: block; color: var(--muted); font-size: 11px; }
+  .gstat b { font-size: 16px; font-weight: 680; }
+  .legend { position: absolute; right: 18px; top: 4px; display: flex; gap: 12px; font-size: 11px; color: var(--muted); }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .legend i { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* funnel */
+  .funnel-card { grid-area: funnel; }
+  .funnel { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; }
+  .frow { position: relative; display: grid; grid-template-columns: 96px 1fr 70px; align-items: center; gap: 10px; }
+  .frow .lab { font-size: 12px; color: var(--soft); white-space: nowrap; }
+  .frow .num { text-align: right; font-weight: 650; font-size: 13px; }
+  .frow .track { position: relative; height: 22px; display: flex; justify-content: center; }
+  .frow .bar { height: 100%; width: 100%; border-radius: 7px; transform-origin: center; transition: transform .7s var(--ease);
+    background: linear-gradient(90deg, rgba(111,240,195,.18), rgba(111,240,195,.55) 50%, rgba(111,240,195,.18)); box-shadow: inset 0 0 0 1px rgba(111,240,195,.35); }
+  .frow:last-child .bar { background: linear-gradient(90deg, rgba(255,138,101,.25), rgba(255,138,101,.75) 50%, rgba(255,138,101,.25)); box-shadow: inset 0 0 0 1px rgba(255,138,101,.5); }
+  .frow .drop { position: absolute; left: 106px; top: -15px; font-size: 10px; color: var(--muted); }
+  .funnel canvas { position: absolute; left: 106px; right: 80px; top: 0; bottom: 0; width: calc(100% - 186px); height: 100%; pointer-events: none; }
+
+  /* products */
+  .prods-card { grid-area: prods; }
+  .prods { flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; }
+  .prod { display: grid; grid-template-columns: 34px 1fr 74px 72px; align-items: center; gap: 10px; padding: 4px 6px; margin: 0 -6px; border-radius: 10px; transition: background .4s; }
+  .prod.hit { background: rgba(111,240,195,.1); transition: none; }
+  .thumb { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; }
+  .thumb svg { width: 20px; height: 20px; fill: none; stroke: #0b1020; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .prod .nm { min-width: 0; }
+  .prod .nm b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prod .nm small { display: block; color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prod svg.sp { width: 74px; height: 26px; overflow: visible; }
+  .prod .rv { text-align: right; font-weight: 650; }
+  .prod .rv small { display: block; font-size: 11px; font-weight: 600; color: var(--mint); }
+
+  /* ticker */
+  .ticker-card { grid-area: ticker; }
+  .ticker { flex: 1; min-height: 0; overflow: hidden; margin: 0 -6px; -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+  .ord { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; height: 58px; padding: 0 6px; border-bottom: 1px solid rgba(255,255,255,.05); overflow: hidden; }
+  .ord.new { animation: slidein .6s var(--ease) both; }
+  .ord.new .av { animation: pop .6s var(--ease) both; }
+  @keyframes slidein { from { height: 0; opacity: 0; transform: translateX(-14px); } 60% { opacity: 1; } to { height: 58px; opacity: 1; transform: none; } }
+  @keyframes pop { from { transform: scale(.4); } to { transform: none; } }
+  .av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; color: #0b1020; }
+  .ord .who { min-width: 0; }
+  .ord .who b { display: block; font-weight: 620; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ord .who span { display: block; color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ord .amt { text-align: right; font-weight: 680; }
+  .ord .amt small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; }
+  .paused-note { display: none; margin-top: 8px; font-size: 12px; color: var(--amber); }
+  .is-paused .paused-note { display: block; }
+
+  @media (max-width: 1200px) {
+    .grid { grid-template-columns: 1.15fr 1fr; grid-template-rows: auto 540px 330px; grid-template-areas: "kpi kpi" "globe ticker" "funnel prods"; height: auto; min-height: 0; }
+  }
+  @media (max-width: 1000px) { .kpis { grid-template-columns: 1fr 1fr; } .card-h .sub { display: none; } }
+  @media (max-width: 900px) { .prod { grid-template-columns: 34px 1fr 64px; } .prod svg.sp { display: none; } }
+  @media (max-width: 760px) {
+    .app { padding: 14px 12px 18px; }
+    .grid { grid-template-columns: 1fr; grid-template-rows: none; grid-template-areas: "kpi" "globe" "ticker" "funnel" "prods"; gap: 12px; }
+    .kpis { gap: 10px; }
+    .grid { grid-template-rows: none; }
+    .globe-card { height: 440px; } .funnel-card { height: 320px; } .prods-card { height: 330px; }
+    .card-h { flex-wrap: wrap; } .card-h .sub { display: none; }
+    .ticker-card { height: 380px; }
+    .ctrls { margin-left: 0; width: 100%; }
+    .seg { flex: 1; } .seg button { flex: 1; padding: 0 6px; }
+    .me { display: none; }
+    .legend { display: none; }
+  }
+  @media (max-width: 460px) {
+    .kpi { padding: 12px 14px; min-height: 96px; }
+    .kpi.rev, .kpi:last-child { grid-column: 1 / -1; }
+    .kpi:last-child { min-height: 0; }
+    .kpi .cmp { display: none; }
+    .kpi .val { font-size: 24px; } .kpi.rev .val { font-size: 34px; }
+    .kpi .ring, .kpi .bars { transform: scale(.75); transform-origin: right top; }
+    .gfoot { gap: 6px; } .gstat { padding: 8px 9px; } .gstat b { font-size: 14px; }
+    .frow { grid-template-columns: 78px 1fr 56px; gap: 6px; } .frow .drop { left: 84px; }
+    .funnel canvas { left: 84px; width: calc(100% - 146px); }
+    .prod { grid-template-columns: 34px 1fr 64px; } .prod svg.sp { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sky i, .live .pulse { animation: none !important; }
+    .ord.new, .ord.new .av { animation: none; }
+    .kpi.rev .spark path.l { animation: none; stroke-dashoffset: 0; }
+    .odo .col, .bar, .bars i, .ring .fg, .seg .ind, .prod { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#6ff0c3"/><path d="M7 24 L14 13 L18 19 L21 15 L27 24 Z" fill="#0b1020"/><circle cx="23" cy="10" r="2.6" fill="#0b1020"/></svg>
+      <div>Fernhollow<small>Live sales · EU storefront</small></div>
+    </div>
+    <div class="ctrls">
+      <div class="seg" role="tablist" aria-label="Date range" id="seg">
+        <span class="ind" aria-hidden="true"></span>
+        <button role="tab" aria-selected="true" data-r="today">Today</button>
+        <button role="tab" aria-selected="false" data-r="d7">7 days</button>
+        <button role="tab" aria-selected="false" data-r="d30">30 days</button>
+      </div>
+      <button class="live" id="live" role="switch" aria-checked="true" aria-label="Live feed"><span class="pulse" aria-hidden="true"></span><span id="liveLbl">Live</span><span class="sw" aria-hidden="true"></span></button>
+      <div class="me" aria-label="Signed in as Juno Valcourt" role="img">JV</div>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="kpis" aria-label="Key figures">
+      <div class="card kpi rev">
+        <h3>Revenue</h3>
+        <div class="val" id="kRev" aria-live="off"></div>
+        <p class="delta"><b id="kRevD">+12.4%</b> <span id="kRevC">vs yesterday</span></p>
+        <svg class="spark" viewBox="0 0 200 56" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="gA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ff0c3" stop-opacity=".35"/><stop offset="1" stop-color="#6ff0c3" stop-opacity="0"/></linearGradient></defs>
+          <path id="revArea" fill="url(#gA)"/><path id="revLine" class="l" fill="none" stroke="#6ff0c3" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        </svg>
+      </div>
+      <div class="card kpi">
+        <h3>Orders</h3>
+        <div class="val" id="kOrd"></div>
+        <p class="delta"><b id="kOrdD">+9.1%</b> <span class="cmp">vs yesterday</span></p>
+        <div class="bars" id="ordBars" aria-hidden="true"></div>
+      </div>
+      <div class="card kpi">
+        <h3>Conversion rate</h3>
+        <div class="val" id="kConv">3.32%</div>
+        <p class="delta"><b id="kConvD">+0.21 pt</b> <span class="cmp">vs yesterday</span></p>
+        <svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" stroke="rgba(255,255,255,.1)"/><circle class="fg" id="convRing" cx="24" cy="24" r="19" stroke-dasharray="119.4" stroke-dashoffset="119.4"/></svg>
+      </div>
+      <div class="card kpi">
+        <h3>Avg. order value</h3>
+        <div class="val" id="kAov">€78.80</div>
+        <p class="delta"><b id="kAovD" class="dn">−1.8%</b> <span class="cmp">vs yesterday</span></p>
+      </div>
+    </section>
+
+    <section class="card globe-card" aria-label="Orders in flight">
+      <div class="card-h"><h2>Orders in flight</h2><span class="sub">to the Rotterdam hub</span><span class="end" id="onSite">1,284 shoppers on site</span></div>
+      <div class="globe-wrap" id="gwrap">
+        <canvas id="globe" role="img" aria-label="Rotating dotted globe with order arcs flying from customer cities to Rotterdam"></canvas>
+        <span class="hint">Drag to spin</span>
+        <div class="legend"><span><i style="background:#ff8a65"></i>Customer</span><span><i style="background:#6ff0c3"></i>Hub</span></div>
+      </div>
+      <div class="gfoot">
+        <div class="gstat"><small>Packed today</small><b id="gPacked">588</b></div>
+        <div class="gstat"><small>Next dispatch</small><b id="gNext">14:00</b></div>
+        <div class="gstat"><small>Countries</small><b id="gCountries">27</b></div>
+      </div>
+    </section>
+
+    <section class="card funnel-card" aria-label="Conversion funnel">
+      <div class="card-h"><h2>Conversion funnel</h2><span class="end" id="fEnd">sessions → orders</span></div>
+      <div class="funnel" id="funnel"><canvas id="flow" aria-hidden="true"></canvas></div>
+    </section>
+
+    <section class="card prods-card" aria-label="Top products">
+      <div class="card-h"><h2>Top products</h2><span class="end">by revenue</span></div>
+      <ol class="prods" id="prods"></ol>
+    </section>
+
+    <section class="card ticker-card" aria-label="Live orders">
+      <div class="card-h"><h2>Live orders</h2><span class="end" id="tEnd">newest first</span></div>
+      <p class="paused-note">Feed paused. New orders are held until you resume.</p>
+      <ul class="ticker" id="ticker" aria-live="polite" aria-relevant="additions"></ul>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = (s) => document.querySelector(s);
+  const fmt = (n, d = 0) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+  /* ———— data ———— */
+  const RANGES = {
+    today: { rev: 48213, ord: 612, conv: 3.32, aov: 78.8, f: [18420, 9860, 3214, 1702, 612], d: ["+12.4%", "+9.1%", "+0.21 pt", "−1.8%"], cmp: "vs yesterday", k: 1 },
+    d7:    { rev: 331940, ord: 4207, conv: 3.33, aov: 78.9, f: [126300, 66410, 21880, 11604, 4207], d: ["+6.8%", "+5.2%", "+0.08 pt", "+1.1%"], cmp: "vs prior 7 days", k: 6.9 },
+    d30:   { rev: 1402770, ord: 17958, conv: 3.2, aov: 78.1, f: [561200, 289700, 93450, 49120, 17958], d: ["+18.2%", "+15.7%", "−0.12 pt", "+2.3%"], cmp: "vs prior 30 days", k: 29.3 },
+  };
+  const STAGES = ["Sessions", "Product views", "Added to cart", "Checkout", "Purchased"];
+  const PRODUCTS = [
+    { n: "Ridge Wool Throw", c: "Home · Textiles", p: 129, u: 74, col: "#ffd166", icon: '<path d="M4 7h16v4H4zM4 11c0 4 3 6 8 6s8-2 8-6M8 7v4M12 7v4M16 7v4"/>' },
+    { n: "Ember Pour-Over Kettle", c: "Kitchen", p: 64, u: 118, col: "#ff8a65", icon: '<path d="M6 10h10v7a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3zM16 12l4-4M9 10V7h4v3M8 5h6"/>' },
+    { n: "Trailhead Daypack 22L", c: "Outdoor", p: 98, u: 61, col: "#6ff0c3", icon: '<path d="M7 9a5 5 0 0 1 10 0v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1zM9 14h6v4H9zM10 4h4"/>' },
+    { n: "Linen Field Shirt", c: "Apparel", p: 72, u: 83, col: "#a397ff", icon: '<path d="M9 4l3 2 3-2 5 3-2 4-2-1v10H8V10l-2 1-2-4z"/>' },
+    { n: "Cedar Candle, Large", c: "Home · Scent", p: 34, u: 152, col: "#8fd3ff", icon: '<path d="M8 10h8v10H8zM12 10V8M12 4c1.5 1.4 1.5 2.6 0 4-1.5-1.4-1.5-2.6 0-4z"/>' },
+  ];
+  const CITIES = [
+    ["New York", "US", -74, 40.7], ["Toronto", "CA", -79.4, 43.7], ["Chicago", "US", -87.6, 41.9], ["Austin", "US", -97.7, 30.3], ["San Francisco", "US", -122.4, 37.8],
+    ["Mexico City", "MX", -99.1, 19.4], ["São Paulo", "BR", -46.6, -23.5], ["Buenos Aires", "AR", -58.4, -34.6], ["Bogotá", "CO", -74.1, 4.7], ["Reykjavík", "IS", -21.9, 64.1],
+    ["Dublin", "IE", -6.3, 53.3], ["Lisbon", "PT", -9.1, 38.7], ["Madrid", "ES", -3.7, 40.4], ["Paris", "FR", 2.35, 48.85], ["Oslo", "NO", 10.75, 59.9],
+    ["Copenhagen", "DK", 12.57, 55.68], ["Berlin", "DE", 13.4, 52.5], ["Milan", "IT", 9.19, 45.46], ["Vienna", "AT", 16.37, 48.2], ["Warsaw", "PL", 21, 52.2],
+    ["Athens", "GR", 23.7, 37.98], ["Istanbul", "TR", 28.97, 41], ["Cairo", "EG", 31.2, 30], ["Lagos", "NG", 3.4, 6.5], ["Nairobi", "KE", 36.8, -1.3],
+    ["Cape Town", "ZA", 18.4, -33.9], ["Dubai", "AE", 55.3, 25.2], ["Mumbai", "IN", 72.9, 19.1], ["Singapore", "SG", 103.8, 1.35], ["Tokyo", "JP", 139.7, 35.7],
+    ["Seoul", "KR", 127, 37.6], ["Sydney", "AU", 151.2, -33.9], ["Melbourne", "AU", 145, -37.8], ["Auckland", "NZ", 174.8, -36.8], ["Stockholm", "SE", 18.07, 59.33],
+  ];
+  const FIRST = ["Maren", "Tomás", "Ilse", "Oren", "Saskia", "Davi", "Noor", "Elio", "Freya", "Kenji", "Amara", "Luca", "Wren", "Yusuf", "Ines", "Pip", "Rhea", "Anouk", "Bram", "Cleo", "Soren", "Talia", "Ezra", "Mila"];
+  const LAST = "KRVBMHLSTDPANGWE";
+  const AVC = ["#6ff0c3", "#ffd166", "#ff8a65", "#a397ff", "#8fd3ff", "#ffb3c7"];
+  const HUB = [4.48, 51.92];
+
+  let range = "today", live = true;
+  const st = {};
+  function loadRange(r) {
+    const R = RANGES[r];
+    st.rev = R.rev; st.ord = R.ord; st.f = R.f.slice(); st.aov = R.aov;
+    seed = r === "today" ? 11 : r === "d7" ? 23 : 47;
+    st.prods = PRODUCTS.map((p, i) => {
+      const units = Math.round(p.u * R.k * (0.9 + rnd() * 0.2));
+      const s = []; let v = 0.5;
+      for (let j = 0; j < 18; j++) { v = Math.max(0.12, Math.min(1, v + (rnd() - 0.42) * 0.28)); s.push(v); }
+      return { ...p, units, rev: units * p.p, spark: s, trend: (rnd() * 22 - 4) };
+    });
+  }
+
+  /* ———— odometer ———— */
+  function Odo(el) {
+    let str = "";
+    return (text) => {
+      if (text.length !== str.length) {
+        el.innerHTML = `<span class="odo">${[...text].map((ch) => /\d/.test(ch)
+          ? `<span class="d"><span class="col">${"0123456789".split("").map((n) => `<span>${n}</span>`).join("")}</span></span>`
+          : `<span class="s">${ch}</span>`).join("")}</span>`;
+        el.setAttribute("aria-label", text);
+        str = text.replace(/\d/g, "0");
+        void el.offsetWidth;
+      }
+      const cols = el.querySelectorAll(".col"); let i = 0;
+      [...text].forEach((ch) => { if (/\d/.test(ch)) cols[i++].style.transform = `translateY(${-ch * 10}%)`; });
+      el.setAttribute("aria-label", text);
+      str = text;
+    };
+  }
+  const odoRev = Odo($("#kRev")), odoOrd = Odo($("#kOrd"));
+
+  /* ———— KPIs ———— */
+  const ordBars = $("#ordBars");
+  ordBars.innerHTML = Array.from({ length: 12 }, () => "<i></i>").join("");
+  function renderKpis() {
+    const R = RANGES[range];
+    odoRev("€" + fmt(Math.round(st.rev)));
+    odoOrd(fmt(st.ord));
+    const conv = st.f[4] / st.f[0] * 100;
+    $("#kConv").textContent = conv.toFixed(2) + "%";
+    $("#convRing").style.strokeDashoffset = 119.4 * (1 - conv / 5);
+    $("#kAov").textContent = "€" + (st.rev / st.ord).toFixed(2);
+    ["#kRevD", "#kOrdD", "#kConvD", "#kAovD"].forEach((s, i) => { const e = $(s); e.textContent = R.d[i]; e.classList.toggle("dn", R.d[i][0] === "−"); });
+    document.querySelectorAll(".cmp, #kRevC").forEach((e) => (e.textContent = R.cmp));
+  }
+  function revSpark() {
+    seed = range.length * 13 + 5;
+    const n = 24, pts = []; let v = 0.25;
+    for (let i = 0; i < n; i++) { v = Math.max(.08, Math.min(.95, v + (rnd() - 0.4) * 0.22)); pts.push([i / (n - 1) * 200, 52 - v * 46]); }
+    const d = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    $("#revLine").setAttribute("d", d);
+    $("#revArea").setAttribute("d", d + " L200 56 L0 56 Z");
+    [...ordBars.children].forEach((b) => (b.style.transform = `scaleY(${0.25 + rnd() * 0.75})`));
+  }
+
+  /* ———— funnel ———— */
+  const funnel = $("#funnel");
+  funnel.insertAdjacentHTML("beforeend", STAGES.map((s, i) => `<div class="frow"><span class="lab">${s}</span><div class="track"><div class="bar"></div></div><span class="num"></span>${i ? '<span class="drop"></span>' : ""}</div>`).join(""));
+  const frows = [...funnel.querySelectorAll(".frow")];
+  function renderFunnel() {
+    const f = st.f;
+    frows.forEach((r, i) => {
+      const w = Math.max(0.06, Math.sqrt(f[i] / f[0]));
+      r.querySelector(".bar").style.transform = `scaleX(${w})`;
+      r.querySelector(".num").textContent = fmt(f[i]);
+      if (i) r.querySelector(".drop").textContent = `${(f[i] / f[i - 1] * 100).toFixed(1)}% continue`;
+      r.dataset.w = w;
+    });
+  }
+
+  /* ———— products ———— */
+  const prodsEl = $("#prods");
+  function sparkPath(s) { return s.map((v, i) => (i ? "L" : "M") + (i / (s.length - 1) * 74).toFixed(1) + " " + (24 - v * 22).toFixed(1)).join(" "); }
+  function renderProds(rebuild) {
+    const list = st.prods.slice().sort((a, b) => b.rev - a.rev);
+    if (rebuild) {
+      prodsEl.innerHTML = list.map((p) => `<li class="prod" data-n="${p.n}"><span class="thumb" style="background:${p.col}"><svg viewBox="0 0 24 24" aria-hidden="true">${p.icon}</svg></span>
+        <span class="nm"><b>${p.n}</b><small></small></span>
+        <svg class="sp" viewBox="0 0 74 26" aria-hidden="true"><path fill="none" stroke="${p.col}" stroke-width="1.6" stroke-linejoin="round"/><circle r="2.4" fill="${p.col}"/></svg>
+        <span class="rv"><span class="r"></span><small></small></span></li>`).join("");
+    }
+    list.forEach((p) => {
+      const li = prodsEl.querySelector(`[data-n="${p.n}"]`);
+      li.querySelector(".nm small").textContent = `${p.c} · ${fmt(p.units)} sold`;
+      li.querySelector(".sp path").setAttribute("d", sparkPath(p.spark));
+      const last = p.spark[p.spark.length - 1];
+      li.querySelector(".sp circle").setAttribute("cx", 74); li.querySelector(".sp circle").setAttribute("cy", (24 - last * 22).toFixed(1));
+      li.querySelector(".rv .r").textContent = "€" + (p.rev >= 10000 ? fmt(p.rev / 1000, 1) + "k" : fmt(p.rev));
+      const t = li.querySelector(".rv small"); t.textContent = (p.trend >= 0 ? "+" : "−") + Math.abs(p.trend).toFixed(1) + "%"; t.style.color = p.trend >= 0 ? "" : "var(--coral)";
+    });
+  }
+
+  /* ———— ticker ———— */
+  const ticker = $("#ticker");
+  const orders = [];
+  function makeOrder(ageSec, cityBias) {
+    let city = pick(CITIES);
+    if (cityBias) for (let k = 0; k < 6; k++) { const c = pick(CITIES); if (facing(c[2], c[3]) > 0.1 && Math.abs(c[2] - HUB[0]) > 25) { city = c; break; } }
+    const prod = pick(PRODUCTS), qty = Math.random() < 0.8 ? 1 : 2;
+    const extra = Math.random() < 0.35 ? pick(PRODUCTS) : null;
+    const amt = prod.p * qty + (extra && extra !== prod ? extra.p : 0);
+    return { name: pick(FIRST) + " " + LAST[Math.floor(Math.random() * LAST.length)] + ".", city, prod, extra: extra && extra !== prod ? extra : null, qty, amt, t: performance.now() - ageSec * 1000, col: pick(AVC) };
+  }
+  function ago(o) { const s = Math.round((performance.now() - o.t) / 1000); return s < 5 ? "just now" : s < 60 ? s + "s ago" : Math.floor(s / 60) + "m ago"; }
+  function ordHtml(o, isNew) {
+    const ini = o.name.split(" ").map((w) => w[0]).join("");
+    const what = (o.qty > 1 ? o.qty + "× " : "") + o.prod.n + (o.extra ? " + 1 more" : "");
+    return `<li class="ord${isNew ? " new" : ""}"><span class="av" style="background:${o.col}">${ini}</span><span class="who"><b>${o.name} · ${o.city[0]}</b><span>${what}</span></span><span class="amt">€${fmt(o.amt, 2)}<small data-ago>${ago(o)}</small></span></li>`;
+  }
+  function pushOrder(o, animate) {
+    orders.unshift(o);
+    ticker.insertAdjacentHTML("afterbegin", ordHtml(o, animate && !RM));
+    while (ticker.children.length > 12) ticker.lastElementChild.remove();
+    orders.length = Math.min(orders.length, 12);
+  }
+  setInterval(() => { const smalls = ticker.querySelectorAll("[data-ago]"); smalls.forEach((s, i) => orders[i] && (s.textContent = ago(orders[i]))); }, 1000);
+
+  /* ———— globe ———— */
+  const LAND = [
+    [-168,66,-162,70,-140,70,-125,72,-95,72,-80,73,-62,66,-55,52,-66,45,-70,42,-76,35,-81,31,-80,25,-84,30,-90,29,-97,26,-97,22,-92,18,-87,21,-84,15,-83,9,-79,9,-85,11,-92,15,-105,20,-110,24,-112,30,-117,33,-122,37,-124,42,-124,48,-130,54,-140,59,-150,60,-158,57,-165,60],
+    [-55,60,-43,60,-20,70,-18,77,-30,83,-60,82,-70,77,-55,70],
+    [-80,8,-72,12,-62,11,-52,5,-50,0,-35,-5,-39,-15,-41,-22,-48,-26,-53,-34,-58,-38,-65,-42,-68,-50,-72,-54,-75,-48,-73,-38,-71,-30,-70,-18,-76,-14,-81,-5,-80,0,-77,4],
+    [-9,37,-9,43,-2,44,-4,48,2,51,5,53,8,55,10,57,5,58,5,62,13,68,20,70,30,71,40,68,45,68,60,70,70,73,80,73,100,77,115,74,130,72,140,72,160,70,170,70,180,68,180,65,172,60,163,58,160,53,156,51,155,57,142,59,137,54,141,48,135,43,130,42,129,35,126,37,122,40,121,37,119,35,122,30,120,24,114,22,108,21,106,17,109,12,105,9,103,10,100,13,100,7,103,2,101,3,98,8,98,16,94,17,92,22,88,22,86,20,80,15,78,8,73,17,72,21,67,24,62,25,57,26,56,24,59,22,52,16,45,13,43,13,39,21,35,28,33,31,35,36,30,36,27,37,26,40,23,38,22,37,20,40,19,42,14,45,12,44,16,41,16,38,12,38,10,44,3,43,0,40,-2,37,-6,36],
+    [-17,21,-16,28,-10,30,-6,36,10,37,11,33,20,31,30,31,33,31,35,24,38,18,43,12,51,12,50,8,44,0,40,-5,40,-15,35,-24,33,-28,27,-34,20,-35,18,-32,14,-23,12,-14,13,-6,9,-1,9,4,5,5,-2,5,-8,4,-13,8,-17,14],
+    [44,-25,47,-25,50,-15,49,-12,44,-17],
+    [-6,50,1,51,2,53,-2,56,-3,59,-6,58,-5,55,-3,54,-5,52],
+    [-10,52,-6,52,-6,55,-8,55,-10,54],
+    [130,31,132,34,135,34,140,35,142,39,141,43,145,44,141,45,139,40,136,37,132,35],
+    [95,5,98,4,104,-2,106,-6,101,-3],
+    [109,1,111,-3,116,-4,119,1,117,7,113,3],
+    [105,-6,114,-7,114,-8,106,-7.5],
+    [131,-1,141,-3,150,-10,141,-9,137,-5],
+    [114,-22,114,-34,118,-35,124,-33,131,-31,137,-35,140,-38,146,-39,150,-37,153,-28,153,-25,146,-19,142,-11,141,-17,136,-12,131,-12,126,-14,122,-18],
+    [172,-34,178,-38,174,-41,167,-46,170,-46,174,-41],
+    [120,18,122,18,126,7,122,7,120,13],
+    [-24,64,-14,64,-14,66,-22,66],
+    [80,6,82,7,81,10,79,9],
+  ];
+  const WATER = [[-95,58,-85,55,-79,52,-77,60,-80,64,-88,64,-94,60], [47,37,54,37,54,45,47,45], [28,41,41,41,41,46,30,46]];
+  function inPoly(x, y, p) {
+    let c = false;
+    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+      const xi = p[i], yi = p[i + 1], xj = p[j], yj = p[j + 1];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  }
+  const vec = (lon, lat) => { const a = lon * Math.PI / 180, b = lat * Math.PI / 180; return [Math.cos(b) * Math.sin(a), Math.sin(b), Math.cos(b) * Math.cos(a)]; };
+  const DOTS = [];
+  {
+    const N = 11000, ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < N; i++) {
+      const y = 1 - 2 * (i + 0.5) / N, r = Math.sqrt(1 - y * y), th = i * ga;
+      const x = r * Math.cos(th), z = r * Math.sin(th);
+      const lat = Math.asin(y) * 180 / Math.PI, lon = Math.atan2(x, z) * 180 / Math.PI;
+      if (LAND.some((p) => inPoly(lon, lat, p)) && !WATER.some((p) => inPoly(lon, lat, p))) DOTS.push(x, y, z);
+    }
+  }
+  const TILT = 0.32, cT = Math.cos(TILT), sT = Math.sin(TILT);
+  let rot = -0.35, spin = 0.07;
+  function rotv(v, out) {
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    const x = v[0] * cr - v[2] * sr, z0 = v[2] * cr + v[0] * sr, y0 = v[1];
+    out[0] = x; out[1] = y0 * cT - z0 * sT; out[2] = z0 * cT + y0 * sT; return out;
+  }
+  function facing(lon, lat) { return rotv(vec(lon, lat), [0, 0, 0])[2]; }
+
+  const cv = $("#globe"), ctx = cv.getContext("2d"), gwrap = $("#gwrap");
+  let W = 0, H = 0, R = 0, cx = 0, cy = 0, dpr = 1;
+  function sizeGlobe() {
+    const r = gwrap.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1);
+    W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    R = Math.min(W * 0.44, H * 0.43); cx = W / 2; cy = H / 2 + 6;
+  }
+  const arcs = [], rings = [];
+  const HUBV = vec(HUB[0], HUB[1]);
+  function addArc(city, t0) {
+    const a = vec(city[2], city[3]), b = HUBV;
+    const om = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+    const pts = [], n = 40, so = Math.sin(om) || 1e-6;
+    for (let i = 0; i <= n; i++) {
+      const s = i / n, k1 = Math.sin((1 - s) * om) / so, k2 = Math.sin(s * om) / so, lift = 1 + (0.06 + 0.32 * om / Math.PI) * Math.sin(Math.PI * s);
+      pts.push([(a[0] * k1 + b[0] * k2) * lift, (a[1] * k1 + b[1] * k2) * lift, (a[2] * k1 + b[2] * k2) * lift]);
+    }
+    arcs.push({ pts, t: t0 || 0, dur: 2.2 + om * 1.1, city, landed: (t0 || 0) >= 1 });
+    if (!t0) rings.push({ v: a, t: 0, col: "255,138,101" });
+  }
+  const tmp = [0, 0, 0];
+  function proj(v) { rotv(v, tmp); return [cx + tmp[0] * R, cy - tmp[1] * R, tmp[2], tmp[0] * tmp[0] + tmp[1] * tmp[1] > 1]; }
+  function drawGlobe(dt) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    // halo + sphere
+    const g = ctx.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.14);
+    g.addColorStop(0, "rgba(111,240,195,.16)"); g.addColorStop(1, "rgba(111,240,195,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.14, 0, 7); ctx.fill();
+    const s = ctx.createRadialGradient(cx - R * .35, cy - R * .4, R * .1, cx, cy, R);
+    s.addColorStop(0, "rgba(40,60,120,.55)"); s.addColorStop(1, "rgba(10,16,40,.85)");
+    ctx.fillStyle = s; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+    ctx.strokeStyle = "rgba(111,240,195,.25)"; ctx.lineWidth = 1; ctx.stroke();
+    // dots
+    const cr = Math.cos(rot), sr = Math.sin(rot), ds = Math.max(1.2, R / 150);
+    ctx.fillStyle = "#d6fff0";
+    for (let i = 0; i < DOTS.length; i += 3) {
+      const x = DOTS[i] * cr - DOTS[i + 2] * sr, z0 = DOTS[i + 2] * cr + DOTS[i] * sr, y0 = DOTS[i + 1];
+      const z = z0 * cT + y0 * sT; if (z < 0.02) continue;
+      const y = y0 * cT - z0 * sT;
+      ctx.globalAlpha = 0.18 + z * 0.62;
+      ctx.fillRect(cx + x * R - ds / 2, cy - y * R - ds / 2, ds, ds);
+    }
+    ctx.globalAlpha = 1;
+    // hub
+    const hp = proj(HUBV);
+    // arcs
+    ctx.lineCap = "round";
+    for (let k = arcs.length - 1; k >= 0; k--) {
+      const a = arcs[k]; a.t += dt / a.dur;
+      const head = Math.min(1, a.t), tail = Math.max(0, Math.min(1, a.t - 0.55));
+      if (a.t >= 1 && !a.landed) { a.landed = true; rings.push({ v: HUBV, t: 0, col: "111,240,195" }); }
+      if (tail >= 1) { arcs.splice(k, 1); continue; }
+      const n = a.pts.length - 1, i0 = Math.floor(tail * n), i1 = Math.ceil(head * n);
+      let prev = null;
+      for (let i = i0; i <= i1; i++) {
+        const p = proj(a.pts[i]), vis = p[2] > 0 || p[3];
+        if (prev && vis && prev[4]) {
+          const f = (i - i0) / Math.max(1, i1 - i0);
+          ctx.strokeStyle = `rgba(${Math.round(255 - 144 * f)},${Math.round(138 + 102 * f)},${Math.round(101 + 94 * f)},${0.15 + 0.85 * f})`;
+          ctx.lineWidth = 1.2 + f * 2;
+          ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
+        }
+        p[4] = vis; prev = p;
+      }
+      if (head < 1 && prev && prev[4]) {
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(prev[0], prev[1], 2.4, 0, 7); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,.2)"; ctx.beginPath(); ctx.arc(prev[0], prev[1], 6, 0, 7); ctx.fill();
+      }
+      // origin dot
+      const o = proj(a.pts[0]); if (o[2] > 0) { ctx.fillStyle = "#ff8a65"; ctx.beginPath(); ctx.arc(o[0], o[1], 2.6, 0, 7); ctx.fill(); }
+    }
+    // rings
+    for (let k = rings.length - 1; k >= 0; k--) {
+      const r = rings[k]; r.t += dt / 1.2; if (r.t >= 1) { rings.splice(k, 1); continue; }
+      const p = proj(r.v); if (p[2] <= 0) continue;
+      ctx.strokeStyle = `rgba(${r.col},${1 - r.t})`; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 3 + r.t * 16, 0, 7); ctx.stroke();
+    }
+    if (hp[2] > 0) {
+      ctx.fillStyle = "rgba(111,240,195,.25)"; ctx.beginPath(); ctx.arc(hp[0], hp[1], 9, 0, 7); ctx.fill();
+      ctx.fillStyle = "#6ff0c3"; ctx.beginPath(); ctx.arc(hp[0], hp[1], 4, 0, 7); ctx.fill();
+      ctx.font = "600 11px system-ui, -apple-system, Segoe UI, sans-serif"; ctx.fillStyle = "rgba(238,242,255,.92)";
+      ctx.fillText("Rotterdam hub", hp[0] + 10, hp[1] - 8);
+    }
+  }
+  // drag to spin
+  let drag = null;
+  gwrap.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, r: rot, t: performance.now() }; gwrap.setPointerCapture(e.pointerId); });
+  gwrap.addEventListener("pointermove", (e) => {
+    if (!drag) return; const dx = e.clientX - drag.x; const nr = drag.r - dx / R;
+    const now = performance.now(); spin = Math.max(-1.5, Math.min(1.5, (nr - rot) / Math.max(0.016, (now - drag.t) / 1000))); drag.t = now; rot = nr;
+    if (RM) drawGlobe(0);
+  });
+  const endDrag = () => { drag = null; };
+  gwrap.addEventListener("pointerup", endDrag); gwrap.addEventListener("pointercancel", endDrag);
+
+  /* ———— funnel flow particles ———— */
+  const fc = $("#flow"), fx = fc.getContext("2d");
+  let FW = 0, FH = 0, ys = [];
+  function sizeFlow() {
+    const r = fc.getBoundingClientRect(); FW = r.width; FH = r.height; fc.width = Math.round(FW * dpr); fc.height = Math.round(FH * dpr);
+    const top = r.top; ys = frows.map((row) => { const b = row.querySelector(".track").getBoundingClientRect(); return b.top + b.height / 2 - top; });
+  }
+  const parts = []; let spawnAcc = 0;
+  function spawnPart() {
+    const f = st.f; let k = 0;
+    while (k < 4 && Math.random() < Math.max(0.42, f[k + 1] / f[k])) k++;
+    parts.push({ p: 0, end: k, off: (Math.random() * 2 - 1), sp: 0.9 + Math.random() * 0.5, out: 0, dir: Math.random() < .5 ? -1 : 1 });
+  }
+  function drawFlow(dt) {
+    fx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.clearRect(0, 0, FW, FH);
+    if (!ys.length) return;
+    if (live) { spawnAcc += dt * 9; while (spawnAcc > 1) { spawnAcc--; spawnPart(); } }
+    const mid = FW / 2;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const q = parts[i];
+      if (q.p < q.end) q.p = Math.min(q.end, q.p + dt * q.sp); else q.out += dt * 1.3;
+      if (q.out >= 1) { parts.splice(i, 1); continue; }
+      const i0 = Math.max(0, Math.min(frows.length - 1, Math.floor(q.p))), i1 = Math.min(frows.length - 1, i0 + 1), fr = Math.max(0, q.p - i0);
+      const y = ys[i0] + (ys[i1] - ys[i0]) * fr;
+      const w0 = +frows[i0].dataset.w, w1 = +frows[i1].dataset.w, hw = (w0 + (w1 - w0) * fr) * FW / 2 * 0.82;
+      let x = mid + q.off * hw;
+      const done = q.p >= q.end;
+      if (done && q.end < 4) x += q.dir * q.out * 40;
+      const last = q.end === 4 && done;
+      fx.globalAlpha = done ? (1 - q.out) * (last ? 1 : .6) : 0.9;
+      fx.fillStyle = last ? "#ffb39a" : done ? "#8890ad" : "#eafff7";
+      fx.beginPath(); fx.arc(x, y, last ? 2.6 + q.out * 2 : 1.7, 0, 7); fx.fill();
+    }
+    fx.globalAlpha = 1;
+  }
+
+  /* ———— live orders ———— */
+  let orderAcc = 0, nextGap = 0.35;
+  function liveOrder() {
+    const o = makeOrder(0, true);
+    pushOrder(o, true);
+    addArc(o.city);
+    st.rev += o.amt; st.ord += 1;
+    st.f[0] += 22 + Math.floor(Math.random() * 18); st.f[1] += 11 + Math.floor(Math.random() * 9); st.f[2] += 3 + Math.floor(Math.random() * 3); st.f[3] += 2; st.f[4] += 1;
+    const p = st.prods.find((x) => x.n === o.prod.n);
+    p.units += o.qty; p.rev += o.prod.p * o.qty;
+    p.spark.push(Math.min(1, p.spark[p.spark.length - 1] + 0.06 + Math.random() * 0.1)); p.spark.shift();
+    renderKpis(); renderFunnel(); renderProds(false);
+    const li = prodsEl.querySelector(`[data-n="${p.n}"]`); li.classList.add("hit"); setTimeout(() => li.classList.remove("hit"), 60);
+    $("#gPacked").textContent = fmt(Math.round(st.ord * 0.96));
+    const bars = [...ordBars.children]; bars.forEach((b, i) => { if (i < bars.length - 1) b.style.transform = bars[i + 1].style.transform; });
+    bars[bars.length - 1].style.transform = `scaleY(${0.35 + Math.random() * 0.65})`;
+  }
+
+  /* ———— controls ———— */
+  const seg = $("#seg"), ind = seg.querySelector(".ind");
+  function placeInd() { const b = seg.querySelector('[aria-selected="true"]'); ind.style.width = b.offsetWidth + "px"; ind.style.transform = `translateX(${b.offsetLeft}px)`; }
+  seg.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b || b.dataset.r === range) return;
+    seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", x === b));
+    range = b.dataset.r; placeInd(); loadRange(range); renderKpis(); revSpark(); renderFunnel(); renderProds(true);
+    $("#gCountries").textContent = { today: 27, d7: 41, d30: 58 }[range];
+    $("#tEnd").textContent = range === "today" ? "newest first" : "newest first · all " + b.textContent.toLowerCase();
+  });
+  seg.addEventListener("keydown", (e) => {
+    if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    const bs = [...seg.querySelectorAll("button")], i = bs.indexOf(document.activeElement); if (i < 0) return;
+    const n = bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length]; n.focus(); n.click();
+  });
+  const liveBtn = $("#live");
+  liveBtn.addEventListener("click", () => {
+    live = !live; liveBtn.setAttribute("aria-checked", live); $("#liveLbl").textContent = live ? "Live" : "Paused";
+    $("#app").classList.toggle("is-paused", !live);
+  });
+
+  /* ———— shoppers on site jitter ———— */
+  let onSite = 1284;
+  setInterval(() => { if (document.hidden || !live) return; onSite = Math.max(900, onSite + Math.round((Math.random() - 0.48) * 24)); $("#onSite").textContent = fmt(onSite) + " shoppers on site"; }, 1500);
+  const clock = () => { const d = new Date(); const m = 60 - d.getMinutes(); $("#gNext").textContent = m === 60 ? "now" : `in ${m} min`; };
+  clock(); setInterval(clock, 30000);
+
+  /* ———— boot ———— */
+  loadRange(range); renderKpis(); revSpark(); renderFunnel(); renderProds(true);
+  for (let i = 9; i >= 0; i--) pushOrder(makeOrder(8 + i * 13 + Math.floor(Math.random() * 8), false), false);
+  sizeGlobe(); sizeFlow(); placeInd();
+  // seed some arcs mid-flight so the first frame is busy
+  [0.15, 0.3, 0.45, 0.6, 0.75, 0.05].forEach((t, i) => { let c; for (let k = 0; k < 30; k++) { c = pick(CITIES); if (facing(c[2], c[3]) > 0.15 && Math.abs(c[2] - HUB[0]) > 25) break; } addArc(c, t); });
+  for (let i = 0; i < 40; i++) { spawnPart(); parts[parts.length - 1].p = Math.random() * parts[parts.length - 1].end; }
+  new ResizeObserver(() => { sizeGlobe(); sizeFlow(); placeInd(); if (RM) { drawGlobe(0); drawFlow(0); } }).observe(document.body);
+
+  if (RM) {
+    drawGlobe(0); drawFlow(0);
+    setInterval(() => { if (document.hidden || !live) return; liveOrder(); arcs.forEach((a) => (a.t = 0.8)); drawGlobe(0); }, 3200);
+    return;
+  }
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+    if (!drag) { spin += (0.07 - spin) * Math.min(1, dt * 1.5); rot += spin * dt; }
+    if (live) { orderAcc += dt; if (orderAcc > nextGap) { orderAcc = 0; nextGap = 1.7 + Math.random() * 1.6; liveOrder(); } }
+    drawGlobe(live ? dt : dt * 0.6); drawFlow(dt);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  document.addEventListener("visibilitychange", () => { last = performance.now(); });
+})();
+</script>
+</body>
+</html>
