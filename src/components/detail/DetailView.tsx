@@ -9,6 +9,7 @@ import { name, CATEGORIES, INDUSTRIES, STYLES, TECHNOLOGIES } from "@/lib/taxono
 import { SCOPES } from "@/lib/filters";
 import { responsiveRules } from "@/lib/spec";
 import { MockScreen } from "../mock/MockScreen";
+import { DETAIL_MAX_H, liveFrameSize } from "../mock/LiveScreen";
 import { VIEWPORTS, type Viewport } from "../mock/primitives";
 import { SaveButton } from "../save/SaveButton";
 import { BoardsButton } from "../save/BoardsButton";
@@ -71,8 +72,19 @@ export function DetailView({
     document.getElementById(`${tabIds}-${next}`)?.focus();
   };
 
-  /* tablet and phone frames are drawn at real size (capped to the column); laptop fills it */
-  const frameWidth = device === "desktop" ? "100%" : `min(100%, ${VIEWPORTS[device].w}px)`;
+  const frameSize = item.live ? liveFrameSize(item, device) : VIEWPORTS[device];
+  const frameRatio = (frameSize.w / frameSize.h).toFixed(4);
+  /*
+   * Keep the full viewport visible without cropping: live originals scale their exact logical
+   * viewport (e.g. 1440×900 for Laptop) to fit both stage width and viewport height; captures
+   * and samples in Laptop view also fit the entire 1440×900 first screen above the fold while
+   * scrolling long pages inside.
+   */
+  const frameWidth = item.live
+    ? `min(100%, ${frameSize.w}px, calc(${DETAIL_MAX_H} * ${frameRatio}))`
+    : device === "desktop"
+      ? `min(100%, calc(${DETAIL_MAX_H} * ${frameRatio}))`
+      : `min(100%, ${frameSize.w}px)`;
 
   return (
     <div className={presentation === "overlay" ? "" : "pb-16"}>
@@ -110,7 +122,7 @@ export function DetailView({
             </span>
           </div>
 
-          {/* Long captures scroll inside the frame rather than making the page enormous. */}
+          {/* Live designs fit their full viewport inside the frame; long captures scroll inside. */}
           <div className="flex justify-center border border-border bg-bg-subtle p-3 md:p-5">
             <div
               /* focusable, so the page inside can be scrolled from the keyboard */
@@ -118,8 +130,10 @@ export function DetailView({
               /* where a clicked card's picture lands as the overlay opens (motion/morph.ts) */
               data-morph-target
               aria-label={`${itemTitle(item, lang)} — ${t.detail.viewports[device]}`}
-              className="max-h-[76vh] overflow-y-auto overscroll-contain border border-border transition-[width] duration-200"
-              style={{ width: frameWidth }}
+              className={`${
+                item.live ? "overflow-hidden" : "overflow-y-auto overscroll-contain"
+              } border border-border transition-[width] duration-200`}
+              style={{ width: frameWidth, ...(item.live ? undefined : { maxHeight: DETAIL_MAX_H }) }}
             >
               {/* a sample's text is invented: the frame's label names it, screen readers skip the rest */}
               <div aria-hidden={(!item.capture && !item.live) || undefined}>
@@ -128,7 +142,7 @@ export function DetailView({
             </div>
           </div>
           <p className="pt-2 text-center text-[11.5px] text-text-3">
-            {t.detail.viewports[device]} · <bdi dir="ltr">{VIEWPORTS[device].w} × {VIEWPORTS[device].h}</bdi> ·{" "}
+            {t.detail.viewports[device]} · <bdi dir="ltr">{frameSize.w} × {frameSize.h}</bdi> ·{" "}
             {item.live
               ? t.detail.liveNote
               : item.capture

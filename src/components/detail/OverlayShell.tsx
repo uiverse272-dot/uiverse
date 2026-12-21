@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
+import { DETAIL_MAX_H } from "../mock/LiveScreen";
 import { flyToShell, leaveShell } from "../motion/morph";
 import { lockScroll } from "../ui/scrollLock";
 
@@ -30,7 +31,15 @@ export function OverlayShell({ kind }: { kind: "screen" | "component" }) {
               <span className="h-[30px] w-[190px] border border-border" />
             </div>
             <div className="flex justify-center border border-border bg-bg-subtle p-3 md:p-5">
-              <div ref={frame} className="w-full border border-border bg-bg" style={{ height: kind === "screen" ? "min(76vh, 900px)" : 520 }} />
+              <div
+                ref={frame}
+                className="border border-border bg-bg"
+                style={
+                  kind === "screen"
+                    ? { width: `min(100%, 1440px, calc(${DETAIL_MAX_H} * 1.6))`, aspectRatio: "1440 / 900" }
+                    : { width: `min(100%, 800px, calc(${DETAIL_MAX_H} * 1.3333))`, aspectRatio: "800 / 600" }
+                }
+              />
             </div>
           </div>
           <div className="hidden gap-3 lg:grid lg:content-start">

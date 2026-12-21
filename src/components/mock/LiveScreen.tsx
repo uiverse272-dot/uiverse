@@ -1,35 +1,101 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Item } from "@/lib/data";
 import { VIEWPORTS, type Viewport } from "./primitives";
 import { fadeIn } from "../motion/fade";
 
+/** Max height budget for the detail preview frame so the full viewport + caption fit on screen. */
+export const DETAIL_MAX_H = "clamp(320px, calc(100dvh - 220px), 780px)";
+
+/**
+ * Logical CSS pixel size a Uiverse Original runs at inside the detail preview frame.
+ * Screens run at the selected device's real dimensions (so Laptop renders at a full 1440 × 900
+ * rather than collapsing to the modal column's width, iPad apps open in landscape 1194 × 834,
+ * and watch apps open in their 400 × 480 case frame). Components run at their designed frame on
+ * desktop and the chosen viewport width on tablet/mobile.
+ */
+export function liveFrameSize(item: Item, viewport: Viewport): { w: number; h: number } {
+  const live = item.live!;
+  if (item.kind === "screen") {
+    if (viewport === "tablet" && item.device === "tablet") return { w: live.w, h: live.h };
+    if (viewport === "mobile" && item.device === "watch") return { w: live.w, h: live.h };
+    return { w: VIEWPORTS[viewport].w, h: VIEWPORTS[viewport].h };
+  }
+  const h = Math.max(live.h, 520);
+  if (viewport === "desktop") return { w: Math.max(live.w, 800), h };
+  return { w: VIEWPORTS[viewport].w, h };
+}
+
 /**
  * A Uiverse Original (lib/craft.ts). Same contract as MockScreen: without `viewport` it fills a
  * frame of `item.aspect` — its poster, which comes alive while a mouse rests on it — and with one
- * it's the piece itself, running at that width.
+ * it's the piece itself, running at that device's real dimensions and scaled cleanly to fit.
  *
  * The piece runs in a sandboxed frame (scripts, nothing else: no cookies, storage or navigation
  * of this page), from a file that makes no requests of its own.
  */
 export function LiveScreen({ item, viewport, eager = false }: { item: Item; viewport?: Viewport; eager?: boolean }) {
+  if (viewport) return <LiveFrame item={item} viewport={viewport} eager={eager} />;
+  return <Poster item={item} eager={eager} />;
+}
+
+function LiveFrame({ item, viewport, eager }: { item: Item; viewport: Viewport; eager: boolean }) {
   const live = item.live!;
-  if (viewport) {
-    /* a hero gets a real screen's height at each width; a widget, the frame it was made in */
-    const height = item.kind === "screen" ? VIEWPORTS[viewport].h : Math.max(live.h, 520);
-    return (
+  const { w, h } = liveFrameSize(item, viewport);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const frame = iframeRef.current;
+    if (!box || !frame) return;
+    const fit = () => {
+      const cw = box.clientWidth;
+      if (!cw) return;
+      const scale = Math.min(1, cw / w);
+      frame.style.transform = `scale(${scale})`;
+      frame.style.visibility = "visible";
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [w]);
+
+  return (
+    <div
+      ref={boxRef}
+      dir="ltr"
+      style={{
+        position: "relative",
+        width: "100%",
+        aspectRatio: `${w} / ${h}`,
+        overflow: "hidden",
+        background: item.palette.bg,
+      }}
+    >
       <iframe
+        ref={iframeRef}
         src={live.src}
         title={item.title}
         sandbox="allow-scripts"
         loading={eager ? "eager" : "lazy"}
-        style={{ display: "block", width: "100%", height, border: 0, background: item.palette.bg }}
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: w,
+          height: h,
+          border: 0,
+          transformOrigin: "0 0",
+          visibility: "hidden",
+          background: item.palette.bg,
+        }}
       />
-    );
-  }
-  return <Poster item={item} eager={eager} />;
+    </div>
+  );
 }
 
 function Poster({ item, eager }: { item: Item; eager: boolean }) {
