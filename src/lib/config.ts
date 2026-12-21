@@ -41,6 +41,7 @@ export function checkConfig(env: Env = process.env): Check[] {
   const emailSignIn = resend && !!authFrom;
   const google = both(env, "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET");
   const github = both(env, "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET");
+  const apple = both(env, "APPLE_CLIENT_ID", "APPLE_CLIENT_SECRET");
   const origin = env.NEXT_PUBLIC_SITE_URL?.trim() || env.BETTER_AUTH_URL?.trim() || "";
   const takedownMail = resend && both(env, "TAKEDOWN_EMAIL_TO", "TAKEDOWN_EMAIL_FROM");
 
@@ -72,10 +73,10 @@ export function checkConfig(env: Env = process.env): Check[] {
     },
     {
       id: "sign-in",
-      label: "A way to sign in (email, Google or GitHub)",
+      label: "A way to sign in (email, Google, GitHub or Apple)",
       level: "required",
-      ok: emailSignIn || google || github,
-      fix: "Set RESEND_API_KEY and AUTH_EMAIL_FROM for email links, or a Google / GitHub client ID and secret — with none, nobody can sign in",
+      ok: emailSignIn || google || github || apple,
+      fix: "Set RESEND_API_KEY and AUTH_EMAIL_FROM for email links, or a Google / GitHub / Apple client ID and secret — with none, nobody can sign in",
     },
     {
       id: "auth-email-from",
@@ -88,7 +89,9 @@ export function checkConfig(env: Env = process.env): Check[] {
       id: "oauth-pairs",
       label: "OAuth keys come in pairs",
       level: "required",
-      ok: !half(env, "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET") && !half(env, "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"),
+      ok: [["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"], ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"], ["APPLE_CLIENT_ID", "APPLE_CLIENT_SECRET"]].every(
+        ([a, b]) => !half(env, a, b),
+      ),
       fix: "A client ID without its secret (or the reverse) leaves that button off — set both or neither",
     },
     {

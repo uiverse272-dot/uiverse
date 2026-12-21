@@ -10,14 +10,14 @@ import { FIELD, OrDivider } from "../ui/field";
 const input = `mt-2 ${FIELD}`;
 const button = "flex h-11 w-full items-center justify-center gap-2 border border-border text-[14px] font-medium transition-colors";
 
-/** Magic link first (no password to forget), Google and GitHub when the server has their keys. */
+/** Magic link first (no password to forget), Google, GitHub and Apple when the server has their keys. */
 export function SignInForm({
   providers,
   next,
   errorUrl,
   linkError,
 }: {
-  providers: { google: boolean; github: boolean; email: boolean };
+  providers: { google: boolean; github: boolean; apple: boolean; email: boolean };
   next: string;
   errorUrl: string;
   linkError: boolean;
@@ -53,7 +53,7 @@ export function SignInForm({
     );
   }
 
-  const social = (["google", "github"] as const).filter((p) => providers[p]);
+  const social = (["google", "github", "apple"] as const).filter((p) => providers[p]);
   return (
     <div className="space-y-4 border border-border bg-surface p-5">
       {social.map((p) => (

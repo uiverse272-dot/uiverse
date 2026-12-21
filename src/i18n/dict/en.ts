@@ -557,7 +557,7 @@ const en = {
     /* [text](/path) or [text](mailto:…) in a paragraph renders as a link */
     privacy: {
       title: "Privacy policy",
-      updated: "Last updated 17 October 2026",
+      updated: "Last updated 8 November 2026",
       body: [
         "You can browse Uiverse without an account. This page covers what we keep when you sign in or write to us, where it goes, and how to delete it. Questions about your data: [info@uiverse.tech](mailto:info@uiverse.tech).",
       ],
@@ -572,7 +572,7 @@ const en = {
           h: "Your account",
           body: [
             "Signing in needs only an email address: we email you a one-time link instead of asking for a password. Each link works once, expires after 5 minutes, and is deleted when used.",
-            "Where Google or GitHub sign-in is offered and you choose it, that service shares your name, email address and profile picture link with us. We store them with your account, along with the account ID and sign-in tokens it issues.",
+            "Where Google, GitHub or Apple sign-in is offered and you choose it, that service shares your name, email address and profile picture link with us. We store them with your account, along with the account ID and sign-in tokens it issues.",
             "For each signed-in session we store when it expires, and the IP address and browser (user agent) it started from.",
             "Your saves, boards and notes on designs are stored with your account so they follow you to every device.",
           ],
@@ -598,7 +598,7 @@ const en = {
         {
           h: "In your browser",
           body: [
-            "Cookies: one that keeps you signed in (only once you sign in), a short-lived one while you sign in with Google or GitHub, uiv.lang for the language you switched to, and uiv.cols for the number of feed columns you picked. All are ours; none follow you to other sites.",
+            "Cookies: one that keeps you signed in (only once you sign in), a short-lived one while you sign in with Google, GitHub or Apple, uiv.lang for the language you switched to, and uiv.cols for the number of feed columns you picked. All are ours; none follow you to other sites.",
             "Local storage keeps your saves while you're signed out (and, signed in, a copy of your account's saves so pages paint quickly), the getting-started guide's progress, your light or dark theme, and how many prompts you've generated this month. It stays on your device; clearing this site's data removes it.",
           ],
         },
@@ -611,7 +611,7 @@ const en = {
         {
           h: "Deleting your data",
           body: [
-            "You can delete your account from your [profile page](/u/me). That removes your account, any linked Google or GitHub login, your sessions, saves, boards, notes and unused sign-in links from our database, straight away. The copies in that browser are cleared too.",
+            "You can delete your account from your [profile page](/u/me). That removes your account, any linked Google, GitHub or Apple login (we also ask Apple to revoke what it issued us), your sessions, saves, boards, notes and unused sign-in links from our database, straight away. The copies in that browser are cleared too.",
           ],
         },
         {
@@ -714,6 +714,7 @@ const en = {
     or: "or",
     google: "Continue with Google",
     github: "Continue with GitHub",
+    apple: "Continue with Apple",
     off: "Accounts aren't switched on for this server yet.",
     failed: "Couldn't send the link. Check the address and try again.",
     invalid: "Enter a valid email address.",
