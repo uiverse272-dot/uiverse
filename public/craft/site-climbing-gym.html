@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- Climbing gym website — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Pick a colour and a climber follows that route up the wall. Behind it: this week's routes to filter and
+     tick off, a class timetable that books, a price page that tells people the cheapest way to come, and a
+     first-visit page. Prices, names and times are samples: put yours in. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Overhang climbing</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  fieldset { border: 0; min-width: 0; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --wall: #0f3d49; --deep: #0a2c35; --lit: #18515f; --chalk: #f3fbf6; --dim: #b4d0d2; --y: #ffd23f; --p: #ff7ba3; --g: #7fe07a; --b: #6cc1ff; --w: #f6f1e3; --focus: #ffd23f; }
+  body { background: var(--wall); color: var(--chalk); font: 18px/1.5 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+  h1, h2, h3, .logo, .big { font-family: "DIN Alternate", "Bahnschrift", "Oswald", "Avenir Next Condensed", "Arial Narrow", sans-serif; font-weight: 700; line-height: 1; letter-spacing: -.015em; }
+  h1 { font-size: clamp(46px, 7vw, 104px); text-wrap: balance; } h2 { font-size: clamp(28px, 3.2vw, 46px); } h3 { font-size: 23px; }
+  .w { max-width: 1360px; margin: 0 auto; padding-inline: clamp(18px, 4vw, 56px); } .pg { padding-block: 48px 96px; } .pg > p { max-width: 54ch; margin-top: 16px; font-size: 20px; color: var(--dim); }
+  header .w { display: flex; align-items: center; gap: 6px; padding-block: 14px; } header { view-transition-name: top; position: relative; z-index: 2; }
+  .logo { font-size: 28px; text-decoration: none; margin-right: auto; } header nav { display: flex; gap: 4px; } header nav a { padding: 11px 16px; text-decoration: none; border-radius: 10px; } header nav a:hover { background: var(--lit); } header nav a[aria-current] { background: var(--chalk); color: var(--deep); font-weight: 600; }
+  .btn { display: inline-block; padding: 15px 26px; border-radius: 12px; background: var(--y); color: #1c1a05; font-weight: 700; text-decoration: none; transition: translate .12s; } .btn:hover { translate: 0 -2px; } .btn:active { translate: 0 1px; }
+  .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); min-height: min(86vh, 800px); } .say { padding: clamp(28px, 6vh, 80px) 0 48px; align-self: center; } .say > p { max-width: 34ch; margin: 22px 0 28px; font-size: 20px; }
+  .pick { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; } .pick label { position: relative; display: grid; place-items: center; width: 58px; height: 52px; cursor: pointer; border-radius: 46% 54% 50% 50% / 58% 48% 52% 42%; background: var(--c); color: #10222a; font-weight: 800; transition: scale .2s cubic-bezier(.3, 1.8, .5, 1); } .pick label:nth-child(even) { border-radius: 58% 42% 46% 54% / 44% 56% 44% 56%; } .pick label:hover { scale: 1.06; } .pick label:has(:checked) { scale: 1.12; box-shadow: 0 0 0 4px var(--wall), 0 0 0 7px var(--chalk); } .pick label:has(:focus-visible) { outline: 3px solid var(--chalk); outline-offset: 9px; }
+  #beta { min-height: 58px; max-width: 38ch; margin-top: 18px; } #wall { --out: calc(max(0px, (100vw - 1360px) / 2) + clamp(18px, 4vw, 56px)); width: calc(100% + var(--out)); height: calc(100% + 76px); min-height: 460px; margin-top: -76px; mask-image: linear-gradient(90deg, transparent, #000 16%); } #wall .h { transition: opacity .35s; } #wall[data-on] .h { opacity: .2; } #wall .h.on { opacity: 1; } #wall .limb { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .strip { background: var(--deep); } .strip .w { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 56px; padding-block: 60px; } .strip p { color: var(--dim); margin-top: 10px; max-width: 36ch; } .strip a { color: var(--y); }
+  .tools { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; margin: 34px 0 10px; } .chips { display: flex; flex-wrap: wrap; gap: 8px; } .chips label { padding: 10px 17px; border-radius: 10px; background: var(--lit); cursor: pointer; } .chips label:has(:checked) { background: var(--chalk); color: var(--deep); font-weight: 600; } .chips label:has(:focus-visible) { outline: 3px solid var(--y); outline-offset: 2px; }
+  .routes li { display: grid; grid-template-columns: 56px minmax(0, 1.4fr) 90px minmax(0, 1.6fr) 150px; gap: 20px; align-items: center; padding: 16px 0; border-top: 1.5px solid #ffffff26; } .routes svg { width: 52px; } .routes .big { font-size: 34px; } .routes p { color: var(--dim); } .tick { min-height: 46px; padding: 0 18px; border-radius: 10px; border: 2px solid var(--chalk); font-weight: 600; } .tick:hover { background: var(--lit); } .tick[aria-pressed=true] { background: var(--g); border-color: var(--g); color: #0d2a10; } #tally { font-weight: 600; margin-left: auto; }
+  .day { margin-top: 28px; } .slot { display: grid; grid-template-columns: 130px minmax(0, 1fr) 150px 160px; gap: 20px; align-items: center; background: var(--deep); border-radius: 16px; padding: 18px 24px; margin-top: 10px; } .slot .big { font-size: 30px; } .slot p { color: var(--dim); } .slot .btn { padding: 12px 18px; text-align: center; } .slot .btn[aria-pressed=true] { background: var(--g); } .slot .btn:disabled { background: none; color: var(--dim); translate: none; cursor: default; }
+  .cost { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; margin-top: 44px; align-items: start; } .cost output { display: block; font-size: 22px; margin-bottom: 14px; } .cost output b { font-size: 60px; } input[type=range] { width: 100%; height: 44px; accent-color: var(--y); } .ways li { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; padding: 20px 24px; border-radius: 16px; background: var(--deep); margin-bottom: 10px; transition: background-color .25s, color .25s; } .ways li.best { background: var(--y); color: #1c1a05; } .ways .big { font-size: 38px; white-space: nowrap; } .ways small { display: block; font-size: 16px; color: var(--dim); } .ways .best small { color: #453c00; }
+  .steps { counter-reset: s; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; margin: 48px 0 64px; align-items: end; } .steps li { border-top: 14px solid var(--c); padding-top: 18px; } .steps li:nth-child(1) { --c: var(--w); } .steps li:nth-child(2) { --c: var(--b); margin-bottom: 28px; } .steps li:nth-child(3) { --c: var(--p); margin-bottom: 56px; } .steps li:nth-child(4) { --c: var(--y); margin-bottom: 84px; } .steps p { color: var(--dim); margin-top: 8px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; } .qa details { border-top: 1.5px solid #ffffff33; padding: 16px 0; } .qa summary { cursor: pointer; font-weight: 600; font-size: 19px; } .qa p { color: var(--dim); margin-top: 8px; max-width: 54ch; } .where { background: var(--deep); border-radius: 20px; padding: 30px; } .where dl { margin-top: 16px; } .where dl div { display: flex; justify-content: space-between; padding: 9px 0; border-top: 1.5px solid #ffffff22; }
+  footer { background: var(--deep); } footer .w { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 40px; padding-block: 28px; color: var(--dim); }
+  @media (max-width: 860px) { header .w { flex-wrap: wrap; } .logo { width: 100%; } header nav { flex-wrap: wrap; margin-left: -12px; } header nav a { padding: 9px 12px; } .hero, .cost, .two { grid-template-columns: minmax(0, 1fr); } .hero { min-height: 0; } .say { padding: 24px 0 0; } #wall { margin: 0 calc(var(--out) * -1); width: 100vw; height: auto; min-height: 0; mask-image: linear-gradient(transparent, #000 14%); } .strip .w { grid-template-columns: minmax(0, 1fr); gap: 32px; } .routes li { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 14px; } .routes li p { grid-column: 2 / -1; grid-row: 2; } .routes li .tick { grid-column: 2 / -1; justify-self: start; margin-top: 8px; } .slot { grid-template-columns: 92px minmax(0, 1fr); gap: 6px 14px; padding: 16px 18px; } .slot > span:not(.big) { grid-column: 2; } .slot .btn { grid-column: 1 / -1; margin-top: 8px; } .steps { grid-template-columns: minmax(0, 1fr); } .steps li { margin-bottom: 0 !important; } #tally { margin-left: 0; } }
+  h1[tabindex] { outline: none; }
+  body { min-height: 100vh; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+  main { flex: 1; min-width: 0; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header><div class="w"><a class="logo" href="#home">Overhang</a><nav aria-label="Main"><a href="#routes">Routes</a><a href="#classes">Classes</a><a href="#prices">Prices</a><a href="#first">First time</a></nav></div></header>
+<main>
+<section data-page="home">
+  <div class="w hero"><div class="say"><h1>Pick a colour and go up</h1><p>That's the whole sport. The holds of one route share one colour, and the number says how hard it is. Try one.</p><fieldset><legend class="vh">Choose a route</legend><div class="pick"></div></fieldset><p id="beta" aria-live="polite"></p><a class="btn" href="#first">Plan a first visit</a></div>
+  <svg id="wall" viewBox="0 0 760 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg></div>
+  <div class="strip"><div class="w"><div><h2>Never climbed?</h2><p>Most people here hadn't either. Shoes and a half-hour lesson come with your first ticket. <a href="#first">What happens on day one</a></p></div><div><h2>New routes on Tuesday</h2><p>We strip one wall a week and set it again, so there is always something you haven't fallen off. <a href="#routes">See what's up</a></p></div><div><h2>Climb with company</h2><p>Classes for beginners, for over-fifties, for children, and for people who are stuck on the same move. <a href="#classes">This week's classes</a></p></div></div></div>
+</section>
+<section data-page="routes"><div class="w pg"><h1>On the wall now</h1><p>Tick the ones you've climbed. The number goes from 3, a ladder with opinions, to 7, which most of us can't do either.</p><div class="tools"><fieldset><legend class="vh">How hard</legend><div class="chips" id="hard"></div></fieldset><fieldset><legend class="vh">Which wall</legend><div class="chips" id="which"></div></fieldset><span id="tally" role="status"></span></div><ul class="routes"></ul></div></section>
+<section data-page="classes"><div class="w pg"><h1>Classes this week</h1><p>Shoes and harness included. Cancel up to two hours before and nobody minds.</p><fieldset style="margin-top:34px"><legend class="vh">Day</legend><div class="chips" id="days"></div></fieldset><div class="day" aria-live="polite"></div></div></section>
+<section data-page="prices"><div class="w pg"><h1>The cheapest way in</h1><p>Say how often you'll really come. We'll tell you what costs least, even when it's the small ticket.</p><div class="cost"><div><output for="often"></output><input type="range" id="often" min="1" max="16" value="3" aria-label="Visits a month"><p style="margin-top:22px;color:var(--dim);max-width:44ch">Under 12s climb for half. Students and anyone out of work pay the ten-pack price on a single ticket. Just say so at the desk.</p></div><ul class="ways"></ul></div></div></section>
+<section data-page="first"><div class="w pg"><h1>Your first time</h1><p>Two hours is plenty. Your arms will agree.</p><ol class="steps"><li><h3>Sign in</h3><p>One short form about safety. Bring anything with your name on it.</p></li><li><h3>Get shoes</h3><p>They should feel snug, not painful. Swap them as often as you like.</p></li><li><h3>Learn to fall</h3><p>Half an hour with one of us on the low wall. Falling well comes first.</p></li><li><h3>Climb</h3><p>Start on the white holds. Someone will cheer. It's that sort of place.</p></li></ol>
+  <div class="two"><div class="qa"><h2 style="margin-bottom:18px">Things people ask</h2><details><summary>Do I need to be strong?</summary><p>No. Climbing is mostly standing on your feet. People who try to pull themselves up get tired first.</p></details><details><summary>What do I wear?</summary><p>Anything you could sit on the floor in. Take your rings off.</p></details><details><summary>Can I come alone?</summary><p>Yes. About half of the people here did. The low walls need no partner and no rope.</p></details><details><summary>From what age?</summary><p>Four, with an adult who stays close. From fourteen they can come by themselves once a parent has signed.</p></details></div>
+  <div class="where"><h2>Come and find us</h2><p style="margin-top:12px">Unit 4, the old bottle works, Canal Road. The door is the one covered in chalk.</p><dl><div><dt>Monday to Friday</dt><dd>7:00 to 22:30</dd></div><div><dt>Saturday, Sunday</dt><dd>9:00 to 20:00</dd></div></dl><a class="btn" href="#classes" style="margin-top:22px">Find a beginner class</a></div></div></div></section>
+</main>
+<footer><div class="w"><span>Overhang, Unit 4, the old bottle works</span><span>Wash your hands before the chips, not after</span></div></footer>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// Every <section data-page="name"> is one page of the site. Links are ordinary <a href="#name"> or "#name/item".
+const pages = $$("[data-page]"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches, site = document.title;
+function route(e) {
+  const [id, item] = decodeURIComponent(location.hash.slice(1)).split("/"), page = pages.find((p) => p.dataset.page === id) || pages[0], name = page.dataset.page;
+  const swap = () => {
+    pages.forEach((p) => { p.hidden = p !== page; }); onPage(name, item);
+    $$("a[href^='#']").forEach((a) => { if (a.getAttribute("href") === "#" + name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    const h = $("h1", page); document.title = page === pages[0] ? site : `${h.textContent.trim()} | ${site}`;
+    if (e) { scrollTo(0, 0); h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  };
+  if (e && document.startViewTransition && !calm) document.startViewTransition(swap); else swap();
+}
+addEventListener("hashchange", route);
+const col = { w: "White", b: "Blue", g: "Green", p: "Pink", y: "Yellow" };
+// each route: colour, grade, what it's like, and its holds from the floor up
+const lines = [
+  ["w", 3, "White, grade 3. Big holds, close together. A ladder that somebody bent.", [[150, 742], [214, 716], [138, 640], [226, 600], [150, 520], [236, 478], [160, 398], [244, 352], [170, 272], [250, 228], [204, 150]]],
+  ["b", 4, "Blue, grade 4. Easy until the corner, then you have to trust your left foot.", [[300, 746], [366, 726], [318, 640], [396, 604], [330, 524], [420, 470], [372, 384], [470, 340], [420, 254], [512, 206], [470, 130]]],
+  ["g", 5, "Green, grade 5. It walks sideways before it goes anywhere. Be patient.", [[452, 748], [520, 730], [494, 646], [576, 616], [560, 528], [640, 490], [592, 408], [664, 352], [600, 276], [660, 212], [610, 134]]],
+  ["p", 6, "Pink, grade 6. Small holds, long reaches, and a move everybody argues about.", [[610, 750], [676, 726], [690, 632], [606, 570], [682, 470], [560, 440], [548, 326], [452, 300], [540, 192], [414, 176], [350, 96]]],
+  ["y", 7, "Yellow, grade 7. Our setter has done it once. There is no video.", [[70, 746], [132, 700], [64, 590], [96, 470], [40, 372], [108, 262], [300, 306], [318, 180], [120, 160], [290, 84], [200, 60]]],
+];
+const blob = (x, y, i, c, big) => { const r = (n) => .72 + ((i * 37 + n * 53) % 50) / 90, R = big ? 27 : 18, p = Array.from({ length: 7 }, (_, n) => { const a = n / 7 * 6.283 + i; return [x + Math.cos(a) * R * r(n) * 1.18, y + Math.sin(a) * R * r(n)]; }), m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2].map((v) => v.toFixed(1)).join(" "); return `<path d="M${m(p[6], p[0])}${p.map((q, n) => `Q${q.map((v) => v.toFixed(1)).join(" ")} ${m(q, p[(n + 1) % 7])}`).join("")}z" fill="var(--${c})"/><circle cx="${x}" cy="${y}" r="3.6" fill="#0a2c35" opacity=".55"/>`; };
+$("#wall").innerHTML = `<path d="M0 0h760v800H0z" fill="#0f3d49"/><path d="M0 0h260l80 330L0 520z" fill="#124552"/><path d="M260 0h270l90 250-280 80z" fill="#1a5666"/><path d="M530 0h230v420L620 250z" fill="#114350"/><path d="M340 330l280-80 140 170v230L470 580z" fill="#16505f"/><path d="M0 520l340-190 130 250-190 220H0z" fill="#0d3843"/><path d="M470 580l290 70v150H280z" fill="#124552"/>${Array.from({ length: 90 }, (_, i) => `<circle cx="${40 + i % 10 * 76}" cy="${40 + Math.floor(i / 10) * 84}" r="2.6" fill="#0a2c35"/>`).join("")}${lines.map(([c, , , hs], r) => `<g class="h" data-r="${r}">${hs.map(([x, y], i) => blob(x, y, i + r * 3, c, c === "w" || c === "b" || i === hs.length - 1)).join("")}</g>`).join("")}<g id="who"></g>`;
+$(".pick").innerHTML = lines.map(([c, g], i) => `<label style="--c:var(--${c})"><input class="vh" type="radio" name="r" value="${i}" aria-label="${col[c]}, grade ${g}">${g}</label>`).join("");
+// the climber: two hands and two feet on holds, a body hung between them
+const bend = ([ax, ay], [bx, by], k) => { const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy) || 1, s = Math.max(0, 66 - d / 2.4) * k; return `M${ax} ${ay}Q${mx - dy / d * s} ${my + dx / d * s} ${bx} ${by}`; };
+function draw([lh, rh, lf, rf]) {
+  if (lh[0] > rh[0]) [lh, rh] = [rh, lh]; if (lf[0] > rf[0]) [lf, rf] = [rf, lf];
+  const hx = (lh[0] + rh[0]) / 2, hy = Math.max(lh[1], rh[1]), fx = (lf[0] + rf[0]) / 2, fy = Math.min(lf[1], rf[1]), top = [hx * .6 + fx * .4, hy + 46], hip = [hx * .35 + fx * .65, Math.min(top[1] + 70, (top[1] + fy) / 2 + 30)];
+  const sl = [top[0] - 15, top[1] + 6], sr = [top[0] + 15, top[1] + 6];
+  $("#who").innerHTML = `<g class="limb" stroke="#f0b48a" stroke-width="13"><path d="${bend(sl, lh, 1)}"/><path d="${bend(sr, rh, -1)}"/></g><g class="limb" stroke="#232a5c" stroke-width="17"><path d="${bend([hip[0] - 8, hip[1]], lf, 1)}"/><path d="${bend([hip[0] + 8, hip[1]], rf, -1)}"/></g><path class="limb" d="M${top}L${hip}" stroke="#ff6b3d" stroke-width="42"/><circle cx="${top[0]}" cy="${top[1] - 24}" r="20" fill="#3a1f16"/><circle cx="${top[0] + 13}" cy="${top[1] - 40}" r="9" fill="#3a1f16"/><g fill="#1a1d38"><ellipse cx="${lf[0]}" cy="${lf[1]}" rx="14" ry="8"/><ellipse cx="${rf[0]}" cy="${rf[1]}" rx="14" ry="8"/></g><g fill="#f0b48a"><circle cx="${lh[0]}" cy="${lh[1]}" r="9"/><circle cx="${rh[0]}" cy="${rh[1]}" r="9"/></g>`;
+}
+let raf = 0;
+function climb(r, still) {
+  cancelAnimationFrame(raf); const hs = lines[r][3], last = hs.length - 1, pose = (i) => [hs[Math.min(i + 3, last)], hs[Math.min(i + 2, last)], hs[Math.max(0, i - 1)], hs[i]].map((p) => [...p]);
+  $("#wall").dataset.on = r; $$("#wall .h").forEach((g) => g.classList.toggle("on", +g.dataset.r === r)); $("#beta").textContent = lines[r][2];
+  const end = last - 3; if (calm || still) return draw(pose(still ? 3 : end));
+  const t0 = performance.now(), each = 460;
+  (function step(now) { const t = Math.min(Math.max(0, now - t0) / each, end), i = Math.min(Math.floor(t), end - 1), k = 1 - (1 - Math.min(1, (t - i) * 1.25)) ** 3, a = pose(i), b = pose(i + 1); draw(a.map((p, n) => { const m = n % 2 ? Math.max(0, k * 1.6 - .6) : Math.min(1, k * 1.6); return [p[0] + (b[n][0] - p[0]) * m, p[1] + (b[n][1] - p[1]) * m]; })); if (t < end) raf = requestAnimationFrame(step); })(t0);
+}
+$(".pick").addEventListener("change", (e) => climb(+e.target.value));
+$$(".pick input")[1].checked = true; climb(1, true);
+
+const chips = (box, name, list, on) => { $(box).innerHTML = list.map(([v, t]) => `<label><input class="vh" type="radio" name="${name}" value="${v}"${String(v) === String(on) ? " checked" : ""}>${t}</label>`).join(""); };
+const all = [["Bent Ladder", "w", 3, "Slab", "Good for a first go, or a last one when you're tired."], ["Somebody's Uncle", "b", 4, "Corner", "Friendly, talks a lot, takes longer than you planned."], ["Left Foot, Left Foot", "b", 4, "Slab", "Your hands are only there for company."], ["Sideways Crab", "g", 5, "Long wall", "Eight metres across and only four up."], ["Tea First", "g", 5, "Corner", "There's a rest in the middle. Take it."], ["The Argument", "p", 6, "Overhang", "Two ways to do the fifth move. Both are wrong."], ["Cold Hands", "p", 6, "Long wall", "Small edges. Better in winter."], ["Upside Down Cake", "p", 6, "Overhang", "Feet above your head for three moves."], ["No Video", "y", 7, "Overhang", "One known ascent, by the person who set it."], ["Quiet Please", "y", 7, "Slab", "Nothing to hold. You stand there and believe."]];
+const done = new Set(); chips("#hard", "hard", [["", "Every grade"], ["34", "3 to 4"], ["5", "5"], ["67", "6 to 7"]], ""); chips("#which", "which", [["", "All walls"], ...["Slab", "Corner", "Long wall", "Overhang"].map((x) => [x, x])], "");
+function list() {
+  const h = $("[name=hard]:checked").value, wh = $("[name=which]:checked").value, got = all.filter((r) => (!h || h.includes(r[2])) && (!wh || r[3] === wh));
+  $(".routes").innerHTML = got.map(([n, c, g, wl, t], i) => `<li><svg viewBox="0 0 64 56" aria-hidden="true">${blob(32, 28, n.length + i, c, 1)}</svg><h3>${n}</h3><span class="big"><span class="vh">Grade </span>${g}</span><p>${wl}. ${t}</p><button class="tick" data-n="${n}" aria-pressed="${done.has(n)}">${done.has(n) ? "Climbed" : "Tick it off"}<span class="vh">, ${n}</span></button></li>`).join("") || `<li style="display:block">Nothing at that grade on this wall this week. Try another wall.</li>`;
+  $("#tally").textContent = done.size ? `${done.size} of ${all.length} climbed` : `${got.length} ${got.length === 1 ? "route" : "routes"}`;
+}
+$("#hard").addEventListener("change", list); $("#which").addEventListener("change", list);
+$(".routes").addEventListener("click", (e) => { const b = e.target.closest(".tick"); if (!b) return; const n = b.dataset.n; done.has(n) ? done.delete(n) : done.add(n); list(); $$(".tick").find((x) => x.dataset.n === n).focus(); }); list();
+
+const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], kinds = { start: ["First steps", "For people who have never done it. Shoes on in five minutes."], old: ["Over fifty", "Slow warm-up, good jokes, tea after."], kids: ["Small climbers", "Ages six to eleven. Parents may watch from the sofa."], stuck: ["Stuck club", "Bring the move you can't do. We'll take it apart."], rope: ["Learn the rope", "Knots, catching and letting down. Come with a friend or find one."], late: ["Late and quiet", "Lights low, music lower."] };
+const week = [[["18:00", "start", 6], ["20:30", "late", 9]], [["10:30", "old", 3], ["17:00", "kids", 0], ["19:00", "stuck", 5]], [["18:00", "start", 1], ["19:30", "rope", 4]], [["10:30", "old", 7], ["19:00", "stuck", 2]], [["17:00", "kids", 5], ["20:30", "late", 11]], [["10:00", "kids", 0], ["11:30", "start", 8], ["14:00", "rope", 2]], [["11:00", "start", 4]]];
+const mine = new Set(); chips("#days", "day", names.map((n, i) => [i, n]), (new Date().getDay() + 6) % 7);
+function day() {
+  const d = +$("[name=day]:checked").value;
+  $(".day").innerHTML = week[d].map(([t, k, n], i) => { const id = `${d}-${i}`, on = mine.has(id), left = n - on; return `<div class="slot"><span class="big">${t}</span><div><h3>${kinds[k][0]}</h3><p>${kinds[k][1]}</p></div><span>${n ? `${left} ${left === 1 ? "place" : "places"} left` : "Full"}</span><button class="btn" data-id="${id}" aria-pressed="${on}"${n ? "" : " disabled"}>${n ? on ? "You're in" : "Book" : "Full today"}<span class="vh">, ${kinds[k][0]} at ${t}</span></button></div>`; }).join("");
+}
+$("#days").addEventListener("change", day); $(".day").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (!b) return; const id = b.dataset.id; mine.has(id) ? mine.delete(id) : mine.add(id); day(); $(`[data-id="${id}"]`).focus(); }); day();
+
+function cost() {
+  const n = +$("#often").value, ways = [["Single tickets", "€14 each time", n * 14], ["Ten-pack", "€115, never runs out of date", n * 11.5], ["Monthly", "€49, come as often as you like", 49]], low = Math.min(...ways.map((x) => x[2]));
+  $(".cost output").innerHTML = `<b class="big">${n}</b> ${n === 1 ? "visit" : "visits"} a month`;
+  $(".ways").innerHTML = ways.map(([t, s, p]) => `<li${p === low ? ' class="best"' : ""}><span><h3>${t}${p === low ? ", take this one" : ""}</h3><small>${s}</small></span><span class="big">€${Number.isInteger(p) ? p : p.toFixed(2)}</span></li>`).join("");
+}
+$("#often").addEventListener("input", cost); cost();
+function onPage() {}
+route();
+</script>
+</body>
+</html>
