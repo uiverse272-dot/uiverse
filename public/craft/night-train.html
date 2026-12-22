@@ -1,0 +1,244 @@
+<!doctype html>
+<!-- Night train — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A sleeper-train site told by one long journey. The train runs through low-poly fjords drawn in
+     plain WebGL, and scrolling carries it from sunset, through the stars, to morning. Jump between
+     stations on the timetable, look around with the pointer, and pick a berth at the end. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fjellnatt — the slow train north</title>
+<style>
+  :root { --paper: #fff6ea; --serif: "Hoefler Text", "Baskerville", "Iowan Old Style", "Palatino Linotype", Georgia, serif; }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: #2b2140; }
+  body { color: var(--paper); font: 400 17px/1.55 "Gill Sans", "Gill Sans MT", "Trebuchet MS", system-ui, sans-serif; overflow-x: hidden; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  header { position: fixed; z-index: 2; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: baseline; padding: 26px 48px; }
+  .logo { font: 400 26px/1 var(--serif); letter-spacing: -.01em; }
+  .clock { font-variant-numeric: tabular-nums; font-size: 20px; }
+  .stop { min-height: 170vh; padding: 0 48px; }
+  .stop > div { position: sticky; top: 0; min-height: 62vh; padding-top: 15vh; max-width: 680px; }
+  .stop:nth-of-type(even) > div { margin-inline-start: auto; }
+  .stop:last-of-type { min-height: 100vh; }
+  h1, h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -.03em; line-height: 1; text-wrap: balance; }
+  h1 { font-size: clamp(50px, 7vw, 108px); } h2 { font-size: clamp(40px, 5.2vw, 78px); }
+  p { margin-top: 20px; max-width: 40ch; font-size: 18px; text-shadow: 0 1px 14px rgba(20, 12, 36, .45); }
+  h1, h2 { text-shadow: 0 2px 30px rgba(20, 12, 36, .3); }
+  .line { position: fixed; z-index: 2; left: 48px; right: 48px; bottom: 26px; }
+  .line ol { display: flex; justify-content: space-between; list-style: none; padding: 0; position: relative; }
+  .line ol::before, .line ol::after { content: ""; position: absolute; left: 0; bottom: 5px; height: 2px; width: 100%; background: rgba(255, 246, 234, .4); }
+  .line ol::after { background: var(--paper); transform-origin: 0 50%; transform: scaleX(var(--at, 0)); }
+  .line button { position: relative; z-index: 1; border: 0; background: none; padding: 0 0 20px; line-height: 1.25; text-align: start; }
+  .line li:not(:first-child, :last-child) button { text-align: center; } .line li:last-child button { text-align: end; }
+  .line button::after { content: ""; position: absolute; bottom: 0; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); transition: transform .3s; }
+  .line li:not(:first-child, :last-child) button::after { left: calc(50% - 6px); } .line li:last-child button::after { left: auto; right: 0; }
+  .line button[aria-current="step"]::after { transform: scale(1.6); } .line button:hover::after { transform: scale(1.35); }
+  .line small { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .berths { display: grid; gap: 8px; margin-top: 26px; max-width: 460px; }
+  .berths button { display: flex; justify-content: space-between; padding: 14px 18px; border: 1px solid rgba(43, 33, 64, .3); border-radius: 10px; background: rgba(255, 250, 243, .82); color: #2b2140; text-align: start; transition: background .2s; }
+  .berths button:hover { background: #fffaf3; } .berths button[aria-pressed="true"] { background: #2b2140; color: var(--paper); }
+  .go { margin-top: 12px; width: 100%; max-width: 460px; padding: 15px; border: 0; border-radius: 10px; background: #d2392b; color: #fff; font-weight: 600; transition: transform .2s; } .go:hover { transform: translateY(-2px); }
+  .morning header { color: #2b2140; } header { transition: color .5s; } .day { color: #2b2140; } .day p { font-weight: 600; } .day p, .day h2 { text-shadow: none; }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+  @media (max-width: 700px) {
+    header { padding: 18px 20px; } .stop { padding: 0 20px; } .stop > div { padding-top: 11vh; } p { font-size: 16px; margin-top: 12px; } .line { left: 20px; right: 20px; bottom: 16px; } .line button { font-size: 13px; } .line small { font-size: 12px; } .berths { margin-top: 14px; gap: 6px; } .berths button { padding: 10px 14px; } .go { padding: 12px; margin-top: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A red train running beside a fjord between low-poly mountains"></canvas>
+<header><span class="logo">Fjellnatt</span><span class="clock" id="clock" aria-label="Time on board">20:40</span></header>
+<main>
+  <section class="stop"><div><h1>Fall asleep in one country's evening.</h1><p>The Fjellnatt leaves Osterhavn every night at 20:40 and is never in a hurry. Scroll to ride along.</p></div></section>
+  <section class="stop"><div><h2>Supper by the water.</h2><p>Trout, potatoes and dill in the dining car, while the line follows the shore for forty kilometres.</p></div></section>
+  <section class="stop"><div><h2>Then nobody turns on a light.</h2><p>After midnight we dim the carriages, so the only thing in your window is sky.</p></div></section>
+  <section class="stop"><div class="day"><h2>Good morning, Nordvik.</h2><p>Coffee comes to your door at 06:30. Pick where you'll drink it.</p>
+    <div class="berths" id="berths" role="group" aria-label="Berth"></div><button class="go" id="go"></button></div></section>
+</main>
+<nav class="line" aria-label="Stations"><ol id="line"></ol></nav>
+<script>
+(() => {
+  /* ── a small WebGL kit: matrices, a program, a buffer ───────── */
+  const M = {
+    mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; },
+    persp(f, asp, n, fr) { const t = 1 / Math.tan(f / 2), k = 1 / (n - fr); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (n + fr) * k, -1, 0, 0, 2 * n * fr * k, 0]); },
+    ortho(w, h, d) { return new Float32Array([1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -1 / d, 0, 0, 0, 0, 1]); },
+    move(x, y, z) { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]); },
+    rx(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
+    ry(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+    rz(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+  };
+  const program = (gl, vs, fs) => {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    const loc = {};
+    return { p, u: (n) => (loc[n] ??= gl.getUniformLocation(p, n)), a: (n) => gl.getAttribLocation(p, n) };
+  };
+  const buffer = (gl, data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); return b; };
+  /* point a program's attributes at one interleaved buffer: [["pos", 3], ["nor", 3]…] */
+  const bind = (gl, prog, buf, layout) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    const stride = layout.reduce((n, l) => n + l[1], 0) * 4;
+    let off = 0;
+    for (const [name, size] of layout) {
+      const at = prog.a(name);
+      if (at >= 0) { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride, off); }
+      off += size * 4;
+    }
+  };
+  const $ = (id) => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const mix = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const STATIONS = [["Osterhavn", "20:40"], ["Sildevik", "22:15"], ["Høgfjell", "01:50"], ["Nordvik", "07:05"]];
+  const mins = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m + (h < 12 ? 1440 : 0); };
+  const secs = [...document.querySelectorAll(".stop")];
+  STATIONS.forEach(([n, t], i) => { const li = document.createElement("li"); li.innerHTML = `<button>${n}<small>${t}</small></button>`; li.firstChild.addEventListener("click", () => scrollTo({ top: Math.min(secs[i].offsetTop, document.documentElement.scrollHeight - innerHeight), behavior: still.matches ? "auto" : "smooth" })); $("line").append(li); });
+  const BERTHS = [["Reclining seat", 49], ["Bunk in a four", 95], ["Cabin for two", 210]]; let berth = 1;
+  const paint = () => { [...$("berths").children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === berth))); $("go").textContent = `Hold a ${BERTHS[berth][0].toLowerCase()}, €${BERTHS[berth][1]}`; };
+  BERTHS.forEach(([n, p], i) => { const b = document.createElement("button"); b.innerHTML = `<span>${n}</span><span>€${p}</span>`; b.addEventListener("click", () => { berth = i; paint(); }); $("berths").append(b); });
+  $("go").addEventListener("click", () => { $("go").textContent = "Held for tonight. Sleep well."; }); paint();
+
+  const cv = $("c"), gl = cv.getContext("webgl", { antialias: true });
+  if (!gl || !gl.getExtension("OES_standard_derivatives")) { cv.style.background = "linear-gradient(#2b2140, #e8825a)"; return; }
+
+  /* the hour's colours: sky top, sky low, sun, light on the land, fog weight */
+  const HOURS = [
+    { top: [.24, .2, .46], low: [1, .56, .36], sun: [1, .78, .48], land: [.98, .62, .52], amb: [.36, .27, .5], h: .1, x: .1, star: 0 },
+    { top: [.1, .11, .31], low: [.66, .31, .46], sun: [.95, .45, .4], land: [.5, .34, .58], amb: [.19, .17, .4], h: -.03, x: -.3, star: .5 },
+    { top: [.02, .035, .12], low: [.08, .19, .33], sun: [.75, .85, 1], land: [.22, .34, .56], amb: [.06, .1, .22], h: .36, x: .34, star: 1 },
+    { top: [.42, .68, .86], low: [1, .87, .74], sun: [1, .95, .8], land: [1, .9, .74], amb: [.42, .5, .6], h: .17, x: -.17, star: 0 },
+  ];
+  const LIGHT = `uniform vec3 top, low, sun, land, amb, sunDir; uniform float star;
+    vec3 sky(vec3 d) { float k = pow(clamp(d.y * 1.9 + .03, 0., 1.), .62); vec3 c = mix(low, top, k); float s = max(dot(d, sunDir), 0.); return c + sun * (smoothstep(.9988, .9992, s) * .9 + pow(s, 24.) * .22 * (1. - star * .6)); }`;
+  const NOISE = `float hash(vec2 p) { p = mod(p, 512.); return fract(sin(dot(p, vec2(12.71, 31.17))) * 4375.85); }
+    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+    /* the lie of the land: a bank for the rails at z = 0, water beyond it, then mountains */
+    float ground(vec2 p) {
+      float far = smoothstep(-9., -30., p.y), n = noise(p * .11 + 7.) * .62 + noise(p * .26) * .27 + noise(p * .7) * .11;
+      float peaks = far * (pow(n, 1.7) * 25. - 1.);
+      float shore = smoothstep(-1.6, -4.2, p.y) * -1.5, near = smoothstep(2.2, 9., p.y) * (noise(p * .3) * 2.4 - .3);
+      return peaks + shore * (1. - far) + near + (noise(p * 1.7) - .5) * .16 * smoothstep(1.1, 2.4, abs(p.y));
+    }`;
+  const skyP = program(gl, `attribute vec2 pos; varying vec2 v; void main() { v = pos; gl_Position = vec4(pos, .9999, 1.); }`, `
+    precision highp float; varying vec2 v; uniform vec2 lens; uniform mat4 turn; uniform float time; ${LIGHT} ${NOISE}
+    void main() {
+      vec3 d = normalize((turn * vec4(v * lens, -1., 0.)).xyz), c = sky(d);
+      vec2 g = vec2(atan(d.x, -d.z), d.y) * 70.; vec2 id = floor(g), f = fract(g) - .5; float r = hash(id + 90.);
+      vec2 o = vec2(hash(id + 3.), hash(id + 17.)) - .5;
+      c += star * step(.8, r) * smoothstep(.12 * r, 0., length(f - o * .7)) * (.5 + .5 * sin(time * (1. + r * 2.) + r * 90.)) * smoothstep(0., .25, d.y);
+      float band = noise(vec2(g.x * .05 + time * .06, 3.)) * .35 + .28;
+      c += star * star * star * vec3(.12, .62, .42) * smoothstep(.0, .06, d.y - band * .55) * smoothstep(.42, .0, d.y - band * .55) * (.4 + .6 * noise(vec2(g.x * .5 + time * .3, 1.))) * .55;
+      gl_FragColor = vec4(c, 1.);
+    }`);
+  const landP = program(gl, `
+    attribute vec2 pos; uniform mat4 view, proj; uniform float shift, cell; varying vec3 vW, vV; varying float vH; ${NOISE}
+    void main() { float x = pos.x - mod(shift, cell); vec2 w = vec2(pos.x + floor(shift / cell) * cell, pos.y); float h = ground(w); vH = h; vW = vec3(x, max(h, -.55), pos.y); vec4 v = view * vec4(vW, 1.); vV = vW; gl_Position = proj * v; }`, `
+    #extension GL_OES_standard_derivatives : enable
+    precision highp float; varying vec3 vW, vV; varying float vH; uniform vec3 eye; uniform float time, shift; ${LIGHT} ${NOISE}
+    void main() {
+      vec3 N = normalize(cross(dFdx(vW), dFdy(vW))); if (N.y < 0.) N = -N;
+      vec3 D = normalize(vW - eye); float dist = length(vW - eye); vec3 c;
+      if (vH < -.55) {
+        vec2 p = vec2(vW.x + shift, vW.z);
+        N = normalize(vec3(noise(p * vec2(1.4, 3.) + time * .5) - .5, 9., noise(p * vec2(1.2, 4.) - time * .4) - .5));
+        vec3 R = reflect(D, N); R.y = abs(R.y); float f = pow(1. - max(dot(-D, N), 0.), 3.);
+        c = mix(amb * .55 + top * .12, sky(R), .25 + .65 * f);
+      } else {
+        vec3 grass = vec3(.3, .42, .3), rock = vec3(.5, .46, .52), snow = vec3(.98, .97, 1.);
+        vec3 b = mix(grass, rock, smoothstep(.5, 3.5, vW.y)); b = mix(b, snow, step(.55, N.y) * smoothstep(5., 6.5, vW.y + noise(vec2(vW.x + shift, vW.z)) * 2.));
+        c = b * (amb * (.75 + .35 * N.y) + land * max(dot(N, sunDir), 0.) * 1.05);
+      }
+      c = mix(c, sky(normalize(vec3(D.x, .02, D.z))), 1. - exp(-pow(dist / 62., 1.7)));
+      gl_FragColor = vec4(c, 1.);
+    }`);
+  const boxP = program(gl, `
+    attribute vec3 pos, nor, col; attribute vec2 info; uniform mat4 view, proj; uniform float shift, sway; varying vec3 vC, vN, vW; varying float vK; ${NOISE}
+    void main() {
+      vec3 p = pos;
+      if (info.x > .5 && info.x < 2.5) { float x = mod(info.y - shift + 45., 90.) - 45.; float wx = info.y; if (info.x > 1.5) p.y += max(-.4, 0.); p.x += x; }
+      else p.y += sin(p.x * .6 + sway) * .012;
+      vC = col; vN = nor; vW = p; vK = info.x; gl_Position = proj * view * vec4(p, 1.);
+    }`, `
+    precision highp float; varying vec3 vC, vN, vW; varying float vK; uniform vec3 eye; uniform float glowing; ${LIGHT}
+    void main() {
+      vec3 N = normalize(vN), D = normalize(vW - eye); vec3 c = vC * (amb * (.8 + .3 * N.y) + land * max(dot(N, sunDir), 0.) + sun * .1);
+      if (vK > 2.5) c = mix(sky(reflect(D, N)) * .8, vec3(1.25, .86, .45), glowing);
+      c = mix(c, sky(normalize(vec3(D.x, .02, D.z))), 1. - exp(-pow(length(vW - eye) / 62., 1.7)));
+      gl_FragColor = vec4(c, 1.);
+    }`);
+
+  const grid = [], CELL = .9, zs = []; for (let z = 14; z > -72; z -= z > -12 ? .7 : 1.5) zs.push(z);
+  for (let a = 0; a < zs.length - 1; a++) for (let i = -78; i < 78; i++) { const x = i * CELL, X = x + CELL, z = zs[a], Z = zs[a + 1]; if ((i + a) & 1) grid.push(x, z, X, z, X, Z, x, z, X, Z, x, Z); else grid.push(x, z, X, z, x, Z, X, z, X, Z, x, Z); }
+  /* boxes and cones: train, rails, sleepers, poles, pines. kind 0 rides, 1–2 pass by, 3 is a window */
+  const geo = [];
+  const tri = (a, b, c, col, kind, at) => { const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]); let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const l = Math.hypot(...n) || 1; n = n.map((v) => v / l); for (const p of [a, b, c]) geo.push(...p, ...n, ...col, kind, at); };
+  const box = (x, y, z, X, Y, Z, col, kind = 0, at = 0, nose = 0) => {
+    const p = [[x, y, z], [X, y, z], [X - nose, Y, z], [x, Y, z], [x, y, Z], [X, y, Z], [X - nose, Y, Z], [x, Y, Z]];
+    for (const [a, b, c, d] of [[4, 5, 6, 7], [1, 0, 3, 2], [5, 1, 2, 6], [0, 4, 7, 3], [7, 6, 2, 3], [0, 1, 5, 4]]) { tri(p[a], p[b], p[c], col, kind, at); tri(p[a], p[c], p[d], col, kind, at); }
+  };
+  const RED = [.86, .16, .13], CREAM = [.98, .9, .76], DARK = [.16, .13, .2];
+  for (let c = 0; c < 6; c++) {
+    const x = 6.2 - c * 4.35, X = x + 4.15, nose = c === 0 ? .85 : 0;
+    box(x, .42, -.5, X, .9, .5, RED, 0, 0, nose * .3); box(x, .9, -.5, X - nose * .3, 1.32, .5, CREAM, 0, 0, nose * .55); box(x, 1.32, -.5, X - nose * .85, 1.5, .5, RED, 0, 0, nose * .3); box(x + .1, 1.5, -.36, X - nose - .2, 1.6, .36, DARK);
+    box(x + .15, .16, -.36, X - .15, .42, .36, DARK);
+    for (const w of [x + .5, x + 1.05, X - 1.2, X - .65]) box(w - .15, .06, -.42, w + .15, .34, .42, [.3, .28, .34]);
+    for (let i = 0; i < 6; i++) box(x + .32 + i * .56, .97, -.52, x + .72 + i * .56, 1.25, .52, CREAM, 3);
+    if (c) box(X, .5, -.3, X + .22, 1.4, .3, DARK);
+  }
+  let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const z of [-.36, .36]) box(-45, .03, z - .035, 45, .09, z + .035, [.62, .58, .64]);
+  for (let i = 0; i < 150; i++) box(-.09, -.04, -.62, .09, .035, .62, [.34, .25, .25], 1, i * .6);
+  for (let i = 0; i < 9; i++) { box(-.05, 0, -1.3, .05, 3.1, -1.2, [.3, .24, .3], 1, i * 10); box(-.04, 2.6, -1.3, .04, 2.68, .2, [.3, .24, .3], 1, i * 10); }
+  const pine = (at, z, h) => { const g = [.1 + rnd() * .07, .3 + rnd() * .1, .27 + rnd() * .06]; box(-.06 * h, -.6, z - .06 * h, .06 * h, .4 * h, z + .06 * h, [.35, .23, .2], 2, at); for (let t = 0; t < 3; t++) { const y = (.3 + t * .52) * h, r = (.62 - t * .15) * h; for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + t, b = (k + 1) / 6 * 6.283 + t; tri([Math.cos(b) * r, y, z + Math.sin(b) * r], [Math.cos(a) * r, y, z + Math.sin(a) * r], [0, y + .95 * h, z], g, 2, at); } } };
+  for (let i = 0; i < 40; i++) pine(rnd() * 90, 1.9 + rnd() * 2.6, .45 + rnd() * .6);
+  for (let i = 0; i < 26; i++) pine(rnd() * 90, -1.9 - rnd() * .7, .4 + rnd() * .5);
+  const quad = buffer(gl, [-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gBuf = buffer(gl, grid), bBuf = buffer(gl, geo);
+
+  let at = 0, shift = 40, time = 3, mx = 0, my = 0, lx = 0, ly = 0, raf = 0, last = 0;
+  const target = () => clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight));
+  /* four camera set-ups: eye, turn, tilt */
+  const CAM = [{ e: [2.5, 3.1, 14.5], y: .1, p: -.03 }, { e: [11.5, 2.2, 8.5], y: .62, p: 0 }, { e: [4, 1.5, 9.5], y: .12, p: .24 }, { e: [-2, 5.4, 15.5], y: -.12, p: -.12 }];
+  const draw = () => {
+    const dpr = Math.min(devicePixelRatio || 1, 1.75), W = innerWidth, Hh = innerHeight, asp = W / Hh;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
+    const s = at * 3, i = Math.min(2, Math.floor(s)), k0 = s - i, k = k0 * k0 * (3 - 2 * k0), A = HOURS[i], B = HOURS[i + 1], P = CAM[i], Q = CAM[i + 1];
+    const v3 = (n) => A[n].map((v, j) => mix(v, B[n][j], k)), star = mix(A.star, B.star, k), hh = mix(A.h, B.h, k), hx = mix(A.x, B.x, k);
+    const eye = P.e.map((v, j) => mix(v, Q.e[j], k)), yaw = mix(P.y, Q.y, k) - lx * .07, pit = mix(P.p, Q.p, k) - ly * .035;
+    if (asp < .9) { eye[2] += 6; eye[1] += .6; }
+    const sd = [hx, hh, -.9], sl = Math.hypot(...sd), sun = sd.map((v) => v / sl), fov = .78;
+    const proj = M.persp(fov, asp, .3, 160), view = M.mul(M.rx(-pit), M.mul(M.ry(-yaw), M.move(-eye[0], -eye[1], -eye[2]))), turn = M.mul(M.ry(yaw), M.rx(pit));
+    const common = (q) => { gl.useProgram(q.p); for (const n of ["top", "low", "sun", "land", "amb"]) gl.uniform3fv(q.u(n), v3(n)); gl.uniform3fv(q.u("sunDir"), sun); gl.uniform1f(q.u("star"), star); gl.uniform1f(q.u("time"), time); gl.uniform1f(q.u("shift"), shift); gl.uniform3fv(q.u("eye"), eye); gl.uniformMatrix4fv(q.u("proj"), false, proj); gl.uniformMatrix4fv(q.u("view"), false, view); };
+    gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    for (let n = 0; n < 5; n++) gl.disableVertexAttribArray(n);
+    common(skyP); gl.uniform2f(skyP.u("lens"), Math.tan(fov / 2) * asp, Math.tan(fov / 2)); gl.uniformMatrix4fv(skyP.u("turn"), false, turn); bind(gl, skyP, quad, [["pos", 2]]); gl.drawArrays(gl.TRIANGLES, 0, 6);
+    common(landP); gl.uniform1f(landP.u("cell"), CELL * 2); bind(gl, landP, gBuf, [["pos", 2]]); gl.drawArrays(gl.TRIANGLES, 0, grid.length / 2);
+    common(boxP); gl.uniform1f(boxP.u("sway"), time * 7); gl.uniform1f(boxP.u("glowing"), clamp(.35 + star * .9)); bind(gl, boxP, bBuf, [["pos", 3], ["nor", 3], ["col", 3], ["info", 2]]); gl.drawArrays(gl.TRIANGLES, 0, geo.length / 11);
+
+    document.documentElement.style.setProperty("--at", at); document.body.classList.toggle("morning", at > .84);
+    const t = Math.round(mix(mins(STATIONS[i][1]), mins(STATIONS[i + 1][1]), k0)) % 1440; $("clock").textContent = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+    const near = Math.round(s); [...$("line").children].forEach((li, j) => (j === near ? li.firstChild.setAttribute("aria-current", "step") : li.firstChild.removeAttribute("aria-current")));
+  };
+  const tick = (now) => {
+    const dt = Math.min((now - last) / 1000 || .016, .05), to = target(), k = still.matches ? 1 : 1 - Math.exp(-dt * 5), d = to - at; last = now;
+    at += d * k; lx += (mx - lx) * k * .6; ly += (my - ly) * k * .6;
+    if (!still.matches) { time += dt; shift += dt * 5.5; } shift += d * k * 150;
+    draw();
+    raf = !document.hidden && (!still.matches || Math.abs(d) > .0005) ? requestAnimationFrame(tick) : 0;
+  };
+  const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+  addEventListener("scroll", wake, { passive: true }); addEventListener("resize", wake); document.addEventListener("visibilitychange", wake); still.addEventListener("change", wake);
+  addEventListener("pointermove", (e) => { if (still.matches || e.pointerType === "touch") return; mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; });
+  at = target(); wake();
+})();
+</script>
+</body>
+</html>

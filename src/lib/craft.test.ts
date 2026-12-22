@@ -58,6 +58,12 @@ describe("Uiverse Originals", () => {
     }
   });
 
+  it("list the 3D pieces on the 3D page", () => {
+    const threeD = new Set(applyFilters(ITEMS, { threed: "true" }));
+    expect(CRAFT_RECORDS.some((r) => r.has3d)).toBe(true);
+    for (const r of CRAFT_RECORDS) expect(threeD.has(bySlug(`o-${r.slug}`)!), r.slug).toBe(!!r.has3d);
+  });
+
   it("say what they are in Arabic too", () => {
     for (const r of CRAFT_RECORDS) {
       expect(arabic.test(r.titleAr), r.slug).toBe(true);

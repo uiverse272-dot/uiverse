@@ -43,6 +43,8 @@ type CraftRecord = {
   industry: string;
   style: string;
   dir?: string;
+  /** drawn in 3D (WebGL or CSS): also listed on the 3D page */
+  has3d?: boolean;
   title: string;
   titleAr: string;
   about: string;
@@ -116,7 +118,7 @@ export function craftItems(): Item[] {
       hasCode: true,
       tier: "free",
       responsive: true,
-      has3d: false,
+      has3d: r.has3d ?? false,
       weight: r.weight,
       daysAgo: r.days,
       colors: [p.bg, p.surface, p.accent, p.text, p.muted],

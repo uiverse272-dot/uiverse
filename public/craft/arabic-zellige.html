@@ -1,0 +1,185 @@
+<!doctype html>
+<!-- Zellige workshop (Arabic) — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A right-to-left site for an invented Moroccan-style tile workshop. Its floor of eight-pointed stars
+     and crosses is real 3D, drawn in plain WebGL: tiles lift under the pointer, a click sends a wave
+     across them, and scrolling tips the floor from a wall into a courtyard. Mix your own glazes too. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دار الفخّار — زليج يدوي</title>
+<style>
+  :root { --night: #0a2430; --bone: #f3efe2; --saf: #f0a72c; --head: "Geeza Pro", "Noto Kufi Arabic", "Segoe UI", Tahoma, sans-serif; }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: var(--night); } body { color: var(--bone); font: 400 18px/1.85 "SF Arabic", "Geeza Pro", "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif; overflow-x: hidden; }
+  button, a { font: inherit; color: inherit; } button { cursor: pointer; }
+  canvas { position: fixed; inset: 0; z-index: -2; width: 100%; height: 100%; }
+  .shade { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(to left, rgba(10, 36, 48, .94) 8%, rgba(10, 36, 48, .72) 34%, rgba(10, 36, 48, 0) 62%); }
+  header::before { content: ""; position: absolute; inset: 0 0 -70px; z-index: -1; background: linear-gradient(rgba(10, 36, 48, .92), rgba(10, 36, 48, .6) 50%, rgba(10, 36, 48, 0)); pointer-events: none; }
+  header { position: absolute; inset: 0 0 auto; padding: 26px 56px; display: flex; justify-content: space-between; align-items: center; }
+  .logo { font-weight: 700; font-size: 24px; text-decoration: none; } header nav { display: flex; gap: 28px; } header nav a { text-decoration: none; } header nav a:hover { color: var(--saf); }
+  section { min-height: 100vh; padding: 90px 56px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  section > * { max-width: 500px; pointer-events: auto; }
+  h1, h2 { font-family: var(--head); font-weight: 700; line-height: 1.3; text-wrap: balance; }
+  h1 { font-size: clamp(44px, 5.8vw, 88px); } h2 { font-size: clamp(34px, 4vw, 60px); }
+  p { margin-top: 18px; max-width: 42ch; }
+  .cta { margin-top: 28px; padding: 13px 28px; border: 0; border-radius: 4px; background: var(--saf); color: #2a1a02; font-weight: 700; text-decoration: none; transition: transform .2s; } .cta:hover { transform: translateY(-2px); } .cta:active { transform: translateY(1px); }
+  .group { margin-top: 26px; width: 100%; } .group h3 { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
+  .glazes { display: flex; flex-wrap: wrap; gap: 10px; } .glazes button { width: 44px; height: 44px; border: 0; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), inset 0 -8px 10px -6px rgba(0, 0, 0, .35); transition: transform .2s; } .glazes button:hover { transform: translateY(-3px); } .glazes button[aria-pressed="true"] { outline: 2px solid var(--bone); outline-offset: 3px; }
+  .row { display: flex; align-items: center; gap: 18px; margin-top: 30px; flex-wrap: wrap; } .row .cta { margin: 0; } .ghost { background: none; border: 1px solid rgba(243, 239, 226, .55); border-radius: 4px; padding: 12px 22px; } .ghost:hover { background: rgba(243, 239, 226, .1); }
+  ol { list-style: none; padding: 0; margin-top: 18px; width: 100%; } ol li { padding: 15px 0; border-bottom: 1px solid rgba(243, 239, 226, .28); display: grid; grid-template-columns: 116px 1fr; } ol b { font-weight: 700; }
+  .fine { font-size: 15px; margin-top: 26px; }
+  :focus-visible { outline: 2px solid var(--saf); outline-offset: 4px; }
+  @media (max-width: 760px) { header { padding: 18px 20px; } header nav { gap: 16px; font-size: 16px; } section { padding: 80px 20px 32px; justify-content: flex-end; } .shade { background: linear-gradient(to top, rgba(10, 36, 48, .97) 34%, rgba(10, 36, 48, .8) 54%, rgba(10, 36, 48, 0) 80%); } body { font-size: 16px; } p { margin-top: 10px; } .cta { margin-top: 18px; } .group { margin-top: 14px; } .glazes button { width: 38px; height: 38px; } ol li { padding: 10px 0; grid-template-columns: 96px 1fr; } .row { margin-top: 20px; gap: 10px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="أرضية زليج من نجوم ثمانية وصلبان بارزة"></canvas>
+<div class="shade"></div>
+<header><a class="logo" href="#top">دار الفخّار</a><nav><a href="#mix">ركّب زليجك</a><a href="#how">كيف نصنعه</a></nav></header>
+<main>
+  <section id="top"><h1>نجمة وصليب، والباقي صبر.</h1><p>نقطع كل قطعة زليج بالمطرقة ونطليها باليد. مرّر فوق الأرضية لترفع القطع، وانقر لتوقظها كلها.</p><a class="cta" href="#mix">ركّب زليجك</a></section>
+  <section id="mix"><h2>اختر طلاءين.</h2><p>لون للنجوم ولون للصلبان، وترى أرضيتك فورًا.</p>
+    <div class="group"><h3 id="gs">النجوم</h3><div class="glazes" id="stars" role="group" aria-labelledby="gs"></div></div><div class="group"><h3 id="gc">الصلبان</h3><div class="glazes" id="crosses" role="group" aria-labelledby="gc"></div></div>
+    <div class="row"><button class="cta" id="ask">اطلب عيّنة</button><button class="ghost" id="luck">فاجئني</button></div></section>
+  <section id="how"><h2>ستة أيام لكل متر.</h2><ol><li><b>الطين</b><span>يُعجن ويُصبّ ويُترك يومين في الظل.</span></li><li><b>الطلاء</b><span>طبقة واحدة باليد، فلا تتشابه قطعتان.</span></li><li><b>القطع</b><span>بمطرقة حادة وعين لا تستعجل.</span></li><li><b>الفرش</b><span>تُرصّ القطع ووجهها إلى الأرض.</span></li></ol><p class="fine">دار الفخّار ورشة متخيَّلة.</p></section>
+</main>
+<script>
+(() => {
+  /* ── a small WebGL kit: matrices, a program, a buffer ───────── */
+  const M = {
+    mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; },
+    persp(f, asp, n, fr) { const t = 1 / Math.tan(f / 2), k = 1 / (n - fr); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (n + fr) * k, -1, 0, 0, 2 * n * fr * k, 0]); },
+    ortho(w, h, d) { return new Float32Array([1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -1 / d, 0, 0, 0, 0, 1]); },
+    move(x, y, z) { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]); },
+    rx(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
+    ry(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+    rz(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+  };
+  const program = (gl, vs, fs) => {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    const loc = {};
+    return { p, u: (n) => (loc[n] ??= gl.getUniformLocation(p, n)), a: (n) => gl.getAttribLocation(p, n) };
+  };
+  const buffer = (gl, data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); return b; };
+  /* point a program's attributes at one interleaved buffer: [["pos", 3], ["nor", 3]…] */
+  const bind = (gl, prog, buf, layout) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    const stride = layout.reduce((n, l) => n + l[1], 0) * 4;
+    let off = 0;
+    for (const [name, size] of layout) {
+      const at = prog.a(name);
+      if (at >= 0) { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride, off); }
+      off += size * 4;
+    }
+  };
+  const $ = (id) => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const GLAZE = [["فيروزي", "#1a9c9a"], ["كوبالت", "#1f3fa6"], ["زعفراني", "#eb9a1c"], ["زيتوني", "#5d7a2b"], ["طوبي", "#b8402a"], ["عظمي", "#efe8d3"], ["باذنجاني", "#4a2148"]];
+  const pick = { stars: 0, crosses: 5 }, was = { stars: rgb(GLAZE[0][1]), crosses: rgb(GLAZE[5][1]) }, front = { stars: 99, crosses: 99 }, from = { stars: [0, 0], crosses: [0, 0] };
+  let wave = [0, 0, 99], time = 2;
+  /* a new glaze spreads across the floor from the middle, turning each tile as it passes */
+  const choose = (kind, i) => {
+    if (pick[kind] === i) return; was[kind] = rgb(GLAZE[pick[kind]][1]); pick[kind] = i; front[kind] = still.matches ? 99 : 0;
+    [...$(kind).children].forEach((b, j) => b.setAttribute("aria-pressed", String(i === j))); wake();
+  };
+  for (const kind of ["stars", "crosses"]) GLAZE.forEach(([n, hex], i) => { const b = document.createElement("button"); b.style.background = hex; b.setAttribute("aria-label", n); b.title = n; b.setAttribute("aria-pressed", String(pick[kind] === i)); b.addEventListener("click", () => choose(kind, i)); $(kind).append(b); });
+  $("luck").addEventListener("click", () => { const n = GLAZE.length, a = (pick.stars + 1 + Math.floor(Math.random() * (n - 1))) % n; let b; do b = Math.floor(Math.random() * n); while (b === a || b === pick.crosses); choose("stars", a); choose("crosses", b); });
+  $("ask").addEventListener("click", () => { $("ask").textContent = "عيّنتك في الطريق"; setTimeout(() => { $("ask").textContent = "اطلب عيّنة"; }, 1800); });
+  document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); $(a.hash.slice(1)).scrollIntoView({ behavior: still.matches ? "auto" : "smooth" }); }));
+
+  const cv = $("c"), gl = cv.getContext("webgl", { antialias: true });
+  if (!gl) { cv.style.background = "#1a6f72"; return; }
+  const prog = program(gl, `
+    attribute vec3 pos, nor; attribute vec2 cell; attribute float kind;
+    uniform mat4 view, proj; uniform float time; uniform vec3 wave, hand; uniform vec2 front; varying vec3 vN, vP; varying vec2 vC, vQ; varying float vK, vNew, vTop;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.71, 31.17))) * 4375.85); }
+    void main() {
+      float d = distance(cell, wave.xy) - wave.z * 9., ring = exp(-d * d * .55) * exp(-wave.z * .75);
+      float near = exp(-pow(distance(cell, hand.xy), 2.) * .42) * hand.z;
+      float f = (kind < .5 ? front.x : front.y) * 9. - length(cell - vec2(-3., 0.)); vNew = step(0., f); float flip = clamp(f * .4 + .5, 0., 1.);
+      float swell = sin(cell.x * .55 + time * .8) * cos(cell.y * .5 - time * .55);
+      float up = swell * .1 + ring * 1.15 + near * .62 + sin(flip * 3.1416) * .55 + (kind < .5 ? .05 : 0.);
+      vec2 tilt = vec2(hash(cell) - .5, hash(cell + 7.) - .5) * .11 + ring * .55 * normalize(cell - wave.xy + .001) * sign(-d + .001);
+      float a = flip < 1. && flip > 0. ? (1. - cos(flip * 3.1416)) * .785 : 0.; float cs = cos(a), sn = sin(a);
+      vec3 p = pos, n = nor; p.xy = mat2(cs, sn, -sn, cs) * p.xy; n.xy = mat2(cs, sn, -sn, cs) * n.xy;
+      p.z += dot(p.xy, tilt) + up; n = normalize(n - vec3(tilt * n.z, 0.));
+      vec4 v = view * vec4(p + vec3(cell, 0.), 1.); vP = v.xyz; vN = mat3(view[0].xyz, view[1].xyz, view[2].xyz) * n; vC = cell; vQ = pos.xy; vK = kind; vTop = nor.z; gl_Position = proj * v;
+    }`, `
+    precision highp float; varying vec3 vN, vP; varying vec2 vC, vQ; varying float vK, vNew, vTop; uniform vec3 star, cross_, starWas, crossWas, lampDir;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.71, 31.17))) * 4375.85); }
+    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+    void main() {
+      vec3 g = vK < .5 ? mix(starWas, star, vNew) : mix(crossWas, cross_, vNew); float h = hash(vC + vK * 3.);
+      vec3 N = normalize(vN), V = normalize(-vP);
+      if (vTop > .3) {
+        float p = noise(vQ * 7. + h * 50.) * .6 + noise(vQ * 19. + h * 90.) * .4; g *= .74 + h * .2 + p * .28; g += (h - .5) * .05;
+        N = normalize(N + vec3(noise(vQ * 5. + h * 30.) - .5, noise(vQ * 5. + h * 70. + 9.) - .5, 0.) * .2);
+      } else g = mix(vec3(.62, .36, .24), g, .25);
+      float l = max(dot(N, lampDir), 0.); vec3 H = normalize(lampDir + V);
+      vec3 c = g * g * (.16 + .2 * N.y) + g * g * l * vec3(.86, .77, .64) + (vTop > .3 ? 1. : .1) * (pow(max(dot(N, H), 0.), 90.) * .55 + pow(max(dot(N, H), 0.), 14.) * .06 + pow(1. - max(dot(N, V), 0.), 4.) * vec3(.35, .5, .6));
+      c = mix(c, vec3(.002, .017, .03), smoothstep(12., 30., -vP.z)); gl_FragColor = vec4(pow(c, vec3(.4545)), 1.);
+    }`);
+
+  /* eight-pointed stars sit on every whole point; crosses fill what's left between four of them */
+  const TAU = Math.PI * 2, IN = .5 * Math.cos(TAU / 8) / Math.cos(TAU / 16), starAt = (k) => { const a = k / 16 * TAU, r = k % 2 ? IN : .5; return [Math.cos(a) * r, Math.sin(a) * r]; };
+  const STAR = Array.from({ length: 16 }, (_, k) => starAt(k)), CROSS = [];
+  for (const [sx, sy, k0] of [[-.5, -.5, 4], [.5, -.5, 8], [.5, .5, 12], [-.5, .5, 16]]) for (let k = 0; k < 4; k++) { const p = starAt((k0 - k + 16) % 16); CROSS.push([p[0] + sx, p[1] + sy]); }
+  CROSS.sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+  const data = [], NX = 13, NY = 11;
+  const tile = (poly, cx, cy, kind) => {
+    const g = .955, b = .875, T = .13, D = -.5, n = poly.length, put = (p, m) => data.push(...p, ...m, cx, cy, kind);
+    for (let i = 0; i < n; i++) {
+      const P = poly[i], Q = poly[(i + 1) % n], at = (p, s, z) => [p[0] * s, p[1] * s, z]; let nx = Q[1] - P[1], ny = P[0] - Q[0]; const l = Math.hypot(nx, ny); nx /= l; ny /= l;
+      const up = [0, 0, 1], bev = [nx * .72, ny * .72, .69], side = [nx, ny, 0];
+      put([0, 0, T + .012], up); put(at(P, b, T), up); put(at(Q, b, T), up);
+      for (const [a, c, za, zc, m] of [[g, b, T - .055, T, bev], [g, g, D, T - .055, side]]) { put(at(P, a, za), m); put(at(Q, a, za), m); put(at(Q, c, zc), m); put(at(P, a, za), m); put(at(Q, c, zc), m); put(at(P, c, zc), m); }
+    }
+  };
+  for (let y = -NY; y <= NY; y++) for (let x = -NX; x <= NX; x++) { tile(STAR, x, y, 0); tile(CROSS, x + .5, y + .5, 1); }
+  const buf = buffer(gl, data), count = data.length / 9;
+
+  let at = 0, hx = -3, hy = 0, hz = 0, tx = -3, ty = 0, tz = 0, raf = 0, last = 0, eye = null, seen = false;
+  const target = () => scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight);
+  const camera = () => {
+    const tall = innerWidth / innerHeight < .9, k = at * at * (3 - 2 * at), tilt = -.5 - k * .5, turn = .32 - k * .75, far = (tall ? 9.5 : 7.4) + k * 1.4;
+    return { asp: innerWidth / innerHeight, fov: .8, view: M.mul(M.move(tall ? 0 : -1.1, tall ? 1.3 : 0, -far), M.mul(M.rx(tilt), M.rz(turn))) };
+  };
+  /* pointer → floor: step along the ray until it meets the tiles */
+  const ground = (e) => {
+    const { view: v, fov, asp } = camera(), t = Math.tan(fov / 2), d = [(e.clientX / innerWidth * 2 - 1) * t * asp, (1 - e.clientY / innerHeight * 2) * t, -1];
+    const inv = (x, y, z) => [v[0] * x + v[1] * y + v[2] * z, v[4] * x + v[5] * y + v[6] * z, v[8] * x + v[9] * y + v[10] * z], o = inv(-v[12], -v[13], -v[14]), r = inv(...d); if (r[2] > -.02) return null;
+    const s = (.13 - o[2]) / r[2]; return [o[0] + r[0] * s, o[1] + r[1] * s];
+  };
+  const draw = () => {
+    const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const c = camera(), l = Math.hypot(-.5, .75, .5);
+    gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(.039, .141, .188, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.useProgram(prog.p); bind(gl, prog, buf, [["pos", 3], ["nor", 3], ["cell", 2], ["kind", 1]]);
+    gl.uniformMatrix4fv(prog.u("proj"), false, M.persp(c.fov, c.asp, .3, 60)); gl.uniformMatrix4fv(prog.u("view"), false, c.view); gl.uniform1f(prog.u("time"), time); gl.uniform3fv(prog.u("wave"), wave); gl.uniform3f(prog.u("hand"), hx, hy, hz); gl.uniform2f(prog.u("front"), front.stars, front.crosses);
+    gl.uniform3fv(prog.u("star"), rgb(GLAZE[pick.stars][1])); gl.uniform3fv(prog.u("cross_"), rgb(GLAZE[pick.crosses][1])); gl.uniform3fv(prog.u("starWas"), was.stars); gl.uniform3fv(prog.u("crossWas"), was.crosses); gl.uniform3f(prog.u("lampDir"), -.5 / l, .75 / l, .5 / l); gl.drawArrays(gl.TRIANGLES, 0, count);
+  };
+  const tick = (now) => {
+    const dt = Math.min((now - last) / 1000 || .016, .05), k = still.matches ? 1 : 1 - Math.exp(-dt * 6), d = target() - at; last = now; at += d * k;
+    if (!still.matches) { time += dt; hx += (tx - hx) * k; hy += (ty - hy) * k; hz += (tz - hz) * k; wave[2] = Math.min(99, wave[2] + dt); for (const n in front) front[n] = Math.min(99, front[n] + dt * .9); }
+    draw(); raf = !document.hidden && (!still.matches || Math.abs(d) > .0005) ? requestAnimationFrame(tick) : 0;
+  };
+  const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+  addEventListener("pointermove", (e) => { const g = ground(e); if (!g || still.matches) return; [tx, ty] = g; tz = 1; });
+  document.documentElement.addEventListener("pointerleave", () => { tz = 0; });
+  addEventListener("pointerup", (e) => { if (e.pointerType === "touch") tz = 0; });
+  addEventListener("click", (e) => { if (e.target.closest("button, a") || still.matches) return; const g = ground(e); if (g) wave = [...g, 0]; });
+  addEventListener("scroll", wake, { passive: true }); addEventListener("resize", wake); document.addEventListener("visibilitychange", wake); still.addEventListener("change", wake);
+  if (!still.matches) wave = [-2.6, .4, 0]; at = target(); wake();
+})();
+</script>
+</body>
+</html>

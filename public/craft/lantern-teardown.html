@@ -1,0 +1,276 @@
+<!doctype html>
+<!-- Lantern teardown — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A product page for Wickless, an invented camping lantern modelled in plain WebGL. Scroll and it
+     turns, dusk falls and it lights up, then it comes apart into its seven pieces and goes back
+     together. Dim it, point at a spare part to find it on the lantern, and pick an enamel. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wickless — a lantern you can take apart</title>
+<style>
+  :root { --ink: #10212f; --night: 0; --font: Futura, "Avenir Next", Avenir, "Century Gothic", "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: #b9d5e6; }
+  body { color: var(--ink); font: 400 17px/1.55 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; overflow-x: hidden; }
+  button, a { font: inherit; color: inherit; } button { cursor: pointer; }
+  .sky { position: fixed; inset: 0; z-index: -2; background: linear-gradient(#a9cbe0, #d6e7ee); }
+  .sky::after { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 60% at var(--gx, 60%) 55%, #3a3040, #14202f 60%, #0a121d); opacity: var(--night); }
+  canvas { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+  header { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 26px 56px; }
+  .logo { font: 700 22px/1 var(--font); letter-spacing: -.02em; text-decoration: none; }
+  header a:last-child { text-underline-offset: 5px; }
+  section { min-height: 100vh; padding: 0 56px; display: flex; flex-direction: column; justify-content: center; position: relative; }
+  h1, h2 { font-family: var(--font); font-weight: 700; letter-spacing: -.035em; line-height: .98; text-wrap: balance; }
+  h1 { font-size: clamp(48px, 7.4vw, 116px); max-width: 7.2em; }
+  h2 { font-size: clamp(36px, 4.8vw, 72px); max-width: 9em; }
+  p { max-width: 42ch; margin-top: 22px; }
+  .cta { display: inline-block; align-self: flex-start; margin-top: 30px; padding: 15px 26px; border: 0; border-radius: 6px; background: var(--ink); color: #eef6fa; font-weight: 600; text-decoration: none; transition: transform .2s; }
+  .cta:hover { transform: translateY(-2px); } .cta:active { transform: translateY(1px); }
+  .dusk { color: #f3ead9; align-items: flex-end; } .dusk > div { width: min(440px, 100%); }
+  .dim { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin-top: 32px; }
+  .dim output { font-variant-numeric: tabular-nums; } .dim input { grid-column: 1 / -1; width: 100%; accent-color: #ffb648; height: 28px; }
+  #apart { min-height: 260vh; color: #f3ead9; } #apart { justify-content: flex-start; } #apart h2 { position: sticky; top: 6vh; max-width: none; text-align: center; font-size: clamp(28px, 3.4vw, 50px); }
+  .tag { position: fixed; left: 0; top: 0; width: 168px; font-size: 14px; line-height: 1.35; color: #f3ead9; opacity: 0; pointer-events: none; will-change: transform, opacity; }
+  .tag b { display: block; font: 700 17px/1.2 var(--font); }
+  .tag::before { content: ""; position: absolute; left: -12px; width: 1px; height: var(--lead); background: #ffb648; }
+  .tag.up::before { top: 4px; } .tag.dn::before { bottom: 4px; }
+  .parts { width: min(560px, 48%); border-collapse: collapse; margin-top: 30px; }
+  .parts th { font-weight: 600; text-align: start; } .parts td { color: #33495a; } .parts td:last-child { text-align: end; font-variant-numeric: tabular-nums; }
+  .parts th button { border: 0; background: none; padding: 13px 0; font-weight: 600; width: 100%; text-align: start; }
+  .parts tr { border-bottom: 1px solid rgba(16, 33, 47, .22); transition: background .2s; } .parts tr:hover, .parts tr:focus-within { background: rgba(255, 255, 255, .35); }
+  .buy { align-items: center; text-align: center; justify-content: flex-end; padding-bottom: 6vh; } .buy h2 { max-width: none; } .buy .cta { align-self: center; margin-top: 22px; }
+  .enamel { display: flex; gap: 14px; margin-top: 22px; } .enamel button { width: 44px; height: 44px; border-radius: 50%; border: 3px solid #d6e7ee; box-shadow: 0 0 0 1px rgba(16, 33, 47, .3); transition: transform .2s; } .enamel button:hover { transform: scale(1.08); } .enamel button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); }
+  .name { margin-top: 12px; }
+  .fine { font-size: 14px; margin-top: 18px; color: #33495a; max-width: none; }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+  @media (max-width: 760px) {
+    header { padding: 20px; } section { padding: 0 20px; } #top { justify-content: flex-end; padding-bottom: 6vh; } p { margin-top: 14px; font-size: 16px; } .cta { margin-top: 20px; }
+    .dusk { justify-content: flex-end; padding-bottom: 7vh; } .dim { margin-top: 18px; } .tag { width: 124px; font-size: 12px; } .tag b { font-size: 14px; } .tag::before { top: 10px !important; bottom: auto; left: auto; right: calc(100% + 6px); width: 22px; height: 1px; }
+    .parts { width: 100%; font-size: 15px; } #parts { justify-content: flex-end; padding-bottom: 5vh; } #parts p { display: none; } .parts td:nth-child(2) { display: none; } .parts th button { padding: 9px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="sky"></div>
+<canvas id="c" role="img" aria-label="A red enamel camping lantern"></canvas>
+<header><a class="logo" href="#top">Wickless</a><a href="#buy">Buy the lantern</a></header>
+<main>
+  <section id="top"><h1>A lantern you can take apart.</h1><p>Seven pieces, no glue. Twist it open, swap the part that wore out, and take it back outside.</p><a class="cta" href="#apart">See it come apart</a></section>
+  <section class="dusk" id="dusk"><div><h2>Forty hours, no flame.</h2><p>Warm as a candle on low. On high, bright enough to gut a fish by.</p>
+    <div class="dim"><label for="dim">Brightness</label><output id="lm">240 lm</output><input id="dim" type="range" min="10" max="400" value="240"></div></div></section>
+  <section id="apart"><h2>Everything unscrews.</h2></section>
+  <section id="parts"><h2>Fix it at the campsite.</h2><p>Every piece is sold on its own. Point at one to find it.</p>
+    <table class="parts"><tbody id="rows"></tbody></table></section>
+  <section class="buy" id="buy"><h2>Pick your enamel.</h2><div class="enamel" id="enamel" role="group" aria-label="Enamel colour"></div><div class="name" id="name" aria-live="polite"></div><button class="cta" id="add">Add to bag, $92</button><p class="fine">Wickless is an invented product, drawn for this page.</p></section>
+</main>
+<div id="tags" aria-hidden="true"></div>
+<script>
+(() => {
+  /* ── a small WebGL kit: matrices, a program, a buffer ───────── */
+  const M = {
+    mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; },
+    persp(f, asp, n, fr) { const t = 1 / Math.tan(f / 2), k = 1 / (n - fr); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (n + fr) * k, -1, 0, 0, 2 * n * fr * k, 0]); },
+    ortho(w, h, d) { return new Float32Array([1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -1 / d, 0, 0, 0, 0, 1]); },
+    move(x, y, z) { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]); },
+    rx(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
+    ry(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+    rz(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+  };
+  const program = (gl, vs, fs) => {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    const loc = {};
+    return { p, u: (n) => (loc[n] ??= gl.getUniformLocation(p, n)), a: (n) => gl.getAttribLocation(p, n) };
+  };
+  const buffer = (gl, data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); return b; };
+  /* point a program's attributes at one interleaved buffer: [["pos", 3], ["nor", 3]…] */
+  const bind = (gl, prog, buf, layout) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    const stride = layout.reduce((n, l) => n + l[1], 0) * 4;
+    let off = 0;
+    for (const [name, size] of layout) {
+      const at = prog.a(name);
+      if (at >= 0) { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride, off); }
+      off += size * 4;
+    }
+  };
+  const $ = (id) => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const mix = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (k) => k * k * (3 - 2 * k);
+
+  /* part number, how far it travels when the lantern opens, where its label points */
+  const PARTS = [
+    { name: "Enamel base", note: "Pressed steel", use: "Dents, chips", price: 18, go: -1.5, y: -.88 },
+    { name: "Three cells", note: "Standard 21700s", use: "After ~900 charges", price: 21, go: -.72, y: -.86 },
+    { name: "Dimmer ring", note: "Brass, turns forever", use: "Loose click", price: 12, go: -.38, y: -.5 },
+    { name: "Light core", note: "240 warm LEDs", use: "Rarely", price: 24, go: .02, y: 0 },
+    { name: "Glass", note: "Borosilicate", use: "Dropped it", price: 9, go: 1.12, y: .05 },
+    { name: "Vented cap", note: "Keeps rain out", use: "Dents, chips", price: 14, go: 1.5, y: .75 },
+    { name: "Bail handle", note: "Spring steel", use: "Bent", price: 6, go: 1.85, y: 1.2 },
+  ];
+  const ENAMELS = [["Signal red", "#d8321f"], ["Kettle blue", "#1f4f8f"], ["Pine", "#2c5a3f"], ["Butter", "#f0c14a"]];
+  let enamel = rgb(ENAMELS[0][1]), enamelTo = enamel, bright = 240, lit = 0, hot = -1;
+  const glow = PARTS.map(() => 0);
+
+  PARTS.forEach((p, i) => {
+    const r = document.createElement("tr");
+    r.innerHTML = `<th scope="row"><button>${p.name}</button></th><td>${p.use}</td><td>$${p.price}</td>`;
+    for (const [on, off] of [["pointerenter", "pointerleave"], ["focusin", "focusout"]]) { r.addEventListener(on, () => { hot = i; wake(); }); r.addEventListener(off, () => { if (hot === i) hot = -1; wake(); }); }
+    $("rows").append(r);
+    const t = document.createElement("div"); t.className = `tag ${i % 2 ? "up" : "dn"}`; t.innerHTML = `<b>${p.name}</b>${p.note}`; $("tags").append(t);
+  });
+  ENAMELS.forEach(([name, hex], i) => {
+    const b = document.createElement("button"); b.style.background = hex; b.setAttribute("aria-label", name); b.setAttribute("aria-pressed", String(!i));
+    b.addEventListener("click", () => { enamelTo = rgb(hex); $("name").textContent = name; [...$("enamel").children].forEach((x) => x.setAttribute("aria-pressed", String(x === b))); spin += still.matches ? 0 : 5; wake(); });
+    $("enamel").append(b);
+  });
+  $("name").textContent = ENAMELS[0][0];
+  $("dim").addEventListener("input", (e) => { bright = +e.target.value; $("lm").value = `${bright} lm`; wake(); });
+  $("add").addEventListener("click", (e) => { e.currentTarget.textContent = "In your bag"; setTimeout(() => { $("add").textContent = "Add to bag, $92"; }, 1800); });
+  document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); $(a.hash.slice(1)).scrollIntoView({ behavior: still.matches ? "auto" : "smooth" }); }));
+
+  const cv = $("c"), gl = cv.getContext("webgl", { antialias: true, alpha: true });
+  if (!gl) { cv.setAttribute("aria-label", "The 3D lantern needs WebGL"); return; }
+
+  /* ── the lantern, turned on a lathe ─────────────────────────── */
+  const solid = [], glass = [];
+  const lathe = (out, part, prof, { x = 0, z = 0, smooth = false, seg = 72 } = {}) => {
+    const ns = prof.slice(1).map((p, i) => { const dr = p[0] - prof[i][0], dy = p[1] - prof[i][1], l = Math.hypot(dr, dy) || 1; return [dy / l, -dr / l]; });
+    const nAt = (i, s) => { if (!smooth) return ns[s]; const a = ns[Math.max(0, i - 1)], b = ns[Math.min(ns.length - 1, i)], l = Math.hypot(a[0] + b[0], a[1] + b[1]) || 1; return [(a[0] + b[0]) / l, (a[1] + b[1]) / l]; };
+    for (let s = 0; s < prof.length - 1; s++) for (let k = 0; k < seg; k++) {
+      const v = (i, j) => { const a = j / seg * Math.PI * 2, c = Math.cos(a), d = Math.sin(a), [r, y] = prof[i], n = nAt(i, s); out.push(x + r * c, y, z + r * d, n[0] * c, n[1], n[0] * d, part); };
+      v(s, k); v(s + 1, k); v(s + 1, k + 1); v(s, k); v(s + 1, k + 1); v(s, k + 1);
+    }
+  };
+  lathe(solid, 0, [[0, -1.22], [.6, -1.22], [.69, -1.15], [.69, -1.02], [.66, -1.0], [.66, -.97], [.69, -.95], [.69, -.78], [.66, -.76], [.66, -.73], [.69, -.71], [.69, -.6], [.65, -.56], [.55, -.56], [.55, -.6], [0, -.6]]);
+  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + .5; lathe(solid, 1, [[0, -1.12], [.2, -1.12], [.2, -.66], [.17, -.64], [.08, -.64], [.08, -.6], [0, -.6]], { x: Math.cos(a) * .27, z: Math.sin(a) * .27, seg: 32 }); }
+  const ring = [[.0, -.56], [.6, -.56], [.63, -.54], [.63, -.47], [.6, -.45], [.5, -.45], [.48, -.42], [.0, -.42]];
+  lathe(solid, 2, ring);
+  for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2; lathe(solid, 2, [[.022, -.55], [.022, -.46]], { x: Math.cos(a) * .63, z: Math.sin(a) * .63, seg: 6 }); }
+  lathe(solid, 3, [[0, -.42], [.2, -.42], [.2, -.34], [.13, -.32]], { seg: 40 });
+  lathe(solid, 7, [[.13, -.33], [.15, -.3], [.16, -.26], [.16, .22], [.152, .27], [.13, .315], [.095, .35], [.05, .37], [0, .376]], { smooth: true, seg: 48 });
+  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + .4; lathe(solid, 4, [[.018, -.5], [.018, .62]], { x: Math.cos(a) * .655, z: Math.sin(a) * .655, seg: 10 }); }
+  lathe(glass, 4, [[.52, -.45], [.58, -.36], [.6, -.2], [.6, .36], [.57, .5], [.5, .57]], { smooth: true });
+  lathe(solid, 5, [[0, .56], [.62, .56], [.7, .6], [.7, .67], [.58, .76], [.5, .78], [.5, .84], [.54, .86], [.4, .96], [.16, 1.02], [.16, 1.07], [0, 1.07]]);
+  { const R = .67, tube = .026, A = 48, B = 10, P = (i, j) => { const a = i / A * Math.PI, b = j / B * Math.PI * 2, sx = Math.cos(a), sy = Math.sin(a), n = [Math.cos(b) * sx, Math.cos(b) * sy, Math.sin(b)]; solid.push(sx * R + n[0] * tube, .66 + sy * R * 1.1 + n[1] * tube, n[2] * tube, ...n, 6); };
+    for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { P(i, j); P(i + 1, j); P(i + 1, j + 1); P(i, j); P(i + 1, j + 1); P(i, j + 1); }
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const n = i / 6 * Math.PI * 2, m = (i + 1) / 6 * Math.PI * 2, q = (a, x) => solid.push(s * x, .66 + Math.cos(a) * .06, Math.sin(a) * .06, 0, Math.cos(a), Math.sin(a), 6); q(n, .64); q(n, .72); q(m, .72); q(n, .64); q(m, .72); q(m, .64); solid.push(s * .72, .66, 0, s, 0, 0, 6); solid.push(s * .72, .66 + Math.cos(n) * .06, Math.sin(n) * .06, s, 0, 0, 6); solid.push(s * .72, .66 + Math.cos(m) * .06, Math.sin(m) * .06, s, 0, 0, 6); } }
+
+  const prog = program(gl, `
+    attribute vec3 pos, nor; attribute float part;
+    uniform mat4 view, proj; uniform float go[8], hot[8]; uniform vec3 tint[8]; uniform float shine[8];
+    varying vec3 vN, vP, vC, vO; varying float vS, vHot, vPart;
+    void main() {
+      int k = int(part + .5); vec3 p = pos;
+      for (int i = 0; i < 8; i++) if (i == k) { p.y += go[i]; vC = tint[i]; vS = shine[i]; vHot = hot[i]; }
+      vec4 v = view * vec4(p, 1.); vP = v.xyz; vN = mat3(view[0].xyz, view[1].xyz, view[2].xyz) * nor; vO = pos; vPart = part;
+      gl_Position = proj * v;
+    }`, `
+    precision highp float; varying vec3 vN, vP, vC, vO; varying float vS, vHot, vPart;
+    uniform vec3 lamp; uniform float lit, night, clear;
+    vec3 sky(vec3 r) {
+      vec3 day = mix(vec3(.42, .47, .5), vec3(.86, .95, 1.), smoothstep(-.3, .6, r.y)) + vec3(1.1) * smoothstep(.2, .04, abs(r.x + .5)) * smoothstep(-.5, .3, r.y);
+      vec3 dark = mix(vec3(.03, .04, .07), vec3(.16, .24, .38), smoothstep(-.2, .9, r.y)) + vec3(.3, .42, .6) * smoothstep(.12, .02, abs(r.x + .6));
+      return mix(day, dark, night);
+    }
+    void main() {
+      vec3 N = normalize(vN), V = normalize(-vP), L = normalize(vec3(-.55, .7, .6));
+      if (dot(N, V) < 0.) N = -N;
+      float f = pow(1. - max(dot(N, V), 0.), 4.);
+      vec3 toLamp = lamp - vP; float d = length(toLamp);
+      vec3 warm = vec3(1., .66, .3) * lit * max(dot(N, toLamp / d) * .8 + .2, 0.) / (.5 + d * d * 1.5);
+      if (clear > .5) {
+        vec3 c = sky(reflect(-V, N)) * (.25 + f) + vec3(1., .7, .35) * lit * .3;
+        gl_FragColor = vec4(c, 1.) * clamp(.1 + f * .8 + lit * .1, 0., 1.); return;
+      }
+      float amb = mix(.36, .12, night), key = mix(.66, .1, night) * max(dot(N, L), 0.);
+      vec3 c = vC * (amb + key) + vC * warm * 2.4 + sky(reflect(-V, N)) * (vS * .5 + f * .4) * mix(vec3(1.), vC, step(.6, vS));
+      if (vPart > 6.5) c = mix(vec3(.95, .9, .78) * (amb + key + .1), vec3(1.25, .98, .62) + max(dot(N, V), 0.) * .3, clamp(lit * 1.4, 0., 1.));
+      c = mix(c, c * .6 + vec3(1., .72, .2) * .55, vHot);
+      gl_FragColor = vec4(c, 1.);
+    }`);
+  const sBuf = buffer(gl, solid), gBuf = buffer(gl, glass);
+
+  /* ── where it stands at each stop down the page ─────────────── */
+  const POSE = [
+    { x: .24, y: .02, s: 1, rx: .16, ry: .5, rz: -.1, open: 0, night: 0 },
+    { x: -.22, y: 0, s: 1.12, rx: .1, ry: 2.4, rz: .06, open: 0, night: 1 },
+    { x: 0, y: -.02, s: .8, rx: .3, ry: 3.4, rz: 1.57, open: 1, night: 1 },
+    { x: 0, y: -.02, s: .8, rx: .3, ry: 5.2, rz: 1.57, open: 1, night: 1 },
+    { x: .26, y: 0, s: 1, rx: .2, ry: 7.2, rz: -.06, open: 0, night: 0 },
+    { x: 0, y: .19, s: .7, rx: .14, ry: 9.2, rz: 0, open: 0, night: 0 },
+  ];
+  const TALL = [{ x: .05, y: .205, s: .46 }, { x: 0, y: .19, s: .6 }, { x: -.2, y: -.045, s: .4, rz: 0 }, { x: -.2, y: -.045, s: .4, rz: 0 }, { x: .22, y: .33, s: .26 }, { x: 0, y: .22, s: .44 }];
+  const stops = () => { const v = innerHeight, a = $("apart").offsetTop, h = $("apart").offsetHeight; return [0, $("dusk").offsetTop, a + v * .35, a + h - v * 1.3, $("parts").offsetTop, $("buy").offsetTop]; };
+  const pose = () => {
+    const at = stops(), y = scrollY, tall = innerWidth / innerHeight < .9;
+    let i = 0; while (i < at.length - 2 && y > at[i + 1]) i++;
+    const k = ease(clamp((y - at[i]) / Math.max(1, at[i + 1] - at[i]))), o = {};
+    const A = tall ? { ...POSE[i], ...TALL[i] } : POSE[i], B = tall ? { ...POSE[i + 1], ...TALL[i + 1] } : POSE[i + 1];
+    for (const n in A) o[n] = mix(A[n], B[n], k);
+    o.tall = tall; return o;
+  };
+
+  let cur = pose(), spin = .0, time = 0, raf = 0, last = 0;
+  const FOV = .5, DIST = 6.4;
+  const draw = () => {
+    const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, Hh = innerHeight, asp = W / Hh;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
+    document.documentElement.style.setProperty("--night", cur.night.toFixed(3));
+    document.documentElement.style.setProperty("--gx", `${50 + cur.x * 100}%`);
+    const halfH = Math.tan(FOV / 2) * DIST, bob = still.matches ? 0 : Math.sin(time * 1.1) * .025;
+    let s = cur.s; if (cur.tall) s *= clamp(asp / .5, .7, 1.1); else s *= mix(1, clamp(asp / 1.6, .55, 1.08), cur.open);
+    const model = M.mul(M.move(cur.x * 2 * halfH * asp, cur.y * 2 * halfH + bob, -DIST), M.mul(M.rx(cur.rx), M.mul(M.rz(cur.rz), M.ry(cur.ry + spin))));
+    for (let i = 0; i < 12; i++) model[i] *= s;
+    const mid = -.12 * cur.open, go = PARTS.map((p) => p.go * cur.open + mid); go.push(go[3]);
+    const pt = (y) => [model[4] * y + model[12], model[5] * y + model[13], model[6] * y + model[14]];
+    const steel = [.78, .8, .82], brass = [.86, .64, .28];
+    const tint = [enamel, [.2, .62, .5], brass, steel, steel, enamel, steel, [1, .9, .7]].flat();
+    gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
+    gl.useProgram(prog.p);
+    gl.uniformMatrix4fv(prog.u("proj"), false, M.persp(FOV, asp, .5, 20)); gl.uniformMatrix4fv(prog.u("view"), false, model);
+    gl.uniform1fv(prog.u("go"), go); gl.uniform1fv(prog.u("hot"), [...glow, glow[3]]); gl.uniform3fv(prog.u("tint"), tint); gl.uniform1fv(prog.u("shine"), [.35, .25, .9, .8, .8, .35, .8, 0]);
+    gl.uniform3fv(prog.u("lamp"), pt(go[3])); gl.uniform1f(prog.u("lit"), lit); gl.uniform1f(prog.u("night"), cur.night);
+    gl.uniform1f(prog.u("clear"), 0); bind(gl, prog, sBuf, [["pos", 3], ["nor", 3], ["part", 1]]); gl.drawArrays(gl.TRIANGLES, 0, solid.length / 7);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.uniform1f(prog.u("clear"), 1); bind(gl, prog, gBuf, [["pos", 3], ["nor", 3], ["part", 1]]); gl.drawArrays(gl.TRIANGLES, 0, glass.length / 7); gl.depthMask(true);
+
+    const show = ease(clamp((cur.open - .8) / .2));
+    PARTS.forEach((p, i) => {
+      const t = $("tags").children[i];
+      t.style.opacity = show; if (!show) return;
+      const q = pt(p.y + go[i]), px = (q[0] / (-q[2] * Math.tan(FOV / 2) * asp) * .5 + .5) * W, py = (.5 - q[1] / (-q[2] * Math.tan(FOV / 2)) * .5) * Hh;
+      if (cur.tall) { t.style.transform = `translate(${px + s * Hh * .165 + 34}px, ${py - 16}px)`; return; }
+      const r = Hh * .165 * s / .8, lead = Hh * .1, up = i % 2;
+      t.style.setProperty("--lead", `${lead + 44}px`);
+      t.style.transform = `translate(${Math.min(px + 12, W - 160)}px, ${up ? py - r - lead - 44 : py + r + lead}px)`;
+    });
+  };
+  const tick = (now) => {
+    const dt = Math.min((now - last) / 1000 || .016, .05), k = still.matches ? 1 : 1 - Math.exp(-dt * 7); last = now;
+    const to = pose(); let move = 0;
+    for (const n in to) if (n !== "tall") { const d = to[n] - cur[n]; cur[n] += d * k; move += Math.abs(d); } cur.tall = to.tall;
+    const l = cur.night * mix(.15, 1.15, bright / 400) + .0; lit += (l - lit) * k; move += Math.abs(l - lit);
+    enamel = enamel.map((v, i) => v + (enamelTo[i] - v) * k); move += Math.abs(enamel[0] - enamelTo[0]);
+    glow.forEach((v, i) => { const d = (hot === i ? 1 : 0) - v; glow[i] += d * k; move += Math.abs(d); });
+    if (!still.matches) { time += dt; spin += dt * .22; }
+    draw();
+    raf = !document.hidden && (!still.matches || move > .003) ? requestAnimationFrame(tick) : 0;
+  };
+  const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+  addEventListener("scroll", wake, { passive: true }); addEventListener("resize", wake); document.addEventListener("visibilitychange", wake); still.addEventListener("change", wake);
+  wake();
+})();
+</script>
+</body>
+</html>

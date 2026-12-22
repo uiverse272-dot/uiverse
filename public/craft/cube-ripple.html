@@ -1,0 +1,190 @@
+<!doctype html>
+<!-- Cube ripple — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A tray of 289 cubes that behaves like water, over a line of oversized type. Move across it to
+     leave a wake, click to drop a stone, switch on the rain, or have the cubes spell something. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cube ripple</title>
+<style>
+  :root { --bg: #0f3d33; --ink: #fff3dc; --type: #1b5648; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 500 14px/1.4 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  .type { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 2vh 0 9vh; overflow: hidden; pointer-events: none; user-select: none; }
+  .type p { display: flex; width: max-content; font: 800 min(38vh, 34vw)/.95 "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif; letter-spacing: -.03em; color: var(--type); animation: run 26s linear infinite; }
+  .type p:last-child { animation-direction: reverse; }
+  .type span { padding-inline-end: .25em; }
+  @keyframes run { to { transform: translateX(-50%); } }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  .modes { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; border-radius: 12px; background: #082a23; box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .7); }
+  .modes button { border: 0; border-radius: 8px; padding: 9px 16px; background: none; color: #b9d2c8; font: inherit; cursor: pointer; transition: background .2s, color .2s; }
+  .modes button:hover { color: #fff; }
+  .modes button[aria-pressed="true"] { background: #ffcf6b; color: #2a0f1c; }
+  :focus-visible { outline: 2px solid #ffcf6b; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .type p { animation: none; } .modes button { transition: none; } }
+</style>
+</head>
+<body>
+<div class="type" aria-hidden="true"><p id="t1"></p><p id="t2"></p></div>
+<canvas id="c" role="img" aria-label="A square tray of cubes rippling like water"></canvas>
+<div class="modes" role="group" aria-label="Mode">
+  <button data-m="calm" aria-pressed="true">Swell</button><button data-m="rain" aria-pressed="false">Rain</button><button data-m="word" aria-pressed="false">Spell</button>
+</div>
+<script>
+(() => {
+  /* ── a small WebGL kit: matrices, a program, a buffer ───────── */
+  const M = {
+    mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; },
+    persp(f, asp, n, fr) { const t = 1 / Math.tan(f / 2), k = 1 / (n - fr); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (n + fr) * k, -1, 0, 0, 2 * n * fr * k, 0]); },
+    ortho(w, h, d) { return new Float32Array([1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -1 / d, 0, 0, 0, 0, 1]); },
+    move(x, y, z) { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]); },
+    rx(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
+    ry(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+    rz(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+  };
+  const program = (gl, vs, fs) => {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    const loc = {};
+    return { p, u: (n) => (loc[n] ??= gl.getUniformLocation(p, n)), a: (n) => gl.getAttribLocation(p, n) };
+  };
+  const buffer = (gl, data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); return b; };
+  /* point a program's attributes at one interleaved buffer: [["pos", 3], ["nor", 3]…] */
+  const bind = (gl, prog, buf, layout) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    const stride = layout.reduce((n, l) => n + l[1], 0) * 4;
+    let off = 0;
+    for (const [name, size] of layout) {
+      const at = prog.a(name);
+      if (at >= 0) { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride, off); }
+      off += size * 4;
+    }
+  };
+  const $ = (id) => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  for (const [id, s] of [["t1", "Make waves"], ["t2", "Drop a stone"]]) $(id).innerHTML = `<span>${s}</span>`.repeat(6);
+
+  const N = 17, H = new Float32Array(N * N), V = new Float32Array(N * N), T = new Float32Array(N * N);
+  let mode = "calm", time = 1.2, rain = 0, letter = 0, letterAt = 0;
+  /* 5 × 7 letters, one row per number */
+  const FONT = { H: [17, 17, 17, 31, 17, 17, 17], E: [31, 16, 16, 30, 16, 16, 31], L: [16, 16, 16, 16, 16, 16, 31], O: [14, 17, 17, 17, 17, 17, 14], "♥": [0, 10, 31, 31, 31, 14, 4] };
+  const WORD = ["H", "E", "L", "L", "O", "♥"];
+  const spell = (ch) => {
+    T.fill(-.35);
+    /* each dot of the letter is two cubes, read from the front corner's left edge */
+    FONT[ch].forEach((row, y) => { for (let x = 0; x < 5; x++) if (row >> (4 - x) & 1) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) T[(y * 2 + b + 1) * N + x * 2 + a + 3] = 1.25; });
+  };
+  const drop = (x, y, power) => {
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const d = Math.hypot(i - x, j - y); if (d < 2.6) V[j * N + i] -= power * (1 - d / 2.6); }
+  };
+
+  const cv = $("c");
+  const gl = cv.getContext("webgl", { antialias: true, alpha: true });
+  if (!gl) { cv.setAttribute("aria-label", "This piece needs WebGL"); return; }
+  const prog = program(gl, `
+    attribute vec3 pos, nor; attribute vec2 cell; attribute float h;
+    uniform mat4 view, proj; varying vec3 vN; varying float vH, vY; varying vec2 vUV;
+    void main() {
+      vec3 p = vec3(cell.x + pos.x * .485, pos.y > 0. ? h : -2.6, cell.y + pos.z * .485);
+      vN = nor; vH = h; vY = p.y;
+      vUV = abs(nor.y) > .5 ? pos.xz : vec2(abs(nor.x) > .5 ? pos.z : pos.x, 0.);
+      gl_Position = proj * view * vec4(p, 1.);
+    }`, `
+    precision mediump float; varying vec3 vN; varying float vH, vY; varying vec2 vUV;
+    void main() {
+      float k = clamp(vH * .42 + .42, 0., 1.);
+      vec3 deep = vec3(.3, .05, .2), mid = vec3(.95, .29, .18), foam = vec3(1., .83, .46);
+      vec3 c = k < .5 ? mix(deep, mid, k * 2.) : mix(mid, foam, k * 2. - 1.);
+      if (vN.y > .5) c = mix(c, vec3(1.), .1) * 1.05;
+      else c *= (vN.x > .5 ? .8 : .56) * mix(1., .34, clamp((vH - vY) / 2.6, 0., 1.));
+      float edge = vN.y > .5 ? max(abs(vUV.x), abs(vUV.y)) : abs(vUV.x);
+      c = mix(c, vec3(.17, .02, .1), smoothstep(.93, .97, edge) * .75);
+      gl_FragColor = vec4(c, 1.);
+    }`);
+  const verts = [], owner = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) for (const [n, u, v] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]]) {
+    const q = (x, y) => { const p = [0, 0, 0], m = [0, 0, 0]; p[n] = 1; p[u] = x; p[v] = y; m[n] = 1; verts.push(...p, ...m, i - (N - 1) / 2, j - (N - 1) / 2); owner.push(j * N + i); };
+    q(-1, -1); q(1, -1); q(1, 1); q(-1, -1); q(1, 1); q(-1, 1);
+  }
+  const buf = buffer(gl, verts), hArr = new Float32Array(owner.length), hBuf = gl.createBuffer();
+  const TILT = Math.atan(1 / Math.SQRT2);
+  const LIFT = 1.1;
+  let half = [12, 12];
+
+  const draw = () => {
+    const dpr = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+    gl.useProgram(prog.p); bind(gl, prog, buf, [["pos", 3], ["nor", 3], ["cell", 2]]);
+    for (let i = 0; i < owner.length; i++) hArr[i] = H[owner[i]];
+    gl.bindBuffer(gl.ARRAY_BUFFER, hBuf); gl.bufferData(gl.ARRAY_BUFFER, hArr, gl.DYNAMIC_DRAW);
+    const at = prog.a("h"); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 1, gl.FLOAT, false, 0, 0);
+    const asp = w / h, tall = Math.max(10.4, 13 / asp);
+    half = [tall * asp, tall];
+    gl.uniformMatrix4fv(prog.u("proj"), false, M.ortho(half[0], half[1], 60));
+    gl.uniformMatrix4fv(prog.u("view"), false, M.mul(M.move(0, LIFT, 0), M.mul(M.rx(TILT), M.ry(-Math.PI / 4))));
+    gl.drawArrays(gl.TRIANGLES, 0, owner.length);
+  };
+
+  const step = (dt) => {
+    time += dt;
+    const c = (N - 1) / 2;
+    if (mode === "word" && time > letterAt) { spell(WORD[letter++ % WORD.length]); letterAt = time + 1.7; }
+    if (mode === "rain" && (rain -= dt) < 0) { rain = .12 + Math.random() * .3; drop(Math.random() * N, Math.random() * N, 5); }
+    for (let n = 0; n < 2; n++) {
+      const d = dt / 2;
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const k = j * N + i, h = H[k];
+        const near = (H[j * N + Math.max(0, i - 1)] + H[j * N + Math.min(N - 1, i + 1)] + H[Math.max(0, j - 1) * N + i] + H[Math.min(N - 1, j + 1) * N + i]) / 4 - h;
+        const r = Math.hypot(i - c, j - c);
+        const rest = mode === "word" ? T[k] : mode === "calm" ? Math.sin(r * .72 - time * 2.1) * (.35 + r * .1) : 0;
+        const pull = mode === "word" ? 60 : mode === "calm" ? 26 : 5;
+        V[k] += (near * (mode === "word" ? 10 : 70) + (rest - h) * pull) * d;
+        V[k] *= Math.exp(-d * (mode === "word" ? 9 : mode === "calm" ? 5 : 1.5));
+      }
+      for (let k = 0; k < H.length; k++) H[k] = Math.max(-2, Math.min(2.6, H[k] + V[k] * d));
+    }
+  };
+
+  let raf = 0, last = 0, awake = 0;
+  const tick = (now) => {
+    const dt = Math.min((now - last) / 1000 || .016, .033); last = now;
+    step(dt); draw();
+    raf = !document.hidden && (!still.matches || now < awake) ? requestAnimationFrame(tick) : 0;
+  };
+  const wake = (ms = 0) => { awake = performance.now() + (typeof ms === "number" ? ms : 0); if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+
+  /* screen → tray: undo the isometric view on the y = 0 plane */
+  const cellAt = (e) => {
+    const sx = (e.clientX / innerWidth * 2 - 1) * half[0], sy = (1 - e.clientY / innerHeight * 2) * half[1] - LIFT;
+    const u = sx * Math.SQRT1_2, v = -sy / Math.sin(TILT) * Math.SQRT1_2;
+    return [u + v + (N - 1) / 2, v - u + (N - 1) / 2];
+  };
+  let prev = null;
+  cv.addEventListener("pointermove", (e) => {
+    const [x, y] = cellAt(e);
+    if (prev && !still.matches) { const m = Math.min(Math.hypot(x - prev[0], y - prev[1]), 2); if (m > .05) drop(x, y, m * 2.6); }
+    prev = [x, y];
+  });
+  cv.addEventListener("pointerleave", () => { prev = null; });
+  cv.addEventListener("pointerdown", (e) => { const [x, y] = cellAt(e); drop(x, y, 17); wake(1600); });
+  document.querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => {
+    mode = b.dataset.m; letter = 0; letterAt = 0;
+    document.querySelectorAll("[data-m]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    wake(1400);
+  }));
+  addEventListener("resize", () => wake()); document.addEventListener("visibilitychange", () => wake()); still.addEventListener("change", () => wake());
+  for (let i = 0; i < 90; i++) step(.016);
+  wake();
+})();
+</script>
+</body>
+</html>

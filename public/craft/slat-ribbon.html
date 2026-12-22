@@ -1,0 +1,196 @@
+<!doctype html>
+<!-- Slat ribbon — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A ribbon of metal slats that twists around itself forever, drawn in plain WebGL. Drag to turn it
+     (it keeps its momentum), change the number of twists, the slat count and the metal. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slat ribbon</title>
+<style>
+  :root { --bg: #dfe3e1; --ink: #17201e; --soft: #4d5a57; --line: rgba(23, 32, 30, .18); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { background: radial-gradient(90% 80% at 50% 42%, #f1f3f1, var(--bg) 60%, #c6cdca); color: var(--ink); font: 500 14px/1.4 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  .bar { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 24px; padding: 10px 12px 10px 20px; background: rgba(255, 255, 255, .72); border-radius: 14px; box-shadow: 0 12px 32px -12px rgba(23, 32, 30, .35); backdrop-filter: blur(14px); white-space: nowrap; }
+  .set { display: flex; align-items: center; gap: 10px; }
+  .step { width: 32px; height: 32px; border: 0; border-radius: 9px; background: rgba(23, 32, 30, .08); color: inherit; font: 500 18px/1 inherit; font-size: 18px; cursor: pointer; }
+  .step:hover { background: rgba(23, 32, 30, .16); }
+  output { min-width: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+  input { width: 104px; accent-color: var(--ink); }
+  .metals { display: flex; gap: 6px; }
+  .metals button { width: 32px; height: 32px; border: 0; border-radius: 9px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+  .metals button[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  @media (max-width: 600px) { .bar { gap: 12px 18px; flex-wrap: wrap; justify-content: center; width: calc(100% - 32px); padding: 14px; bottom: 16px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A ribbon of metal slats twisting around a loop"></canvas>
+<div class="bar">
+  <div class="set"><span>Twists</span><button class="step" id="less" aria-label="Fewer twists">−</button><output id="n">3</output><button class="step" id="more" aria-label="More twists">+</button></div>
+  <label class="set">Slats <input id="slats" type="range" min="60" max="320" value="220"></label>
+  <div class="metals" id="metals" role="group" aria-label="Metal"></div>
+</div>
+<script>
+(() => {
+  /* ── a small WebGL kit: matrices, a program, a buffer ───────── */
+  const M = {
+    mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; },
+    persp(f, asp, n, fr) { const t = 1 / Math.tan(f / 2), k = 1 / (n - fr); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (n + fr) * k, -1, 0, 0, 2 * n * fr * k, 0]); },
+    ortho(w, h, d) { return new Float32Array([1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -1 / d, 0, 0, 0, 0, 1]); },
+    move(x, y, z) { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]); },
+    rx(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
+    ry(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+    rz(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+  };
+  const program = (gl, vs, fs) => {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    const loc = {};
+    return { p, u: (n) => (loc[n] ??= gl.getUniformLocation(p, n)), a: (n) => gl.getAttribLocation(p, n) };
+  };
+  const buffer = (gl, data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); return b; };
+  /* point a program's attributes at one interleaved buffer: [["pos", 3], ["nor", 3]…] */
+  const bind = (gl, prog, buf, layout) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    const stride = layout.reduce((n, l) => n + l[1], 0) * 4;
+    let off = 0;
+    for (const [name, size] of layout) {
+      const at = prog.a(name);
+      if (at >= 0) { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride, off); }
+      off += size * 4;
+    }
+  };
+  const $ = (id) => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const METALS = [
+    { name: "Brass and bottle green", a: "#eec04f", b: "#0d6b57" },
+    { name: "Copper and cobalt", a: "#f0905a", b: "#2f3fc4" },
+    { name: "Rose and ink", a: "#f57f98", b: "#1d2440" },
+    { name: "Steel", a: "#eef3f6", b: "#55646e" },
+  ];
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  let metal = 0, colA = rgb(METALS[0].a), colB = rgb(METALS[0].b);
+  let twists = 3, twistNow = 3, slats = 220, spinY = .5, spinX = -.55, vY = 0, vX = 0, drag = null, time = 2;
+
+  METALS.forEach((m, i) => {
+    const b = document.createElement("button");
+    b.style.background = `linear-gradient(135deg, ${m.a} 50%, ${m.b} 50%)`;
+    b.setAttribute("aria-label", m.name); b.setAttribute("aria-pressed", String(i === 0));
+    b.addEventListener("click", () => { metal = i; [...$("metals").children].forEach((x, j) => x.setAttribute("aria-pressed", String(i === j))); wake(); });
+    $("metals").append(b);
+  });
+
+  const cv = $("c");
+  const gl = cv.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true });
+  if (!gl) { cv.setAttribute("aria-label", "This piece needs WebGL"); return; }
+
+  /* every slat is the same box; the vertex shader hangs it on the loop at its own angle */
+  const prog = program(gl, `
+    attribute vec3 pos, nor; attribute float id;
+    uniform mat4 view, proj; uniform float count, twist, time;
+    varying vec3 vN, vP; varying float vSide, vT;
+    const float TAU = 6.2831853;
+    vec3 loop(float a) {
+      float r = 1.16 + .2 * cos(3. * a + time * .35);
+      return vec3(r * cos(a), r * sin(a), .3 * sin(2. * a + time * .5));
+    }
+    void main() {
+      float a = id / count * TAU;
+      if (id >= count) { gl_Position = vec4(2., 2., 2., 1.); return; }
+      vec3 c = loop(a), t = normalize(loop(a + .01) - loop(a - .01));
+      vec3 b = normalize(cross(t, normalize(c))), n = cross(b, t);
+      float w = a * twist * .5 + time * .45;
+      vec3 across = cos(w) * n + sin(w) * b, up = cos(w) * b - sin(w) * n;
+      float len = .47 + .1 * sin(a * 2. - time * .6);
+      vec3 p = c + across * pos.x * len + up * pos.y * .016 + t * pos.z * (2.1 / count);
+      vec3 N = across * nor.x + up * nor.y + t * nor.z;
+      vec4 v = view * vec4(p, 1.);
+      vP = v.xyz; vN = mat3(view[0].xyz, view[1].xyz, view[2].xyz) * N;
+      vSide = pos.x; vT = a;
+      gl_Position = proj * v;
+    }`, `
+    precision highp float;
+    varying vec3 vN, vP; varying float vSide, vT; uniform vec3 colA, colB;
+    /* a made-up studio: a bright strip overhead, a soft wall, a dark floor */
+    vec3 room(vec3 r) {
+      float top = smoothstep(.25, .9, r.y), strip = smoothstep(.1, 0., abs(r.x - .35)) + .6 * smoothstep(.06, 0., abs(r.x + .55));
+      return mix(vec3(.16, .18, .22), vec3(.95, .97, 1.), top) + strip * smoothstep(-.4, .5, r.y);
+    }
+    void main() {
+      vec3 N = normalize(vN), V = normalize(-vP);
+      if (dot(N, V) < 0.) N = -N;
+      vec3 base = mix(colB, colA, smoothstep(-.9, .9, vSide + .25 * sin(vT)));
+      float f = pow(1. - max(dot(N, V), 0.), 4.);
+      vec3 L = normalize(vec3(.4, .9, .6));
+      vec3 c = base * (.34 + .72 * max(dot(N, L), 0.)) + base * room(reflect(-V, N)) * .62 + f * .3;
+      gl_FragColor = vec4(pow(c, vec3(.94)), 1.);
+    }`);
+  const MAX = 320, data = [];
+  const FACES = [[0, 1, 2], [1, 2, 0], [2, 0, 1]];
+  for (let i = 0; i < MAX; i++) for (const [n, u, v] of FACES) for (const s of [-1, 1]) {
+    const q = (x, y) => { const p = [0, 0, 0], m = [0, 0, 0]; p[n] = s; p[u] = x; p[v] = y; m[n] = s; data.push(...p, ...m, i); };
+    q(-1, -1); q(1, -1); q(1, 1); q(-1, -1); q(1, 1); q(-1, 1);
+  }
+  const buf = buffer(gl, data);
+
+  const draw = () => {
+    const dpr = Math.min(devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+    gl.useProgram(prog.p); bind(gl, prog, buf, [["pos", 3], ["nor", 3], ["id", 1]]);
+    const asp = W / H, far = Math.max(5.1, 4.9 / asp);
+    const view = M.mul(M.move(0, asp < .8 ? .35 : .22, -far), M.mul(M.rx(spinX), M.ry(spinY)));
+    gl.uniformMatrix4fv(prog.u("proj"), false, M.persp(.72, asp, .1, 30));
+    gl.uniformMatrix4fv(prog.u("view"), false, view);
+    gl.uniform1f(prog.u("count"), slats); gl.uniform1f(prog.u("twist"), twistNow); gl.uniform1f(prog.u("time"), time);
+    gl.uniform3fv(prog.u("colA"), colA); gl.uniform3fv(prog.u("colB"), colB);
+    gl.drawArrays(gl.TRIANGLES, 0, Math.ceil(slats) * 36);
+  };
+
+  let raf = 0, last = 0;
+  const tick = (now) => {
+    const dt = Math.min((now - last) / 1000 || .016, .05), k = 1 - Math.exp(-dt * 5);
+    last = now;
+    twistNow += (twists - twistNow) * k;
+    const a = rgb(METALS[metal].a), b = rgb(METALS[metal].b);
+    colA = colA.map((v, i) => v + (a[i] - v) * k); colB = colB.map((v, i) => v + (b[i] - v) * k);
+    if (!drag) { spinY += vY * dt; spinX = Math.max(-1.4, Math.min(1.4, spinX + vX * dt)); vY *= Math.exp(-dt * 1.6); vX *= Math.exp(-dt * 1.6); }
+    if (!still.matches) { time += dt; if (!drag) spinY += dt * .16; }
+    draw();
+    const settling = drag || Math.abs(vY) + Math.abs(vX) > .01 || Math.abs(twists - twistNow) > .002 || Math.abs(colA[0] - a[0]) + Math.abs(colB[2] - b[2]) > .004;
+    raf = !document.hidden && (!still.matches || settling) ? requestAnimationFrame(tick) : 0;
+  };
+  const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+
+  cv.addEventListener("pointerdown", (e) => { drag = [e.clientX, e.clientY, performance.now()]; cv.setPointerCapture(e.pointerId); vX = vY = 0; wake(); });
+  cv.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const now = performance.now(), dx = (e.clientX - drag[0]) * .008, dy = (e.clientY - drag[1]) * .008, dt = Math.max((now - drag[2]) / 1000, .008);
+    spinY += dx; spinX = Math.max(-1.4, Math.min(1.4, spinX + dy));
+    vY = Math.max(-6, Math.min(6, dx / dt)); vX = Math.max(-6, Math.min(6, dy / dt)); drag = [e.clientX, e.clientY, now];
+  });
+  for (const t of ["pointerup", "pointercancel"]) cv.addEventListener(t, () => { drag = null; });
+  const setTwists = (d) => { twists = Math.max(0, Math.min(8, twists + d)); $("n").value = twists; $("less").disabled = twists === 0; $("more").disabled = twists === 8; wake(); };
+  $("less").addEventListener("click", () => setTwists(-1));
+  $("more").addEventListener("click", () => setTwists(1));
+  $("slats").addEventListener("input", (e) => { slats = +e.target.value; wake(); });
+  addEventListener("resize", wake);
+  document.addEventListener("visibilitychange", wake);
+  still.addEventListener("change", wake);
+  wake();
+})();
+</script>
+</body>
+</html>
