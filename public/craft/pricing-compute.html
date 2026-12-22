@@ -1,0 +1,343 @@
+<!doctype html>
+<!-- Helix GPU cluster configurator — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Stack glowing compute nodes and compare hourly costs across accelerator types and reservations.
+     All content in this interactive study is fictional. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Helix GPU cluster configurator</title>
+    <style>
+      :root {
+        --bg: #080b10;
+        --panel: #12181f;
+        --ink: #eff8ff;
+        --muted: #97a4b6;
+        --accent: #96ff77;
+        --line: color-mix(in srgb, var(--ink) 16%, transparent);
+        color-scheme: dark;
+        --mono: ui-monospace, "SF Mono", Menlo, monospace;
+        --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+        --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--bg);
+        font: 16px/1.45 var(--font);
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      p,
+      h1,
+      h2,
+      h3,
+      figure,
+      dl,
+      dd {
+        margin: 0;
+      }
+      svg,
+      canvas {
+        display: block;
+        max-width: 100%;
+      }
+      input,
+      button,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        min-width: 0;
+        accent-color: var(--accent);
+      }
+      button,
+      a {
+        border: none;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+        text-decoration: none;
+        color: inherit;
+        transition:
+          transform 0.2s,
+          background-color 0.2s,
+          color 0.2s,
+          filter 0.2s;
+      }
+      button:hover,
+      a:hover {
+        filter: brightness(1.12);
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      :focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .between {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .mono {
+        font: 12px/1.5 var(--mono);
+        letter-spacing: 0.055em;
+        text-transform: uppercase;
+      }
+      .solid {
+        background: var(--accent);
+        color: var(--bg);
+        font-weight: 650;
+        padding: 14px 24px;
+        border-radius: 12px;
+      }
+      .grid {
+        display: grid;
+        gap: 18px;
+      }
+      .full {
+        width: 100%;
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--accent);
+      }
+      dialog {
+        padding: 26px;
+        max-width: 92vw;
+        width: 460px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        box-shadow: 0 22px 90px #0003;
+      }
+      dialog::backdrop {
+        background: #07101585;
+        backdrop-filter: blur(5px);
+      }
+
+      body {
+        padding: 3% 6%;
+        background: radial-gradient(ellipse at 25% 50%, #19332b, transparent 50%), var(--bg);
+      }
+      header,
+      footer {
+        padding: 24px 0;
+        border-block: 1px solid var(--line);
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        align-items: center;
+        gap: 5%;
+        margin: 6vh auto;
+        max-width: 1350px;
+      }
+      h1 {
+        font-size: 5.7vw;
+        letter-spacing: -0.07em;
+      }
+      span,
+      .mono,
+      b {
+        color: var(--accent);
+      }
+      article {
+        padding: clamp(18px, 3vw, 56px);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+      }
+      p,
+      label {
+        display: block;
+        margin: 28px 0 13px;
+        color: var(--muted);
+      }
+      .grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      button,
+      select {
+        padding: 14px 4px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: #0a0e13;
+      }
+      button[aria-pressed="true"] {
+        background: #96ff7715;
+        color: var(--accent);
+      }
+      select {
+        margin-top: 12px;
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid var(--line);
+        margin: 32px 0;
+      }
+      output {
+        font-size: 44px;
+        font-weight: bold;
+        letter-spacing: -0.06em;
+      }
+      #bay {
+        height: 420px;
+        display: flex;
+        flex-direction: column-reverse;
+        justify-content: center;
+        align-items: center;
+        transform: skewY(-9deg);
+        padding-top: 45px;
+      }
+      i {
+        position: relative;
+        width: 51%;
+        height: 33px;
+        background: repeating-linear-gradient(90deg, #161c21 0 4px, #354249 5px 6px);
+        border: 3px solid #526065;
+        box-shadow: 0 6px 0 black;
+        margin-top: 6px;
+      }
+      i:before,
+      i:after {
+        content: "";
+        position: absolute;
+      }
+      i:before {
+        width: 38%;
+        left: 100%;
+        height: 100%;
+        background: #222b31;
+        border: 3px solid #414a51;
+        transform-origin: left;
+        transform: skewY(29deg);
+        top: -3px;
+      }
+      i:last-child:after {
+        bottom: 100%;
+        width: 100%;
+        height: 5.4vw;
+        background: linear-gradient(125deg, #192128, #62717a);
+        transform-origin: bottom;
+        transform: skewX(45deg);
+      }
+      em {
+        display: block;
+        margin: 5px;
+        width: 27%;
+        height: 5px;
+        background: var(--accent);
+        box-shadow: 0 0 16px var(--accent);
+        animation: pulse 2s infinite alternate;
+      }
+      @keyframes pulse {
+        to {
+          opacity: 0.4;
+        }
+      }
+      @media (max-width: 800px), (min-height: 1150px) {
+        main {
+          display: block;
+          max-width: 760px;
+        }
+        h1 {
+          font-size: 9vw;
+        }
+        #bay {
+          height: 45vh;
+          max-height: 620px;
+        }
+        article {
+          margin: 50px auto;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *:before,
+        *:after {
+          animation: none !important;
+          transition: none !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="between"><strong>⫷ HELIX / CLOUD</strong><span class="mono">● EU NORTH 01</span></header>
+    <main>
+      <div>
+        <p class="mono">Infrastructure / 03</p>
+        <h1>Scale compute<span>.</span></h1>
+        <div id="bay"></div>
+        <p id="power" class="mono"></p>
+      </div>
+      <article>
+        <h2>Build your cluster</h2>
+        <p>Accelerator</p>
+        <div class="grid"><button>V40</button><button>X80</button><button>X120</button></div>
+        <label class="between">GPU count <b></b></label
+        ><input aria-label="GPUs" type="range" min="1" max="16" value="8" class="full" /><label
+          >Reservation<select class="full">
+            <option value="1">On demand</option>
+            <option value=".8">90 days · save 20%</option>
+            <option value=".65">1 year · save 35%</option>
+          </select></label
+        >
+        <hr />
+        <output></output> / hour
+        <p id="total"></p>
+        <button class="solid full">Copy estimate ↗</button>
+      </article>
+    </main>
+    <footer class="between mono">Helix Compute <span>System operational</span></footer>
+    <script>
+      "use strict";
+      const $ = (selector) => document.querySelector(selector);
+      const all = (selector) => [...document.querySelectorAll(selector)];
+      const on = (selector, event, handler) => document.querySelector(selector).addEventListener(event, handler);
+      const times = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
+      let model = 1;
+      function price() {
+        const n = +$("input").value,
+          cost = n * [1.28, 2.65, 4.89][model] * $("select").value;
+        $("b").textContent = n;
+        $("#bay").innerHTML = times(n, (i) => `<i><em style="animation-delay:-${i * 0.22}s"></em></i>`);
+        $("#power").textContent = `${n * [40, 80, 120][model]} GB VRAM / ${n} nodes${n === 1 ? "" : " online"}`;
+        $("output").textContent = "$" + cost.toFixed(2);
+        $("#total").textContent = "$" + (cost * 720).toFixed(2) + " per 30 days";
+        all(".grid button").forEach((b, i) => b.setAttribute("aria-pressed", i === model));
+        $(".solid").textContent = "Select estimate ↗";
+      }
+      all(".grid button").forEach((b, i) =>
+        b.addEventListener("click", () => {
+          model = i;
+          price();
+        }),
+      );
+      on("select", "change", price);
+      on("input", "input", price);
+      on(".solid", "click", () => {
+        const range = document.createRange();
+        range.selectNodeContents($("article"));
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        $(".solid").textContent = "Selected · copy with Ctrl / ⌘ C";
+      });
+      price();
+    </script>
+  </body>
+</html>

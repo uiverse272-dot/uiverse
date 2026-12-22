@@ -1,0 +1,350 @@
+<!doctype html>
+<!-- Cubist voxel sculpt pad — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Build a tiny isometric island by stacking colored blocks, carving columns and undoing edits.
+     All content in this interactive study is fictional. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Cubist voxel sculpt pad</title>
+    <style>
+      :root {
+        --bg: #e3e4fb;
+        --panel: #ffffff;
+        --ink: #27234b;
+        --muted: #625f85;
+        --accent: #6552ed;
+        --line: color-mix(in srgb, var(--ink) 16%, transparent);
+        color-scheme: light;
+        --mono: ui-monospace, "SF Mono", Menlo, monospace;
+        --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+        --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--bg);
+        font: 16px/1.45 var(--font);
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      p,
+      h1,
+      h2,
+      h3,
+      figure,
+      dl,
+      dd {
+        margin: 0;
+      }
+      svg,
+      canvas {
+        display: block;
+        max-width: 100%;
+      }
+      input,
+      button,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        min-width: 0;
+        accent-color: var(--accent);
+      }
+      button,
+      a {
+        border: none;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+        text-decoration: none;
+        color: inherit;
+        transition:
+          transform 0.2s,
+          background-color 0.2s,
+          color 0.2s,
+          filter 0.2s;
+      }
+      button:hover,
+      a:hover {
+        filter: brightness(1.12);
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      :focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .between {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .pill {
+        padding: 8px 15px;
+        border: 1px solid var(--line);
+        border-radius: 100px;
+        font-size: 14px;
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--accent);
+      }
+      dialog {
+        padding: 26px;
+        max-width: 92vw;
+        width: 460px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        box-shadow: 0 22px 90px #0003;
+      }
+      dialog::backdrop {
+        background: #07101585;
+        backdrop-filter: blur(5px);
+      }
+
+      body {
+        background:
+          radial-gradient(#a9a6cf 1px, transparent 1px) 0 0/24px 24px,
+          var(--bg);
+        min-height: 100svh;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 24px;
+      }
+      header,
+      footer,
+      aside {
+        border-radius: 24px;
+        background: #ffffffed;
+        box-shadow: 0 6px 24px #28217615;
+        padding: 16px 24px;
+      }
+      main {
+        position: relative;
+        display: grid;
+        place-items: center;
+        flex: 1;
+      }
+      aside {
+        position: absolute;
+        left: 0;
+        top: 24px;
+        padding: 8px;
+        z-index: 1;
+      }
+      button {
+        padding: 11px 18px;
+        border-radius: 16px;
+        font-weight: bold;
+      }
+      aside button[aria-pressed="true"] {
+        background: var(--accent);
+        color: white;
+      }
+      nav button {
+        border-radius: 50%;
+        width: 44px;
+        height: 44px;
+        box-shadow: inset 0 -5px #0002;
+      }
+      nav button[aria-pressed="true"] {
+        outline: 3px solid;
+        outline-offset: 3px;
+      }
+      canvas {
+        width: min(100%, 80vh);
+        cursor: crosshair;
+        animation: hovering 6s ease-in-out infinite alternate;
+      }
+      @keyframes hovering {
+        to {
+          translate: 0 -7px;
+        }
+      }
+      @media (orientation: portrait) {
+        aside {
+          left: 50%;
+          transform: translateX(-50%);
+          white-space: nowrap;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *:before,
+        *:after {
+          animation: none !important;
+          transition: none !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="between">
+      <h2>◩ Cubist</h2>
+      <b>Floating garden</b><button class="pill" id="undo">↶ Undo</button>
+    </header>
+    <main>
+      <aside class="row"><button>Add block</button><button>Carve</button></aside>
+      <canvas width="1440" height="1120" aria-label="Tap a tile to edit its stack"></canvas>
+    </main>
+    <footer class="between">
+      <nav class="row"></nav>
+      <output></output>
+    </footer>
+    <script>
+      "use strict";
+      const $ = (selector) => document.querySelector(selector);
+      const all = (selector) => [...document.querySelectorAll(selector)];
+      const on = (selector, event, handler) => document.querySelector(selector).addEventListener(event, handler);
+      const palette = ["#a9db62", "#429451", "#f7cd7c", "#60bcee", "#d0784d", "#fb7193", "#fbf6e2", "#8473ea"],
+        canvas = $("canvas"),
+        ctx = canvas.getContext("2d"),
+        undo = [],
+        tiles = [];
+      let color = 5,
+        tool = 0;
+      ctx.scale(2, 2);
+      for (let a = 0; a < 10; a++)
+        for (let b = 0; b < 10; b++) {
+          const land = Math.hypot(a - 4, b - 4) < 4.1,
+            tree = land && [23, 52, 46, 74].includes(a * 10 + b);
+          const stack = land ? [4, 0] : [3];
+          if (tree) stack.push(4, 1, 1, 0);
+          else if (land && (a + b) % 5 === 0) stack.push(5);
+          else if (!land && (a + b) % 7 === 0) stack.push(2);
+          tiles.push({ x: 360 + (a - b) * 32, y: 165 + (a + b) * 16, stack });
+        }
+      function face(x, y, points, fill, shadow) {
+        ctx.beginPath();
+        points.forEach(([dx, dy]) => ctx.lineTo(x + dx, y + dy));
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (shadow) {
+          ctx.fillStyle = shadow;
+          ctx.fill();
+        }
+        ctx.strokeStyle = "#32266c20";
+        ctx.stroke();
+      }
+      function paint() {
+        ctx.clearRect(0, 0, 720, 560);
+        let count = 0;
+        for (const { x, y, stack } of tiles) {
+          count += stack.length;
+          for (let k = 0; k <= stack.length; k++) {
+            const top = y - k * 30,
+              c = palette[stack[k - 1]] || "#d3d4ee";
+            if (k) {
+              face(
+                x,
+                top,
+                [
+                  [-32, 0],
+                  [0, 16],
+                  [0, 46],
+                  [-32, 30],
+                ],
+                c,
+                "#32164125",
+              );
+              face(
+                x,
+                top,
+                [
+                  [32, 0],
+                  [0, 16],
+                  [0, 46],
+                  [32, 30],
+                ],
+                c,
+                "#21134750",
+              );
+            }
+            face(
+              x,
+              top,
+              [
+                [-32, 0],
+                [0, -16],
+                [32, 0],
+                [0, 16],
+              ],
+              c,
+            );
+          }
+        }
+        $("output").textContent = count + " blocks";
+        $("#undo").disabled = !undo.length;
+      }
+      on("canvas", "click", (e) => {
+        const r = canvas.getBoundingClientRect(),
+          x = ((e.clientX - r.left) * 720) / r.width,
+          y = ((e.clientY - r.top) * 560) / r.height;
+        const tile = tiles
+          .slice()
+          .reverse()
+          .find((t) => {
+            const dx = Math.abs(x - t.x) / 2,
+              dy = y - t.y + t.stack.length * 30;
+            return dx <= 16 && dy >= dx - 16 && dy <= 16 - dx + t.stack.length * 30;
+          });
+        if (!tile || (!tool && tile.stack.length >= 8) || (tool && !tile.stack.length)) return;
+        undo.push([tile, [...tile.stack]]);
+        if (tool) tile.stack.pop();
+        else tile.stack.push(color);
+        paint();
+      });
+      on("#undo", "click", () => {
+        const [t, s] = undo.pop();
+        t.stack = s;
+        paint();
+      });
+      $("nav").innerHTML = palette
+        .map(
+          (c, i) =>
+            `<button style="background:${c}" aria-label="${["Grass", "Leaf", "Sand", "Water", "Clay", "Rose", "Snow", "Iris"][i]}"></button>`,
+        )
+        .join("");
+      function controls() {
+        all("nav button").forEach((b, i) => b.setAttribute("aria-pressed", i === color));
+        all("aside button").forEach((b, i) => b.setAttribute("aria-pressed", i === tool));
+      }
+      all("nav button").forEach((b, i) =>
+        b.addEventListener("click", () => {
+          tool = 0;
+          color = i;
+          controls();
+        }),
+      );
+      all("aside button").forEach((b, i) =>
+        b.addEventListener("click", () => {
+          tool = i;
+          controls();
+        }),
+      );
+      controls();
+      paint();
+    </script>
+  </body>
+</html>

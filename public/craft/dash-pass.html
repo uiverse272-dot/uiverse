@@ -1,0 +1,285 @@
+<!doctype html>
+<!-- The Pass kitchen display — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Tick off dishes, dispatch finished tickets and restore the last order on a working kitchen board.
+     All content in this interactive study is fictional. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The Pass kitchen display</title>
+    <style>
+      :root {
+        --bg: #141413;
+        --panel: #f6f3e5;
+        --ink: #f6f3e5;
+        --muted: #b2b1a9;
+        --accent: #ff542a;
+        --line: color-mix(in srgb, var(--ink) 16%, transparent);
+        color-scheme: dark;
+        --mono: ui-monospace, "SF Mono", Menlo, monospace;
+        --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+        --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--bg);
+        font: 16px/1.45 var(--font);
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      p,
+      h1,
+      h2,
+      h3,
+      figure,
+      dl,
+      dd {
+        margin: 0;
+      }
+      svg,
+      canvas {
+        display: block;
+        max-width: 100%;
+      }
+      input,
+      button,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        min-width: 0;
+        accent-color: var(--accent);
+      }
+      button,
+      a {
+        border: none;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+        text-decoration: none;
+        color: inherit;
+        transition:
+          transform 0.2s,
+          background-color 0.2s,
+          color 0.2s,
+          filter 0.2s;
+      }
+      button:hover,
+      a:hover {
+        filter: brightness(1.12);
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      :focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .between {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .mono {
+        font: 12px/1.5 var(--mono);
+        letter-spacing: 0.055em;
+        text-transform: uppercase;
+      }
+      .grid {
+        display: grid;
+        gap: 18px;
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--accent);
+      }
+      dialog {
+        padding: 26px;
+        max-width: 92vw;
+        width: 460px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        box-shadow: 0 22px 90px #0003;
+      }
+      dialog::backdrop {
+        background: #07101585;
+        backdrop-filter: blur(5px);
+      }
+
+      body {
+        padding: 2% 3%;
+      }
+      header {
+        border-bottom: 4px solid;
+      }
+      h1 {
+        font-size: clamp(28px, 6vw, 110px);
+        letter-spacing: -0.07em;
+      }
+      span {
+        color: var(--accent);
+      }
+      nav {
+        padding: 24px 0;
+        flex-wrap: wrap;
+      }
+      nav b {
+        margin-right: auto;
+      }
+      #add,
+      footer button {
+        background: var(--accent);
+        padding: 12px;
+        font-weight: 800;
+        color: #111;
+      }
+      .grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr));
+      }
+      article {
+        background: var(--panel);
+        color: #141413;
+        padding: 22px;
+        display: flex;
+        flex-direction: column;
+        min-height: clamp(325px, 28vh, 540px);
+        animation: in 0.35s ease-out;
+      }
+      h2 {
+        font-size: 32px;
+        line-height: 1.1;
+        border-bottom: 3px solid;
+        padding-bottom: 18px;
+        margin-bottom: 10px;
+      }
+      em {
+        font: 700 18px var(--mono);
+        background: #ffe451;
+        padding: 7px;
+      }
+      em.late {
+        background: var(--accent);
+      }
+      label {
+        display: flex;
+        gap: 12px;
+        padding: 10px 0;
+        font-weight: 650;
+        font-size: 20px;
+        cursor: pointer;
+      }
+      label:has(:checked) {
+        text-decoration: line-through;
+        opacity: 0.5;
+      }
+      input {
+        width: 20px;
+      }
+      footer {
+        margin-top: auto;
+        padding-top: 20px;
+      }
+      footer button {
+        width: 100%;
+        background: #a6e879;
+      }
+      footer button:disabled {
+        background: #d0cbbf;
+      }
+      @keyframes in {
+        from {
+          transform: translateY(-12px);
+          opacity: 0.3;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *:before,
+        *:after {
+          animation: none !important;
+          transition: none !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="between">
+      <h1>THE PASS<span>.</span></h1>
+      <time class="mono"></time>
+    </header>
+    <nav class="between">
+      <b></b><button id="undo">↶ Undo dispatch</button><button id="add">+ New ticket</button>
+    </nav>
+    <main class="grid"></main>
+    <script>
+      "use strict";
+      const $ = (selector) => document.querySelector(selector);
+      const all = (selector) => [...document.querySelectorAll(selector)];
+      const on = (selector, event, handler) => document.querySelector(selector).addEventListener(event, handler);
+      const times = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
+      const dishes = [
+        "2× Smash burger",
+        "1× Crispy potatoes",
+        "1× Lemon soda",
+        "3× Fish tacos",
+        "1× Cabbage slaw",
+        "2× Chicken toast",
+        "1× Pickles",
+        "1× Fries · no salt",
+      ];
+      let id = 84;
+      const historyStack = [];
+      function clock() {
+        const now = Date.now();
+        $("time").textContent = new Date().toLocaleTimeString();
+        all("em").forEach((e) => {
+          const sec = Math.floor((now - e.dataset.start) / 1000);
+          e.textContent = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+          e.className = sec >= 600 ? "late" : "";
+        });
+      }
+      function count() {
+        $("b").textContent = all("article").length + " OPEN";
+        $("#undo").disabled = !historyStack.length;
+        clock();
+      }
+      function add(age) {
+        const ticket = document.createElement("article"),
+          num = id++;
+        ticket.innerHTML = `<h2 class="between">#${num}<em data-start="${Date.now() - age * 1000}"></em></h2>${times(2 + (num % 3), (i) => `<label><input type="checkbox">${dishes[(num * 3 + i) % 8]}</label>`)}<footer><button disabled>Dispatch →</button></footer>`;
+        const send = ticket.querySelector("button");
+        ticket.addEventListener(
+          "change",
+          () => (send.disabled = !!ticket.querySelector(":not(:checked):is(input)")),
+        );
+        send.addEventListener("click", () => {
+          historyStack.push(ticket);
+          ticket.remove();
+          count();
+        });
+        $("main").append(ticket);
+        count();
+      }
+      on("#undo", "click", () => {
+        $("main").prepend(historyStack.pop());
+        count();
+      });
+      on("#add", "click", () => add(0));
+      for (let i = 0; i < 9; i++) add(796 - 94 * i);
+      setInterval(clock, 1000);
+    </script>
+  </body>
+</html>
