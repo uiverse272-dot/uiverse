@@ -1,0 +1,116 @@
+<!doctype html>
+<!-- JSON explorer — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Paste any JSON and read it as a tree. Fold branches, search keys and values, hover to see the path to a
+     value and click to copy it. Bad JSON points at the exact spot that broke. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JSON explorer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #fdf6e3; --side: #f4ebd2; --ink: #3a4a50; --soft: #667a80; --line: #e2d8bc; --focus: #1f6fb0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 13px/22px "SF Mono", Menlo, Consolas, monospace; display: grid; grid-template-rows: auto 1fr auto; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; background: var(--side); border-bottom: 1px solid var(--line); align-items: center; }
+  #q { flex: 1 1 150px; min-width: 0; height: 36px; border-radius: 7px; border: 1px solid #b9ad8a; background: var(--bg); padding: 0 11px; }
+  header button { height: 36px; padding: 0 12px; border-radius: 7px; border: 1px solid #b9ad8a; }
+  header button:hover { background: var(--bg); }
+  header button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  #hits { color: var(--soft); min-width: 62px; }
+  #hits:empty { display: none; }
+  #tree { overflow: auto; padding: 12px 8px 24px; }
+  #raw { width: 100%; height: 100%; border: 0; background: var(--bg); padding: 12px 18px; resize: none; outline-offset: -3px; }
+  .row { display: flex; align-items: flex-start; border-radius: 5px; padding: 0 8px 0 calc(var(--d) * 20px + 4px); width: 100%; text-align: left; background: repeating-linear-gradient(90deg, transparent 0 19px, var(--line) 19px 20px) 12px 0 / calc(var(--d) * 20px) 100% no-repeat; }
+  .row:hover, .row:focus-visible { background-color: #efe4c4; }
+  .row:focus-visible { outline-offset: -2px; }
+  .row .tw { width: 18px; flex: none; color: var(--soft); transition: transform .15s; text-align: center; }
+  .row[aria-expanded="true"] .tw { transform: rotate(90deg); }
+  .row .key { color: #1f6fb0; margin-right: 1ch; flex: none; }
+  .row .val { overflow-wrap: anywhere; min-width: 0; }
+  .str { color: #1d7a70; } .num { color: #b3416b; } .bool { color: #9a5b00; } .null { color: var(--soft); font-style: italic; }
+  .row .hint { color: var(--soft); }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; border: 1px solid #0003; }
+  mark { background: #ffd84d; color: inherit; border-radius: 2px; }
+  footer { border-top: 1px solid var(--line); background: var(--side); padding: 8px 14px; display: flex; gap: 12px; justify-content: space-between; min-height: 39px; }
+  #path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  #info { color: var(--soft); flex: none; }
+  .err #path { color: #b0281e; white-space: normal; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header><input id="q" type="search" placeholder="Find a key or value" aria-label="Find a key or value"><span id="hits" role="status"></span><button id="fold">Fold all</button><button id="edit" aria-pressed="false">Edit</button></header>
+<div id="tree" role="tree" aria-label="JSON"></div>
+<textarea id="raw" aria-label="JSON source" spellcheck="false" hidden></textarea>
+<footer><span id="path" aria-live="polite"></span><span id="info"></span></footer>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const sample = { station: "Harbour North", online: true, updated: "2027-03-16T08:40:00Z", theme: { sea: "#2a7f9e", alert: "#d9482b" }, tide: { height_m: 3.42, rising: true, next: [{ kind: "high", at: "11:26", height_m: 4.1 }, { kind: "low", at: "17:49", height_m: 0.6 }] }, boats: [{ name: "Marigold", berth: 12, crew: ["Ines", "Tariq"], cargo: null }, { name: "Little Auk", berth: 7, crew: ["Bo"], cargo: "Mussels, 40 kg" }], notes: [] };
+let data = sample, shut = new Set(["$.boats[1]"]), query = "", rows = [];
+const tree = $("#tree"), raw = $("#raw");
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const hit = (s) => { s = String(s); const i = query ? s.toLowerCase().indexOf(query) : -1; return i < 0 ? esc(s) : esc(s.slice(0, i)) + "<mark>" + esc(s.slice(i, i + query.length)) + "</mark>" + esc(s.slice(i + query.length)); };
+const step = (path, k, arr) => (arr ? `${path}[${k}]` : /^[A-Za-z_$][\w$]*$/.test(k) ? `${path}.${k}` : `${path}[${JSON.stringify(k)}]`);
+const isBox = (v) => v !== null && typeof v === "object";
+const finds = (k, v) => query && ((k !== null && String(k).toLowerCase().includes(query)) || (!isBox(v) && String(v).toLowerCase().includes(query)));
+const inside = (v) => isBox(v) && Object.entries(v).some(([k, x]) => finds(Array.isArray(v) ? null : k, x) || inside(x));
+
+function walk(k, v, path, d, arr) {
+  const box = isBox(v), kids = box ? Object.entries(v) : [], open = box && kids.length > 0 && (query ? inside(v) || !shut.has(path) : !shut.has(path));
+  rows.push({ k, v, path, d, arr, box, n: kids.length, open });
+  if (open) for (const [c, x] of kids) walk(c, x, step(path, c, Array.isArray(v)), d + 1, Array.isArray(v));
+}
+function value(r) {
+  if (r.box) { const a = Array.isArray(r.v), n = r.n; return `<span class="hint">${n ? `${n} ${a ? "item" : "key"}${n > 1 ? "s" : ""}` : a ? "empty list" : "empty"}</span>`; }
+  if (r.v === null) return `<span class="null">${hit("null")}</span>`;
+  if (typeof r.v === "string") return `${/^#[0-9a-f]{6}$/i.test(r.v) ? `<i class="sw" style="background:${r.v}"></i>` : ""}<span class="str">"${hit(r.v)}"</span>`;
+  return `<span class="${typeof r.v === "number" ? "num" : "bool"}">${hit(r.v)}</span>`;
+}
+function draw(keep) {
+  rows = []; walk("root", data, "$", 0, true);
+  tree.innerHTML = rows.map((r, i) => `<button class="row" role="treeitem" tabindex="-1" data-i="${i}" aria-level="${r.d + 1}" style="--d:${r.d}" ${r.box && r.n ? `aria-expanded="${r.open}"` : ""}><span class="tw">${r.box && r.n ? "›" : ""}</span><span class="key">${r.arr ? r.k : hit(r.k)}</span><span class="val">${value(r)}</span></button>`).join("");
+  const at = Math.max(0, rows.findIndex((r) => r.path === keep)); tree.children[at].tabIndex = 0; if (keep) tree.children[at].focus();
+  $("#hits").textContent = query ? `${rows.filter((r) => finds(r.arr ? null : r.k, r.v)).length} found` : "";
+  $("#fold").textContent = shut.size > 1 ? "Open all" : "Fold all";
+}
+const say = (r) => { $("#path").textContent = r.path; $("#info").textContent = r.v === null ? "null" : Array.isArray(r.v) ? "list" : typeof r.v; };
+async function copy(text) { try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); } $("#info").textContent = "path copied"; }
+const flip = (r) => { shut.has(r.path) ? shut.delete(r.path) : shut.add(r.path); draw(r.path); };
+tree.addEventListener("click", (e) => { const b = e.target.closest(".row"); if (!b) return; const r = rows[b.dataset.i]; say(r); r.box && r.n ? flip(r) : copy(r.path); });
+tree.addEventListener("pointerover", (e) => { const b = e.target.closest(".row"); if (b) say(rows[b.dataset.i]); });
+tree.addEventListener("focusin", (e) => { $$(".row", tree).forEach((b) => (b.tabIndex = -1)); e.target.tabIndex = 0; say(rows[e.target.dataset.i]); });
+tree.addEventListener("keydown", (e) => {
+  const i = +e.target.dataset.i, r = rows[i], to = (n) => { e.preventDefault(); tree.children[Math.max(0, Math.min(rows.length - 1, n))].focus(); };
+  if (e.key === "ArrowDown") to(i + 1); else if (e.key === "ArrowUp") to(i - 1); else if (e.key === "Home") to(0); else if (e.key === "End") to(rows.length - 1);
+  else if (e.key === "ArrowRight" && r.box && r.n) r.open ? to(i + 1) : (e.preventDefault(), flip(r));
+  else if (e.key === "ArrowLeft") { if (r.open) { e.preventDefault(); flip(r); } else { let p = i; while (p > 0 && rows[p].d >= r.d) p--; to(p); } }
+});
+$("#q").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); draw(); });
+$("#fold").addEventListener("click", () => { if (shut.size > 1) shut.clear(); else { const all = (v, p) => { if (!isBox(v)) return; if (p !== "$") shut.add(p); for (const [k, x] of Object.entries(v)) all(x, step(p, k, Array.isArray(v))); }; all(data, "$"); } draw(); });
+$("#edit").addEventListener("click", (e) => {
+  if (raw.hidden) { raw.value = JSON.stringify(data, null, 2); raw.hidden = false; tree.hidden = true; raw.focus(); }
+  else if (check()) { raw.hidden = true; tree.hidden = false; shut.clear(); draw(); $("#path").textContent = "$"; }
+  e.currentTarget.setAttribute("aria-pressed", !raw.hidden); e.currentTarget.textContent = raw.hidden ? "Edit" : "Done";
+});
+function check() {
+  try { data = JSON.parse(raw.value); document.body.classList.remove("err"); $("#path").textContent = "Valid JSON"; $("#info").textContent = `${raw.value.length} characters`; return true; }
+  catch (err) {
+    const m = /position (\d+)/.exec(err.message), p = m ? +m[1] : raw.value.length, before = raw.value.slice(0, p).split("\n");
+    document.body.classList.add("err"); $("#path").textContent = `Something's off at line ${before.length}, column ${before.at(-1).length + 1}`; $("#info").textContent = ""; return false;
+  }
+}
+raw.addEventListener("input", check);
+draw(); say(rows.find((r) => r.path === "$.tide.height_m"));
+</script>
+</body>
+</html>

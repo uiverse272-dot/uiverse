@@ -1,0 +1,97 @@
+<!doctype html>
+<!-- File drop with a queue — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Drop files anywhere or browse for them. Each one gets a preview, its own progress, and a way to pause,
+     retry or remove it. Files that are too big or the wrong type say why. Nothing leaves the page: the
+     upload is acted out, ready for your own. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>File drop with a queue</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #1746d1; --deep: #0f359f; --ink: #fff; --soft: #c5d3ff; --pop: #ffe14a; --focus: #ffe14a; }
+  body { min-height: 100svh; padding: 22px clamp(14px, 4vw, 34px); background: var(--bg) linear-gradient(#ffffff14 1px, #0000 1px) 0 0 / 24px 24px; background-image: linear-gradient(#ffffff14 1px, #0000 1px), linear-gradient(90deg, #ffffff14 1px, #0000 1px); color: var(--ink); font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; display: grid; place-items: center; }
+  main { width: min(720px, 100%); }
+  #zone { position: relative; border: 2px dashed #fff; border-radius: 4px; height: 196px; display: flex; align-items: center; gap: 24px; padding: 0 clamp(16px, 4vw, 34px); background: var(--bg); transition: background .2s, border-color .2s; }
+  #zone h1 { font-size: clamp(22px, 4vw, 32px); line-height: 1.08; letter-spacing: -.02em; font-weight: 600; }
+  #zone p { color: var(--soft); margin: 6px 0 14px; }
+  #zone button { height: 42px; padding: 0 18px; border-radius: 4px; background: var(--pop); color: #10226b; font-weight: 700; }
+  #zone svg { width: 156px; flex: none; margin-left: auto; overflow: visible; fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .sheet { transition: transform .45s cubic-bezier(.3, 1.5, .5, 1); } .lid { transition: transform .35s cubic-bezier(.3, 1.2, .5, 1); transform-origin: 18px 74px; }
+  .over #zone { background: var(--deep); border-color: var(--pop); }
+  .over .sheet { transform: translateY(20px); } .over .lid { transform: skewX(-16deg) scaleY(.82); }
+  .top { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 6px; min-height: 34px; }
+  .top button { text-decoration: underline; text-underline-offset: 3px; height: 34px; }
+  li { display: grid; grid-template-columns: 48px 1fr auto; gap: 14px; align-items: center; padding: 9px 0; border-top: 1px solid #ffffff55; }
+  .pic { width: 48px; height: 48px; border-radius: 4px; background: var(--deep) center / cover; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .mid { min-width: 0; } .mid b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .mid small { color: var(--soft); font-size: 13px; } .bad .mid small { color: var(--pop); }
+  .bar { height: 4px; background: #ffffff40; margin-top: 5px; } .bar i { display: block; height: 100%; background: var(--pop); transform-origin: 0 0; transform: scaleX(var(--p)); transition: transform .2s linear; }
+  .done .bar, .bad .bar { display: none; }
+  .act { display: flex; } .act button { width: 38px; height: 38px; border-radius: 4px; display: grid; place-items: center; } .act button:hover { background: var(--deep); }
+  .act svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  @media (max-width: 540px) { #zone svg { display: none; } #zone { height: 176px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="zone"><div><h1>Drop your drawings here</h1><p>PNG, JPG, SVG or PDF, up to 10 MB each</p><button id="browse">Browse files</button><input id="file" type="file" multiple hidden aria-label="Files"></div>
+    <svg viewBox="0 0 160 124" aria-hidden="true"><path d="M18 114V22h40l10 12h70v14" fill="#1746d1"/><g class="sheet"><path d="M46 8h52l18 18v74H46Z" fill="#1746d1"/><path d="M98 8v18h18M58 44h44M58 56h44M58 68h28"/></g><path class="lid" d="M18 114 34 54h120l-16 60Z" fill="#1746d1"/></svg></div>
+  <div class="top"><span id="sum" role="status"></span><button id="clear">Clear finished</button></div>
+  <ul></ul>
+</main>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const MAX = 10e6, OK = /\.(png|jpe?g|svg|pdf)$/i, list = $("ul");
+const art = (sky, hill) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path fill='${sky}' d='M0 0h48v48H0z'/><circle cx='33' cy='15' r='6' fill='#fff'/><path fill='${hill}' d='M0 36 16 20l12 12 8-7 12 12v11H0z'/></svg>`)}")`;
+let id = 0, files = [
+  { name: "north-elevation.png", size: 3.4e6, got: 1, art: art("#ffb27a", "#7c2f56") },
+  { name: "ground-floor-plan-final.pdf", size: 8.2e6, got: .46 },
+  { name: "garden-sketch.jpg", size: 2.1e6, got: .12, art: art("#a7e0d0", "#1d6b58") },
+  { name: "walkthrough.mov", size: 214e6, got: 0, why: "Videos aren't accepted here" },
+].map((f) => ({ ...f, id: ++id }));
+const size = (n) => (n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + " KB" : (n / 1e6).toFixed(1) + " MB");
+const I = { x: "M6 6l12 12M18 6 6 18", pause: "M9 6v12M15 6v12", play: "m9 6 9 6-9 6Z", retry: "M19 8A8 8 0 1 0 20 13M20 4v5h-5" };
+const btn = (k, label) => `<button data-do="${k}" aria-label="${label}"><svg viewBox="0 0 24 24"><path d="${I[k]}"/></svg></button>`;
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const state = (f) => (f.why ? "bad" : f.got >= 1 ? "done" : f.held ? "held" : "going");
+const says = (f) => ({ bad: f.why, done: `${size(f.size)}, uploaded`, held: `Paused at ${Math.round(f.got * 100)}%`, going: `${size(f.size * f.got)} of ${size(f.size)}` })[state(f)];
+function draw() {
+  list.innerHTML = files.map((f) => { const s = state(f), n = esc(f.name); return `<li data-id="${f.id}" class="${s}"><span class="pic">${f.art ? "" : esc(f.name.split(".").pop().slice(0, 4).toUpperCase())}</span><div class="mid"><b title="${n}">${n}</b><small>${says(f)}</small><div class="bar" role="progressbar" aria-label="${n}" aria-valuenow="${Math.round(f.got * 100)}"><i style="--p:${f.got}"></i></div></div><div class="act">${s === "going" ? btn("pause", "Pause " + n) : s === "held" ? btn("play", "Resume " + n) : s === "bad" && f.retry ? btn("retry", "Try " + n + " again") : ""}${btn("x", "Remove " + n)}</div></li>`; }).join("");
+  files.forEach((f, i) => { if (f.art) $(".pic", list.children[i]).style.backgroundImage = f.art; });
+  sum();
+}
+function sum() { const d = files.filter((f) => state(f) === "done").length, g = files.filter((f) => state(f) === "going").length; $("#sum").textContent = files.length ? `${d} of ${files.length} uploaded${g ? `, ${g} on the way` : ""}` : "Nothing here yet"; $("#clear").hidden = !d; }
+function add(got) {
+  for (const f of got) { const n = { id: ++id, name: f.name, size: f.size, got: 0 }; if (!OK.test(f.name)) n.why = "That type isn't accepted here"; else if (f.size > MAX) n.why = `${size(f.size)} is over the 10 MB limit`; else if (/\.(png|jpe?g|svg)$/i.test(f.name)) { const r = new FileReader(); r.onload = () => { n.art = `url("${r.result}")`; draw(); }; r.readAsDataURL(f); } files.unshift(n); }
+  draw();
+}
+list.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const f = files.find((x) => x.id === +b.closest("li").dataset.id), k = b.dataset.do; if (k === "x") { if (f.art) f.art = null; files = files.filter((x) => x !== f); } if (k === "pause") f.held = true; if (k === "play") f.held = false; if (k === "retry") { f.why = null; f.retry = false; } draw(); });
+$("#clear").addEventListener("click", () => { files = files.filter((f) => state(f) !== "done"); draw(); });
+$("#browse").addEventListener("click", () => $("#file").click());
+$("#file").addEventListener("change", (e) => { add(e.target.files); e.target.value = ""; });
+let depth = 0; const over = (n) => document.body.classList.toggle("over", n > 0);
+addEventListener("dragenter", (e) => { e.preventDefault(); over(++depth); }); addEventListener("dragleave", () => over((depth = Math.max(0, depth - 1))));
+addEventListener("dragover", (e) => e.preventDefault()); addEventListener("drop", (e) => { e.preventDefault(); over((depth = 0)); add(e.dataTransfer.files); });
+addEventListener("paste", (e) => e.clipboardData.files.length && add(e.clipboardData.files));
+/* stands in for a real upload: put your request here and set got from its progress */
+setInterval(() => {
+  let redraw = false;
+  for (const f of files) { if (state(f) !== "going" || document.hidden) continue; f.got = Math.min(1, f.got + .012 + Math.random() * .02); if (!f.tried && f.got > .7 && /plan/.test(f.name)) { f.tried = f.retry = true; f.why = "Lost the connection at " + Math.round(f.got * 100) + "%"; } const li = $(`li[data-id="${f.id}"]`); if (state(f) !== "going") { redraw = true; continue; } $("small", li).textContent = says(f); $(".bar i", li).style.setProperty("--p", f.got); $(".bar", li).setAttribute("aria-valuenow", Math.round(f.got * 100)); }
+  redraw && draw();
+}, 200);
+draw();
+</script>
+</body>
+</html>

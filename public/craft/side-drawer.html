@@ -1,0 +1,144 @@
+<!doctype html>
+<!-- Drawer that becomes a sheet — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Pick a booking and its details slide in from the side; on a phone the same drawer rises from the bottom
+     and you can flick it away. Focus moves in and back out, Escape and the backdrop close it, and it asks
+     before throwing away an unsaved note. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drawer that becomes a sheet</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #0e1c2f; --row: #14263d; --card: #f4efe4; --ink: #14202f; --soft: #5f6873; --line: #d9d0bd; --accent: #e2703a; --focus: var(--accent); }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: #e9eef5; font: 15px/1.4 "Optima", "Candara", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  main { height: 100%; overflow: auto; padding: 26px clamp(16px, 5vw, 44px); transition: transform .4s cubic-bezier(.2, .8, .2, 1), opacity .3s; }
+  .open main { transform: translateX(-34px); opacity: .55; }
+  h1 { font-size: 26px; font-weight: 500; }
+  main > p { color: #9fb0c5; margin: 2px 0 18px; }
+  .row { display: grid; grid-template-columns: 46px 1fr auto; gap: 14px; align-items: center; width: 100%; max-width: 620px; text-align: left; padding: 13px 16px; margin-bottom: 8px; border-radius: 12px; background: var(--row); transition: background .15s; }
+  .row:hover, .row[aria-expanded="true"] { background: #1c3452; }
+  .row time { font-size: 20px; line-height: 1; text-align: center; }
+  .row time small { display: block; font-size: 12px; color: #9fb0c5; margin-bottom: 3px; }
+  .row b { font-weight: 600; display: block; }
+  .row span span { color: #9fb0c5; font-size: 14px; }
+  .row em { font-style: normal; font-size: 14px; }
+
+  #shade { position: fixed; inset: 0; background: #050c1699; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .open #shade { opacity: 1; pointer-events: auto; }
+  #drawer { position: fixed; inset: 10px 10px 10px auto; width: min(390px, calc(100vw - 20px)); background: var(--card); color: var(--ink); border-radius: 16px; display: grid; grid-template-rows: auto 1fr auto; transform: translateX(calc(100% + 20px)); visibility: hidden; transition: transform .42s cubic-bezier(.2, .8, .2, 1), visibility 0s .42s; overflow: hidden; }
+  .open #drawer { transform: translate(var(--dx, 0), var(--dy, 0)); visibility: visible; transition-delay: 0s; }
+  #drawer.drag { transition: none; }
+  .head { display: flex; align-items: start; justify-content: space-between; padding: 20px 14px 14px 22px; touch-action: none; }
+  .head h2 { font-size: 24px; font-weight: 500; line-height: 1.15; }
+  .head h2:focus { outline: 0; }
+  .head p { color: var(--soft); }
+  .x { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .x:hover { background: #e6dfcf; }
+  .x svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .body { overflow: auto; padding: 0 22px 18px; overscroll-behavior: contain; }
+  .cabin { width: 100%; border-radius: 10px; }
+  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; padding: 16px 0; }
+  dt { color: var(--soft); font-size: 13px; }
+  dd { font-weight: 600; }
+  .body label { font-weight: 600; display: block; margin-bottom: 6px; }
+  textarea { width: 100%; min-height: 74px; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid #b9ae97; background: #fffdf8; }
+  .foot { padding: 14px 22px 18px; border-top: 1px solid var(--line); display: flex; gap: 10px; }
+  .foot button, .ask button { flex: 1; height: 44px; border-radius: 10px; font-weight: 600; }
+  .main { background: var(--ink); color: #fff; }
+  .main:disabled { opacity: .4; cursor: default; }
+  .alt { box-shadow: inset 0 0 0 1px #a89d86; }
+  .ask { position: absolute; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--line); padding: 16px 22px 18px; }
+  .ask div { display: flex; gap: 10px; margin-top: 12px; }
+  .grab { display: none; }
+  @media (max-width: 600px) {
+    .open main { transform: scale(.96) translateY(-8px); }
+    #drawer { inset: auto 0 0; width: 100%; max-height: 88svh; border-radius: 20px 20px 0 0; transform: translateY(105%); }
+    .grab { display: block; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: #b9ae97; }
+    .head { padding-top: 26px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main><h1>Arrivals this week</h1><p>Four cabins to get ready.</p><div id="rows"></div></main>
+<div id="shade"></div>
+<section id="drawer" role="dialog" aria-modal="true" aria-labelledby="who">
+  <span class="grab" aria-hidden="true"></span>
+  <header class="head"><div><h2 id="who" tabindex="-1"></h2><p id="when"></p></div><button class="x" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+  <div class="body"><svg class="cabin" viewBox="0 0 346 130" aria-hidden="true"><path id="sky" d="M0 0h346v130H0z"/><circle id="sun" r="17" cy="38"/><path d="M0 96 60 46l52 40 54-58 70 62 44-32 66 44v28H0Z" fill="#40546b"/><path d="M0 104q90-18 180-6t166-4v36H0Z" fill="#243a33"/><path d="m214 74 34-26 34 26v34h-68Z" fill="#a2542f"/><path d="m208 78 40-32 40 32" fill="none" stroke="#14202f" stroke-width="6"/><path d="M226 82h16v14h-16zM254 82h16v26h-16z" fill="#ffd98a"/></svg>
+    <dl id="facts"></dl><label for="note">Note for the team</label><textarea id="note"></textarea></div>
+  <footer class="foot"><button class="alt" id="call">Mark as ready</button><button class="main" id="save" disabled>Save note</button></footer>
+  <div class="ask" role="alertdialog" aria-label="Unsaved note" hidden><b>Your note isn't saved.</b><div><button class="alt" id="toss">Discard</button><button class="main" id="keep">Keep editing</button></div></div>
+</section>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const stays = [
+  { d: "Tue", n: 9, who: "Salma Idris", cabin: "Fir cabin", nights: 3, guests: "2 adults", time: "4:00 pm", note: "Bringing a small dog.", sky: "#f0b98a", sun: 70 },
+  { d: "Wed", n: 10, who: "The Okafors", cabin: "Lake house", nights: 5, guests: "2 adults, 3 children", time: "2:30 pm", note: "", sky: "#a9cbe0", sun: 150 },
+  { d: "Fri", n: 12, who: "Jonas Lind", cabin: "Ridge hut", nights: 2, guests: "1 adult", time: "9:00 pm", note: "Late arrival. Leave the porch light on.", sky: "#5d5b8a", sun: 60 },
+  { d: "Sat", n: 13, who: "Mei and Priya", cabin: "Fir cabin", nights: 1, guests: "2 adults", time: "3:00 pm", note: "", sky: "#f3cf9b", sun: 190 },
+];
+const drawer = $("#drawer"), note = $("#note"), root = document.body, sheet = matchMedia("(max-width: 600px)");
+let at = null, opener = null;
+$("#rows").innerHTML = stays.map((s, i) => `<button class="row" data-i="${i}" aria-haspopup="dialog" aria-expanded="false"><time><small>${s.d}</small>${s.n}</time><span><b>${s.who}</b><span>${s.cabin}, ${s.nights} night${s.nights > 1 ? "s" : ""}</span></span><em></em></button>`).join("");
+const badges = () => $$(".row em").forEach((e, i) => (e.textContent = stays[i].ready ? "Ready" : ""));
+
+function open(i, from) {
+  const s = stays[i]; at = i; opener = from;
+  $("#who").textContent = s.who; $("#when").textContent = `${s.d} ${s.n} May, ${s.cabin}`;
+  $("#facts").innerHTML = [["Arrives", s.time], ["Stays", `${s.nights} night${s.nights > 1 ? "s" : ""}`], ["Guests", s.guests], ["Key code", 4100 + i * 137]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("");
+  $("#sky").setAttribute("fill", s.sky); $("#sun").setAttribute("cx", s.sun); $("#sun").setAttribute("fill", i === 2 ? "#f4efe4" : "#fff3d1");
+  note.value = s.note; $("#save").disabled = true; $(".ask").hidden = true;
+  $("#call").textContent = s.ready ? "Not ready yet" : "Mark as ready";
+  drawer.style.cssText = "";
+  root.classList.add("open"); $("main").inert = true;
+  from.setAttribute("aria-expanded", true);
+  $("#who").focus({ preventScroll: true });
+}
+function shut(force) {
+  if (at === null) return;
+  drawer.style.cssText = "";
+  if (!force && note.value !== stays[at].note) { $(".ask").hidden = false; $("#keep").focus(); return; }
+  root.classList.remove("open"); $("main").inert = false; at = null;
+  opener.setAttribute("aria-expanded", false); opener.focus({ preventScroll: true });
+}
+$$(".row").forEach((r, i) => r.addEventListener("click", () => open(i, r)));
+$("#close").addEventListener("click", () => shut()); $("#shade").addEventListener("click", () => shut());
+$("#toss").addEventListener("click", () => shut(true));
+$("#keep").addEventListener("click", () => { $(".ask").hidden = true; note.focus(); });
+note.addEventListener("input", () => ($("#save").disabled = note.value === stays[at].note));
+$("#save").addEventListener("click", () => { stays[at].note = note.value; $("#save").disabled = true; $("#save").textContent = "Saved"; setTimeout(() => ($("#save").textContent = "Save note"), 1200); });
+$("#call").addEventListener("click", () => { stays[at].ready = !stays[at].ready; $("#call").textContent = stays[at].ready ? "Not ready yet" : "Mark as ready"; badges(); });
+drawer.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") return shut();
+  if (e.key !== "Tab") return; /* keep Tab inside while it's open */
+  const f = $$("button:not(:disabled), textarea", drawer).filter((x) => x.offsetParent), first = f[0], end = f.at(-1);
+  if (e.shiftKey && (document.activeElement === first || document.activeElement === $("#who"))) { e.preventDefault(); end.focus(); }
+  else if (!e.shiftKey && document.activeElement === end) { e.preventDefault(); first.focus(); }
+});
+/* drag the header to dismiss: right on a wide screen, down on a phone */
+$(".head").addEventListener("pointerdown", (e) => {
+  if (e.target.closest("button")) return;
+  const down = sheet.matches, from = down ? e.clientY : e.clientX, t0 = e.timeStamp;
+  let d = 0;
+  e.currentTarget.setPointerCapture(e.pointerId); drawer.classList.add("drag");
+  const move = (m) => { d = Math.max(0, (down ? m.clientY : m.clientX) - from); drawer.style.setProperty(down ? "--dy" : "--dx", d + "px"); };
+  const end = (m) => { drawer.classList.remove("drag"); e.target.closest(".head").removeEventListener("pointermove", move); d > 130 || d / (m.timeStamp - t0) > .6 ? shut() : (drawer.style.cssText = ""); };
+  $(".head").addEventListener("pointermove", move);
+  $(".head").addEventListener("pointerup", end, { once: true });
+});
+badges(); open(0, $(".row"));
+</script>
+</body>
+</html>

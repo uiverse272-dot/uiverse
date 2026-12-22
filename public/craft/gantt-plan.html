@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- Project timeline you can drag — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A Gantt chart for a small team. Drag a bar to move it or its end to stretch it, and everything that
+     depends on it moves too. The longest chain is drawn in red, so you can see which slip moves the finish.
+     Arrow keys work on every bar. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project timeline you can drag</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #f7f5f0; --ink: #22252a; --soft: #6a6d72; --line: #e3dfd5; --red: #c8371f; --day: 20px; --name: 150px; --focus: #22252a; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 13px/1.3 "Gill Sans", "Trebuchet MS", system-ui, sans-serif; display: grid; grid-template-rows: auto 1fr auto; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 6px 20px; padding: 18px 20px 14px; }
+  h1 { font-size: 25px; font-weight: 500; line-height: 1.1; }
+  #end { font-size: 16px; } #end b { font-weight: 600; } #end em { font-style: normal; color: var(--red); }
+  #wrap { overflow: auto; border-top: 1px solid var(--ink); position: relative; overscroll-behavior: contain; }
+  #board { position: relative; width: calc(var(--name) + var(--day) * 42); min-height: 100%; }
+  #board::before { content: ""; position: absolute; inset: 0 0 0 var(--name); background: linear-gradient(90deg, #0000 calc(var(--day) * 5), #ebe7dc 0) 0 0 / calc(var(--day) * 7) 100%; }
+  .days { position: sticky; top: 0; z-index: 4; height: 40px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .days span { position: absolute; top: 11px; left: calc(var(--name) + var(--day) * var(--d) + 4px); }
+  .lane { position: relative; height: 42px; border-bottom: 1px solid var(--line); }
+  .lane > span { position: sticky; left: 0; z-index: 3; display: flex; flex-direction: column; justify-content: center; width: var(--name); height: 41px; padding-left: 20px; background: var(--bg); font-size: 14px; line-height: 1.15; }
+  .lane small { color: var(--soft); font-size: 12px; }
+  .bar { position: absolute; top: 8px; z-index: 2; height: 25px; left: calc(var(--name) + var(--day) * var(--s)); width: calc(var(--day) * var(--n)); background: var(--c); border-radius: 3px; text-align: left; padding: 0 9px; color: #fff; cursor: grab; touch-action: none; white-space: nowrap; overflow: hidden; transition: left .22s cubic-bezier(.3, .8, .3, 1), width .22s; }
+  .bar.hold { cursor: grabbing; transition: none; box-shadow: 0 4px 12px #0003; }
+  .bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 100%); background: #0000002e; pointer-events: none; }
+  .bar::after { content: ""; position: absolute; right: 0; top: 0; width: 11px; height: 100%; cursor: ew-resize; background: linear-gradient(90deg, #0000 4px, #ffffffb0 4px 5px, #0000 5px 7px, #ffffffb0 7px 8px, #0000 8px); }
+  .bar span { position: relative; }
+  .bar.crit { box-shadow: inset 0 -4px var(--red); }
+  .flag { position: absolute; top: 12px; z-index: 2; left: calc(var(--name) + var(--day) * var(--s)); width: 18px; height: 18px; background: var(--red); transform: translateX(-9px) rotate(45deg); transition: left .22s; }
+  #now { position: absolute; top: 0; bottom: 0; left: calc(var(--name) + var(--day) * 9.5); width: 1.5px; background: var(--ink); z-index: 5; pointer-events: none; } #now b { position: sticky; top: 9px; z-index: 5; background: var(--ink); color: var(--bg); padding: 3px 7px; border-radius: 3px; font-weight: 500; display: inline-block; border-radius: 0 3px 3px 0; }
+  #links { position: absolute; inset: 40px 0 0 0; width: 100%; height: calc(100% - 40px); pointer-events: none; z-index: 1; fill: none; stroke: #8b8d90; stroke-width: 1.4; } #links .crit { stroke: var(--red); stroke-width: 2; }
+  footer { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 9px 20px; border-top: 1px solid var(--line); min-height: 48px; }
+  footer div { display: flex; gap: 6px; } footer button { height: 32px; padding: 0 12px; border-radius: 4px; border: 1px solid #aba79b; } footer button:hover:not(:disabled) { background: #ece8dc; } footer button:disabled { opacity: .4; cursor: default; }
+  @media (max-width: 600px) { :root { --name: 104px; --day: 17px; } .lane > span { padding-left: 12px; font-size: 13px; } header, footer { padding-inline: 12px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header><h1>Opening the reading room</h1><p id="end" aria-live="polite"></p></header>
+<div id="wrap"><div id="board"><div class="days"></div><svg id="links" aria-hidden="true"></svg><div id="now"><b>Today</b></div></div></div>
+<footer><span id="say">Drag a bar, or focus one and use the arrow keys</span><div><button id="undo" disabled>Undo</button><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button></div></footer>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const board = $("#board");
+let tasks = [
+  { n: "Strip the floor", who: "Dara", s: 0, d: 5, p: 1, c: "#4d6b57", after: [] },
+  { n: "Rewire", who: "Milo", s: 5, d: 6, p: .7, c: "#4d6b57", after: [0] },
+  { n: "Draw the shelves", who: "Inès", s: 2, d: 6, p: 1, c: "#2f5f86", after: [] },
+  { n: "Build the shelves", who: "Inès", s: 8, d: 10, p: .15, c: "#2f5f86", after: [2] },
+  { n: "Plaster and paint", who: "Dara", s: 11, d: 6, p: 0, c: "#4d6b57", after: [1] },
+  { n: "Fit the shelves", who: "Milo", s: 18, d: 5, p: 0, c: "#2f5f86", after: [3, 4] },
+  { n: "Sort 4,000 books", who: "Everyone", s: 14, d: 8, p: 0, c: "#8a5a2b", after: [] },
+  { n: "Fill the shelves", who: "Everyone", s: 23, d: 5, p: 0, c: "#8a5a2b", after: [5, 6] },
+  { n: "Doors open", who: "", s: 29, d: 0, after: [7] },
+];
+const past = [], date = (d) => new Date(2027, 2, 1 + d).toLocaleDateString("en-GB", { day: "numeric", month: "short" }), end = (t) => t.s + t.d, first = 29;
+$(".days").innerHTML = Array.from({ length: 6 }, (_, i) => `<span style="--d:${i * 7}">${date(i * 7)}</span>`).join("");
+board.insertAdjacentHTML("beforeend", tasks.map((t, i) => `<div class="lane"><span>${t.n}<small>${t.who}</small></span>${t.d ? `<button class="bar" data-i="${i}"><span></span></button>` : '<i class="flag"></i>'}</div>`).join(""));
+const bars = $$(".bar"), flag = $(".flag");
+/* a task never starts before the ones it waits for have finished */
+const settle = () => tasks.forEach((t) => { for (const a of t.after) t.s = Math.max(t.s, end(tasks[a])); });
+function chain() { const hot = new Set(), back = (i) => { hot.add(i); for (const a of tasks[i].after) if (end(tasks[a]) === tasks[i].s) back(a); }; const last = tasks.length - 1; hot.add(last); const near = Math.max(...tasks[last].after.map((a) => end(tasks[a]))); tasks[last].after.filter((a) => end(tasks[a]) === near).forEach(back); return hot; }
+function draw() {
+  const hot = chain(), css = getComputedStyle(document.documentElement), D = parseFloat(css.getPropertyValue("--day")), N = parseFloat(css.getPropertyValue("--name")), last = tasks.at(-1);
+  bars.forEach((b, i) => { const t = tasks[i]; b.style.cssText = `--s:${t.s};--n:${t.d};--p:${t.p};--c:${t.c}`; b.classList.toggle("crit", hot.has(i)); $("span", b).textContent = `${t.d} days`; b.setAttribute("aria-label", `${t.n}, ${t.who}, ${date(t.s)} to ${date(end(t) - 1)}, ${t.d} days${hot.has(i) ? ", sets the finish date" : ""}`); });
+  flag.style.setProperty("--s", last.s + .5);
+  $("#links").innerHTML = tasks.flatMap((t, i) => t.after.map((a) => { const x1 = N + end(tasks[a]) * D, y1 = a * 42 + 20.5, x2 = N + (t.d ? t.s * D : (t.s + .5) * D - 12), y2 = i * 42 + 20.5, on = hot.has(i) && hot.has(a) && (i === tasks.length - 1 || end(tasks[a]) === t.s), dn = y1 + 21 * Math.sign(y2 - y1); return `<path class="${on ? "crit" : ""}" d="M${x1} ${y1}h6V${dn}H${x2 - 7}V${y2}h7"/>`; })).join("");
+  const slip = last.s - first; $("#end").innerHTML = `Opens <b>${date(last.s)}</b>${slip > 0 ? `, <em>${slip} day${slip > 1 ? "s" : ""} late</em>` : slip < 0 ? `, ${-slip} early` : ""}`;
+}
+const save = () => { past.push(tasks.map((t) => [t.s, t.d])); $("#undo").disabled = false; };
+function set(i, s, d, from) { from.forEach(([S, D], k) => { tasks[k].s = S; tasks[k].d = D; }); const t = tasks[i], l = tasks.at(-1); t.s = Math.max(0, Math.min(38, s)); t.d = Math.max(1, Math.min(20, d)); if (from[i][0] + from[i][1] !== end(t)) l.s = 0; settle(); if (l.s && end(tasks[7]) + 1 > l.s) l.s = end(tasks[7]) + 1; draw(); $("#say").textContent = `${t.n}: ${date(t.s)} to ${date(end(t) - 1)}`; }
+bars.forEach((b, i) => {
+  b.addEventListener("pointerdown", (e) => {
+    const box = b.getBoundingClientRect(), stretch = box.right - e.clientX < 13, D = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--day")), x = e.clientX, from = tasks.map((t) => [t.s, t.d]); let moved = false;
+    b.setPointerCapture(e.pointerId); b.classList.add("hold");
+    const move = (m) => { const by = Math.round((m.clientX - x) / D); if (!by && !moved) return; if (!moved) { save(); moved = true; } stretch ? set(i, from[i][0], from[i][1] + by, from) : set(i, from[i][0] + by, from[i][1], from); };
+    b.addEventListener("pointermove", move); b.addEventListener("lostpointercapture", () => { b.classList.remove("hold"); b.removeEventListener("pointermove", move); }, { once: true });
+  });
+  b.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault(); save(); const from = past.at(-1), t = tasks[i]; e.shiftKey ? set(i, t.s, t.d + d, from) : set(i, t.s + d, t.d, from); });
+});
+$("#undo").addEventListener("click", () => { past.pop().forEach(([s, d], i) => { tasks[i].s = s; tasks[i].d = d; }); $("#undo").disabled = !past.length; draw(); });
+const zoom = (k) => { const r = document.documentElement, D = parseFloat(getComputedStyle(r).getPropertyValue("--day")); r.style.setProperty("--day", Math.max(14, Math.min(48, D + k)) + "px"); draw(); };
+$("#in").addEventListener("click", () => zoom(5)); $("#out").addEventListener("click", () => zoom(-5));
+addEventListener("resize", draw); draw();
+</script>
+</body>
+</html>

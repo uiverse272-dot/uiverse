@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- Service status page — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A status page for a small mapping service. The banner says what's wrong in plain words, each part has
+     ninety days of history you can point at or step through, and past incidents read as a timeline. Filter
+     by region, subscribe, or switch the incident off to see the calm version. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parallel status</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #f2f0ea; --ink: #1d1f1e; --soft: #60645f; --line: #d5d2c7; --ok: #2f8558; --slow: #e0a100; --down: #cf3f28; --none: #cfccc0; --focus: #1d1f1e; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.5 "Seravek", "Gill Sans Nova", "Segoe UI", Ubuntu, Calibri, sans-serif; }
+  .w { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header .w { display: flex; justify-content: space-between; align-items: center; height: 76px; gap: 14px; } .logo { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 600; text-decoration: none; } .logo svg { width: 26px; }
+  #sub { height: 40px; padding: 0 16px; border: 1.5px solid; border-radius: 8px; font-weight: 600; } #sub:hover { background: var(--ink); color: var(--bg); }
+  #now { background: var(--t); color: var(--tk); transition: background .5s; } #now .w { padding-block: 46px; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; } h1 { font-size: clamp(32px, 5vw, 56px); line-height: 1.04; letter-spacing: -.03em; font-weight: 600; max-width: 16ch; } #now p { max-width: 54ch; margin-top: 14px; } #now time { font-weight: 600; } #now button { text-decoration: underline; text-underline-offset: 4px; padding: 8px 0; }
+  .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 40px 0 6px; } h2 { font-size: 24px; letter-spacing: -.01em; font-weight: 600; } .pick { display: flex; gap: 4px; } .pick button { height: 36px; padding: 0 13px; border-radius: 8px; } .pick button:hover { background: #e4e1d6; } .pick [aria-pressed="true"] { background: var(--ink) !important; color: var(--bg); }
+  .svc { padding: 18px 0 14px; border-top: 1px solid var(--line); } .svc > div { display: flex; justify-content: space-between; gap: 12px; } .svc b { font-weight: 600; font-size: 18px; } .st { display: flex; align-items: center; gap: 8px; } .st svg { width: 17px; height: 17px; flex: none; }
+  .svc p { color: var(--soft); font-size: 15px; }
+  .hist { width: 100%; height: 38px; margin: 10px 0 4px; display: block; cursor: crosshair; touch-action: pan-y; } .hist rect { transition: opacity .1s; } .hist.look rect { opacity: .35; } .hist rect.at { opacity: 1; }
+  .svc .foot { font-size: 14px; color: var(--soft); min-height: 21px; }
+  .log { margin: 10px 0 60px; } .log article { display: grid; grid-template-columns: 190px 1fr; gap: 8px 30px; padding: 24px 0; border-top: 1px solid var(--line); } .log h3 { font-size: 19px; line-height: 1.3; font-weight: 600; } .log time { color: var(--soft); font-size: 15px; } .log li { padding: 0 0 14px 22px; position: relative; } .log li::before { content: ""; position: absolute; left: 0; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--d); } .log li:not(:last-child)::after { content: ""; position: absolute; left: 4px; top: 20px; bottom: -4px; width: 2px; background: var(--line); } .log li b { font-weight: 600; }
+  .log ul { margin-top: 10px; } .log button { text-decoration: underline; text-underline-offset: 3px; color: var(--soft); padding: 4px 0; }
+  dialog { margin: auto; border: 0; border-radius: 14px; padding: 26px; width: min(420px, calc(100vw - 32px)); background: #fff; color: var(--ink); } dialog::backdrop { background: #1d1f1e99; } dialog p { color: var(--soft); margin: 4px 0 16px; } dialog input[type=email] { width: 100%; height: 46px; border: 1px solid #8b8e86; border-radius: 8px; padding: 0 12px; } dialog form > div { display: flex; gap: 8px; margin-top: 14px; } dialog form button { flex: 1; height: 44px; border-radius: 8px; font-weight: 600; } dialog .p { background: var(--ink); color: #fff; } #bad { color: var(--down); font-size: 14px; min-height: 21px; display: block; }
+  @media (max-width: 640px) { .w { padding: 0 16px; } #now .w { grid-template-columns: 1fr; padding-block: 34px; } .log article { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header><div class="w"><a class="logo" href="#top"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3 23 11 3h4L7 23ZM12 23l8-20h4l-8 20Z" fill="#1d1f1e"/></svg>Parallel</a><button id="sub">Get updates</button></div></header>
+<main><section id="now" aria-live="polite"><div class="w"><div><h1></h1><p></p></div><button id="flip"></button></div></section>
+<div class="w"><div class="bar"><h2>Last 90 days</h2><div class="pick" role="group" aria-label="Region"></div></div><div id="svcs"></div><div class="bar"><h2>What happened</h2></div><div class="log"></div></div></main>
+<dialog aria-labelledby="dt"><h2 id="dt">Hear from us when it breaks</h2><p>One email when it starts, one when it's fixed.</p><form novalidate><label class="vh" for="mail">Email</label><input id="mail" type="email" placeholder="you@work.com" autocomplete="email" aria-describedby="bad"><small id="bad" role="alert"></small><div><button type="button" id="no">Not now</button><button class="p">Subscribe</button></div></form></dialog>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const C = { ok: "#2f8558", slow: "#e0a100", down: "#cf3f28" }, word = { ok: "Working", slow: "Slow", down: "Down" };
+const shape = { ok: '<circle cx="9" cy="9" r="8" fill="#2f8558"/><path d="m5.5 9.2 2.5 2.5 4.6-5" fill="none" stroke="#fff" stroke-width="2"/>', slow: '<path d="M9 1 17.5 16H.5Z" fill="#e0a100"/><path d="M9 6v5M9 12.600v1.6" stroke="#1d1f1e" stroke-width="2"/>', down: '<rect x="1" y="1" width="16" height="16" rx="3" fill="#cf3f28"/><path d="m5.5 5.5 7 7m0-7-7 7" stroke="#fff" stroke-width="2"/>' };
+/* region -> service -> [days ago, minutes, how bad] */
+const services = [["Map tiles", "The pictures of the map"], ["Search", "Finding places and addresses"], ["Routing", "Directions and travel times"], ["Dashboard", "Your keys, usage and bills"]];
+const past = { "Europe": [[[41, 12, "slow"]], [[67, 34, "slow"], [18, 9, "slow"]], [[0, 38, "slow"], [18, 52, "down"], [73, 8, "slow"]], []], "Americas": [[[52, 21, "slow"]], [[18, 9, "slow"]], [[18, 47, "down"]], [[60, 15, "slow"]]], "Asia Pacific": [[[41, 95, "down"], [12, 14, "slow"]], [], [[18, 50, "down"]], [[60, 15, "slow"]]] };
+let region = "Europe", live = true;
+const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); }, long = (m) => (m < 60 ? `${m} minutes` : `${Math.floor(m / 60)} h ${m % 60} min`);
+$(".pick").innerHTML = Object.keys(past).map((r) => `<button aria-pressed="${r === region}">${r}</button>`).join("");
+const log = [
+  { ago: 18, h: "Routing was down for most of an hour", s: [["down", "14:06", "Every route request started failing after we changed how traffic is loaded."], ["slow", "14:31", "We put the old version back. Routes returned, slowly."], ["ok", "14:58", "Back to normal. That change now goes to one region first."]] },
+  { ago: 41, h: "Map tiles missing in Asia Pacific", s: [["down", "02:12", "A cooling fault took one data centre offline."], ["ok", "03:47", "Traffic moved to Sydney and tiles came back."]] },
+];
+const now = { h: "Routing is slow in Europe", s: [["slow", "09:20", "Some routes take up to eight seconds. We're looking at one overloaded machine."], ["slow", "09:41", "Found it. Moving its work elsewhere now, which should take about twenty minutes."]] };
+function draw() {
+  const bad = live && region === "Europe", r = past[region];
+  $("#now").style.cssText = live ? "--t:#f3c437;--tk:#1d1f1e" : "--t:#1f5a3c;--tk:#fff"; $("#now h1").textContent = live ? "Routing is slow in Europe" : "Everything is working";
+  $("#now p").innerHTML = live ? "<time>Since 09:20.</time> Directions still arrive, but some take up to eight seconds. Maps, search and your dashboard are fine. Next update by 10:15." : "Checked from eleven cities a minute ago. The last problem was 18 days ago."; $("#flip").textContent = live ? "Show it when all is well" : "Show it during an incident";
+  $("#svcs").innerHTML = services.map(([n, d], i) => {
+    const ev = r[i].filter((e) => live || e[0]), mins = ev.reduce((s, e) => s + e[1], 0), st = bad && i === 2 ? "slow" : "ok", up = (100 - (mins / 129600) * 100).toFixed(2);
+    const rects = Array.from({ length: 90 }, (_, k) => { const e = ev.find((x) => x[0] === 89 - k), h = e ? (e[2] === "down" ? 38 : 26) : 14; return `<rect x="${k * 10}" y="${38 - h}" width="7.5" height="${h}" rx="1.5" fill="${C[e ? e[2] : "ok"]}"/>`; }).join("");
+    return `<section class="svc"><div><b>${n}</b><span class="st">${word[st]}<svg viewBox="0 0 18 18" aria-hidden="true">${shape[st]}</svg></span></div><p>${d}</p><svg class="hist" data-i="${i}" viewBox="0 0 898 38" preserveAspectRatio="none" tabindex="0" role="img" aria-label="${n}, ${up}% up over 90 days. Use the arrow keys to read each day.">${rects}</svg><div class="foot"><span>90 days ago</span><span class="mid" aria-live="polite">${up}% up</span><span>Today</span></div></section>`; }).join("");
+  $(".log").innerHTML = [...(live ? [{ ...now, ago: 0 }] : []), ...log].map((a) => `<article><time>${a.ago ? day(a.ago) : "Today, ongoing"}</time><div><h3>${a.h}</h3><ul>${a.s.map(([k, t, x]) => `<li style="--d:${C[k]}"><b>${t}</b> ${x}</li>`).join("")}</ul></div></article>`).join("");
+}
+function look(svg, k) { const i = +svg.dataset.i, ev = past[region][i].find((e) => e[0] === 89 - k && (live || e[0])); svg.dataset.at = k; svg.classList.add("look"); $$("rect", svg).forEach((r, n) => r.classList.toggle("at", n === k)); $(".mid", svg.parentNode).textContent = `${k === 89 ? "Today" : day(89 - k)}: ${ev ? `${word[ev[2]].toLowerCase()} for ${long(ev[1])}` : "no problems"}`; }
+function leave(svg) { svg.classList.remove("look"); delete svg.dataset.at; $(".mid", svg.parentNode).textContent = /[\d.]+%/.exec(svg.getAttribute("aria-label"))[0] + " up"; }
+const S = $("#svcs");
+S.addEventListener("pointermove", (e) => { const s = e.target.closest(".hist"); $$(".hist.look").forEach((o) => o !== s && leave(o)); if (s) { const b = s.getBoundingClientRect(); look(s, Math.max(0, Math.min(89, Math.floor(((e.clientX - b.left) / b.width) * 90)))); } });
+S.addEventListener("pointerleave", () => $$(".hist.look").forEach(leave)); S.addEventListener("focusout", (e) => e.target.matches(".hist") && leave(e.target));
+S.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d && e.target.matches(".hist")) { e.preventDefault(); look(e.target, Math.max(0, Math.min(89, +(e.target.dataset.at ?? 90) + d))); } });
+$(".pick").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { region = b.textContent; $$(".pick button").forEach((o) => o.setAttribute("aria-pressed", o === b)); draw(); } });
+$("#flip").addEventListener("click", () => { live = !live; draw(); });
+const dlg = $("dialog"); $("#sub").addEventListener("click", () => dlg.showModal()); $("#no").addEventListener("click", () => dlg.close());
+$("dialog form").addEventListener("submit", (e) => { e.preventDefault(); const ok = /^\S+@\S+\.\S+$/.test($("#mail").value); $("#bad").textContent = ok ? "" : "That doesn't look like an email address"; if (ok) { dlg.close(); $("#sub").textContent = "You're on the list"; } });
+$(".logo").addEventListener("click", (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); });
+draw();
+</script>
+</body>
+</html>

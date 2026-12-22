@@ -1,0 +1,138 @@
+<!doctype html>
+<!-- Working spreadsheet — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A small sheet that really calculates. Type a number, some text or a formula such as =B2*C2 or
+     =SUM(D2:D6). Cells recalculate in the right order, loops are caught, and you can select a range, fill
+     down, copy, paste and undo without a library. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Working spreadsheet</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #0f3d2e; --paper: #f4f7ec; --ink: #12291f; --soft: #56695d; --line: #cad6c2; --hot: #d2541b; --focus: #d2541b; }
+  html, body { height: 100%; }
+  body { background: var(--bg); padding: 14px; font: 14px/1.2 "Courier New", Courier, monospace; color: var(--ink); display: grid; }
+  main { background: var(--paper); border-radius: 6px; overflow: hidden; display: grid; grid-template-rows: auto auto 1fr auto; min-width: 0; min-height: 0; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+  h1 { font: 700 21px/1.1 "Courier New", Courier, monospace; letter-spacing: -.03em; }
+  header div { display: flex; gap: 6px; } header button { height: 32px; min-width: 34px; padding: 0 10px; border: 1px solid #8ba08f; border-radius: 4px; } header button:hover:not(:disabled) { background: #e2ead7; } header button:disabled { opacity: .4; cursor: default; }
+  .fx { display: flex; border-block: 1px solid #8ba08f; height: 38px; background: #fff; }
+  .fx output { width: 62px; display: grid; place-items: center; font-weight: 700; border-right: 1px solid var(--line); flex: none; }
+  .fx input { flex: 1; min-width: 0; border: 0; padding: 0 12px; outline-offset: -2px; background: none; }
+  #wrap { overflow: auto; outline: 0; }
+  table { border-collapse: separate; border-spacing: 0; min-width: 100%; user-select: none; }
+  th { background: #dfe8d5; font-weight: 400; color: var(--soft); position: sticky; z-index: 2; border: 0 solid #b4c4ae; border-width: 0 1px 1px 0; }
+  thead th { top: 0; height: 27px; } tbody th { left: 0; width: 38px; min-width: 38px; } thead th:first-child { left: 0; z-index: 3; }
+  th.on { background: var(--bg); color: #fff; }
+  td { height: 37px; min-width: 94px; padding: 0 9px; border: 0 solid var(--line); border-width: 0 1px 1px 0; white-space: nowrap; position: relative; cursor: cell; background: #fff; }
+  td:first-of-type { min-width: 168px; }
+  td.n { text-align: right; } td.b { font-weight: 700; } td.f { color: #0f5a40; } td.sel { background: #fde9d9; } td.e { color: #b3260e; }
+  td.at { box-shadow: inset 0 0 0 2px var(--hot); background: #fff; }
+  td.ref { box-shadow: inset 0 0 0 2px #2f7de0; }
+  td i { position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px; background: var(--hot); border: 1px solid #fff; cursor: crosshair; z-index: 1; touch-action: none; }
+  td input { position: absolute; inset: 0; width: 100%; border: 0; padding: 0 9px; background: #fff; outline: 2px solid var(--hot); outline-offset: -2px; }
+  footer { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; border-top: 1px solid #8ba08f; color: var(--soft); }
+  @media (max-width: 500px) { body { padding: 0; } main { border-radius: 0; } td { min-width: 78px; } td:first-of-type { min-width: 122px; } #tip { display: none; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Street party</h1><div><button id="undo" aria-label="Undo" disabled>Undo</button><button id="bold" aria-label="Bold"><b>B</b></button><button id="csv">CSV</button></div></header>
+  <div class="fx"><output id="ref"></output><input id="fx" aria-label="Formula" spellcheck="false" autocomplete="off"></div>
+  <div id="wrap" tabindex="0" role="application" aria-label="Spreadsheet. Arrow keys move, Enter edits."><table><thead></thead><tbody></tbody></table></div>
+  <footer><span id="tip">Try =AVG(B2:B6) in an empty cell</span><span id="stat" aria-live="polite"></span></footer>
+</main>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const COLS = "ABCDEF", ROWS = 14, cells = {}, bold = new Set(["A1", "B1", "C1", "D1", "E1", "A8", "D8", "A10", "D10"]);
+"Item,How many,Each,Total,Who|Trestle tables,8,12.5,=B2*C2,Ruth|Bunting (m),60,0.8,=B3*C3,Idris|Lemonade,45,1.2,=B4*C4,Ruth|Paper plates,120,0.15,=B5*C5,Vik|Brass band,1,180,=B6*C6,Ana||All of it,,,=SUM(D2:D6),|Neighbours,64,,,|Each pays,,,=ROUND(D8/B9;2),".split("|").forEach((r, y) => r.split(",").forEach((v, x) => v && (cells[COLS[x] + (y + 1)] = v.replace(";", ","))));
+let at = "D8", from = "D8", edit = null, past = [], val = {};
+const wrap = $("#wrap"), fx = $("#fx"), col = (k) => COLS.indexOf(k[0]), row = (k) => +k.slice(1), key = (x, y) => COLS[Math.max(0, Math.min(5, x))] + Math.max(1, Math.min(ROWS, y)), td = (k) => $(`[data-k="${k}"]`);
+function span(a, b) { const out = [], x = [col(a), col(b)].sort((p, q) => p - q), y = [row(a), row(b)].sort((p, q) => p - q); for (let r = y[0]; r <= y[1]; r++) for (let c = x[0]; c <= x[1]; c++) out.push(COLS[c] + r); return out; }
+
+/* formulas: + - * / ^ ( ) comparisons, cells, ranges and the functions below */
+const flat = (a) => a.flat().filter((v) => typeof v === "number");
+const FN = { SUM: (...a) => flat(a).reduce((s, n) => s + n, 0), AVG: (...a) => { const n = flat(a); return n.length ? FN.SUM(n) / n.length : fail("#DIV/0"); }, MIN: (...a) => Math.min(...flat(a)), MAX: (...a) => Math.max(...flat(a)), COUNT: (...a) => flat(a).length, ROUND: (n, d = 0) => Math.round(n * 10 ** d) / 10 ** d, IF: (t, a, b = "") => (t ? a : b) };
+const fail = (m) => { throw m; };
+function calc(src, get) {
+  const toks = src.match(/"[^"]*"|\d*\.?\d+|[A-Za-z]+\d+|[A-Za-z]+|<=|>=|<>|[-+*/^(),:<>=]|\S/g) || []; let i = 0;
+  const num = (v) => (v === "" ? 0 : typeof v === "number" ? v : fail("#VALUE")), is = (...t) => t.includes(toks[i]);
+  const list = (stop) => { const out = []; if (!is(stop)) do out.push(cmp()); while (is(",") && ++i); toks[i++] === stop || fail("#ERROR"); return out; };
+  function atom() {
+    const t = toks[i++]; if (t === undefined) fail("#ERROR");
+    if (t === "-") return -num(pow()); if (t === "+") return num(pow());
+    if (t === "(") { const v = cmp(); toks[i++] === ")" || fail("#ERROR"); return v; }
+    if (t[0] === '"') return t.slice(1, -1); if (/^[\d.]/.test(t)) return +t;
+    const up = t.toUpperCase();
+    if (is("(")) { i++; return Object.hasOwn(FN, up) ? FN[up](...list(")")) : fail("#NAME"); }
+    if (/^[A-F]\d+$/.test(up) && row(up) >= 1 && row(up) <= ROWS) { if (is(":")) { i++; const e = (toks[i++] || "").toUpperCase(); return /^[A-F]\d+$/.test(e) && row(e) <= ROWS ? span(up, e).map(get) : fail("#REF"); } return get(up); }
+    return fail(/\d$/.test(up) ? "#REF" : "#NAME");
+  }
+  const pow = () => { const a = atom(); return is("^") ? (i++, num(a) ** num(pow())) : a; };
+  const mul = () => { let a = pow(); while (is("*", "/")) { const o = toks[i++], b = num(pow()); a = o === "*" ? num(a) * b : b ? num(a) / b : fail("#DIV/0"); } return a; };
+  const add = () => { let a = mul(); while (is("+", "-")) { const o = toks[i++], b = num(mul()); a = o === "+" ? num(a) + b : num(a) - b; } return a; };
+  const cmp = () => { const a = add(); if (!is("<", ">", "=", "<=", ">=", "<>")) return a; const o = toks[i++], b = add(); return { "<": a < b, ">": a > b, "=": a === b, "<=": a <= b, ">=": a >= b, "<>": a !== b }[o]; };
+  const v = cmp(); i < toks.length && fail("#ERROR"); return v;
+}
+function recalc() {
+  val = {}; const busy = new Set();
+  const get = (k) => { if (k in val) { if (/^#/.test(val[k]) && cells[k]?.[0] === "=") fail(val[k]); return val[k]; } if (busy.has(k)) fail("#LOOP"); const s = cells[k] ?? ""; if (s[0] !== "=") return (val[k] = s !== "" && !isNaN(s) ? +s : s); busy.add(k); try { const v = calc(s.slice(1), get); val[k] = Array.isArray(v) ? fail("#VALUE") : v; } catch (e) { val[k] = typeof e === "string" ? e : "#ERROR"; busy.delete(k); fail(val[k]); } busy.delete(k); return val[k]; };
+  for (const k of Object.keys(cells)) try { get(k); } catch {}
+}
+const show = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v : v.toFixed(2)).toLocaleString("en") : String(v ?? ""));
+$("thead").innerHTML = "<tr><th></th>" + [...COLS].map((c) => `<th>${c}</th>`).join("") + "</tr>";
+$("tbody").innerHTML = Array.from({ length: ROWS }, (_, y) => `<tr><th>${y + 1}</th>${[...COLS].map((c) => `<td data-k="${c}${y + 1}"></td>`).join("")}</tr>`).join("");
+function draw() {
+  recalc(); const sel = new Set(span(from, at)), src = edit ? edit.value : "", refs = new Set(src[0] === "=" ? (src.toUpperCase().match(/[A-F]\d+(:[A-F]\d+)?/g) || []).flatMap((r) => { const [a, b] = r.split(":"); return row(a) <= ROWS && (!b || row(b) <= ROWS) ? (b ? span(a, b) : [a]) : []; }) : []);
+  $$("td").forEach((d) => { const k = d.dataset.k, v = val[k], s = cells[k] ?? ""; if (!edit || k !== at) d.textContent = typeof v === "boolean" ? (v ? "yes" : "no") : show(v); d.className = [typeof v === "number" && "n", bold.has(k) && "b", s[0] === "=" && (/^#/.test(v) ? "e" : "f"), sel.size > 1 && sel.has(k) && "sel", k === at && "at", refs.has(k) && k !== at && "ref"].filter(Boolean).join(" "); });
+  if (!edit) { td(at).append(document.createElement("i")); fx.value = cells[at] ?? ""; }
+  $$("thead th").forEach((t, i) => t.classList.toggle("on", i - 1 === col(at))); $$("tbody th").forEach((t, i) => t.classList.toggle("on", i + 1 === row(at)));
+  $("#ref").textContent = at; $("#undo").disabled = !past.length; const n = [...sel].map((k) => val[k]).filter((v) => typeof v === "number"); $("#stat").textContent = n.length > 1 ? `Sum ${show(FN.SUM(n))}  Average ${show(FN.AVG(n))}` : cells[at]?.[0] === "=" ? cells[at] : "";
+}
+const go = (k, keep) => { at = k; if (!keep) from = k; draw(); td(k).scrollIntoView({ block: "nearest", inline: "nearest" }); };
+const save = () => { past.push(JSON.stringify(cells)); if (past.length > 60) past.shift(); };
+const put = (k, v) => { v = v.trim(); v ? (cells[k] = v) : delete cells[k]; };
+function begin(text) { const d = td(at); d.textContent = ""; edit = document.createElement("input"); edit.setAttribute("aria-label", "Edit " + at); edit.value = text ?? cells[at] ?? ""; d.append(edit); edit.focus(); edit.addEventListener("input", () => { fx.value = edit.value; draw(); }); edit.addEventListener("blur", () => done(true)); draw(); }
+function done(keep, dx = 0, dy = 0) { if (!edit) return; const v = edit.value; edit = null; if (keep && v.trim() !== (cells[at] ?? "")) { save(); put(at, v); } wrap.focus({ preventScroll: true }); dx || dy ? go(key(col(at) + dx, row(at) + dy)) : draw(); }
+/* filling moves the cell names in a formula along with it */
+const shift = (s, dx, dy) => (s[0] === "=" ? s.replace(/\b([A-Fa-f])(\d+)\b/g, (_, c, r) => key(COLS.indexOf(c.toUpperCase()) + dx, +r + dy)) : s);
+wrap.addEventListener("pointerdown", (e) => {
+  const d = e.target.closest("td"); if (!d || e.target.tagName === "INPUT") return; e.preventDefault(); done(true); wrap.focus({ preventScroll: true });
+  const fill = e.target.tagName === "I", src = at; if (!fill) go(d.dataset.k, e.shiftKey);
+  const move = (m) => { const o = document.elementFromPoint(m.clientX, m.clientY)?.closest?.("td"); if (o && o.dataset.k !== at) { if (fill) from = src; go(fill ? src[0] + row(o.dataset.k) : o.dataset.k, true); } };
+  const up = () => { removeEventListener("pointermove", move); if (fill && at !== src) { save(); span(src, at).forEach((k) => k !== src && put(k, shift(cells[src] ?? "", 0, row(k) - row(src)))); draw(); } };
+  if (e.pointerType === "mouse" || fill) { addEventListener("pointermove", move); addEventListener("pointerup", up, { once: true }); }
+});
+wrap.addEventListener("dblclick", (e) => e.target.closest("td") && !edit && begin());
+wrap.addEventListener("keydown", (e) => {
+  if (edit) { if (e.key === "Enter") { e.preventDefault(); done(true, 0, 1); } else if (e.key === "Tab") { e.preventDefault(); done(true, e.shiftKey ? -1 : 1); } else if (e.key === "Escape") done(false); return; }
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (d) { e.preventDefault(); go(key(col(at) + d[0], row(at) + d[1]), e.shiftKey); } else if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); begin(); }
+  else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); save(); span(from, at).forEach((k) => delete cells[k]); draw(); }
+  else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") { e.preventDefault(); $("#bold").click(); }
+  else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); begin(e.key); }
+});
+function undo() { if (!past.length) return; const p = JSON.parse(past.pop()); Object.keys(cells).forEach((k) => delete cells[k]); Object.assign(cells, p); draw(); }
+$("#undo").addEventListener("click", undo);
+$("#bold").addEventListener("click", () => { const s = span(from, at), all = s.every((k) => bold.has(k)); s.forEach((k) => (all ? bold.delete(k) : bold.add(k))); draw(); });
+fx.addEventListener("keydown", (e) => { if (e.key === "Enter") { save(); put(at, fx.value); wrap.focus(); go(key(col(at), row(at) + 1)); } if (e.key === "Escape") { wrap.focus(); draw(); } });
+fx.addEventListener("change", () => { if ((cells[at] ?? "") !== fx.value.trim()) { save(); put(at, fx.value); draw(); } });
+const lines = (s, f) => { const o = {}; s.forEach((k) => (o[row(k)] ??= []).push(f(k))); return Object.values(o); };
+addEventListener("copy", (e) => { if (edit || document.activeElement === fx) return; e.preventDefault(); e.clipboardData.setData("text/plain", lines(span(from, at), (k) => String(val[k] ?? "")).map((r) => r.join("\t")).join("\n")); });
+addEventListener("paste", (e) => { if (edit || document.activeElement === fx) return; e.preventDefault(); save(); e.clipboardData.getData("text").trimEnd().split(/\r?\n/).forEach((r, y) => r.split("\t").forEach((v, x) => { if (col(at) + x < 6 && row(at) + y <= ROWS) put(key(col(at) + x, row(at) + y), v); })); draw(); });
+$("#csv").addEventListener("click", () => { const q = (v) => (/[",\n]/.test((v = String(v ?? ""))) ? `"${v.replace(/"/g, '""')}"` : v), a = document.createElement("a"); a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(lines(span("A1", "F" + ROWS), (k) => q(val[k])).map((r) => r.join(",")).join("\n")); a.download = "street-party.csv"; a.click(); });
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!doctype html>
+<!-- Right-click menu — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Right-click a shape, or long-press it on a phone, for a menu that stays inside the window. It has a
+     submenu, shortcuts, ticks and a colour row, moves with the arrow keys, and every action really edits the
+     drawing, with undo. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Right-click menu</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #dce4ea; --card: #fdfefe; --ink: #18252e; --soft: #5b6c78; --line: #c3ced6; --accent: #0a5f8c; --focus: var(--accent); }
+  html, body { height: 100%; }
+  body { background: var(--bg) radial-gradient(#b4c1cb 1px, transparent 1.4px) 0 0 / 22px 22px; color: var(--ink); font: 14px/1.3 "Segoe UI", "Helvetica Neue", system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #stage { position: absolute; inset: 0; }
+  .shape { position: absolute; padding: 0; cursor: grab; border-radius: 0; transition: scale .2s; touch-action: none; }
+  .shape:active { cursor: grabbing; }
+  .shape svg { width: 100%; height: 100%; overflow: visible; }
+  .shape.sel::after { content: ""; position: absolute; inset: -7px; border: 1.5px solid var(--accent); border-radius: 3px; pointer-events: none; }
+  .shape.lock { cursor: default; }
+  .shape.lock.sel::after { border-style: dashed; }
+  .shape:focus-visible { outline: 0; }
+  .shape:focus-visible::after { content: ""; position: absolute; inset: -7px; border: 2.5px solid var(--accent); border-radius: 3px; }
+  .hint { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 9px 14px; border-radius: 8px; white-space: nowrap; }
+
+  .menu { position: fixed; z-index: 10; min-width: 218px; padding: 5px; background: var(--card); border-radius: 10px; box-shadow: 0 0 0 1px #18252e1f, 0 16px 40px -12px #18252e66; animation: in .12s ease-out; transform-origin: var(--ox, 0) var(--oy, 0); }
+  @keyframes in { from { opacity: 0; transform: scale(.96); } }
+  .menu > button { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 9px 0 6px; border-radius: 6px; text-align: left; }
+  .menu > button:focus, .menu > button.open { background: var(--accent); color: #fff; outline: 0; }
+  .menu > button:disabled { color: #97a5af; cursor: default; }
+  .menu > button kbd { font: inherit; font-size: 13px; color: var(--soft); }
+  .menu > button:focus kbd, .menu > button.open kbd { color: #d2e8f5; }
+  .menu > button.danger { color: #ab2a1c; }
+  .menu > button.danger:focus { background: #ab2a1c; color: #fff; }
+  .menu hr { border: 0; height: 1px; background: var(--line); margin: 5px 8px; }
+  .menu svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .inks { display: flex; gap: 8px; padding: 7px 9px 8px 32px; }
+  .inks button { width: 24px; height: 24px; border-radius: 50%; background: var(--c); }
+  .inks button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--c); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<p class="hint" role="status">Right-click or long-press a shape</p>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const INKS = { Coral: "#e8694a", Mustard: "#e0a526", Teal: "#1d8a80", Plum: "#7a4a83", Ink: "#223340" };
+const art = {
+  arch: '<path d="M0 100V50a50 50 0 0 1 100 0v50H72V50a22 22 0 0 0-44 0v50Z"/>',
+  disc: '<circle cx="50" cy="50" r="50"/>',
+  leaf: '<path d="M0 100V40Q0 0 40 0h60v60q0 40-40 40Z"/>',
+  star: '<path d="M50 0l12 34 34-12-12 34 16 16-32 8-18 20-18-20-32-8 16-16L4 22l34 12Z"/>',
+  steps: '<path d="M0 100V66h33V33h34V0h33v100Z"/>',
+};
+let shapes = [
+  { id: 1, a: "arch", c: "Teal", x: .34, y: .4, s: 170 }, { id: 2, a: "disc", c: "Mustard", x: .62, y: .29, s: 112 },
+  { id: 3, a: "steps", c: "Ink", x: .7, y: .62, s: 138 }, { id: 4, a: "leaf", c: "Coral", x: .47, y: .69, s: 120 },
+];
+let sel = 1, uid = 5, clip = null, past = [], menus = [], home = null;
+const stage = $("#stage"), touch = matchMedia("(pointer: coarse)").matches;
+const say = (t) => ($(".hint").textContent = t);
+const save = () => { past.push(JSON.stringify(shapes)); past = past.slice(-40); };
+const cur = () => shapes.find((s) => s.id === sel);
+
+function draw() {
+  const k = Math.min(1, innerWidth / 640);
+  stage.innerHTML = "";
+  shapes.forEach((s) => {
+    const b = document.createElement("button");
+    b.className = `shape${s.id === sel ? " sel" : ""}${s.lock ? " lock" : ""}`;
+    b.dataset.id = s.id;
+    b.setAttribute("aria-label", `${s.c} ${s.a}${s.lock ? ", locked" : ""}`); b.setAttribute("aria-haspopup", "menu");
+    b.style.cssText = `left:${s.x * innerWidth - s.s * k / 2}px;top:${s.y * innerHeight - s.s * k / 2}px;width:${s.s * k}px;height:${s.s * k}px`;
+    b.innerHTML = `<svg viewBox="0 0 100 100" fill="${INKS[s.c]}" style="transform:scaleX(${s.flip ? -1 : 1})">${art[s.a]}</svg>`;
+    stage.append(b);
+  });
+}
+const act = (label, fn) => () => { save(); fn(); draw(); say(label); };
+const order = (to) => { const s = cur(); shapes = shapes.filter((x) => x !== s); to ? shapes.push(s) : shapes.unshift(s); };
+const paste = (x, y) => { const s = { ...clip, id: uid++, x, y, lock: false }; shapes.push(s); sel = s.id; };
+const undo = () => { if (past.length) { shapes = JSON.parse(past.pop()); draw(); say("Undone"); } };
+const remove = act("Deleted", () => { shapes = shapes.filter((s) => s.id !== sel); sel = 0; });
+const duplicate = act("Duplicated", () => { clip = { ...cur() }; paste(clip.x + .05, clip.y + .06); });
+
+/* a menu is a list of items; an item with `sub` opens another menu beside it */
+const forShape = () => { const s = cur(), L = s.lock; return [
+  { t: "Copy", k: "⌘C", go: () => { clip = { ...s }; say("Copied"); } },
+  { t: "Duplicate", k: "⌘D", go: duplicate }, "-",
+  { t: "Arrange", sub: [{ t: "Bring to front", go: act("Moved to front", () => order(1)) }, { t: "Send to back", go: act("Moved to back", () => order(0)) }, { t: "Flip", off: L, go: act("Flipped", () => (s.flip = !s.flip)) }] },
+  { inks: 1 }, "-",
+  { t: "Lock position", tick: L, go: act(L ? "Unlocked" : "Locked", () => (s.lock = !L)) },
+  { t: "Delete", k: "⌫", danger: 1, off: L, go: remove }]; };
+const forStage = (x, y) => [
+  { t: "Paste here", k: "⌘V", off: !clip, go: act("Pasted", () => paste(x / innerWidth, y / innerHeight)) },
+  { t: "Add shape", sub: Object.keys(art).map((a) => ({ t: a[0].toUpperCase() + a.slice(1), go: act("Added", () => { clip = { a, c: "Plum", s: 110 }; paste(x / innerWidth, y / innerHeight); clip = null; }) })) }, "-",
+  { t: "Undo", k: "⌘Z", off: !past.length, go: undo }];
+
+function build(items, place, depth) {
+  shut(depth);
+  const m = document.createElement("div");
+  m.className = "menu"; m.setAttribute("role", "menu");
+  items.forEach((it) => {
+    if (it === "-") return m.append(document.createElement("hr"));
+    if (it.inks) {
+      const r = document.createElement("div"); r.className = "inks"; r.setAttribute("role", "group"); r.setAttribute("aria-label", "Colour");
+      for (const [n, c] of Object.entries(INKS)) { const b = document.createElement("button"); b.style.setProperty("--c", c); b.setAttribute("role", "menuitemradio"); b.setAttribute("aria-label", n); b.setAttribute("aria-checked", cur().c === n); b.addEventListener("click", () => { act("Recoloured", () => (cur().c = n))(); shut(); }); r.append(b); }
+      return m.append(r);
+    }
+    const b = document.createElement("button");
+    b.setAttribute("role", it.tick === undefined ? "menuitem" : "menuitemcheckbox"); b.disabled = !!it.off; if (it.danger) b.className = "danger";
+    if (it.tick !== undefined) b.setAttribute("aria-checked", !!it.tick);
+    b.innerHTML = `<span>${it.tick ? '<svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>' : ""}</span>${it.t}${it.sub ? '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>' : `<kbd>${touch ? "" : it.k || ""}</kbd>`}`;
+    const sub = (focus) => { const r = b.getBoundingClientRect(); build(it.sub, { x: r.right + 2, y: r.top - 5, left: r.left - 2 }, depth + 1); b.classList.add("open"); if (focus) $("button", menus[depth + 1]).focus(); };
+    if (it.sub) { b.setAttribute("aria-haspopup", "menu"); b.addEventListener("click", () => sub(true)); }
+    else b.addEventListener("click", () => { const h = home; shut(); it.go(); $(`[data-id="${h}"]`)?.focus({ preventScroll: true }); });
+    b.addEventListener("pointerenter", (e) => { if (e.pointerType !== "mouse" || it.off) return; b.focus(); it.sub ? sub(false) : shut(depth + 1); });
+    b.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" && it.sub) sub(true); });
+    m.append(b);
+  });
+  m.addEventListener("keydown", (e) => {
+    const all = $$(":scope > button:not(:disabled), .inks button", m), i = all.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (d) { e.preventDefault(); all[(i + d + all.length) % all.length].focus(); }
+    if (e.key === "ArrowLeft" && depth) { shut(depth); $(".open", menus[depth - 1])?.focus(); }
+    if (e.key === "Escape") { e.stopPropagation(); const h = home; shut(); $(`[data-id="${h}"]`)?.focus(); }
+  });
+  document.body.append(m); menus[depth] = m;
+  /* flip away from an edge instead of spilling over it */
+  const w = m.offsetWidth, h = m.offsetHeight, fx = place.x + w > innerWidth - 8, fy = place.y + h > innerHeight - 8;
+  m.style.left = Math.max(8, fx ? (place.left ?? place.x) - w : place.x) + "px";
+  m.style.top = Math.max(8, fy ? innerHeight - h - 8 : place.y) + "px";
+  m.style.setProperty("--ox", fx ? "100%" : "0"); m.style.setProperty("--oy", fy ? "100%" : "0");
+}
+function shut(from = 0) { menus.splice(from).forEach((m) => m.remove()); menus[from - 1] && $$(".open", menus[from - 1]).forEach((b) => b.classList.remove("open")); }
+function openAt(x, y, el) {
+  const s = el?.closest(".shape");
+  if (s) { sel = +s.dataset.id; home = sel; draw(); build(forShape(), { x, y }, 0); } else { home = null; build(forStage(x, y), { x, y }, 0); }
+  $("button:not(:disabled)", menus[0])?.focus({ preventScroll: true });
+}
+document.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  if (e.target.closest(".menu")) return;
+  const s = e.target.closest(".shape"), r = s && e.clientX === 0 && s.getBoundingClientRect(); /* the keyboard's menu key has no position */
+  openAt(r ? r.right : e.clientX, r ? r.top : e.clientY, e.target);
+});
+/* drag to move; hold still to open the menu on touch */
+stage.addEventListener("pointerdown", (e) => {
+  if (menus.length) { shut(); if (e.pointerType !== "mouse") return; }
+  if (e.button) return;
+  const el = e.target.closest(".shape"), x0 = e.clientX, y0 = e.clientY;
+  sel = el ? +el.dataset.id : 0; draw();
+  const s = cur(), from = s && { ...s };
+  let moved = false;
+  const press = e.pointerType !== "mouse" && setTimeout(() => { end(); openAt(x0, y0, $(`[data-id="${sel}"]`)); }, 480);
+  const go = (m) => {
+    if (!moved && Math.hypot(m.clientX - x0, m.clientY - y0) < 5) return;
+    clearTimeout(press); if (!s || s.lock) return;
+    if (!moved) { save(); moved = true; }
+    s.x = from.x + (m.clientX - x0) / innerWidth; s.y = from.y + (m.clientY - y0) / innerHeight; draw();
+  };
+  const end = () => { clearTimeout(press); removeEventListener("pointermove", go); removeEventListener("pointerup", end); removeEventListener("pointercancel", end); };
+  addEventListener("pointermove", go); addEventListener("pointerup", end); addEventListener("pointercancel", end);
+});
+addEventListener("keydown", (e) => {
+  if (menus.length) return;
+  const f = document.activeElement.closest?.(".shape"); if (f) sel = +f.dataset.id;
+  const mod = e.metaKey || e.ctrlKey, s = cur();
+  if (mod && e.key === "z") { e.preventDefault(); undo(); }
+  else if (!s) return;
+  else if ((e.key === "Backspace" || e.key === "Delete") && !s.lock) remove();
+  else if (mod && e.key === "d") { e.preventDefault(); duplicate(); }
+  else if (mod && e.key === "c") { clip = { ...s }; say("Copied"); }
+  else if (mod && e.key === "v" && clip) act("Pasted", () => paste(clip.x + .05, clip.y + .06))();
+});
+addEventListener("resize", () => { shut(); draw(); });
+draw();
+/* start with the menu open so the still shows it */
+{ const r = $('[data-id="1"]').getBoundingClientRect(); sel = 1; home = 1; build(forShape(), { x: r.right - 34, y: r.top + 46 }, 0); }
+</script>
+</body>
+</html>

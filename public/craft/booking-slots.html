@@ -1,0 +1,140 @@
+<!doctype html>
+<!-- Appointment picker — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A month calendar that shows how full each day is, with the free times beside it. Switch the visit length
+     or time zone and the slots recalculate; arrow keys move through the days, Page Up and Page Down through
+     the months. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Appointment picker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #dfe6dc; --card: #fdfdf9; --ink: #1d2a22; --soft: #5c6b61; --line: #d5ddd2; --accent: #2f6b4f; --warm: #c9603c; --focus: var(--accent); }
+  body { min-height: 100svh; display: grid; place-items: center; padding: 20px; background: var(--bg); color: var(--ink); font: 15px/1.35 "Seravek", "Gill Sans Nova", "Ubuntu", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  main { width: min(720px, 100%); background: var(--card); border-radius: 24px; display: grid; grid-template-columns: 1fr 252px; overflow: hidden; }
+  .cal { padding: 22px 24px 20px; min-width: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .top h1 { font-size: 21px; font-weight: 600; }
+  .top button { width: 38px; height: 38px; border-radius: 50%; display: inline-grid; place-items: center; }
+  .top button:hover:not(:disabled) { background: var(--bg); }
+  .top button:disabled { opacity: .3; cursor: default; }
+  .top svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th { font-weight: 500; font-size: 13px; color: var(--soft); padding-bottom: 6px; }
+  td { padding: 2px; }
+  .day { width: 100%; height: 50px; border-radius: 13px; position: relative; padding-bottom: 9px; transition: background .12s; }
+  .day:hover:not(:disabled) { background: #e7ede4; }
+  .day:disabled { color: #9aa69e; cursor: default; }
+  /* the bar under each day: how much of it is still free */
+  .day::after { content: ""; position: absolute; left: 50%; bottom: 9px; width: 22px; height: 4px; margin-left: -11px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) calc(var(--free) * 100%), var(--line) 0); }
+  .day:disabled::after { display: none; }
+  .day.few::after { background: linear-gradient(90deg, var(--warm) calc(var(--free) * 100%), var(--line) 0); }
+  .day.today { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .day[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .day[aria-pressed="true"]::after { background: linear-gradient(90deg, #fff calc(var(--free) * 100%), #ffffff55 0); }
+  .key { display: flex; gap: 18px; color: var(--soft); font-size: 13px; margin-top: 12px; }
+  .key i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; background: var(--accent); vertical-align: middle; margin-right: 6px; }
+  .key i + i, .key .w { background: var(--warm); }
+
+  .slots { background: #eef2eb; padding: 22px 20px 20px; display: flex; flex-direction: column; min-width: 0; }
+  .slots h2 { font-size: 17px; font-weight: 600; }
+  .len { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 12px 0 14px; background: #dce4d8; border-radius: 11px; padding: 3px; }
+  .len button { height: 32px; border-radius: 9px; font-size: 14px; }
+  .len button[aria-pressed="true"] { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px #1d2a2226; }
+  #times { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; height: 212px; overflow: auto; scrollbar-width: thin; padding: 2px; margin: -2px; }
+  #times h3 { grid-column: 1 / -1; font-weight: 500; font-size: 13px; color: var(--soft); padding-top: 4px; }
+  #times button { height: 38px; border-radius: 10px; background: var(--card); animation: in .2s backwards; animation-delay: calc(var(--i) * 14ms); }
+  @keyframes in { from { opacity: 0; transform: translateY(5px); } }
+  #times button:hover { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  #times button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .slots label { font-size: 13px; color: var(--soft); margin-top: 12px; }
+  select { width: 100%; height: 34px; border: 0; background: none; border-bottom: 1px solid #b9c6b7; color: var(--ink); cursor: pointer; }
+  #book { margin-top: 14px; height: 46px; border-radius: 13px; background: var(--ink); color: #fff; font-weight: 600; }
+  #book:hover:not(:disabled) { background: var(--accent); }
+  #book:disabled { background: #cbd5c8; color: #5c6b61; cursor: default; }
+  @media (max-width: 640px) { main { grid-template-columns: minmax(0, 1fr); } .cal { padding: 18px 14px; } .day { height: 46px; } #times { height: auto; max-height: 260px; grid-template-columns: repeat(3, 1fr); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="cal"><div class="top"><h1 id="month" aria-live="polite"></h1><div><button id="prev" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button><button id="next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button></div></div>
+    <table aria-labelledby="month"><thead><tr></tr></thead><tbody></tbody></table>
+    <p class="key"><span><i></i>Free</span><span><i class="w"></i>Nearly full</span></p></section>
+  <section class="slots"><h2 id="day"></h2>
+    <div class="len" role="group" aria-label="Visit length"><button aria-pressed="false">15 min</button><button aria-pressed="true">30 min</button><button aria-pressed="false">60 min</button></div>
+    <div id="times" aria-live="polite"></div>
+    <label for="zone">Times shown in</label><select id="zone"><option value="0">Cairo</option><option value="-2">London</option><option value="2">Dubai</option><option value="-7">New York</option></select>
+    <button id="book" disabled>Pick a time</button></section>
+</main>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const M = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], W = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const today = new Date(2027, 2, 9), day = 864e5;
+const key = (d) => d.getFullYear() * 1e4 + d.getMonth() * 100 + d.getDate();
+let view = new Date(2027, 2, 1), pick = new Date(2027, 2, 16), len = 30, zone = 0, time = null;
+
+/* the day is 9 to 17 in quarter hours; a repeatable hash books some of them. Replace with your API */
+function free(d) {
+  if (d < today || d.getDay() === 5 || d.getDay() === 6) return [];
+  const busy = ((key(d) * 7919) % 5) + 2, out = [];
+  for (let q = 0; q < 32; q++) out.push((key(d) * 31 + (q >> 1) * 17 + (q >> 2) * 5) % 8 >= busy);
+  return out;
+}
+const slots = (d) => { const f = free(d), n = len / 15, out = []; for (let q = 0; q + n <= f.length; q += Math.max(n, 2) === 2 && n === 1 ? 1 : n) if (f.slice(q, q + n).every(Boolean)) out.push(540 + q * 15); return out; };
+const clock = (m) => { m = (m + zone * 60 + 1440) % 1440; const h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+
+$("thead tr").innerHTML = W.map((w) => `<th scope="col"><abbr title="${w}" style="text-decoration:none">${w.slice(0, 2)}</abbr></th>`).join("");
+function calendar(focus) {
+  $("#month").textContent = `${M[view.getMonth()]} ${view.getFullYear()}`;
+  $("#prev").disabled = view <= today;
+  const first = new Date(view), last = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+  let html = "<tr>" + "<td></td>".repeat(first.getDay());
+  for (let n = 1; n <= last; n++) {
+    const d = new Date(view.getFullYear(), view.getMonth(), n), f = free(d), share = f.filter(Boolean).length / 32, open = slots(d).length;
+    const on = key(d) === key(pick);
+    html += `<td><button class="day${share < .35 ? " few" : ""}${key(d) === key(today) ? " today" : ""}" data-n="${n}" style="--free:${share}" ${open ? "" : "disabled"} aria-pressed="${on}" tabindex="${on ? 0 : -1}" aria-label="${W[d.getDay()]} ${n} ${M[d.getMonth()]}, ${open} times free">${n}</button></td>`;
+    if (d.getDay() === 6 && n < last) html += "</tr><tr>";
+  }
+  $("tbody").innerHTML = html + "</tr>";
+  if (!$('.day[tabindex="0"]:not(:disabled)')) $(".day:not(:disabled)")?.setAttribute("tabindex", 0);
+  if (focus) $(`.day[aria-pressed="true"]`)?.focus();
+}
+function times() {
+  const s = slots(pick), am = s.filter((m) => m < 720), pm = s.filter((m) => m >= 720);
+  $("#day").textContent = `${W[pick.getDay()]} ${pick.getDate()} ${M[pick.getMonth()]}`;
+  let i = 0; const btn = (m) => `<button data-m="${m}" style="--i:${i++}" aria-pressed="${m === time}">${clock(m)}</button>`;
+  $("#times").innerHTML = (am.length ? "<h3>Morning in Cairo</h3>" + am.map(btn).join("") : "") + (pm.length ? "<h3>Afternoon in Cairo</h3>" + pm.map(btn).join("") : "") || "<h3>No gap that long. Try a shorter visit.</h3>";
+  if (!zone) $$("#times h3").forEach((h) => (h.textContent = h.textContent.replace(" in Cairo", "")));
+  $("#book").disabled = time === null; $("#book").textContent = time === null ? "Pick a time" : `Book ${clock(time)}`;
+}
+const choose = (d, focus) => { pick = d; time = null; if (d.getMonth() !== view.getMonth() || d.getFullYear() !== view.getFullYear()) view = new Date(d.getFullYear(), d.getMonth(), 1); calendar(focus); times(); };
+const turn = (n) => { view = new Date(view.getFullYear(), view.getMonth() + n, 1); calendar(); };
+$("#prev").addEventListener("click", () => turn(-1)); $("#next").addEventListener("click", () => turn(1));
+$("tbody").addEventListener("click", (e) => { const b = e.target.closest(".day"); if (b) choose(new Date(view.getFullYear(), view.getMonth(), +b.dataset.n), true); });
+$("tbody").addEventListener("keydown", (e) => {
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, PageUp: -28, PageDown: 28 }[e.key], b = e.target.closest(".day");
+  if (!step || !b) return;
+  e.preventDefault();
+  let d = new Date(view.getFullYear(), view.getMonth(), +b.dataset.n + step);
+  for (let i = 0; i < 40 && !slots(d).length; i++) d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + Math.sign(step)); /* skip closed days */
+  if (slots(d).length) choose(d, true);
+});
+$("#times").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { time = +b.dataset.m; $$("#times button").forEach((x) => x.setAttribute("aria-pressed", x === b)); $("#book").disabled = false; $("#book").textContent = `Book ${clock(time)}`; } });
+$$(".len button").forEach((b, _, all) => b.addEventListener("click", () => { len = parseInt(b.textContent); time = null; all.forEach((x) => x.setAttribute("aria-pressed", x === b)); calendar(); times(); }));
+$("#zone").addEventListener("change", (e) => { zone = +e.target.value; times(); });
+$("#book").addEventListener("click", () => { $("#book").textContent = "Booked. See you then."; $("#book").disabled = true; });
+calendar(); times();
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- Tooltip and popover that find room — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     One small positioning function behind four things: a hover tooltip, a rich hint, a click popover and a
+     hint you can drag anywhere. Push the target to an edge and the bubble flips, slides and keeps its arrow
+     pointing home. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tooltip and popover that find room</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #dcd6f0; --card: #faf8ff; --ink: #251a45; --soft: #665b88; --line: #bfb5de; --accent: #6b3fd4; --focus: var(--accent); }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 14px/1.42 "Gill Sans", "Avenir Next", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  #room { position: absolute; inset: 0; background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 40px, linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 40px 100%; opacity: .35; }
+  .bar { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; background: var(--card); padding: 6px; border-radius: 14px; box-shadow: 0 8px 24px -14px #251a4588; }
+  .bar button { width: 40px; height: 40px; border-radius: 9px; display: grid; place-items: center; }
+  .bar button:hover, .bar button[aria-expanded="true"] { background: #e6def9; }
+  .bar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  #puck { position: absolute; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 26px; background: var(--accent); color: #fff; font-weight: 600; cursor: grab; touch-action: none; box-shadow: 0 14px 28px -12px #3e1d94; transition: border-radius .2s; }
+  #puck:active { cursor: grabbing; border-radius: 40px; }
+
+  /* the bubble: JS sets left/top, --ax/--ay place the arrow */
+  .tip { position: fixed; left: 0; top: 0; z-index: 9; max-width: min(260px, calc(100vw - 20px)); padding: 7px 11px; border-radius: 9px; background: var(--ink); color: #fff; pointer-events: none; opacity: 0; transition: opacity .12s; }
+  .tip.on { opacity: 1; }
+  .tip::after { content: ""; position: absolute; left: var(--ax); top: var(--ay); width: 11px; height: 11px; margin: -5.5px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+  .tip kbd { font: inherit; opacity: .7; margin-left: 8px; }
+  .rich { background: var(--card); color: var(--ink); padding: 14px 16px; width: 250px; box-shadow: 0 18px 44px -18px #251a45aa; }
+  .rich b { display: block; font-size: 16px; margin-bottom: 2px; }
+  .rich p { color: var(--soft); }
+  .pop { pointer-events: auto; }
+  .pop label { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
+  .pop input { accent-color: var(--accent); width: 17px; height: 17px; }
+  #side { font-variant-numeric: tabular-nums; }
+  .sides { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; background: var(--card); border-radius: 12px; padding: 4px; }
+  .sides button { padding: 7px 13px; border-radius: 9px; }
+  .sides button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div id="room"></div>
+<div class="bar" role="toolbar" aria-label="Editing">
+  <button data-tip="Undo" data-key="⌘Z" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button data-tip="Comment" data-key="C" aria-label="Comment"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4Z"/></svg></button>
+  <button data-tip="Export as PNG or SVG" data-key="⌘E" aria-label="Export"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></button>
+  <button id="view" aria-label="View options" aria-expanded="false" aria-controls="pop"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+</div>
+<button id="puck" aria-label="Drag me, or use the arrow keys" aria-describedby="hint">Drag me</button>
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="tip rich on" id="hint" role="tooltip"><b>I always fit</b><p>Now <span id="side"></span>. Drag me into a corner.</p></div>
+<div class="tip rich pop" id="pop" role="dialog" aria-label="View options" hidden><b>View</b><label><input type="checkbox" id="grid" checked> Show grid</label><label><input type="checkbox" id="snap"> Snap to grid</label></div>
+<div class="sides" role="group" aria-label="Preferred side"><button aria-pressed="true">Top</button><button aria-pressed="false">Right</button><button aria-pressed="false">Bottom</button><button aria-pressed="false">Left</button></div>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+/* Put `el` beside `target`: try the wanted side, then its opposite, then the others; slide along the
+   edge to stay `pad` px inside the window; keep the arrow on the target's middle. Returns the side used. */
+function place(el, target, want = "top", gap = 12, pad = 10) {
+  const t = target.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, W = innerWidth, H = innerHeight;
+  const room = { top: t.top - gap - pad - h, bottom: H - t.bottom - gap - pad - h, left: t.left - gap - pad - w, right: W - t.right - gap - pad - w };
+  const flip = { top: "bottom", bottom: "top", left: "right", right: "left" }[want];
+  const side = [want, flip, "bottom", "top", "right", "left"].find((s) => room[s] >= 0) ?? want;
+  const clamp = (v, a, b) => Math.max(a, Math.min(v, Math.max(a, b)));
+  const cx = t.left + t.width / 2, cy = t.top + t.height / 2, upright = side === "top" || side === "bottom";
+  const x = upright ? clamp(cx - w / 2, pad, W - w - pad) : side === "left" ? t.left - gap - w : t.right + gap;
+  const y = upright ? (side === "top" ? t.top - gap - h : t.bottom + gap) : clamp(cy - h / 2, pad, H - h - pad);
+  el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  el.style.setProperty("--ax", upright ? clamp(cx - x, 16, w - 16) + "px" : side === "left" ? "100%" : "0px");
+  el.style.setProperty("--ay", upright ? (side === "top" ? "100%" : "0px") : clamp(cy - y, 16, h - 16) + "px");
+  return side;
+}
+
+/* plain tooltips: a short wait the first time, none when moving between neighbours */
+const tip = $("#tip");
+let timer, last = 0;
+$$("[data-tip]").forEach((b) => {
+  const show = () => { clearTimeout(timer); timer = setTimeout(() => { tip.innerHTML = `${b.dataset.tip}<kbd>${b.dataset.key}</kbd>`; place(tip, b, "bottom"); tip.classList.add("on"); }, Date.now() - last < 300 ? 0 : 350); };
+  const hide = () => { clearTimeout(timer); if (tip.classList.contains("on")) last = Date.now(); tip.classList.remove("on"); };
+  b.addEventListener("pointerenter", show); b.addEventListener("focus", show);
+  b.addEventListener("pointerleave", hide); b.addEventListener("blur", hide); b.addEventListener("click", hide);
+});
+
+/* the popover */
+const pop = $("#pop"), view = $("#view");
+const toggle = (on) => { pop.hidden = !on; view.setAttribute("aria-expanded", on); if (on) { place(pop, view, "bottom"); pop.classList.add("on"); $("input", pop).focus({ preventScroll: true }); } };
+view.addEventListener("click", () => toggle(pop.hidden));
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#pop, #view")) toggle(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) { toggle(false); view.focus(); } });
+$("#grid").addEventListener("change", (e) => ($("#room").hidden = !e.target.checked));
+
+/* the draggable hint */
+const puck = $("#puck"), hint = $("#hint");
+let pos = { x: innerWidth / 2, y: innerHeight * .56 }, want = "top";
+function render() {
+  const snap = $("#snap").checked ? 40 : 1, lim = (v, m) => Math.max(42, Math.min(m - 42, Math.round(v / snap) * snap));
+  puck.style.left = lim(pos.x, innerWidth) + "px"; puck.style.top = lim(pos.y, innerHeight) + "px";
+  const used = place(hint, puck, want);
+  $("#side").textContent = { top: "above", bottom: "below", left: "on the left", right: "on the right" }[used];
+}
+puck.addEventListener("pointerdown", (e) => { puck.setPointerCapture(e.pointerId); const dx = pos.x - e.clientX, dy = pos.y - e.clientY; const go = (m) => { pos = { x: m.clientX + dx, y: m.clientY + dy }; render(); }; puck.addEventListener("pointermove", go); puck.addEventListener("pointerup", () => puck.removeEventListener("pointermove", go), { once: true }); });
+puck.addEventListener("keydown", (e) => { const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (d) { e.preventDefault(); pos = { x: Math.max(42, Math.min(innerWidth - 42, pos.x + d[0])), y: Math.max(42, Math.min(innerHeight - 42, pos.y + d[1])) }; render(); } });
+$$(".sides button").forEach((b, _, all) => b.addEventListener("click", () => { want = b.textContent.toLowerCase(); all.forEach((x) => x.setAttribute("aria-pressed", x === b)); render(); }));
+addEventListener("resize", () => { pos = { x: Math.min(pos.x, innerWidth - 42), y: Math.min(pos.y, innerHeight - 42) }; render(); toggle(false); });
+render();
+</script>
+</body>
+</html>

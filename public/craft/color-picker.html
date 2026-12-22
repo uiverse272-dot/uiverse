@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- Colour picker — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A full picker in one file: a shade field, hue and opacity sliders, HEX, RGB, HSL and OKLCH that you can
+     type into, saved swatches, and a live check of whether text on the colour is readable. Everything works
+     from the keyboard. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Colour picker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --c: #e4572e; --bg: #cfcfca; --card: #fafaf8; --ink: #1b1b1a; --soft: #5e5e5a; --line: #d6d6d0; --focus: #1b1b1a; }
+  body { min-height: 100svh; display: grid; place-items: center; padding: 18px; background: var(--bg); color: var(--ink); font: 14px/1.35 "Helvetica Neue", Arial, sans-serif; }
+  main { display: grid; grid-template-columns: 340px 250px; background: var(--card); border-radius: 16px; overflow: hidden; max-width: 100%; }
+  .pick { padding: 16px; display: grid; gap: 14px; min-width: 0; }
+  .check { background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 14px 14px; }
+  #field { height: 216px; border-radius: 8px; position: relative; touch-action: none; cursor: crosshair; background: linear-gradient(to top, #000, #0000), linear-gradient(to right, #fff, hsl(var(--h) 100% 50%)); }
+  .knob { position: absolute; width: 24px; height: 24px; margin: -12px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #0006, 0 2px 6px #0004; background: var(--solid); }
+  .bars { display: grid; grid-template-columns: 1fr 44px; gap: 10px 12px; align-items: center; }
+  .bars > div { display: grid; gap: 12px; }
+  input[type="range"] { appearance: none; -webkit-appearance: none; width: 100%; height: 14px; border-radius: 7px; background: var(--g); cursor: pointer; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--t); border: 3px solid #fff; box-shadow: 0 0 0 1px #0006, 0 1px 4px #0004; }
+  input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--t); border: 3px solid #fff; box-shadow: 0 0 0 1px #0006; }
+  #hue { --g: linear-gradient(to right, red, #ff0, lime, cyan, blue, #f0f, red); --t: hsl(var(--h) 100% 50%); }
+  #alpha { --g: linear-gradient(to right, #0000, var(--solid)), repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 14px 14px; --t: var(--solid); }
+  #eye { width: 44px; height: 44px; border-radius: 9px; border: 1px solid var(--line); display: grid; place-items: center; }
+  #eye:hover { background: #ecece8; } #eye svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+  .type { display: flex; border: 1px solid #a9a9a2; border-radius: 9px; overflow: hidden; height: 42px; background: #fff; }
+  .type:focus-within { outline: 2px solid var(--ink); }
+  .type select { border: 0; background: #ecece8; padding: 0 8px; outline: 0; }
+  .type input { flex: 1; min-width: 0; border: 0; padding: 0 10px; font-family: "SF Mono", Menlo, monospace; font-size: 13px; outline: 0; background: none; }
+  .type button { width: 42px; display: grid; place-items: center; } .type button:hover { background: #ecece8; }
+  .type button svg { width: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+  .type.bad { border-color: #c22b1d; }
+  .saved { display: flex; flex-wrap: wrap; gap: 7px; }
+  .saved button { width: 28px; height: 28px; border-radius: 7px; box-shadow: inset 0 0 0 1px #0002; background: var(--s); transition: transform .12s; }
+  .saved button:hover { transform: scale(1.12); }
+  .saved .add { box-shadow: inset 0 0 0 1px #8e8e87; font-size: 19px; line-height: 1; }
+  .show { background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 14px 14px; color: var(--on); padding: 20px; display: flex; flex-direction: column; min-width: 0; }
+  .show h1 { font-size: 46px; line-height: .95; letter-spacing: -.04em; font-weight: 700; }
+  .show p { margin-top: 10px; }
+  .show ul { margin-top: auto; }
+  .show li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid; }
+  .show li b { font-size: 20px; } .show small { font-size: 13px; }
+  @media (max-width: 640px) { main { grid-template-columns: minmax(0, 400px); } .show { min-height: 216px; } .show ul { margin-top: 18px; } #field { height: 180px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="pick">
+    <div id="field"><button class="knob" aria-label="Shade. Arrow keys change saturation and brightness"></button></div>
+    <div class="bars"><div><input id="hue" type="range" max="360" aria-label="Hue"><input id="alpha" type="range" max="100" aria-label="Opacity"></div><button id="eye" aria-label="Pick from the screen"><svg viewBox="0 0 24 24"><path d="m13 7 4 4M4 20l1-4 9-9 3 3-9 9-4 1Zm11-14 1.5-1.5a2.5 2.5 0 0 1 3.5 3.5L18.5 9.5"/></svg></button></div>
+    <div class="type"><select aria-label="Format"><option>HEX</option><option>RGB</option><option>HSL</option><option>OKLCH</option></select><input id="text" aria-label="Colour value" spellcheck="false" autocomplete="off"><button id="copy" aria-label="Copy"><svg viewBox="0 0 24 24"></svg></button></div>
+    <div class="saved" role="group" aria-label="Saved colours"></div>
+  </div>
+  <div class="show"><h1 id="nm"></h1><p id="hint" aria-live="polite"></p><ul id="tests"></ul></div>
+</main>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+let h = 13, s = .8, v = .89, a = 1, saved = ["#e4572e", "#f3a712", "#29335c", "#669bbc", "#a8c686", "#5b2a86"];
+const root = document.documentElement.style, knob = $(".knob"), field = $("#field"), text = $("#text"), fmt = $(".type select"), clamp = (n) => Math.max(0, Math.min(1, n));
+const toRgb = (h, s, v) => [5, 3, 1].map((n) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))); });
+const hex = (c) => "#" + c.map((n) => n.toString(16).padStart(2, "0")).join("");
+function fromRgb([r, g, b]) { const M = Math.max(r, g, b), d = M - Math.min(r, g, b); if (d) h = (M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60; s = M ? d / M : 0; v = M / 255; }
+const lin = (n) => ((n /= 255) <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4);
+const lum = (c) => .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
+const ratio = (x, y) => (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
+function oklch(c) {
+  const [r, g, b] = c.map(lin), l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), k = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+  const A = 1.9779984951 * l - 2.428592205 * m + .4505937099 * k, B = .0259040371 * l + .7827717662 * m - .808675766 * k;
+  return [.2104542553 * l + .793617785 * m - .0040720468 * k, Math.hypot(A, B), ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360];
+}
+function write(c) {
+  const al = a < 1 ? ` / ${Math.round(a * 100)}%` : "";
+  if (fmt.value === "HEX") return hex(c) + (a < 1 ? Math.round(a * 255).toString(16).padStart(2, "0") : "");
+  if (fmt.value === "RGB") return `rgb(${c.join(" ")}${al})`;
+  if (fmt.value === "HSL") { const l = v * (1 - s / 2), S = l && l < 1 ? (v - l) / Math.min(l, 1 - l) : 0; return `hsl(${Math.round(h) % 360} ${Math.round(S * 100)}% ${Math.round(l * 100)}%${al})`; }
+  const [L, C, H] = oklch(c); return `oklch(${L.toFixed(3)} ${C.toFixed(3)} ${C < .002 ? 0 : H.toFixed(1)}${al})`;
+}
+/* let the browser parse whatever was typed: any CSS colour works, names too */
+const cv = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+function read(str) {
+  str = str.trim(); if (/^[0-9a-f]{3,8}$/i.test(str)) str = "#" + str;
+  if (!CSS.supports("color", str) || /^(inherit|initial|unset|revert|currentcolor|var)/i.test(str)) return false;
+  cv.clearRect(0, 0, 1, 1); cv.fillStyle = str; cv.fillRect(0, 0, 1, 1);
+  const d = cv.getImageData(0, 0, 1, 1).data; if (!d[3]) return false; fromRgb([d[0], d[1], d[2]]); a = d[3] / 255; return true;
+}
+const names = [[12, "Red"], [40, "Orange"], [66, "Yellow"], [160, "Green"], [190, "Teal"], [250, "Blue"], [290, "Violet"], [335, "Pink"], [361, "Red"]];
+function paint(typing) {
+  const c = toRgb(h, s, v), solid = hex(c), over = c.map((n) => Math.round(n * a + 250 * (1 - a))), L = lum(over), w = ratio(L, 1), k = ratio(L, lum([27, 27, 26]));
+  root.setProperty("--h", h); root.setProperty("--solid", solid); root.setProperty("--c", `rgb(${c.join(" ")} / ${a})`); root.setProperty("--on", w >= k || w >= 4.5 ? "#fff" : "#1b1b1a");
+  knob.style.left = s * 100 + "%"; knob.style.top = (1 - v) * 100 + "%"; $("#hue").value = h; $("#alpha").value = a * 100;
+  if (!typing) text.value = write(c); $(".type").classList.remove("bad");
+  $("#nm").textContent = v < .12 ? "Near black" : s < .1 ? (v > .92 ? "Near white" : "Grey") : (v < .5 ? "Deep " : s < .4 ? "Soft " : v > .85 && s > .7 ? "Bright " : "") + names.find(([t]) => h < t)[1].toLowerCase(); $("#nm").textContent = $("#nm").textContent[0].toUpperCase() + $("#nm").textContent.slice(1);
+  $("#hint").textContent = Math.max(w, k) < 4.5 ? "Use large text only." : w >= 4.5 && k >= 4.5 ? "Light or dark text both read well." : w >= 4.5 ? "Use white text on this." : "Use dark text on this.";
+  $("#tests").innerHTML = [["White", w, "#fff"], ["Black", k, "#1b1b1a"]].map(([n, r, col]) => `<li><b style="color:${col}">${n}</b><small>${r.toFixed(1)}:1 ${r >= 7 ? "great" : r >= 4.5 ? "good" : r >= 3 ? "large only" : "too low"}</small></li>`).join("");
+}
+const list = () => ($(".saved").innerHTML = saved.map((c) => `<button style="--s:${c}" data-c="${c}" aria-label="Use ${c}"></button>`).join("") + '<button class="add" aria-label="Save this colour">+</button>');
+field.addEventListener("pointerdown", (e) => { field.setPointerCapture(e.pointerId); const move = (m) => { const b = field.getBoundingClientRect(); s = clamp((m.clientX - b.left) / b.width); v = 1 - clamp((m.clientY - b.top) / b.height); paint(); }; move(e); field.addEventListener("pointermove", move); field.addEventListener("lostpointercapture", () => field.removeEventListener("pointermove", move), { once: true }); });
+knob.addEventListener("keydown", (e) => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!d) return; e.preventDefault(); const n = e.shiftKey ? .1 : .01; s = clamp(s + d[0] * n); v = clamp(v + d[1] * n); paint(); });
+$("#hue").addEventListener("input", (e) => { h = +e.target.value; paint(); }); $("#alpha").addEventListener("input", (e) => { a = e.target.value / 100; paint(); });
+fmt.addEventListener("change", () => paint());
+text.addEventListener("input", () => { if (read(text.value)) paint(true); else $(".type").classList.add("bad"); }); text.addEventListener("blur", () => paint());
+$(".saved").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.c) { read(b.dataset.c); paint(); } else { const c = hex(toRgb(h, s, v)); saved = [c, ...saved.filter((x) => x !== c)].slice(0, 7); list(); } });
+const icon = (d) => ($("#copy svg").innerHTML = `<path d="${d}"/>`), two = "M9 9h11v11H9zM15 9V4H4v11h5";
+$("#copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(text.value); } catch { text.select(); document.execCommand("copy"); } icon("m5 13 4 4 10-11"); setTimeout(() => icon(two), 1200); });
+if (window.EyeDropper) $("#eye").addEventListener("click", async () => { try { read((await new EyeDropper().open()).sRGBHex); paint(); } catch {} }); else { $("#eye").hidden = true; $(".bars").style.gridTemplateColumns = "1fr"; }
+icon(two); list(); read(saved[0]); paint();
+</script>
+</body>
+</html>

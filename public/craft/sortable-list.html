@@ -1,0 +1,115 @@
+<!doctype html>
+<!-- Drag to reorder list — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Pick up a song and the others make room. Works with a mouse, a finger or the keyboard (Space to lift,
+     arrows to move, Space to drop, Escape to put it back), scrolls near the edges and tells screen readers
+     where you are. Start times recount as you go. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drag to reorder list</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #2c0f18; --row: #3e1824; --lift: #57233a; --ink: #ffeadc; --soft: #cf9f9d; --accent: #ffb27a; --focus: var(--accent); }
+  body { min-height: 100svh; display: grid; justify-items: center; align-content: center; padding: 22px 16px; background: radial-gradient(90% 70% at 80% 0, #5b1d33, transparent), var(--bg); color: var(--ink); font: 15px/1.3 "Futura", "Century Gothic", "Trebuchet MS", system-ui, sans-serif; }
+  main { width: min(540px, 100%); }
+  header { display: flex; justify-content: space-between; align-items: end; gap: 14px; margin-bottom: 14px; }
+  h1 { font-size: 30px; font-weight: 500; line-height: 1.05; letter-spacing: -.02em; }
+  header p { color: var(--soft); font-variant-numeric: tabular-nums; text-align: right; }
+  #list { position: relative; display: grid; gap: 6px; }
+  .item { position: relative; display: grid; grid-template-columns: 52px 44px 1fr auto 40px; gap: 12px; align-items: center; height: 60px; padding: 0 4px 0 12px; background: var(--row); border-radius: 10px; transition: transform .22s cubic-bezier(.2, .8, .2, 1), background .15s, box-shadow .2s; user-select: none; -webkit-user-select: none; }
+  .item time { color: var(--soft); font-variant-numeric: tabular-nums; font-size: 14px; }
+  .item svg.art { width: 44px; height: 44px; border-radius: 6px; }
+  .item b { font-weight: 500; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item div { min-width: 0; }
+  .item span { color: var(--soft); font-size: 14px; }
+  .grip { width: 40px; height: 44px; display: grid; place-items: center; cursor: grab; touch-action: none; border-radius: 8px; color: var(--soft); }
+  .grip:hover { color: var(--ink); }
+  .grip svg { width: 18px; height: 18px; fill: currentColor; }
+  .item.up { z-index: 3; background: var(--lift); box-shadow: 0 18px 34px -12px #0009, 0 0 0 1.5px var(--accent); transition: background .15s, box-shadow .2s; }
+  .item.up.key { transition: transform .18s, background .15s; }
+  .item.up .grip { cursor: grabbing; color: var(--accent); }
+  .foot { display: flex; justify-content: space-between; margin-top: 14px; color: var(--soft); gap: 14px; }
+  .foot button { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+  .foot button:disabled { opacity: .4; cursor: default; }
+  @media (max-width: 480px) { .item { grid-template-columns: 44px 1fr auto 40px; } .item time { display: none; } h1 { font-size: 25px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Saturday set</h1><p id="len"></p></header>
+  <ol id="list"></ol>
+  <div class="foot"><span id="say" role="status">Drag the dots, or press Space on them.</span><button id="undo" disabled>Undo</button></div>
+</main>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const songs = [["Slow Harbour", "Neon Kites", 254, "#f28f79", 0], ["Paper Lanterns", "Ama Reyes", 198, "#ffcf8f", 1], ["Run the Tide", "Low Season", 221, "#7fb5b0", 2], ["Copper Sun", "The Ferrymen", 305, "#e8674f", 3], ["Glass Elevator", "Mira Volk", 187, "#b896d8", 1], ["Last Train, Again", "Neon Kites", 276, "#8fa9e0", 2]];
+const shapes = ['<circle cx="22" cy="22" r="13"/>', '<path d="M8 36V8l28 28Z"/>', '<path d="M0 30q11-16 22 0t22 0v14H0Z"/>', '<path d="M22 6l5 11 12 1-9 8 3 12-11-7-11 7 3-12-9-8 12-1Z"/>'];
+const list = $("#list"), say = (t) => ($("#say").textContent = t);
+list.innerHTML = songs.map(([t, a, s, c, k], i) => `<li class="item" data-s="${s}" data-t="${t}"><time></time><svg class="art" viewBox="0 0 44 44" aria-hidden="true"><path d="M0 0h44v44H0z" fill="${c}"/><g fill="#2c0f18" opacity=".72">${shapes[k]}</g></svg><div><b>${t}</b><span>${a}</span></div><span>${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</span><button class="grip" aria-label="Move ${t}" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg></button></li>`).join("");
+let past = [];
+const items = () => $$(".item", list);
+
+function times() { /* the set starts at nine */
+  let s = 21 * 3600;
+  items().forEach((el) => { $("time", el).textContent = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}`; s += +el.dataset.s; });
+  $("#len").textContent = `${items().length} songs, ${Math.round((s - 21 * 3600) / 60)} min`;
+}
+/* one lift, shared by pointer and keyboard: rows never re-parent until the drop, they only shift */
+function lift(el, key) {
+  const all = items(), from = all.indexOf(el), size = el.offsetHeight + 6;
+  let to = from;
+  el.classList.add("up"); el.classList.toggle("key", key); $(".grip", el).setAttribute("aria-pressed", true);
+  const shift = (i) => { to = Math.max(0, Math.min(all.length - 1, i)); all.forEach((x, k) => { if (x !== el) x.style.transform = k > from && k <= to ? `translateY(${-size}px)` : k < from && k >= to ? `translateY(${size}px)` : ""; }); };
+  return {
+    size, from, get to() { return to; }, shift,
+    drop(cancel) {
+      const y = el.getBoundingClientRect().top;
+      all.forEach((x) => { x.style.transition = "none"; x.style.transform = ""; });
+      if (cancel) to = from;
+      if (to !== from) { past.push(all); $("#undo").disabled = false; to > from ? all[to].after(el) : all[to].before(el); }
+      const d = y - el.getBoundingClientRect().top;
+      el.style.transform = `translateY(${d}px)`; void el.offsetHeight;
+      all.forEach((x) => (x.style.transition = "")); el.classList.remove("up", "key"); el.style.transform = "";
+      $(".grip", el).setAttribute("aria-pressed", false); times();
+      say(cancel ? `${el.dataset.t} put back.` : `${el.dataset.t} is now number ${to + 1}.`);
+    },
+  };
+}
+let held = null, busy = false;
+list.addEventListener("pointerdown", (e) => {
+  const g = e.target.closest(".grip"); if (!g || e.button || held || busy) return;
+  e.preventDefault(); g.setPointerCapture(e.pointerId); busy = true;
+  const el = g.closest(".item"), h = lift(el, false), y0 = e.clientY + scrollY;
+  let y = e.clientY, raf;
+  const move = () => { const d = y + scrollY - y0; el.style.transform = `translateY(${d}px) scale(1.02)`; h.shift(h.from + Math.round(d / h.size)); };
+  const edge = () => { const v = y < 60 ? y - 60 : y > innerHeight - 60 ? y - innerHeight + 60 : 0; if (v) { scrollBy(0, v / 6); move(); } raf = requestAnimationFrame(edge); };
+  edge();
+  const onmove = (m) => { y = m.clientY; move(); };
+  const end = (m) => { busy = false; cancelAnimationFrame(raf); g.removeEventListener("pointermove", onmove); g.removeEventListener("pointerup", end); g.removeEventListener("pointercancel", end); h.drop(m.type === "pointercancel"); };
+  g.addEventListener("pointermove", onmove); g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+});
+list.addEventListener("keydown", (e) => {
+  const g = e.target.closest(".grip"); if (!g || busy) return;
+  const el = g.closest(".item"), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (held) { held.drop(); held = null; g.focus(); } else { held = lift(el, true); say(`Lifted ${el.dataset.t}. Arrows move it, Space drops it.`); } }
+  else if (held && d) { e.preventDefault(); held.shift(held.to + d); el.style.transform = `translateY(${(held.to - held.from) * held.size}px)`; say(`Number ${held.to + 1} of ${items().length}`); }
+  else if (held && e.key === "Escape") { held.drop(true); held = null; }
+  else if (!held && d) { e.preventDefault(); $$(".grip")[(items().indexOf(el) + d + items().length) % items().length].focus(); }
+});
+list.addEventListener("focusout", () => { if (held) { const h = held; held = null; h.drop(true); } });
+$("#undo").addEventListener("click", () => { list.append(...past.pop()); $("#undo").disabled = !past.length; times(); say("Order restored."); });
+times();
+</script>
+</body>
+</html>

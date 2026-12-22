@@ -1,0 +1,140 @@
+<!doctype html>
+<!-- Multi-select combobox — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Type to filter, press Enter to add, Backspace to remove the last tag, and make a new tag when nothing
+     matches. Groups, highlighted matches, a limit, and full keyboard and screen reader support through
+     aria-activedescendant. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi-select combobox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #17181c; --card: #212329; --lift: #2c2f37; --ink: #f1efe9; --soft: #a3a4ab; --line: #41444e; --accent: #f2b33d; --focus: var(--accent); }
+  body { min-height: 100svh; display: grid; justify-items: center; align-content: start; padding: clamp(20px, 9vh, 70px) 18px 24px; background: var(--bg); color: var(--ink); font: 15px/1.4 "Inter Tight", "Helvetica Neue", system-ui, sans-serif; }
+  .wrap { width: min(520px, 100%); position: relative; }
+  .wrap > label { font-weight: 600; font-size: 17px; }
+  .wrap > p { color: var(--soft); margin: 2px 0 12px; font-size: 14px; }
+  .field { display: flex; flex-wrap: wrap; gap: 6px; padding: 7px; min-height: 50px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); cursor: text; transition: border-color .15s; }
+  .field:focus-within { border-color: var(--accent); }
+  .tag { display: inline-flex; align-items: center; gap: 7px; height: 33px; padding: 0 4px 0 11px; border-radius: 8px; background: var(--lift); font-size: 14px; animation: pop .18s ease-out; }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } }
+  .tag i { width: 8px; height: 8px; border-radius: 3px; background: var(--c); }
+  .tag button { width: 24px; height: 24px; border-radius: 6px; color: var(--soft); display: grid; place-items: center; }
+  .tag button:hover { background: #ffffff1c; color: var(--ink); }
+  .tag.last { box-shadow: 0 0 0 2px var(--accent); }
+  svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; width: 14px; height: 14px; }
+  .field input { flex: 1; min-width: 70px; height: 33px; background: none; border: 0; outline: 0; padding: 0 6px; }
+  .field input::placeholder { color: var(--soft); }
+  .list { margin-top: 8px; max-height: 332px; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px; scrollbar-color: var(--line) transparent; }
+  .list h3 { font-size: 13px; font-weight: 500; color: var(--soft); padding: 9px 10px 4px; }
+  .opt { display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: 8px; cursor: pointer; scroll-margin: 34px; }
+  .opt i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
+  .opt small { color: var(--soft); margin-left: auto; font-size: 13px; }
+  .opt.on { background: var(--lift); }
+  .opt mark { background: none; color: var(--accent); font-weight: 600; }
+  .opt[aria-selected="true"] small { color: var(--accent); }
+  .opt[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+  .foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; color: var(--soft); font-size: 13px; }
+  .foot button { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  kbd { font: 12px ui-monospace, Menlo, monospace; background: var(--lift); border-radius: 5px; padding: 2px 6px; }
+  @media (max-width: 440px) { .keys { display: none; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <label for="q">Skills needed</label><p>Pick up to six. We match people on these first.</p>
+  <div class="field"><input id="q" role="combobox" aria-expanded="true" aria-controls="list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Add a skill"></div>
+  <div class="list" id="list" role="listbox" aria-label="Skills" aria-multiselectable="true"></div>
+  <div class="foot"><span class="keys"><kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>Enter</kbd> add, <kbd>⌫</kbd> remove</span><span><span id="count" role="status"></span> <button type="button" id="clear">Clear</button></span></div>
+</div>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const MAX = 6;
+const groups = {
+  Design: { color: "#ef8f6b", items: ["Interaction design", "Illustration", "Prototyping", "Type design", "User research"] },
+  Engineering: { color: "#7fb4f0", items: ["Accessibility", "Animation", "API design", "Databases", "React", "TypeScript", "WebGL"] },
+  Content: { color: "#93c98b", items: ["Copywriting", "Localization", "Technical writing"] },
+};
+let chosen = ["Prototyping", "TypeScript", "Accessibility"], rows = [], at = 0, armed = false;
+const q = $("#q"), list = $("#list"), field = $(".field");
+const colorOf = (n) => Object.values(groups).find((g) => g.items.includes(n)).color;
+const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt()};`);
+const lit = (s, t) => { const i = t ? s.toLowerCase().indexOf(t.toLowerCase()) : -1; return i < 0 ? esc(s) : `${esc(s.slice(0, i))}<mark>${esc(s.slice(i, i + t.length))}</mark>${esc(s.slice(i + t.length))}`; };
+
+function tags() {
+  $$(".tag").forEach((t) => t.remove());
+  chosen.forEach((n, i) => {
+    const t = document.createElement("span");
+    t.className = "tag" + (armed && i === chosen.length - 1 ? " last" : "");
+    t.style.setProperty("--c", colorOf(n));
+    t.innerHTML = `<i></i>${esc(n)}<button type="button" aria-label="Remove ${esc(n)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+    $("button", t).addEventListener("click", () => { toggle(n); q.focus(); });
+    field.insertBefore(t, q);
+  });
+  $("#count").textContent = `${chosen.length} of ${MAX}`;
+  q.placeholder = chosen.length ? "" : "Add a skill";
+}
+function options() {
+  const t = q.value.trim(), full = chosen.length >= MAX;
+  rows = [];
+  let html = "";
+  for (const [g, { color, items }] of Object.entries(groups)) {
+    const hit = items.filter((n) => n.toLowerCase().includes(t.toLowerCase()));
+    if (!hit.length) continue;
+    html += `<div role="group" aria-label="${g}"><h3 aria-hidden="true">${g}</h3>`;
+    for (const n of hit) {
+      const on = chosen.includes(n);
+      html += `<div class="opt" role="option" id="o${rows.length}" aria-selected="${on}" ${full && !on ? 'aria-disabled="true"' : ""} style="--c:${color}"><i></i><span>${lit(n, t)}</span><small>${on ? "Added" : ""}</small></div>`;
+      rows.push(n);
+    }
+    html += "</div>";
+  }
+  const exact = Object.values(groups).some((g) => g.items.some((n) => n.toLowerCase() === t.toLowerCase()));
+  if (t && !exact) { html += `<div class="opt" role="option" id="o${rows.length}" aria-selected="false" ${full ? 'aria-disabled="true"' : ""} style="--c:var(--accent)"><i></i><span>Create “${esc(t)}”</span><small>New skill</small></div>`; rows.push({ make: t }); }
+  list.innerHTML = html;
+  move(Math.min(at, rows.length - 1), false);
+}
+function move(i, scroll = true) {
+  at = Math.max(0, i);
+  $$(".opt").forEach((o, k) => o.classList.toggle("on", k === at));
+  q.setAttribute("aria-activedescendant", "o" + at);
+  if (scroll) $("#o" + at)?.scrollIntoView({ block: "nearest" });
+}
+function toggle(row) {
+  if (row === undefined) return;
+  const made = typeof row === "object", n = made ? row.make : row;
+  if (!chosen.includes(n) && chosen.length >= MAX) return;
+  if (made) groups.Content.items.push(n);
+  chosen = chosen.includes(n) ? chosen.filter((x) => x !== n) : [...chosen, n];
+  if (q.value) { q.value = ""; at = 0; }
+  armed = false; tags(); options();
+}
+q.addEventListener("input", () => { at = 0; armed = false; tags(); options(); });
+q.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); move((at + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length); }
+  else if (e.key === "Enter") { e.preventDefault(); toggle(rows[at]); }
+  else if (e.key === "Escape") { q.value = ""; options(); }
+  else if (e.key === "Backspace" && !q.value && chosen.length) { /* first press marks the tag, the second removes it */
+    if (armed) toggle(chosen.at(-1)); else { armed = true; tags(); }
+  }
+});
+list.addEventListener("pointermove", (e) => { const o = e.target.closest(".opt"); if (o) move(+o.id.slice(1), false); });
+list.addEventListener("mousedown", (e) => e.preventDefault());
+list.addEventListener("click", (e) => { const o = e.target.closest(".opt"); if (o) { toggle(rows[+o.id.slice(1)]); q.focus({ preventScroll: true }); } });
+field.addEventListener("click", (e) => e.target === field && q.focus());
+$("#clear").addEventListener("click", () => { chosen = []; tags(); options(); q.focus(); });
+tags(); options();
+</script>
+</body>
+</html>

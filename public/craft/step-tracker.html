@@ -1,0 +1,132 @@
+<!doctype html>
+<!-- Stepper and progress tracker — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Three step indicators in one card: numbered steps for a form, a dot rail for a tour, and a vertical
+     delivery timeline that fills as time passes. Click a finished step to go back, press Next to go on, or
+     make a step fail to see its error state. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stepper and progress tracker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #cfe5e2; --card: #fbfefd; --ink: #0f2f2e; --soft: #4d6d6b; --line: #c4d8d5; --accent: #0b7a70; --bad: #b83a1b; --focus: var(--accent); }
+  body { min-height: 100svh; display: grid; place-items: center; padding: 22px; background: var(--bg); color: var(--ink); font: 15px/1.4 "Verdana", "DejaVu Sans", system-ui, sans-serif; font-size: 14px; }
+  main { width: min(720px, 100%); background: var(--card); border-radius: 18px; padding: 26px 28px; display: grid; grid-template-columns: 1fr 236px; gap: 22px 34px; }
+
+  /* numbered steps: the line between two steps belongs to the first one */
+  .steps { grid-column: 1 / -1; display: flex; counter-reset: s; }
+  .steps li { flex: 1; position: relative; counter-increment: s; }
+  .steps li:last-child { flex: none; }
+  .steps li:not(:last-child)::after { content: ""; position: absolute; left: 44px; right: 8px; top: 17px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) 50%, var(--line) 50%) 100% 0 / 200% 100%; transition: background-position .5s cubic-bezier(.4, 0, .2, 1); }
+  .steps li.done::after { background-position: 0 0; }
+  .steps button { display: grid; gap: 7px; justify-items: start; text-align: left; }
+  .steps button:disabled { cursor: default; }
+  .steps i { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--line); display: grid; place-items: center; font-style: normal; font-weight: 700; color: var(--soft); transition: background .3s, border-color .3s, color .3s; }
+  .steps i::before { content: counter(s); }
+  .steps .now i { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 5px #0b7a7022; }
+  .steps .done i { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .steps .done i::before { content: ""; width: 13px; height: 7px; border: solid #fff; border-width: 0 0 3px 3px; transform: translateY(-2px) rotate(-45deg); }
+  .steps .bad i { background: var(--bad); border-color: var(--bad); color: #fff; box-shadow: 0 0 0 5px #b83a1b22; }
+  .steps .bad i::before { content: "!"; }
+  .steps .bad span { color: var(--bad); }
+  .steps span { font-weight: 700; font-size: 13px; }
+
+  .pane { border-top: 1px solid var(--line); padding-top: 20px; min-width: 0; }
+  .pane h2 { font-size: 20px; letter-spacing: -.02em; }
+  .pane > p { color: var(--soft); margin: 6px 0 20px; min-height: 40px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .acts button { height: 40px; padding: 0 16px; border-radius: 20px; font-weight: 700; box-shadow: inset 0 0 0 2px var(--line); }
+  .acts button:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--ink); }
+  .acts button:disabled { opacity: .4; cursor: default; }
+  .acts .go { background: var(--accent); color: #fff; box-shadow: none; }
+  .acts .go:hover { background: #086058; }
+  .dots { display: flex; align-items: center; gap: 8px; margin-top: 26px; }
+  .dots button { height: 24px; width: 10px; position: relative; transition: width .3s cubic-bezier(.3, 1.3, .5, 1); }
+  .dots button::before { content: ""; position: absolute; inset: 7px 0; border-radius: 5px; background: var(--line); transition: background .3s; }
+  .dots .done::before { background: #7cb9b2; }
+  .dots .now { width: 34px; }
+  .dots .now::before { background: var(--accent); }
+  .dots p { margin-left: 8px; color: var(--soft); }
+
+  /* vertical timeline */
+  .trip { border-top: 1px solid var(--line); padding-top: 20px; }
+  .trip li { position: relative; padding: 0 0 18px 28px; color: var(--soft); transition: color .3s; }
+  .trip li::before { content: ""; position: absolute; left: 0; top: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--line); transition: background .3s; }
+  .trip li:not(:last-child)::after { content: ""; position: absolute; left: 5px; top: 20px; bottom: 1px; width: 3px; border-radius: 2px; background: linear-gradient(var(--accent) 50%, var(--line) 50%) 0 100% / 100% 200%; transition: background-position .8s; }
+  .trip li:last-child { padding-bottom: 0; }
+  .trip .done::after { background-position: 0 0 !important; }
+  .trip .done::before, .trip .now::before { background: var(--accent); }
+  .trip .now::before { animation: ping 1.8s infinite; }
+  @keyframes ping { from { box-shadow: 0 0 0 0 #0b7a7070; } to { box-shadow: 0 0 0 11px #0b7a7000; } }
+  .trip .done, .trip .now { color: var(--ink); }
+  .trip b { display: block; }
+  .trip span { color: var(--soft); font-size: 13px; }
+  @media (max-width: 620px) {
+    main { grid-template-columns: minmax(0, 1fr); padding: 20px 18px; }
+    .steps span { font-size: 12px; }
+    .steps li:not(.now) span { clip-path: inset(50%); position: absolute; }
+    .steps li { min-width: 0; } .steps button { white-space: nowrap; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <ol class="steps" aria-label="Checkout steps"></ol>
+  <section class="pane"><h2 id="h"></h2><p id="p" role="status"></p>
+    <div class="acts"><button id="back">Back</button><button class="go" id="next">Next</button><button id="fail">Make it fail</button></div>
+    <div class="dots" aria-label="Progress"></div></section>
+  <ol class="trip" aria-label="Delivery"></ol>
+</main>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const steps = [
+  ["Basket", "Check your basket", "Two lamps and a spare bulb. Free returns for 30 days."],
+  ["Address", "Where should it go?", "We deliver on weekdays, between 8 am and 6 pm."],
+  ["Payment", "Choose how to pay", "Nothing is charged until we pack your order."],
+  ["Done", "Order placed", "We sent a receipt. The timeline shows where it is."],
+];
+const trip = [["Order received", "9:12 am"], ["Packed", "11:40 am"], ["On the van", "2:05 pm"], ["At your door", "3:30 pm"]];
+let at = 1, far = 1, bad = false, leg = 2;
+
+$(".steps").innerHTML = steps.map(([n]) => `<li><button><i aria-hidden="true"></i><span>${n}</span></button></li>`).join("");
+$(".dots").innerHTML = steps.map(([n]) => `<button aria-label="Go to ${n}"></button>`).join("") + "<p></p>";
+$(".trip").innerHTML = trip.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join("");
+
+function render() {
+  const end = at === steps.length - 1;
+  $$(".steps li, .dots button").forEach((el, k) => {
+    const i = k % steps.length, li = el.matches("li"), b = li ? $("button", el) : el;
+    el.classList.toggle("done", i < at || (end && i === at)); el.classList.toggle("now", i === at); el.classList.toggle("bad", li && bad && i === at);
+    b.disabled = i > far; i === at ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current");
+  });
+  $("#h").textContent = bad ? "Your card was declined" : steps[at][1];
+  $("#p").textContent = bad ? "Your bank said no. Try another card, or call them and try again." : steps[at][2];
+  $("#back").disabled = !at; $("#next").textContent = bad ? "Try again" : end ? "Start over" : "Next";
+  $("#fail").hidden = end || bad;
+  $(".dots p").textContent = `${at + 1} of ${steps.length}`;
+}
+const go = (i) => { bad = false; at = i; far = Math.max(far, i); render(); };
+$("#next").addEventListener("click", () => { if (bad) { bad = false; render(); } else if (at === steps.length - 1) { far = 0; go(0); } else go(at + 1); });
+$("#back").addEventListener("click", () => go(at - 1));
+$("#fail").addEventListener("click", () => { bad = true; at = 2; far = Math.max(far, 2); render(); });
+$$(".steps button").forEach((b, i) => b.addEventListener("click", () => go(i)));
+$$(".dots button").forEach((b, i) => b.addEventListener("click", () => go(i)));
+
+/* the delivery moves on by itself */
+const drive = () => $$(".trip li").forEach((li, i) => { li.classList.toggle("done", i < leg); li.classList.toggle("now", i === leg); });
+drive(); render();
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(() => { if (!document.hidden) { leg = (leg + 1) % (trip.length + 1); drive(); } }, 3400);
+</script>
+</body>
+</html>

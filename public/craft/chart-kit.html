@@ -1,0 +1,131 @@
+<!doctype html>
+<!-- Chart set — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Four charts for one small shop, drawn in plain SVG: a line with a crosshair, stacked bars, a donut and a
+     ranked list. They share one legend, so hiding a channel redraws all of them. Arrow keys move along the
+     line, and every number is also in a table. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chart set</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #f3f3f0; --card: #fff; --ink: #191919; --soft: #62625e; --line: #e4e4df; --focus: #2f6fed; }
+  body { min-height: 100svh; display: grid; place-items: center; padding: 18px; background: var(--bg); color: var(--ink); font: 13px/1.35 "Helvetica Neue", Arial, sans-serif; }
+  main { width: min(760px, 100%); display: grid; gap: 12px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+  h1 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+  .keys { display: flex; flex-wrap: wrap; gap: 4px; }
+  .keys button { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border-radius: 6px; }
+  .keys button:hover { background: #e6e6e0; }
+  .keys i { width: 11px; height: 11px; border-radius: 3px; background: var(--c); border: 2px solid var(--c); }
+  .keys [aria-pressed="false"] { color: var(--soft); text-decoration: line-through; }
+  .keys [aria-pressed="false"] i { background: none; }
+  .grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 12px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; position: relative; }
+  h2 { font-size: 13px; font-weight: 600; }
+  section > p { color: var(--soft); }
+  .plot { width: 100%; height: auto; margin-top: 8px; overflow: visible; touch-action: pan-y; }
+  .plot text { font-size: 11px; fill: var(--soft); }
+  .rule { stroke: var(--line); }
+  .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; transition: opacity .2s; }
+  .seg { transition: y .35s cubic-bezier(.3, .8, .3, 1), height .35s cubic-bezier(.3, .8, .3, 1), opacity .15s; }
+  .seg:hover { opacity: .75; }
+  #tip { position: absolute; z-index: 2; pointer-events: none; background: var(--ink); color: #fff; border-radius: 6px; padding: 8px 10px; min-width: 124px; top: 44px; left: 0; transition: transform .12s; }
+  #tip b { display: block; margin-bottom: 3px; }
+  #tip div { display: flex; align-items: center; gap: 6px; }
+  #tip i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+  #tip span { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .ring { display: grid; place-items: center; margin-top: 8px; position: relative; }
+  .ring svg { width: 144px; }
+  .ring circle { transition: stroke-dasharray .4s, stroke-dashoffset .4s; }
+  .ring div { position: absolute; text-align: center; }
+  .ring b { display: block; font-size: 22px; letter-spacing: -.02em; }
+  .rank li { display: grid; grid-template-columns: 82px 1fr 36px; gap: 8px; align-items: center; height: 26px; }
+  .rank { margin-top: 8px; }
+  .rank i { height: 12px; border-radius: 0 4px 4px 0; background: #2f6fed; transition: width .4s cubic-bezier(.3, .8, .3, 1); }
+  .rank span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Kiln &amp; Co. orders</h1><div class="keys" role="group" aria-label="Show channels"></div></header>
+  <div class="grid">
+    <section><h2>Orders per week</h2><p id="sum"></p><svg class="plot" id="line" viewBox="0 0 430 176" tabindex="0" role="img" aria-label="Orders per week by channel. Use the arrow keys to read each week."></svg><div id="tip" hidden></div></section>
+    <section><h2>Where they come from</h2><p>Last 12 weeks</p><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"></svg><div><b></b>orders</div></div></section>
+    <section><h2>Orders by month</h2><svg class="plot" id="bars" viewBox="0 0 430 150" role="img" aria-label="Orders by month, stacked by channel"></svg></section>
+    <section><h2>Best sellers</h2><ul class="rank"></ul></section>
+  </div>
+  <table class="vh"><caption>Orders per week</caption><thead></thead><tbody></tbody></table>
+</main>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const chans = [
+  { n: "Web shop", c: "#2f6fed", v: [42, 48, 45, 57, 61, 58, 69, 74, 71, 83, 88, 96] },
+  { n: "Markets", c: "#e0752d", v: [30, 26, 38, 34, 29, 44, 40, 37, 52, 46, 41, 49] },
+  { n: "Wholesale", c: "#1f9d78", v: [18, 18, 22, 21, 25, 24, 24, 30, 29, 33, 32, 36] },
+];
+const items = [["Rust mug", [94, 61, 40]], ["Ash bowl", [120, 38, 22]], ["Tall vase", [57, 44, 30]], ["Salt pinch", [38, 52, 11]], ["Side plate", [41, 12, 34]]];
+const weeks = Array.from({ length: 12 }, (_, i) => new Date(2027, 0, 4 + i * 7).toLocaleDateString("en-GB", { day: "numeric", month: "short" }));
+const on = [true, true, true], X = (i) => 28 + i * (398 / 11), total = (a) => a.reduce((s, n) => s + n, 0);
+let at = null, peak = 100;
+const Y = (v) => 150 - (v / peak) * 138;
+
+$(".keys").innerHTML = chans.map((c, i) => `<button data-i="${i}" aria-pressed="true" style="--c:${c.c}"><i></i>${c.n}</button>`).join("");
+$("thead").innerHTML = `<tr><th>Week</th>${chans.map((c) => `<th>${c.n}</th>`).join("")}</tr>`;
+$("tbody").innerHTML = weeks.map((w, i) => `<tr><th>${w}</th>${chans.map((c) => `<td>${c.v[i]}</td>`).join("")}</tr>`).join("");
+$("#bars").innerHTML = [0, 1, 2].map((m) => chans.map((c, i) => `<rect class="seg" data-m="${m}" data-c="${i}" x="${64 + m * 134}" width="68" y="126" height="0" rx="2" fill="${c.c}"><title></title></rect>`).join("") + `<text x="${98 + m * 134}" y="144" text-anchor="middle">${["January", "February", "March"][m]}</text><text class="tot" x="${98 + m * 134}" text-anchor="middle" style="fill:#191919;font-weight:600"></text>`).join("") + '<path class="rule" d="M28 126.5h398"/>';
+$(".ring svg").innerHTML = chans.map((c) => `<circle cx="60" cy="60" r="48" fill="none" stroke="${c.c}" stroke-width="15" transform="rotate(-90 60 60)" stroke-dasharray="0 302"/>`).join("");
+$(".rank").innerHTML = items.map(([n]) => `<li><span>${n}</span><i></i><span></span></li>`).join("");
+
+function draw() {
+  const live = chans.filter((_, i) => on[i]);
+  peak = Math.max(20, Math.ceil(Math.max(0, ...live.flatMap((c) => c.v)) / 20) * 20);
+  $("#line").innerHTML = [0, .5, 1].map((t) => `<path class="rule" d="M28 ${Y(peak * t)}h398"/><text x="20" y="${Y(peak * t) + 4}" text-anchor="end">${peak * t}</text>`).join("")
+    + [0, 4, 8, 11].map((i) => `<text x="${X(i)}" y="170" text-anchor="${i === 11 ? "end" : "middle"}">${weeks[i]}</text>`).join("")
+    + '<path id="hair" stroke="#191919" stroke-dasharray="3 3" d=""/>'
+    + live.map((c) => `<path class="ln" stroke="${c.c}" d="M${c.v.map((v, i) => X(i) + " " + Y(v)).join("L")}"/><circle class="dot" r="4.5" fill="${c.c}" stroke="#fff" stroke-width="2" cx="${X(11)}" cy="${Y(c.v[11])}"/>`).join("");
+  const all = total(live.map((c) => total(c.v)));
+  $("#sum").textContent = live.length ? `${total(live.map((c) => c.v[11]))} last week, ${total(live.map((c) => c.v[10]))} the week before` : "Pick a channel to see it here";
+  $(".ring b").textContent = all.toLocaleString("en");
+  let turn = 0;
+  $$(".ring circle").forEach((r, i) => { const L = 301.6, part = on[i] ? (total(chans[i].v) / all) * L : 0, gap = live.length > 1 ? 3 : 0; r.setAttribute("stroke-dasharray", `${Math.max(0, part - gap)} ${L}`); r.setAttribute("stroke-dashoffset", -turn); turn += part; });
+  const month = (c, m) => total(c.v.slice(m * 4, m * 4 + 4)), high = 720;
+  for (let m = 0; m < 3; m++) {
+    let y = 126;
+    chans.forEach((c, i) => { const v = on[i] ? month(c, m) : 0, h = (v / high) * 108, r = $(`[data-m="${m}"][data-c="${i}"]`); y -= h; r.setAttribute("y", y); r.setAttribute("height", Math.max(0, h - 2)); r.style.y = y + "px"; r.style.height = Math.max(0, h - 2) + "px"; $("title", r).textContent = `${c.n}: ${v}`; });
+    const t = $$(".tot")[m]; t.setAttribute("y", y - 7); t.textContent = total(live.map((c) => month(c, m)));
+  }
+  $$(".rank li").forEach((li, i) => { const v = total(items[i][1].filter((_, k) => on[k])); $("i", li).style.width = (v / 195) * 100 + "%"; li.lastChild.textContent = v; });
+  read(at);
+}
+function read(i) {
+  at = i; const live = chans.filter((_, k) => on[k]);
+  $("#tip").hidden = i === null || !live.length; if ($("#tip").hidden) { $("#hair").setAttribute("d", ""); return; }
+  $("#hair").setAttribute("d", `M${X(i)} 8V150`);
+  $$(".dot").forEach((d, k) => { d.setAttribute("cx", X(i)); d.setAttribute("cy", Y(live[k].v[i])); });
+  $("#tip").innerHTML = `<b>${weeks[i]}</b>` + live.map((c) => `<div style="--c:${c.c}"><i></i>${c.n}<span>${c.v[i]}</span></div>`).join("");
+  const box = $("#line").getBoundingClientRect(), x = 16 + (X(i) / 430) * box.width, w = $("#tip").offsetWidth;
+  $("#tip").style.transform = `translateX(${x + w + 14 > box.width + 24 ? x - w - 12 : x + 12}px)`;
+}
+$(".keys").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const i = +b.dataset.i; on[i] = !on[i]; b.setAttribute("aria-pressed", on[i]); draw(); });
+const line = $("#line");
+line.addEventListener("pointermove", (e) => { const b = line.getBoundingClientRect(); read(Math.max(0, Math.min(11, Math.round((((e.clientX - b.left) / b.width) * 430 - 28) / (398 / 11))))); });
+line.addEventListener("pointerleave", () => read(null));
+line.addEventListener("blur", () => read(null));
+line.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); read(Math.max(0, Math.min(11, (at ?? (d > 0 ? -1 : 12)) + d))); } });
+draw(); read(7);
+</script>
+</body>
+</html>

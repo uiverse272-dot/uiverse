@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- Number tiles that explain themselves — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Six headline numbers for a bakery's day, each with the small picture that suits it: a trend, a goal, a
+     split, a target line, a queue and a streak. Switch the day and the digits roll. Open a tile to see what
+     moved the number. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Number tiles that explain themselves</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #16130f; --tile: #221d17; --ink: #f8f0e2; --soft: #b0a592; --up: #9fd356; --down: #ff9270; --hot: #ffb938; --focus: #ffb938; }
+  body { min-height: 100svh; display: grid; place-items: center; padding: 20px; background: var(--bg); color: var(--ink); font: 14px/1.35 "Gill Sans", "Trebuchet MS", system-ui, sans-serif; }
+  main { width: min(740px, 100%); }
+  header { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 14px; }
+  h1 { font-size: 24px; font-weight: 500; }
+  .days { display: flex; background: var(--tile); border-radius: 9px; padding: 3px; }
+  .days button { height: 34px; padding: 0 13px; border-radius: 7px; color: var(--soft); }
+  .days [aria-pressed="true"] { background: var(--hot); color: #221d17; font-weight: 600; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .tile { background: var(--tile); border-radius: 12px; padding: 14px 16px; text-align: left; min-height: 226px; display: flex; flex-direction: column; transition: background .15s; position: relative; overflow: hidden; }
+  .tile:hover { background: #2b251d; }
+  .tile .name { color: var(--soft); }
+  .num { font-size: 40px; line-height: 1.1; letter-spacing: -.02em; display: flex; margin-top: 2px; font-variant-numeric: tabular-nums lining-nums; }
+  .num small { font-size: 20px; align-self: end; margin: 0 0 5px 3px; color: var(--soft); }
+  .dig { height: 1.1em; overflow: hidden; }
+  .dig i { display: block; font-style: normal; transition: transform .7s cubic-bezier(.2, .9, .2, 1); }
+  .dig b { display: block; height: 1.1em; font-weight: 500; }
+  .diff { font-size: 13px; color: var(--soft); }
+  .diff b { font-weight: 600; color: var(--up); }
+  .diff .bad { color: var(--down); }
+  .pic { margin-top: auto; height: 78px; width: 100%; overflow: visible; }
+  .pic * { transition: all .5s cubic-bezier(.2, .8, .2, 1); }
+  .why { position: absolute; inset: 0; background: var(--hot); color: #221d17; padding: 14px 16px; transform: translateY(101%); visibility: hidden; transition: transform .35s cubic-bezier(.2, .8, .2, 1), visibility 0s .35s; }
+  .tile[aria-expanded="true"] .why { transform: none; visibility: visible; transition-delay: 0s; }
+  .why strong { display: block; font-size: 17px; line-height: 1.2; margin-bottom: 10px; font-weight: 600; }
+  .why span { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid #221d1740; }
+  @media (max-width: 620px) { .tiles { grid-template-columns: 1fr 1fr; } .tile { min-height: 196px; padding: 12px; } .num { font-size: 32px; } header { flex-wrap: wrap; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main><header><h1>Crumb Lane today</h1><div class="days" role="group" aria-label="Day"><button aria-pressed="false">Mon</button><button aria-pressed="false">Tue</button><button aria-pressed="true">Wed</button></div></header><div class="tiles"></div></main>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+/* one entry per day: value, change on the usual, and what the picture needs */
+const tiles = [
+  { n: "Takings", pre: "£", v: [1180, 1342, 1586], d: [-4, 3, 18], pic: "trend", x: [[4, 9, 14, 12, 16, 11, 8, 6], [5, 11, 15, 13, 17, 14, 9, 8], [7, 14, 19, 15, 22, 18, 13, 12]], why: "The school fair order came in at noon.", rows: [["Counter", "£1,104"], ["Orders", "£482"]] },
+  { n: "Loaves sold", v: [164, 188, 231], unit: " of 240", d: [-6, 2, 14], pic: "goal", x: [164 / 240, 188 / 240, 231 / 240], why: "Rye was gone by two o'clock.", rows: [["Sourdough", "118"], ["Rye", "64"], ["Seeded", "49"]] },
+  { n: "How people paid", v: [71, 74, 79], unit: "% card", d: [1, 2, 5], pic: "split", x: [.71, .74, .79], why: "The new card reader is quicker.", rows: [["Card", "79%"], ["Cash", "15%"], ["Account", "6%"]] },
+  { n: "Wait at the counter", v: [96, 148, 122], unit: " sec", d: [-20, 23, 2], less: true, pic: "target", x: [96, 148, 122], why: "Two on the till kept it near target.", rows: [["Before ten", "164 s"], ["After ten", "88 s"]] },
+  { n: "Left on the shelf", v: [27, 19, 9], d: [12, -8, -52], less: true, pic: "left", x: [27, 19, 9], why: "Nine left, all plain rolls.", rows: [["Rolls", "9"], ["Going to", "Hill St pantry"]] },
+  { n: "Days without a sell-out", v: [2, 3, 0], d: null, pic: "streak", x: [2, 3, 0], why: "Rye sold out, so the count starts again.", rows: [["Best run", "11 days"], ["Usual", "4 days"]] },
+];
+let day = 2;
+const pics = {
+  trend: (a) => { const y = (v) => 72 - v * 3, p = a.map((v, i) => `${i * 25.7} ${y(v)}`).join("L"); return `<path d="M${p}L180 78L0 78Z" fill="#ffb93822"/><path d="M${p}" fill="none" stroke="#ffb938" stroke-width="2.5" stroke-linejoin="round"/><circle cx="180" cy="${y(a[7])}" r="4" fill="#ffb938"/>`; },
+  goal: (t) => Array.from({ length: 24 }, (_, i) => `<rect x="${(i % 12) * 15}" y="${18 + (i > 11 ? 30 : 0)}" width="11" height="22" rx="5.5" fill="${i < Math.round(t * 24) ? "#ffb938" : "#3a332a"}"/>`).join(""),
+  split: (t) => `<rect y="34" width="${t * 180 - 2}" height="26" rx="4" fill="#ffb938"/><rect x="${t * 180}" y="34" width="${(1 - t) * 126 - 2}" height="26" rx="4" fill="#c98a5e"/><rect x="${t * 180 + (1 - t) * 126}" y="34" width="${(1 - t) * 54}" height="26" rx="4" fill="#6f6252"/>`,
+  target: (v) => `<rect y="40" width="180" height="14" rx="7" fill="#3a332a"/><rect y="40" width="${v}" height="14" rx="7" fill="${v > 120 ? "#ff9270" : "#9fd356"}"/><path d="M120 30v34" stroke="#f8f0e2" stroke-width="2"/><text x="120" y="24" text-anchor="middle" fill="#b0a592" font-size="12">Target 120</text>`,
+  left: (n) => Array.from({ length: 30 }, (_, i) => `<circle cx="${8 + (i % 10) * 18}" cy="${20 + Math.floor(i / 10) * 21}" r="7" fill="${i < n ? "#d99a5b" : "none"}" stroke="${i < n ? "#d99a5b" : "#4a4136"}" stroke-width="1.5"/>`).join(""),
+  streak: (n) => Array.from({ length: 7 }, (_, i) => { const hit = i > 6 - n; return `<rect x="${i * 26}" y="${hit ? 26 : 44}" width="20" height="${hit ? 42 : 24}" rx="4" fill="${hit ? "#9fd356" : i === 6 - n ? "#ff9270" : "#3a332a"}"/>`; }).join(""),
+};
+const strip = "0123456789".split("").map((d) => `<b>${d}</b>`).join("");
+$(".tiles").innerHTML = tiles.map((t) => `<button class="tile" aria-expanded="false"><span class="name">${t.n}</span><span class="num"></span><span class="diff"></span><svg class="pic" viewBox="0 0 180 78" aria-hidden="true"></svg><span class="why"><strong>${t.why}</strong>${t.rows.map(([a, b]) => `<span>${a}<b>${b}</b></span>`).join("")}</span></button>`).join("");
+function paint() {
+  $$(".tile").forEach((el, i) => {
+    const t = tiles[i], text = t.v[day].toLocaleString("en"), num = $(".num", el);
+    if (num.dataset.len !== String(text.length)) { num.dataset.len = text.length; num.innerHTML = `${t.pre ? `<span aria-hidden="true">${t.pre}</span>` : ""}${[...text].map((c) => (c === "," ? "<span aria-hidden='true'>,</span>" : `<span class="dig" aria-hidden="true"><i>${strip}</i></span>`)).join("")}${t.unit ? `<small aria-hidden="true">${t.unit}</small>` : ""}<span class="vh"></span>`; num.offsetWidth; }
+    const digits = text.replace(/\D/g, ""); $$(".dig i", num).forEach((d, k) => (d.style.transform = `translateY(${-digits[k] * 10}%)`));
+    $(".vh", num).textContent = (t.pre || "") + text + (t.unit || "");
+    const d = t.d?.[day]; $(".diff", el).innerHTML = d == null ? "Rye went first" : `<b class="${(d > 0) === !!t.less ? "bad" : ""}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)}%</b> on a usual ${["Monday", "Tuesday", "Wednesday"][day]}`;
+    $(".pic", el).innerHTML = pics[t.pic](t.x[day]);
+  });
+}
+$$(".days button").forEach((b, i) => b.addEventListener("click", () => { day = i; $$(".days button").forEach((o) => o.setAttribute("aria-pressed", o === b)); $$(".tile").forEach((t) => t.setAttribute("aria-expanded", false)); paint(); }));
+$(".tiles").addEventListener("click", (e) => { const t = e.target.closest(".tile"); if (!t) return; const open = t.getAttribute("aria-expanded") === "true"; $$(".tile").forEach((o) => o.setAttribute("aria-expanded", false)); t.setAttribute("aria-expanded", !open); });
+addEventListener("keydown", (e) => e.key === "Escape" && $$(".tile").forEach((o) => o.setAttribute("aria-expanded", false)));
+paint();
+</script>
+</body>
+</html>

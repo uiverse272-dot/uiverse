@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- Snapping carousel — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A carousel built on native scroll snapping, so swipes, trackpads and arrow keys feel right. Slides tilt
+     and drift as they pass, you can drag with a mouse, the dots are real buttons, and autoplay pauses the
+     moment you touch it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snapping carousel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #11151c; --ink: #f6f1e7; --soft: #a5abb5; --focus: #ffd27d; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.4 "Didot", "Bodoni MT", "Playfair Display", Georgia, serif; overflow: hidden; display: grid; grid-template-rows: 1fr auto; }
+  #track { --w: min(66vw, 760px); display: flex; gap: 22px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; align-items: center; padding: 26px calc((100vw - var(--w)) / 2) 10px; cursor: grab; }
+  #track::-webkit-scrollbar { display: none; }
+  #track.drag { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+  .slide { flex: none; width: var(--w); height: min(100%, 560px); scroll-snap-align: center; position: relative; overflow: hidden; border-radius: 6px; transform: scale(calc(1 - .1 * var(--far, 0))); opacity: calc(1 - .5 * var(--far, 0)); }
+  .slide svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* the layers of each picture slide at their own speed: --x runs -1 … 1 across the screen */
+  .slide .far { transform: translateX(calc(var(--x, 0) * 70px)); }
+  .slide .mid { transform: translateX(calc(var(--x, 0) * 36px)); }
+  .slide figcaption { position: absolute; left: 28px; right: 28px; bottom: 24px; transform: translateX(calc(var(--x, 0) * -60px)); opacity: calc(1 - 1.6 * var(--far, 0)); }
+  .slide h2 { font-size: clamp(30px, 5.4vw, 54px); line-height: 1; font-weight: 400; letter-spacing: -.02em; }
+  .slide p { font: 15px/1.4 "Avenir Next", system-ui, sans-serif; margin-top: 6px; }
+  nav { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 12px 16px 20px; font-family: "Avenir Next", system-ui, sans-serif; }
+  nav > button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; border: 1px solid #4a515d; }
+  nav > button:hover:not(:disabled) { background: var(--ink); color: var(--bg); }
+  nav > button:disabled { opacity: .3; cursor: default; }
+  nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .dots { display: flex; }
+  .dots button { width: 30px; height: 30px; position: relative; }
+  .dots button::before { content: ""; position: absolute; inset: 14px 4px; background: #59606c; border-radius: 1px; transition: background .2s; }
+  .dots button[aria-current]::before { background: var(--ink); inset: 13px 2px; }
+  @media (max-width: 600px) { #track { --w: 80vw; gap: 14px; } .slide figcaption { left: 18px; right: 18px; } }
+  @media (max-width: 360px) { nav { gap: 8px; } .dots button { width: 24px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div id="track" role="region" aria-roledescription="carousel" aria-label="Places to stay" tabindex="0"></div>
+<nav aria-label="Carousel controls"><button id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button><div class="dots"></div><button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button><button id="play" aria-label="Pause autoplay"><svg viewBox="0 0 24 24"></svg></button></nav>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const V = 'viewBox="0 0 600 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true"';
+const slides = [
+  ["Salt house", "Two rooms above a tidal pool", `<svg ${V}><path d="M-80 0h760v440H-80z" fill="#f2c9a1"/><g class="far"><circle cx="430" cy="130" r="58" fill="#fff0d6"/><path d="M-80 210h760v90H-80z" fill="#d98e6f"/></g><g class="mid"><path d="M120 270V170h70v-34h96v134Z" fill="#fff7ea"/><path d="M210 166h20v40h-20zM248 166h20v40h-20zM142 200h22v30h-22z" fill="#2f4a57"/><path d="M-80 268q200-26 380 0t400-8v60H-80Z" fill="#b5654c"/></g><path d="M-80 310q180-28 360 0t400-6v140H-80Z" fill="#1f4350"/></svg>`],
+  ["Pine station", "Sleep under the last stop on the line", `<svg ${V}><path d="M-80 0h760v440H-80z" fill="#1d3b41"/><g class="far"><circle cx="150" cy="96" r="34" fill="#f5e6b8"/><path d="m-80 300 150-170 120 130 130-160 160 180 90-90 110 120v140H-80Z" fill="#2d5a5c"/></g><g class="mid" fill="#143034"><path d="m40 340 46-150 46 150ZM130 350l36-120 36 120ZM470 350l50-170 50 170ZM400 350l34-110 34 110Z"/></g><path d="M200 340v-70h200v70Z" fill="#c2552d"/><path d="m186 274 114-46 114 46Z" fill="#7d2f1a"/><path d="M226 290h30v26h-30zM284 290h32v50h-32zM344 290h30v26h-30z" fill="#ffd27d"/><path d="M-80 338h760v110H-80z" fill="#0c2226"/><path d="M-80 346h760M-80 356h760" stroke="#5b7f80" stroke-width="4"/></svg>`],
+  ["The long roof", "One house, one valley, no signal", `<svg ${V}><path d="M-80 0h760v440H-80z" fill="#e9b7b0"/><g class="far"><path d="M-80 250q130-130 260-20t220-60 280 80v200H-80Z" fill="#c98391"/></g><g class="mid"><path d="M-80 300q160-70 330-20t430-10v180H-80Z" fill="#8a4c69"/><path d="m130 268 300-34 40 40H112Z" fill="#33203b"/><path d="M140 274h312v36H140z" fill="#ffe2b0"/><path d="M196 274v36M252 274v36M308 274v36M364 274v36M420 274v36" stroke="#33203b" stroke-width="6"/></g><path d="M-80 330q200-40 380-8t380-8v140H-80Z" fill="#33203b"/></svg>`],
+  ["Blue hour pier", "Your boat is the front door", `<svg ${V}><path d="M-80 0h760v440H-80z" fill="#3b4c8a"/><g class="far"><path d="M-80 190h760v70H-80z" fill="#6c74b4"/><g fill="#fff"><circle cx="90" cy="60" r="2.5"/><circle cx="240" cy="100" r="2"/><circle cx="380" cy="48" r="2.5"/><circle cx="520" cy="110" r="2"/></g></g><g class="mid"><path d="M330 250v-80l54-40 54 40v80Z" fill="#f3e9da"/><path d="m320 176 64-50 64 50" fill="none" stroke="#1d2450" stroke-width="9"/><path d="M368 190h32v60h-32z" fill="#ffb861"/><path d="M-80 250h760v14H-80z" fill="#1d2450"/><path d="M60 262v90M180 262v90M300 262v90M420 262v90M540 262v90" stroke="#1d2450" stroke-width="10"/></g><path d="M-80 316h760v130H-80z" fill="#26336b"/><path d="M340 336h90M356 356h58M370 376h30" stroke="#ffb861" stroke-width="5" stroke-linecap="round"/></svg>`],
+];
+const track = $("#track"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+track.innerHTML = slides.map(([t, p, art], i) => `<figure class="slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}">${art}<figcaption><h2>${t}</h2><p>${p}</p></figcaption></figure>`).join("");
+$(".dots").innerHTML = slides.map(([t]) => `<button aria-label="${t}"></button>`).join("");
+const figs = $$(".slide"), dots = $$(".dots button");
+let at = 0, playing = !still, auto = 0;
+
+function paint() { /* how far each slide's middle is from the screen's, in slide widths */
+  const mid = track.scrollLeft + track.clientWidth / 2;
+  let best = 9;
+  figs.forEach((f, i) => { const d = (f.offsetLeft + f.offsetWidth / 2 - mid) / f.offsetWidth, a = Math.min(1, Math.abs(d)); f.style.setProperty("--x", still ? 0 : Math.max(-1, Math.min(1, d)).toFixed(3)); f.style.setProperty("--far", a.toFixed(3)); if (Math.abs(d) < best) { best = Math.abs(d); at = i; } });
+  dots.forEach((b, i) => (i === at ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current")));
+  $("#prev").disabled = !at; $("#next").disabled = at === figs.length - 1;
+}
+const go = (i) => { const f = figs[(i + figs.length) % figs.length]; track.scrollTo({ left: f.offsetLeft - (track.clientWidth - f.offsetWidth) / 2, behavior: still ? "auto" : "smooth" }); };
+let raf; track.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); });
+function play(on) { playing = on; clearInterval(auto); if (on) auto = setInterval(() => !document.hidden && go(at + 1), 4200); $("#play svg").innerHTML = on ? '<path d="M9 6v12M15 6v12"/>' : '<path d="m9 6 9 6-9 6Z"/>'; $("#play").setAttribute("aria-label", on ? "Pause autoplay" : "Start autoplay"); }
+dots.forEach((b, i) => b.addEventListener("click", () => { play(false); go(i); }));
+$("#prev").addEventListener("click", () => { play(false); go(at - 1); });
+$("#next").addEventListener("click", () => { play(false); go(at + 1); });
+$("#play").addEventListener("click", () => play(!playing));
+track.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); play(false); go(Math.max(0, Math.min(figs.length - 1, at + d))); } });
+/* touch scrolls natively; a mouse needs a hand */
+track.addEventListener("pointerdown", (e) => {
+  play(false);
+  if (e.pointerType !== "mouse" || e.button) return;
+  const x0 = e.clientX, s0 = track.scrollLeft; let v = 0, lx = x0;
+  track.classList.add("drag");
+  const move = (m) => { v = m.clientX - lx; lx = m.clientX; track.scrollLeft = s0 - (m.clientX - x0); };
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", () => { removeEventListener("pointermove", move); const to = Math.abs(v) > 4 ? Math.max(0, Math.min(figs.length - 1, at - Math.sign(v))) : at; go(to); setTimeout(() => track.classList.remove("drag"), still ? 0 : 420); }, { once: true });
+});
+track.addEventListener("wheel", () => play(false), { passive: true });
+addEventListener("resize", paint);
+track.scrollLeft = figs[1].offsetLeft - (track.clientWidth - figs[1].offsetWidth) / 2;
+paint(); play(playing);
+</script>
+</body>
+</html>
