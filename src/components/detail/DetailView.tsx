@@ -421,41 +421,97 @@ function LiveOverview({ item }: { item: Item }) {
   );
 }
 
-/* the piece's own file is its code: fetched as it's served, so what you copy is what just ran */
+/*
+ * The piece's own file is its code: fetched as it's served, so what you copy is what just ran. A
+ * component with a React version (lib/registry.ts) opens on that, with the command that installs it.
+ */
 function LiveCode({ item }: { item: Item }) {
   const { t } = useI18n();
   const c = t.detail.code;
-  const src = item.live!.src;
-  const [code, setCode] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { src, react } = item.live!;
+  const [format, setFormat] = useState<"react" | "html">(react ? "react" : "html");
+  const url = format === "react" ? react! : src;
+  /* by URL, so switching back doesn't load it again; null when it failed */
+  const [files, setFiles] = useState<Record<string, string | null>>({});
+  const code = files[url];
   useEffect(() => {
+    if (code) return;
     let on = true;
-    fetch(src)
+    fetch(url)
       .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
-      .then((text) => on && setCode(text))
-      .catch(() => on && setFailed(true));
+      .then((text) => (url === react ? (JSON.parse(text).files[0].content as string) : text))
+      .then(
+        (text) => on && setFiles((f) => ({ ...f, [url]: text })),
+        () => on && setFiles((f) => ({ ...f, [url]: null })),
+      );
     return () => {
       on = false;
     };
-  }, [src]);
+  }, [url, react, code]);
+  const button = "border border-border px-2 py-1 text-[12px] font-medium hover:bg-bg-subtle";
+  /* the address this page was opened at; the code only arrives in the browser, so there always is one */
+  const install = format === "react" && code ? `npx shadcn@latest add ${window.location.origin}${url}` : null;
   return (
     <div className="border border-border bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-        <span className="text-[12px] font-medium text-text-2">{c.oneFile}</span>
+        <span className="flex flex-wrap items-center gap-3">
+          {react ? (
+            <span role="group" aria-label={c.format} className="flex items-center gap-1 border border-border p-0.5">
+              {(["react", "html"] as const).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setFormat(f)}
+                  aria-pressed={format === f}
+                  className={`px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                    format === f ? "bg-accent text-accent-fg" : "text-text-2 hover:text-text"
+                  }`}
+                >
+                  {f === "react" ? "React" : "HTML"}
+                </button>
+              ))}
+            </span>
+          ) : null}
+          <span className="text-[12px] font-medium text-text-2">{format === "react" ? c.reactFile : c.oneFile}</span>
+        </span>
         <span className="flex items-center gap-3">
           <span className="border border-border px-1.5 py-0.5 font-mono text-[10.5px] text-text-3">{c.original}</span>
-          <a href={src} download className="border border-border px-2 py-1 text-[12px] font-medium hover:bg-bg-subtle">
-            {c.download}
-          </a>
-          {code ? <CopyValue value={code} label={t.common.copy} mono={false} className="border border-border" /> : null}
+          {format === "html" ? (
+            <a href={src} download className={button}>
+              {c.download}
+            </a>
+          ) : code ? (
+            <button onClick={() => saveText(url.replace(/^.*\/|\.json$/g, "") + ".tsx", code)} className={button}>
+              {c.download}
+            </button>
+          ) : null}
+          {code ? <CopyValue key={url} value={code} label={t.common.copy} mono={false} className="border border-border" /> : null}
         </span>
       </div>
+      {install ? (
+        <div className="border-b border-border px-4 py-3">
+          <div dir="ltr" className="flex items-center border border-border bg-bg-subtle">
+            <code tabIndex={0} role="group" aria-label={c.install} className="scroll-x min-w-0 flex-1 overflow-x-auto whitespace-nowrap px-3 py-2 text-left font-mono text-[12px]">
+              {install}
+            </code>
+            <CopyValue value={install} label={t.common.copy} mono={false} className="shrink-0 self-stretch border-s border-border bg-surface px-2.5" />
+          </div>
+          <p className="pt-2 text-[12px] leading-relaxed text-text-3">{c.installNote}</p>
+        </div>
+      ) : null}
       {/* code reads left to right whatever the page language */}
       <pre dir="ltr" className="max-h-[560px] overflow-auto p-4 text-left font-mono text-[12px] leading-relaxed text-text-2">
-        {code ?? (failed ? c.failed : c.loading)}
+        {code ?? (code === null ? c.failed : c.loading)}
       </pre>
     </div>
   );
+}
+
+function saveText(name: string, text: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function Responsive({ item, onPick }: { item: Item; onPick: (d: Viewport) => void }) {

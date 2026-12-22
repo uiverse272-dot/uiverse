@@ -102,10 +102,28 @@ $("#edit").addEventListener("click", (e) => {
   else if (check()) { raw.hidden = true; tree.hidden = false; shut.clear(); draw(); $("#path").textContent = "$"; }
   e.currentTarget.setAttribute("aria-pressed", !raw.hidden); e.currentTarget.textContent = raw.hidden ? "Edit" : "Done";
 });
+/* browsers don't agree on saying where JSON broke, and some don't say: walk it to the first bad character */
+function broke(s) {
+  let i = 0;
+  const token = (re) => { re.lastIndex = i; const m = re.exec(s); if (m) i += m[0].length; return !!m; };
+  const is = (c) => { token(/\s*/y); if (s[i] !== c) return false; i++; return true; };
+  const text = () => { token(/\s*/y); return token(/"(?:[^"\\\n]|\\.)*"/y); };
+  const value = () => {
+    for (const [open, close] of ["{}", "[]"]) {
+      if (!is(open)) continue;
+      if (is(close)) return true;
+      do if ((open === "{" && !(text() && is(":"))) || !value()) return false; while (is(","));
+      return is(close);
+    }
+    return text() || token(/(?:-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)(?!\w)/y);
+  };
+  value(); token(/\s*/y);
+  return i;
+}
 function check() {
   try { data = JSON.parse(raw.value); document.body.classList.remove("err"); $("#path").textContent = "Valid JSON"; $("#info").textContent = `${raw.value.length} characters`; return true; }
-  catch (err) {
-    const m = /position (\d+)/.exec(err.message), p = m ? +m[1] : raw.value.length, before = raw.value.slice(0, p).split("\n");
+  catch {
+    const before = raw.value.slice(0, broke(raw.value)).split("\n");
     document.body.classList.add("err"); $("#path").textContent = `Something's off at line ${before.length}, column ${before.at(-1).length + 1}`; $("#info").textContent = ""; return false;
   }
 }

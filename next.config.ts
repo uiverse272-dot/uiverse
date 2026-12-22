@@ -47,7 +47,8 @@ const security = [
 /*
  * Uiverse Originals (public/craft/, lib/craft.ts): self-contained pages that run in a frame on the
  * detail page. Framed by this site only, sandboxed even when opened on their own, and allowed no
- * requests at all — everything a piece needs is inline.
+ * requests at all — everything a piece needs is inline. allow-forms lets a form's own script answer
+ * a submit; form-action 'none' still stops it sending anything.
  */
 const craft = [
   {
@@ -60,7 +61,7 @@ const craft = [
       "base-uri 'none'",
       "form-action 'none'",
       "frame-ancestors 'self'",
-      "sandbox allow-scripts",
+      "sandbox allow-scripts allow-forms",
     ].join("; "),
   },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },

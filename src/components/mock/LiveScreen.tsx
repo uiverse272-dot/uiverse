@@ -33,7 +33,7 @@ export function liveFrameSize(item: Item, viewport: Viewport): { w: number; h: n
  * frame of `item.aspect` — its poster, which comes alive while a mouse rests on it — and with one
  * it's the piece itself, running at that device's real dimensions and scaled cleanly to fit.
  *
- * The piece runs in a sandboxed frame (scripts, nothing else: no cookies, storage or navigation
+ * The piece runs in a sandboxed frame (scripts and forms that send nothing: no cookies, storage or navigation
  * of this page), from a file that makes no requests of its own.
  */
 export function LiveScreen({ item, viewport, eager = false }: { item: Item; viewport?: Viewport; eager?: boolean }) {
@@ -80,7 +80,7 @@ function LiveFrame({ item, viewport, eager }: { item: Item; viewport: Viewport; 
         ref={iframeRef}
         src={live.src}
         title={item.title}
-        sandbox="allow-scripts"
+        sandbox="allow-scripts allow-forms"
         loading={eager ? "eager" : "lazy"}
         style={{
           position: "absolute",
@@ -157,7 +157,7 @@ function Poster({ item, eager }: { item: Item; eager: boolean }) {
         <iframe
           src={live.src}
           title={item.title}
-          sandbox="allow-scripts"
+          sandbox="allow-scripts allow-forms"
           tabIndex={-1}
           aria-hidden
           onLoad={() => setReady(true)}

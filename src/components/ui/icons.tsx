@@ -39,6 +39,9 @@ export const Grid = ({ size, className }: P) => (
 export const Home = ({ size, className }: P) => (
   <svg {...base(size)} className={className}><path d="M4 11 12 4l8 7" /><path d="M6 10v9h12v-9" /></svg>
 );
+export const Pages = ({ size, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M8 4h12v12H8z" /><path d="M8 8H4v12h12v-4M8 8h12" /></svg>
+);
 export const Compass = ({ size, className }: P) => (
   <svg {...base(size)} className={className}><circle cx="12" cy="12" r="8.2" /><path d="m15 9-1.8 4.2L9 15l1.8-4.2z" /></svg>
 );

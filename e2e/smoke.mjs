@@ -17,7 +17,7 @@ async function page(guide = '{"status":"off","step":0}') {
 }
 
 /* every main page answers, and the ones that should 404 do */
-for (const [path, want] of [["/", 200], ["/ar", 200], ["/web/fintech", 200], ["/apps", 200], ["/components/hero", 200], ["/explore", 200], ["/palettes", 200], ["/layouts", 200], ["/sketch", 200], ["/saved", 200], ["/saved/all", 200], ["/ar/saved/unsorted", 200], ["/similar?bg=0b0d10&accent=5b8cff&text=f2f5f8", 200], ["/upload?bg=fdf1d6&accent=f8dc3d&text=0254ca", 200], ["/ar/sketch", 200], ["/pricing", 200], ["/finds", 200], ["/ar/finds/submit", 200], ["/component/o-credit-card", 200], ["/screen/o-hero-arabic", 200], ["/legal/privacy", 200], ["/ar/legal/takedown", 200], ["/search?q=fintech", 200], ["/web/bogus", 404], ["/creators", 404]]) {
+for (const [path, want] of [["/", 200], ["/ar", 200], ["/web/fintech", 200], ["/apps", 200], ["/websites", 200], ["/ar/websites", 200], ["/r/button-kit.json", 200], ["/components/hero", 200], ["/explore", 200], ["/palettes", 200], ["/layouts", 200], ["/sketch", 200], ["/saved", 200], ["/saved/all", 200], ["/ar/saved/unsorted", 200], ["/similar?bg=0b0d10&accent=5b8cff&text=f2f5f8", 200], ["/upload?bg=fdf1d6&accent=f8dc3d&text=0254ca", 200], ["/ar/sketch", 200], ["/pricing", 200], ["/finds", 200], ["/ar/finds/submit", 200], ["/component/o-credit-card", 200], ["/screen/o-hero-arabic", 200], ["/legal/privacy", 200], ["/ar/legal/takedown", 200], ["/search?q=fintech", 200], ["/web/bogus", 404], ["/creators", 404]]) {
   const r = await fetch(base + path);
   log(r.status === want, `${path} → ${r.status}`);
 }
@@ -79,6 +79,16 @@ const rpc = await fetch(`${base}/api/mcp`, {
   body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_screenshot", arguments: { slug: screen, max_height: 500 } } }),
 });
 log(/image\/jpeg/.test(await rpc.text()), "MCP screenshot");
+
+/* a live piece's form works inside its sandboxed frame */
+{
+  const p = await page();
+  await p.goto(`${base}/component/o-login-simple`);
+  const piece = p.frameLocator('iframe[src*="login-simple"]').first();
+  await piece.getByRole("button", { name: "Sign in", exact: true }).click();
+  log(await piece.locator("[aria-invalid=true]").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a live form answers a submit");
+  await p.context().close();
+}
 
 log(!csp.length, `no CSP violations${csp.length ? ": " + csp.slice(0, 2).join(" | ") : ""}`);
 log(!errors.length, `no page errors${errors.length ? ": " + [...new Set(errors)].join(" | ") : ""}`);

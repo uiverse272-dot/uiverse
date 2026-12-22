@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useI18n, useLocalPath } from "@/i18n/client";
 import { LangSwitch } from "./LangSwitch";
 import {
-  Bookmark, Close, Compass, Dots, Grid, Home, ImageIcon, Layout, Monitor, Palette, Pen, Phone, Search, Sparkle, Tag, Upload, User,
+  Bookmark, Close, Compass, Dots, Grid, Home, ImageIcon, Layout, Monitor, Pages, Palette, Pen, Phone, Search, Sparkle, Tag, Upload, User,
 } from "../ui/icons";
 import { useFocusTrap } from "../ui/useFocusTrap";
 import { startGuide } from "../guide/events";
@@ -24,6 +24,7 @@ const TABS = [
 const MORE = [
   { href: "/web", key: "web", Icon: Monitor },
   { href: "/apps", key: "apps", Icon: Phone },
+  { href: "/websites", key: "sites", Icon: Pages },
   { href: "/components", key: "parts", Icon: Grid },
   { href: "/layouts", key: "layouts", Icon: Layout },
   { href: "/palettes", key: "palettes", Icon: Palette },

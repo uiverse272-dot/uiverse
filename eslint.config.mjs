@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     ".next.nosync/**",
     "node_modules.nosync/**",
   ]),
+  /* these files are installed into other people's React apps, where next/image may not exist */
+  { files: ["src/registry/**"], rules: { "@next/next/no-img-element": "off" } },
 ]);
 
 export default eslintConfig;

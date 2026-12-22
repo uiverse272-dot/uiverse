@@ -25,6 +25,10 @@ export type Live = {
   about: string;
   aboutAr: string;
   dir: "ltr" | "rtl";
+  /** its React version, as the shadcn registry item served from public/ (lib/registry.ts) */
+  react?: string;
+  /** a whole website of several pages: listed on the Complete websites page */
+  complete?: boolean;
 };
 
 type CraftRecord = {
@@ -45,6 +49,10 @@ type CraftRecord = {
   dir?: string;
   /** drawn in 3D (WebGL or CSS): also listed on the 3D page */
   has3d?: boolean;
+  /** has a React version in src/registry/ */
+  react?: boolean;
+  /** a whole website of several pages, not one page of one */
+  complete?: boolean;
   title: string;
   titleAr: string;
   about: string;
@@ -120,7 +128,7 @@ export function craftItems(): Item[] {
       style: r.style,
       platform: r.device ? PLATFORM[r.device] : (r.platform ?? "web"),
       device: r.device ?? "desktop",
-      tech: ["html"],
+      tech: r.react ? ["react", "html"] : ["html"],
       componentType: r.componentType,
       blocks: [],
       hasCode: true,
@@ -141,6 +149,8 @@ export function craftItems(): Item[] {
         about: r.about,
         aboutAr: r.aboutAr,
         dir: r.dir === "rtl" ? "rtl" : "ltr",
+        ...(r.react ? { react: `/r/${r.slug}.json` } : {}),
+        ...(r.complete ? { complete: true } : {}),
       },
     } satisfies Item;
   });

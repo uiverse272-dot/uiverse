@@ -68,6 +68,15 @@ describe("Uiverse Originals", () => {
     for (const r of CRAFT_RECORDS) expect(threeD.has(bySlug(`o-${r.slug}`)!), r.slug).toBe(!!r.has3d);
   });
 
+  it("list whole websites on the Complete websites page: web pages that move between pages of their own", () => {
+    const sites = originals.filter((i) => i.live!.complete);
+    expect(sites.length).toBeGreaterThan(0);
+    for (const i of sites) {
+      expect([i.kind, i.platform], i.slug).toEqual(["screen", "web"]);
+      expect(readFileSync(pub(i.live!.src), "utf8"), i.slug).toMatch(/hashchange/);
+    }
+  });
+
   it("say what they are in Arabic too", () => {
     for (const r of CRAFT_RECORDS) {
       expect(arabic.test(r.titleAr), r.slug).toBe(true);

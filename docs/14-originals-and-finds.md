@@ -21,8 +21,26 @@ To add one: write the HTML, add its record, run `npm run craft:posters -- <slug>
 `/component/o-<slug>` (or `/screen/o-<slug>` for a hero), then run `npm test`.
 
 Pieces are served from `/craft/*` with their own headers (`next.config.ts`). Only this site may
-frame them, and they're sandboxed (scripts only: no storage, cookies or forms) even when opened on
-their own. They aren't allowed to make any request.
+frame them, and they're sandboxed (scripts, no storage or cookies) even when opened on their own. A form's
+script can answer a submit, but no form can send anything, and no piece can make a request.
+
+### React versions
+
+The most used components also come as React: `src/registry/<slug>.tsx`, one TypeScript file that
+imports nothing but React 19 and carries its own CSS. `npm run registry` packs each into
+`public/r/<slug>.json`, a shadcn registry item. The code panel shows that file, and
+`npx shadcn@latest add https://www.uiverse.tech/r/<slug>.json` installs it.
+
+To add one: write the file under the same slug as the original, set `"react": true` on its record,
+run `npm run registry`, then `npm test` (`src/lib/registry.test.ts`). Classes and keyframes start
+with `uv-`, and the variables people may set are `--uv-accent`, `--uv-radius` and so on, because a
+shadcn project already defines `--accent` and `--radius`. Its reset clears heading weights and list
+markers, so set those yourself.
+
+### Complete websites
+
+`"complete": true` on a record lists it at `/websites`. It's for sites with every page built, not a
+home page alone.
 
 ## Finds
 
