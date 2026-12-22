@@ -1,0 +1,289 @@
+<!doctype html>
+<!-- Pocket rhythm sequencer — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Program an eight-step beat with synthesized drums and adjust playback tempo.
+     All content in this interactive study is fictional. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pocket rhythm sequencer</title>
+    <style>
+      :root {
+        --bg: #efd839;
+        --panel: #24231f;
+        --ink: #faf5df;
+        --muted: #989589;
+        --accent: #f76439;
+        --line: color-mix(in srgb, var(--ink) 16%, transparent);
+        color-scheme: dark;
+        --mono: ui-monospace, "SF Mono", Menlo, monospace;
+        --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+        --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--bg);
+        font: 16px/1.45 var(--font);
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      p,
+      h1,
+      h2,
+      h3,
+      figure,
+      dl,
+      dd {
+        margin: 0;
+      }
+      svg,
+      canvas {
+        display: block;
+        max-width: 100%;
+      }
+      input,
+      button,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        min-width: 0;
+        accent-color: var(--accent);
+      }
+      button,
+      a {
+        border: none;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+        text-decoration: none;
+        color: inherit;
+        transition:
+          transform 0.2s,
+          background-color 0.2s,
+          color 0.2s,
+          filter 0.2s;
+      }
+      button:hover,
+      a:hover {
+        filter: brightness(1.12);
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      :focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .between {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .solid {
+        background: var(--accent);
+        color: var(--bg);
+        font-weight: 650;
+        padding: 14px 24px;
+        border-radius: 12px;
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--accent);
+      }
+      dialog {
+        padding: 26px;
+        max-width: 92vw;
+        width: 460px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        box-shadow: 0 22px 90px #0003;
+      }
+      dialog::backdrop {
+        background: #07101585;
+        backdrop-filter: blur(5px);
+      }
+
+      body {
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        padding: 22px;
+      }
+
+      main {
+        width: min(580px, 87vw);
+        background: var(--panel);
+        padding: clamp(16px, 4vw, 32px);
+        border-radius: 20px;
+        box-shadow:
+          0 9px #0a0a09,
+          0 26px 36px #4d3c1355;
+      }
+      b {
+        font-size: 32px;
+        letter-spacing: -0.07em;
+      }
+      section {
+        margin: 24px 0;
+        display: grid;
+        grid-template-columns: 40px repeat(8, 1fr);
+        gap: clamp(4px, 0.7vw, 9px);
+        align-items: center;
+      }
+      section button {
+        background: #41403b;
+        aspect-ratio: 0.9;
+        border-radius: 5px;
+        box-shadow:
+          0 3px #141311,
+          inset 0 2px #ffffff14;
+      }
+      section button[aria-pressed="true"] {
+        background: var(--c);
+        box-shadow:
+          0 3px #111,
+          0 0 12px color-mix(in srgb, var(--c) 25%, transparent);
+      }
+      section button.live {
+        outline: 2px solid white;
+        outline-offset: 1px;
+      }
+      label {
+        font: 13px var(--mono);
+      }
+      input {
+        display: block;
+        width: 100%;
+        margin-top: 10px;
+      }
+      .solid {
+        color: black;
+        min-width: 105px;
+      }
+      small {
+        font: 11px var(--mono);
+      }
+      header button {
+        font-size: 14px;
+        border-bottom: 1px solid;
+      }
+      .solid:hover {
+        translate: 0 -2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *:before,
+        *:after {
+          animation: none !important;
+          transition: none !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="between"><b>BEAT/08</b><button id="clear">Clear</button></header>
+      <section></section>
+      <footer class="between">
+        <button class="solid">▶ Play</button
+        ><label
+          ><output>112</output> BPM<input aria-label="Tempo" type="range" min="60" max="180" value="112"
+        /></label>
+      </footer>
+    </main>
+    <script>
+      "use strict";
+      const $ = (selector) => document.querySelector(selector);
+      const all = (selector) => [...document.querySelectorAll(selector)];
+      const on = (selector, event, handler) => document.querySelector(selector).addEventListener(event, handler);
+      const times = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+      const rows = ["Kick", "Rim", "Hat", "Bell"],
+        seed = [0, 3, 4, 10, 14, 16, 18, 20, 22, 23, 25, 29];
+      $("section").innerHTML = rows
+        .map(
+          (name, j) =>
+            `<small>${name}</small>` +
+            times(
+              8,
+              (i) =>
+                `<button aria-label="${name} ${i + 1}" aria-pressed="${seed.includes(j * 8 + i)}" style="--c:${["#ff643d", "#ffe451", "#94c5fc", "#93e1a1"][j]}"></button>`,
+            ),
+        )
+        .join("");
+      const pads = all("section button");
+      let audio,
+        timer,
+        step = 0;
+      function tick() {
+        pads.forEach((pad, i) => {
+          const hit = i % 8 === step;
+          pad.classList.toggle("live", hit && !reduce.matches);
+          if (!hit || pad.getAttribute("aria-pressed") !== "true") return;
+          const j = Math.floor(i / 8),
+            osc = audio.createOscillator(),
+            gain = audio.createGain(),
+            now = audio.currentTime;
+          osc.type = ["sine", "triangle", "square", "sine"][j];
+          osc.frequency.setValueAtTime([155, 395, 5900, 880][j], now);
+          if (!j) osc.frequency.exponentialRampToValueAtTime(45, now + 0.13);
+          gain.gain.setValueAtTime([0.2, 0.09, 0.012, 0.06][j], now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + [0.23, 0.1, 0.034, 0.29][j]);
+          osc.connect(gain);
+          gain.connect(audio.destination);
+          osc.start();
+          osc.stop(now + 0.31);
+        });
+        step = (step + 1) % 8;
+        timer = setTimeout(tick, 30000 / $("input").value);
+      }
+      function stop() {
+        clearTimeout(timer);
+        timer = null;
+        step = 0;
+        $(".solid").textContent = "▶ Play";
+        pads.forEach((b) => b.classList.remove("live"));
+      }
+      on(".solid", "click", () => {
+        if (timer) return stop();
+        audio ??= new AudioContext();
+        audio.resume();
+        $(".solid").textContent = "Ⅱ Stop";
+        tick();
+      });
+      on("input", "input", (e) => ($("output").value = e.target.value));
+      on("#clear", "click", (e) => {
+        const restore = e.target.textContent === "Restore";
+        pads.forEach((b, i) => b.setAttribute("aria-pressed", restore && seed.includes(i)));
+        e.target.textContent = restore ? "Clear" : "Restore";
+      });
+      pads.forEach((b) =>
+        b.addEventListener("click", () =>
+          b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"),
+        ),
+      );
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) stop();
+      });
+    </script>
+  </body>
+</html>

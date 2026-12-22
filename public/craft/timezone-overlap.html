@@ -1,0 +1,249 @@
+<!doctype html>
+<!-- Team timezone scrubber — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Scrub through 24 hours to find shared working time across three cities.
+     All content in this interactive study is fictional. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Team timezone scrubber</title>
+    <style>
+      :root {
+        --bg: #11171a;
+        --panel: #1c2529;
+        --ink: #f5f5ef;
+        --muted: #a5b3b6;
+        --accent: #d7ff72;
+        --line: color-mix(in srgb, var(--ink) 16%, transparent);
+        color-scheme: dark;
+        --mono: ui-monospace, "SF Mono", Menlo, monospace;
+        --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+        --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--bg);
+        font: 16px/1.45 var(--font);
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      p,
+      h1,
+      h2,
+      h3,
+      figure,
+      dl,
+      dd {
+        margin: 0;
+      }
+      svg,
+      canvas {
+        display: block;
+        max-width: 100%;
+      }
+      input,
+      button,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        min-width: 0;
+        accent-color: var(--accent);
+      }
+      button,
+      a {
+        border: none;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+        text-decoration: none;
+        color: inherit;
+        transition:
+          transform 0.2s,
+          background-color 0.2s,
+          color 0.2s,
+          filter 0.2s;
+      }
+      button:hover,
+      a:hover {
+        filter: brightness(1.12);
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      :focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .between {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .mono {
+        font: 12px/1.5 var(--mono);
+        letter-spacing: 0.055em;
+        text-transform: uppercase;
+      }
+      .pill {
+        padding: 8px 15px;
+        border: 1px solid var(--line);
+        border-radius: 100px;
+        font-size: 14px;
+      }
+      .full {
+        width: 100%;
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--accent);
+      }
+      dialog {
+        padding: 26px;
+        max-width: 92vw;
+        width: 460px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        box-shadow: 0 22px 90px #0003;
+      }
+      dialog::backdrop {
+        background: #07101585;
+        backdrop-filter: blur(5px);
+      }
+
+      body {
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        padding: 22px;
+      }
+
+      main {
+        width: min(590px, 87vw);
+        background: var(--panel);
+        padding: clamp(18px, 4vw, 36px);
+        border: 1px solid #fff2;
+        border-radius: 28px;
+        box-shadow: 0 28px 60px #0004;
+      }
+      h2 {
+        letter-spacing: -0.05em;
+      }
+      article {
+        margin: 26px 0;
+      }
+      strong {
+        font: 20px var(--mono);
+      }
+      small {
+        color: var(--muted);
+      }
+      figure {
+        display: flex;
+        gap: 3px;
+        margin-top: 12px;
+      }
+      i {
+        flex: 1;
+        height: 27px;
+        border-radius: 3px;
+        background: #39474b;
+      }
+      i.day {
+        background: #819598;
+      }
+      i.selected {
+        background: var(--accent);
+        box-shadow: 0 0 12px #c2ff6655;
+        animation: pulse 1.5s infinite alternate;
+      }
+      @keyframes pulse {
+        to {
+          scale: 1 1.25;
+        }
+      }
+      footer {
+        margin-top: 12px;
+      }
+      b {
+        color: var(--accent);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *:before,
+        *:after {
+          animation: none !important;
+          transition: none !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="between">
+        <h2>Find overlap</h2>
+        <button class="pill">Now ↺</button>
+      </header>
+      <section></section>
+      <input class="full" type="range" min="0" max="47" aria-label="UTC half hour" />
+      <footer class="between mono"><time></time><b></b></footer>
+    </main>
+    <script>
+      "use strict";
+      const $ = (selector) => document.querySelector(selector);
+      const all = (selector) => [...document.querySelectorAll(selector)];
+      const on = (selector, event, handler) => document.querySelector(selector).addEventListener(event, handler);
+      const times = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
+      const cities = [
+        ["Lisbon", "Europe/Lisbon"],
+        ["Cairo", "Africa/Cairo"],
+        ["Dubai", "Asia/Dubai"],
+      ];
+      $("section").innerHTML = cities
+        .map(
+          ([city]) =>
+            `<article><div class="between"><span>${city} <small></small></span><strong></strong></div><figure>${times(24, (i) => `<i class="${i >= 9 && i < 18 ? "day" : ""}"></i>`)}</figure></article>`,
+        )
+        .join("");
+      function update() {
+        let count = 0;
+        const date = new Date();
+        date.setUTCHours(0, Number($("input").value) * 30, 0, 0);
+        $("time").textContent = date.toISOString().slice(11, 16) + " UTC";
+        cities.forEach(([, zone], i) => {
+          const local = date.toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" }),
+            h = +local.slice(0, 2),
+            work = h >= 9 && h < 18;
+          if (work) count++;
+          all("small")[i].textContent = work ? "· Working" : "· Away";
+          all("strong")[i].textContent = local;
+          all("figure")
+            [i].querySelectorAll("i")
+            .forEach((bar, j) => bar.classList.toggle("selected", j === h));
+        });
+        $("b").textContent = count + " / 3 working";
+      }
+      on("input", "input", update);
+      on("button", "click", () => {
+        const d = new Date();
+        $("input").value = d.getUTCHours() * 2 + Math.floor(d.getUTCMinutes() / 30);
+        update();
+      });
+      $("input").value = 24;
+      update();
+    </script>
+  </body>
+</html>

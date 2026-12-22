@@ -1,0 +1,240 @@
+<!doctype html>
+<!-- Team mood reactions — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Choose an animated expression for a team check-in and see the response distribution change.
+     All content in this interactive study is fictional. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Team mood reactions</title>
+    <style>
+      :root {
+        --bg: #ede3fa;
+        --panel: #fffbf6;
+        --ink: #2c203e;
+        --muted: #6e657b;
+        --accent: #603b96;
+        --line: color-mix(in srgb, var(--ink) 16%, transparent);
+        color-scheme: light;
+        --mono: ui-monospace, "SF Mono", Menlo, monospace;
+        --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+        --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--bg);
+        font: 16px/1.45 var(--font);
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      p,
+      h1,
+      h2,
+      h3,
+      figure,
+      dl,
+      dd {
+        margin: 0;
+      }
+      svg,
+      canvas {
+        display: block;
+        max-width: 100%;
+      }
+      input,
+      button,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        min-width: 0;
+        accent-color: var(--accent);
+      }
+      button,
+      a {
+        border: none;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+        text-decoration: none;
+        color: inherit;
+        transition:
+          transform 0.2s,
+          background-color 0.2s,
+          color 0.2s,
+          filter 0.2s;
+      }
+      button:hover,
+      a:hover {
+        filter: brightness(1.12);
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      :focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .between {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .mono {
+        font: 12px/1.5 var(--mono);
+        letter-spacing: 0.055em;
+        text-transform: uppercase;
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--accent);
+      }
+      dialog {
+        padding: 26px;
+        max-width: 92vw;
+        width: 460px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        box-shadow: 0 22px 90px #0003;
+      }
+      dialog::backdrop {
+        background: #07101585;
+        backdrop-filter: blur(5px);
+      }
+
+      body {
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        padding: 22px;
+      }
+
+      main {
+        width: min(550px, 87vw);
+        background: var(--panel);
+        padding: clamp(20px, 4vw, 36px);
+        border-radius: 30px;
+        box-shadow: 0 22px 50px #5727931f;
+      }
+      h1 {
+        font: clamp(25px, 5vw, 40px) var(--serif);
+        letter-spacing: -0.045em;
+        margin: 22px 0;
+      }
+      section,
+      figure {
+        display: flex;
+        gap: 6px;
+      }
+      section button {
+        flex: 1;
+        border: 2px solid transparent;
+        padding: 5px;
+        border-radius: 50%;
+        transition: translate 0.25s;
+      }
+      section button:hover,
+      button[aria-pressed="true"] {
+        translate: 0 -6px;
+      }
+      svg {
+        animation: sway 3s ease-in-out infinite alternate;
+      }
+      @keyframes sway {
+        from {
+          rotate: -5deg;
+        }
+        to {
+          rotate: 5deg;
+        }
+      }
+      figure {
+        height: 12px;
+        margin: 24px 0;
+      }
+      i {
+        border-radius: 8px;
+        transition: flex 0.35s;
+      }
+      footer {
+        font-size: 14px;
+      }
+      footer button {
+        color: var(--accent);
+        text-decoration: underline;
+      }
+      .mono {
+        font-size: 11px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *:before,
+        *:after {
+          animation: none !important;
+          transition: none !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="between mono">Friday check-in <span></span></header>
+      <h1>How was your week?</h1>
+      <section></section>
+      <figure></figure>
+      <footer class="between"><output aria-live="polite"></output><button>Undo</button></footer>
+    </main>
+    <script>
+      "use strict";
+      const $ = (selector) => document.querySelector(selector);
+      const all = (selector) => [...document.querySelectorAll(selector)];
+      const on = (selector, event, handler) => document.querySelector(selector).addEventListener(event, handler);
+      const names = ["Rough", "Tiring", "Okay", "Good", "Great"],
+        colors = ["#fa8368", "#f9ad67", "#f9d359", "#8ad6b3", "#ad90fe"];
+      let vote = -1;
+      $("section").innerHTML = colors
+        .map(
+          (c, i) =>
+            `<button aria-label="${names[i]}"><svg viewBox="0 0 80 80" style="animation-delay:-${i * 0.5}s"><circle cx="40" cy="40" r="39" fill="${c}"/><g stroke="#302038" stroke-width="4" stroke-linecap="round" fill="none">${i === 4 ? '<path d="M17 35q6 -12 12 0M50 35q6 -12 12 0"/>' : '<path d="M26 29v6M54 29v6"/>'}<path d="M25 51Q40 ${24 + 13 * i} 55 51" fill="${i === 4 ? "#302038" : "none"}"/></g></svg></button>`,
+        )
+        .join("");
+      $("figure").innerHTML = colors.map((c) => `<i style="background:${c}"></i>`).join("");
+      function display() {
+        const counts = [1, 2, 3, 6, 4];
+        if (vote >= 0) counts[vote]++;
+        $("span").textContent = (vote >= 0 ? 17 : 16) + " replies";
+        $("output").value = vote === -1 ? "Pick one reaction" : names[vote] + " · " + counts[vote] + " votes";
+        $("footer button").disabled = vote === -1;
+        all("section button").forEach((b, i) => {
+          b.setAttribute("aria-pressed", i === vote);
+          b.title = names[i] + " · " + counts[i];
+          all("i")[i].style.flex = counts[i];
+        });
+      }
+      all("section button").forEach((b, i) =>
+        b.addEventListener("click", () => {
+          vote = i;
+          display();
+        }),
+      );
+      on("footer button", "click", () => {
+        vote = -1;
+        display();
+      });
+      display();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,251 @@
+<!doctype html>
+<!-- Vault storage breakdown — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Explore a segmented storage meter and compare folder sizes between two drives.
+     All content in this interactive study is fictional. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Vault storage breakdown</title>
+    <style>
+      :root {
+        --bg: #101115;
+        --panel: #1e2026;
+        --ink: #f7f8ff;
+        --muted: #b0b1be;
+        --accent: #c6f581;
+        --line: color-mix(in srgb, var(--ink) 16%, transparent);
+        color-scheme: dark;
+        --mono: ui-monospace, "SF Mono", Menlo, monospace;
+        --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+        --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--bg);
+        font: 16px/1.45 var(--font);
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      p,
+      h1,
+      h2,
+      h3,
+      figure,
+      dl,
+      dd {
+        margin: 0;
+      }
+      svg,
+      canvas {
+        display: block;
+        max-width: 100%;
+      }
+      input,
+      button,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        min-width: 0;
+        accent-color: var(--accent);
+      }
+      button,
+      a {
+        border: none;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+        text-decoration: none;
+        color: inherit;
+        transition:
+          transform 0.2s,
+          background-color 0.2s,
+          color 0.2s,
+          filter 0.2s;
+      }
+      button:hover,
+      a:hover {
+        filter: brightness(1.12);
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      :focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .between {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .full {
+        width: 100%;
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--accent);
+      }
+      dialog {
+        padding: 26px;
+        max-width: 92vw;
+        width: 460px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        box-shadow: 0 22px 90px #0003;
+      }
+      dialog::backdrop {
+        background: #07101585;
+        backdrop-filter: blur(5px);
+      }
+
+      body {
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        padding: 22px;
+      }
+
+      main {
+        width: min(520px, 87vw);
+        padding: clamp(20px, 4vw, 36px);
+        border: 1px solid #fff2;
+        border-radius: 24px;
+        background: linear-gradient(140deg, #26282f, var(--panel));
+        box-shadow: 0 26px 50px #0004;
+      }
+      b {
+        font-size: 21px;
+      }
+      select {
+        background: var(--bg);
+        border: 0;
+        padding: 9px;
+        border-radius: 10px;
+      }
+      p {
+        margin-top: 32px;
+        color: var(--muted);
+      }
+      output {
+        font-size: clamp(36px, 6vw, 58px);
+        letter-spacing: -0.06em;
+        font-weight: 600;
+        color: white;
+      }
+      figure {
+        display: flex;
+        gap: 3px;
+        height: 65px;
+        margin: 14px 0 24px;
+      }
+      i {
+        flex: 1;
+        border-radius: 3px;
+        animation: rise 0.6s ease-out both;
+        transform-origin: bottom;
+        transition: opacity 0.2s;
+      }
+      @keyframes rise {
+        from {
+          transform: scaleY(0.1);
+        }
+      }
+      button {
+        padding: 10px 0;
+      }
+      button:before {
+        content: "";
+        background: var(--c);
+        width: 12px;
+        height: 12px;
+        border-radius: 4px;
+      }
+      button span {
+        margin-right: auto;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        padding-top: 20px;
+        margin-top: 15px;
+        color: var(--muted);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *:before,
+        *:after {
+          animation: none !important;
+          transition: none !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="between">
+        <b>Storage</b
+        ><select aria-label="Drive">
+          <option>Studio SSD</option>
+          <option>Archive</option>
+        </select>
+      </header>
+      <p><output></output> <span></span></p>
+      <figure></figure>
+      <div></div>
+      <footer class="between"></footer>
+    </main>
+    <script>
+      "use strict";
+      const $ = (selector) => document.querySelector(selector);
+      const all = (selector) => [...document.querySelectorAll(selector)];
+      const on = (selector, event, handler) => document.querySelector(selector).addEventListener(event, handler);
+      const times = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+      const names = ["Video", "Images", "Documents", "Other"],
+        colors = ["#c6f581", "#aa97ff", "#ff996f", "#68caf9"];
+      let active = -1;
+      function render() {
+        const [total, ...groups] = $("select").selectedIndex
+            ? [2000, 280, 640, 320, 140]
+            : [1000, 370, 190, 120, 60],
+          used = groups.reduce((a, b) => a + b);
+        $("output").value = (active < 0 ? used : groups[active]) + " GB";
+        $("p span").textContent = active < 0 ? "of " + total + " GB" : names[active];
+        let index = 0,
+          end = groups[0];
+        $("figure").innerHTML = times(50, (i) => {
+          while (index < 4 && ((i + 0.5) * total) / 50 > end) end += groups[++index] || 0;
+          return `<i style="background:${colors[index] || "#41434b"};animation-delay:${i * 6}ms;opacity:${active < 0 || index === active ? 1 : 0.22}"></i>`;
+        });
+        $("footer").textContent = total - used + " GB available";
+        all("button").forEach((b, i) => {
+          b.setAttribute("aria-pressed", i === active);
+          b.innerHTML = `<span>${names[i]}</span>${groups[i]} GB`;
+        });
+      }
+      $("div").innerHTML = times(4, (i) => `<button class="between full" style="--c:${colors[i]}"></button>`);
+      all("button").forEach((b, i) =>
+        b.addEventListener("click", () => {
+          active = active === i ? -1 : i;
+          render();
+        }),
+      );
+      on("select", "change", render);
+      render();
+    </script>
+  </body>
+</html>
