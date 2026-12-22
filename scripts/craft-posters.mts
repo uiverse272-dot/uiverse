@@ -15,7 +15,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import sharp from "sharp";
-import { CRAFT_RECORDS, TALL_H, craftScale, craftViewport, hasTall } from "../src/lib/craft";
+import { CRAFT_RECORDS, TALL_H, craftScale, craftViewport, hasTall, tallViewport } from "../src/lib/craft";
 
 const PUBLIC = path.join(process.cwd(), "public");
 const OUT = path.join(PUBLIC, "craft", "posters");
@@ -51,8 +51,9 @@ for (const r of CRAFT_RECORDS) {
   await sharp(await page.screenshot()).jpeg({ quality: 82, mozjpeg: true }).toFile(out);
   /* the portrait card's still: the page's top, or the screen drawn that tall when the page is shorter */
   if (hasTall(r)) {
-    const long = (await page.evaluate(() => document.documentElement.scrollHeight)) >= TALL_H;
-    if (!long) { await page.setViewportSize({ width, height: TALL_H }); await page.waitForTimeout(600); }
+    const [tw, th] = tallViewport(r);
+    const long = !r.poster.tallAt && (await page.evaluate(() => document.documentElement.scrollHeight)) >= TALL_H;
+    if (!long) { await page.setViewportSize({ width: tw, height: th }); await page.waitForTimeout(600); }
     const shot = await page.screenshot(long ? { fullPage: true, clip: { x: 0, y: 0, width, height: TALL_H } } : {});
     await sharp(shot).resize({ width: 900 }).jpeg({ quality: 80, mozjpeg: true }).toFile(tall);
   }

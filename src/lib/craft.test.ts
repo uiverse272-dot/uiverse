@@ -58,6 +58,10 @@ describe("Uiverse Originals", () => {
     }
   });
 
+  it("give every web page a tall still, so a portrait card never cuts its sides off", () => {
+    for (const i of originals.filter((i) => i.kind === "screen" && i.platform === "web")) expect(i.live!.tall, i.slug).toBeDefined();
+  });
+
   it("list the 3D pieces on the 3D page", () => {
     const threeD = new Set(applyFilters(ITEMS, { threed: "true" }));
     expect(CRAFT_RECORDS.some((r) => r.has3d)).toBe(true);

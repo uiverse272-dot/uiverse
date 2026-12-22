@@ -16,8 +16,8 @@ export type Live = {
   src: string;
   /** the still for feed cards: a JPEG of the piece at `w` × `h`, `scale` times as many pixels */
   poster: string;
-  /** a desktop page's still for portrait cards: the top of the page at `w` × TALL_H */
-  tall?: { src: string; w: number; h: number };
+  /** a desktop page's still for portrait cards, and the width the page is laid out at in one */
+  tall?: { src: string; w: number; h: number; at: number };
   w: number;
   h: number;
   scale: number;
@@ -50,8 +50,11 @@ type CraftRecord = {
   about: string;
   aboutAr: string;
   palette: Pick<Palette, "bg" | "surface" | "text" | "muted" | "accent" | "dark">;
-  /** how the poster is taken: wait (ms), then hover / click / type into the page */
-  poster: { wait?: number; hover?: string; click?: string; type?: string; viewport?: [number, number] };
+  /**
+   * how the poster is taken: wait (ms), then hover / click / type into the page. `tallAt` lays the
+   * portrait card's still out at that width, for a page that fills the window with one scene
+   */
+  poster: { wait?: number; hover?: string; click?: string; type?: string; viewport?: [number, number]; tallAt?: number };
   days: number;
   weight: number;
 };
@@ -80,6 +83,11 @@ export const craftViewport = (r: CraftRecord): [number, number] =>
 export const TALL_H = 1920;
 /* web pages only: an app screen (a desktop app's window too) is one screen, not a page to scroll */
 export const hasTall = (r: CraftRecord) => r.kind === "screen" && !r.device && !r.platform && !r.poster.viewport;
+/* the window a portrait card's still is taken in, always 3:4 */
+export const tallViewport = (r: CraftRecord): [number, number] => {
+  const w = r.poster.tallAt ?? craftViewport(r)[0];
+  return [w, Math.round((w * TALL_H) / 1440)];
+};
 /* posters are sharp at a card's width: small frames are taken at 1.5×, a phone's at 2× */
 export const craftScale = (r: CraftRecord) => {
   const w = craftViewport(r)[0];
@@ -125,7 +133,7 @@ export function craftItems(): Item[] {
       live: {
         src: `/craft/${r.slug}.html`,
         poster: `/craft/posters/${r.slug}.jpg`,
-        ...(hasTall(r) ? { tall: { src: `/craft/posters/${r.slug}-tall.jpg`, w: 900, h: Math.round((900 * TALL_H) / w) } } : {}),
+        ...(hasTall(r) ? { tall: { src: `/craft/posters/${r.slug}-tall.jpg`, w: 900, h: 1200, at: tallViewport(r)[0] } } : {}),
         w,
         h,
         scale: craftScale(r),

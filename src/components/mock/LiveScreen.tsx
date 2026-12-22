@@ -102,7 +102,7 @@ function Poster({ item, eager }: { item: Item; eager: boolean }) {
   const live = item.live!;
   const ref = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [play, setPlay] = useState<{ scale: number; x: number; y: number; h: number } | null>(null);
+  const [play, setPlay] = useState<{ scale: number; x: number; y: number; w: number; h: number } | null>(null);
   const [ready, setReady] = useState(false);
   /*
    * Fitting the still to a card of another shape: a portrait card shows a desktop page's tall still
@@ -123,9 +123,9 @@ function Poster({ item, eager }: { item: Item; eager: boolean }) {
       if (!r) return;
       /* cover the card, as the poster does, when a card's frame isn't the piece's shape */
       /* the running piece takes the place of the still, framed the same way */
-      if (tall) { const k = r.width / live.w; setPlay({ scale: k, x: 0, y: 0, h: r.height / k }); return; }
+      if (tall) { const k = r.width / tall.at; setPlay({ scale: k, x: 0, y: 0, w: tall.at, h: r.height / k }); return; }
       const scale = (fit === "contain" ? Math.min : Math.max)(r.width / live.w, r.height / live.h);
-      setPlay({ scale, x: (r.width - live.w * scale) / 2, y: anchor === "top" ? 0 : (r.height - live.h * scale) / 2, h: live.h });
+      setPlay({ scale, x: (r.width - live.w * scale) / 2, y: anchor === "top" ? 0 : (r.height - live.h * scale) / 2, w: live.w, h: live.h });
     }, 220);
   };
   const leave = () => {
@@ -165,7 +165,7 @@ function Poster({ item, eager }: { item: Item; eager: boolean }) {
             position: "absolute",
             left: play.x,
             top: play.y,
-            width: live.w,
+            width: play.w,
             height: play.h,
             border: 0,
             transform: `scale(${play.scale})`,
