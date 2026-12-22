@@ -1,0 +1,110 @@
+<!doctype html>
+<!-- Liquid glass tab bar — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A floating tab bar made of glass that really bends the page behind it. Slide the lens along with a
+     finger, or tap, and it stretches as it travels. Copy one small function to give any element the same
+     rim. Chrome and Edge bend the view; other browsers get frosted glass. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Souk, today</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #fff1d6; --ink: #2a1712; --focus: #2a1712; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.3 "Avenir Next", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  main { height: 100%; overflow-y: auto; padding: 26px 26px 130px; scrollbar-width: none; }
+  h1 { font-size: 40px; letter-spacing: -.04em; line-height: 1; margin-bottom: 20px; }
+  .crates { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+  .crates article { border-radius: 20px; aspect-ratio: 1; padding: 14px; background: var(--a); color: var(--t, #2a1712); position: relative; overflow: hidden; font-weight: 600; }
+  .crates svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .crates b { position: relative; }
+  #bar { position: absolute; left: 50%; bottom: 26px; width: min(430px, calc(100% - 28px)); height: 76px; margin-left: calc(min(430px, 100% - 28px) / -2); border-radius: 38px; padding: 6px; display: grid; grid-template-columns: repeat(4, 1fr); touch-action: none; user-select: none; -webkit-user-select: none;
+    background: #ffffff38; backdrop-filter: blur(9px) saturate(1.5); -webkit-backdrop-filter: blur(9px) saturate(1.5);
+    box-shadow: 0 12px 34px #4a1c0838, inset 0 0 0 1px #ffffff70, inset 0 1.5px 1px #fff, inset 0 -8px 14px #ffffff30; }
+  #bar button { position: relative; z-index: 2; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 12px; font-weight: 700; border-radius: 32px; }
+  #bar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; transition: transform .3s cubic-bezier(.2, 1.6, .4, 1); }
+  #bar button[aria-selected=true] svg { transform: translateY(-1px) scale(1.12); fill: #ffffffb0; }
+  #lens { position: absolute; z-index: 1; left: 6px; top: 6px; bottom: 6px; width: calc((100% - 12px) / 4); border-radius: 32px; background: #ffffff5c; box-shadow: 0 4px 14px #4a1c0826, inset 0 0 0 1px #ffffffa0, inset 0 2px 2px #fff, inset 0 -5px 9px #ffb86b40; }
+  @media (max-width: 480px) { .crates { grid-template-columns: 1fr 1fr; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main><h1>In the crates today</h1><div class="crates"></div></main>
+<div id="bar" role="tablist" aria-label="Sections"><span id="lens"></span>
+  <button role="tab" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16l-1.6 9.2a1 1 0 0 1-1 .8H6.6a1 1 0 0 1-1-.8zM8 10l3-6M16 10l-3-6"/></svg>Today</button>
+  <button role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><path d="M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>Stalls</button>
+  <button role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9.5 8h5M9.5 12h5"/></svg>Orders</button>
+  <button role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6z"/></svg>You</button>
+</div>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// Bends whatever is behind an element, the way a thick piece of glass does at its rim. It writes a map of
+// "how far to look aside" for the element's shape and feeds it to an SVG filter used as a backdrop.
+// Only Chromium browsers can bend a backdrop, so the others keep the frosted look set in the CSS.
+const canBend = /Chrome\//.test(navigator.userAgent);
+function lens(el, { rim = 18, pull = 40, blur = 1 } = {}) {
+  if (!canBend) return;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  if (!w || !h) return;
+  const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
+  const c = Object.assign(document.createElement("canvas"), { width: w, height: h }), g = c.getContext("2d");
+  const map = g.createImageData(w, h);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+    const px = x + .5 - w / 2, py = y + .5 - h / 2;
+    const qx = Math.abs(px) - w / 2 + r, qy = Math.abs(py) - h / 2 + r;
+    const ax = Math.max(qx, 0), ay = Math.max(qy, 0), out = Math.hypot(ax, ay);
+    const deep = r - out - Math.min(Math.max(qx, qy), 0);
+    const nx = out ? ax / out : +(qx > qy), ny = out ? ay / out : +(qy >= qx);
+    const bend = Math.max(0, 1 - deep / rim) ** 2;
+    map.data.set([128 - Math.sign(px) * nx * bend * 127, 128 - Math.sign(py) * ny * bend * 127, 128, 255], i);
+  }
+  g.putImageData(map, 0, 0);
+  const id = el.dataset.lens ||= "lens" + document.querySelectorAll("filter").length;
+  document.getElementById(id)?.closest("svg").remove();
+  document.body.insertAdjacentHTML("beforeend", `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="${id}" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" result="b"/><feImage href="${c.toDataURL()}" width="${w}" height="${h}" result="m"/><feDisplacementMap in="b" in2="m" scale="${pull}" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`);
+  el.style.backdropFilter = `url(#${id})`;
+}
+const slice = (r, s) => Array.from({ length: 8 }, (_, i) => `<path d="M100 122 ${100 + 58 * Math.cos(i * .785)} ${122 + 58 * Math.sin(i * .785)}A58 58 0 0 1 ${100 + 58 * Math.cos(i * .785 + .7)} ${122 + 58 * Math.sin(i * .785 + .7)}z" fill="${r}" stroke="${s}" stroke-width="5" stroke-linejoin="round"/>`).join("");
+const fruit = {
+  Oranges: ["#ffb43d", `<circle cx="100" cy="122" r="72" fill="#ff7a1a"/><circle cx="100" cy="122" r="64" fill="#fff0cf"/>${slice("#ff9330", "#fff0cf")}`],
+  Watermelon: ["#8fd3a0", `<path d="M14 92h172a86 86 0 0 1-172 0z" fill="#1f7a45"/><path d="M28 92h144a72 72 0 0 1-144 0z" fill="#fff6e6"/><path d="M36 92h128a64 64 0 0 1-128 0z" fill="#f0443c"/>${[[70, 108], [100, 116], [130, 108], [84, 132], [116, 132]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="4" ry="7" fill="#2a1712"/>`).join("")}`],
+  Figs: ["#cdb4f0", `<path d="M100 48c10 24 58 40 58 82a58 52 0 0 1-116 0c0-42 48-58 58-82z" fill="#4c2370"/><path d="M100 84c6 14 34 24 34 48a34 32 0 0 1-68 0c0-24 28-34 34-48z" fill="#ffe3d0"/><ellipse cx="100" cy="134" rx="24" ry="23" fill="#e2446a"/>`],
+  Limes: ["#e9f27a", `<circle cx="100" cy="122" r="72" fill="#4e9e2c"/><circle cx="100" cy="122" r="64" fill="#f6ffd6"/>${slice("#9fd646", "#f6ffd6")}`],
+  Pomegranate: ["#ffc9c2", `<circle cx="100" cy="126" r="64" fill="#c2203a"/><path d="m82 70 6-26 12 14 12-14 6 26z" fill="#c2203a"/><circle cx="100" cy="126" r="44" fill="#ffe9d6"/>${Array.from({ length: 14 }, (_, i) => `<circle cx="${100 + (i % 2 ? 30 : 15) * Math.cos(i * .9)}" cy="${126 + (i % 2 ? 30 : 15) * Math.sin(i * .9)}" r="8" fill="#e8304e"/>`).join("")}`],
+  Blueberries: ["#b9dcff", `${[[66, 104], [122, 96], [94, 146], [148, 144], [44, 152]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="29" fill="#2c4fa8"/><path d="m${x} ${y - 12} 4 7 8 1-6 6 2 8-8-4-8 4 2-8-6-6 8-1z" fill="#142a66"/>`).join("")}`],
+};
+$(".crates").innerHTML = [...Object.entries(fruit), ...Object.entries(fruit).reverse(), ...Object.entries(fruit)].map(([n, [c, art]]) => `<article style="--a:${c}"><svg viewBox="0 0 200 200" aria-hidden="true">${art}</svg><b>${n}</b></article>`).join("");
+
+const bar = $("#bar"), glass = $("#lens"), tabs = $$("[role=tab]"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let x = 0, v = 0, goal = 0, held = false, busy = 0;
+function frame() {
+  busy = 0;
+  const w = (bar.clientWidth - 12) / 4;
+  if (still) { x = goal; v = 0; } else { v = (v + (goal - x) * .11) * .72; x += v; }
+  const pull = Math.min(Math.abs(v) * 2.4, .34), lift = held ? 1.1 : 1;
+  glass.style.transform = `translateX(${x * w}px) scale(${lift + pull}, ${lift - pull * .5})`;
+  if (Math.abs(goal - x) + Math.abs(v) > .001) wake();
+}
+const wake = () => { busy ||= requestAnimationFrame(frame); };
+function pick(i, focus) { goal = i; tabs.forEach((t, j) => { t.setAttribute("aria-selected", i === j); t.tabIndex = i === j ? 0 : -1; }); if (focus) tabs[i].focus(); wake(); }
+const under = (e) => (e.clientX - bar.getBoundingClientRect().left - 6) / ((bar.clientWidth - 12) / 4) - .5;
+bar.addEventListener("pointerdown", (e) => { held = true; bar.setPointerCapture(e.pointerId); goal = Math.max(0, Math.min(3, under(e))); wake(); });
+bar.addEventListener("pointermove", (e) => { if (held) { goal = Math.max(0, Math.min(3, under(e))); wake(); } });
+for (const t of ["pointerup", "pointercancel"]) bar.addEventListener(t, () => { if (held) { held = false; pick(Math.round(goal)); } });
+tabs.forEach((t, i) => t.addEventListener("click", () => pick(i)));
+bar.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); pick((Math.round(goal) + d + 4) % 4, true); } });
+new ResizeObserver(() => { lens(bar, { rim: 30, pull: 74, blur: 1.4 }); frame(); }).observe(bar);
+</script>
+</body>
+</html>

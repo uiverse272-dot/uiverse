@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- AI prompt box with streaming answers — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     The whole ask-and-answer loop for an AI product: a box that grows, attachments, a model choice,
+     suggested questions, thinking steps, words that stream in with sources you can open, and Stop, Try again
+     and Copy. The replies are samples; swap one function for your own API. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ask Fern</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #e4ebe3; --card: #fff; --ink: #18261d; --soft: #5b6b60; --line: #cbd6cb; --accent: #1f7a4a; --focus: #1f7a4a; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.5 "Seravek", "Gill Sans Nova", "Ubuntu", "Segoe UI", system-ui, sans-serif; }
+  main { height: 100svh; min-height: 440px; width: min(680px, 100% - 28px); margin: auto; display: grid; grid-template-rows: 1fr auto; padding: 14px 0 18px; }
+  #log { overflow-y: auto; scrollbar-width: none; padding: 10px 2px 18px; display: flex; flex-direction: column; gap: 16px; }
+  #hi { margin: auto 0; } #hi h1 { font-size: clamp(30px, 6vw, 42px); line-height: 1.05; letter-spacing: -.03em; font-weight: 600; margin-bottom: 18px; }
+  #hi button { display: block; width: 100%; text-align: left; padding: 12px 2px; border-top: 1px solid var(--line); transition: padding .2s, color .2s; } #hi button:hover { padding-left: 8px; color: var(--accent); }
+  .me { align-self: end; max-width: 82%; background: var(--ink); color: #f2f8f1; border-radius: 18px 18px 4px 18px; padding: 10px 15px; white-space: pre-wrap; overflow-wrap: anywhere; } .me small { display: block; opacity: .75; font-size: 14px; }
+  .ans p + p, .ans ul, .ans ul + p { margin-top: 10px; } .ans ul { list-style: disc; padding-left: 20px; }
+  .think summary { cursor: pointer; color: var(--soft); list-style: none; display: inline-flex; gap: 8px; align-items: center; padding: 4px 0; } .think summary::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); } .busy .think summary::before { animation: beat .8s ease-in-out infinite alternate; } @keyframes beat { to { transform: scale(.4); } }
+  .think ol { color: var(--soft); padding: 2px 0 8px 17px; font-size: 15px; }
+  .busy .txt > :last-child::after { content: ""; display: inline-block; width: 9px; height: 17px; background: var(--accent); vertical-align: -3px; margin-left: 3px; border-radius: 2px; }
+  .ref { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 6px; background: #cfe5d5; color: #14512f; font-size: 13px; font-weight: 700; margin: 0 2px; vertical-align: 1px; } .ref[aria-expanded=true] { background: var(--accent); color: #fff; }
+  .src { background: #f6faf5; border-left: 3px solid var(--accent); padding: 9px 13px; margin-top: 10px; font-size: 15px; } .src b { display: block; }
+  .acts { display: flex; gap: 16px; margin-top: 6px; } .acts button { color: var(--soft); font-size: 15px; padding: 8px 0; } .acts button:hover { color: var(--ink); text-decoration: underline; } .busy .acts { visibility: hidden; }
+  form { background: var(--card); border-radius: 22px; padding: 12px; box-shadow: 0 10px 30px #1826201c; transition: box-shadow .2s; } form:focus-within { box-shadow: 0 0 0 2px var(--accent), 0 10px 30px #1826201c; }
+  textarea { width: 100%; border: 0; outline: 0; resize: none; background: none; padding: 4px 6px; max-height: 150px; line-height: 1.5; display: block; field-sizing: content; }
+  #files { display: flex; gap: 8px; flex-wrap: wrap; } #files:not(:empty) { padding: 0 2px 8px; } #files span { background: #e9f0e8; border-radius: 9px; padding: 3px 3px 3px 11px; display: flex; align-items: center; gap: 4px; font-size: 15px; max-width: 100%; } #files span i { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #files button { width: 28px; height: 28px; }
+  .tools { display: flex; align-items: center; gap: 6px; margin-top: 6px; } .tools select { border: 0; background: none; padding: 9px 4px; color: var(--soft); margin-right: auto; cursor: pointer; }
+  .ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; } .ic:hover { background: #edf3ec; } .ic:has(:focus-visible) { outline: 2px solid var(--accent); }
+  #go { background: var(--accent); color: #fff; } #go:hover { background: #17623a; } #go:disabled { background: #dbe4da; color: #849286; cursor: default; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="log"><section id="hi"><h1>What's wrong with the plant?</h1></section></div>
+  <form>
+    <div id="files"></div>
+    <label class="vh" for="q">Ask Fern</label><textarea id="q" rows="1" placeholder="Describe it, or add a photo"></textarea>
+    <div class="tools">
+      <label class="ic" title="Add a file"><input class="vh" type="file" multiple aria-label="Add a file"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></label>
+      <select aria-label="Answer style"><option>Quick answer</option><option>Think it through</option></select>
+      <button class="ic" id="go" aria-label="Send" disabled></button>
+    </div>
+  </form>
+  <p class="vh" role="status"></p>
+</main>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const icon = { send: `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5"/></svg>`, stop: `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor"/></svg>` };
+// sample replies: [1] marks a source, "- " a list item
+const sources = [["Watering by weight", "Lift the pot. If it still feels heavy, the roots have enough water."], ["Light at the window", "Most leafy house plants want bright shade, a metre or so back from a south window."], ["Moving to a bigger pot", "Go up one size only. Spare soil stays wet and roots rot in it."]];
+const replies = [
+  [/yellow|water|wet/i, "Yellow lower leaves with damp soil nearly always mean **too much water**, not too little. [1]\n\nDo this today:\n- Tip out anything sitting in the saucer\n- Leave it until the top three centimetres are dry\n- Cut off the yellow leaves, since they won't turn green again\n\nIf new leaves come in yellow after two weeks, look at the roots. Brown and soft ones should be trimmed. [3]"],
+  [/brown|crisp|sun|light/i, "Crisp brown edges point to **dry air or strong sun**. Check which side is worse: if it's the side facing the glass, it's the sun. [2]\n\nMove it back a metre and mist nothing. A tray of wet pebbles under the pot works better and lasts all day."],
+  [/pot|root|grow/i, "Yes, if roots are circling the bottom or poking out of the holes. Pick a pot **one size up**, about three centimetres wider. [3]\n\nSpring is the best time. Water it the day before, then leave it alone for a week after."],
+  [/./, "I can help with that. Tell me three things and I'll narrow it down:\n- Which leaves changed first, old or new\n- How the soil feels a finger deep [1]\n- How far it sits from a window [2]\n\nA photo of the whole plant helps more than a close-up."],
+];
+async function* reply(question, signal) { // swap this for a call to your own model
+  for (const word of replies.find(([r]) => r.test(question))[1].match(/\S+\s*/g)) { await new Promise((r) => setTimeout(r, 24 + Math.random() * 38)); if (signal.aborted) return; yield word; }
+}
+const log = $("#log"), q = $("#q"), go = $("#go"), safe = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt()};`);
+let running = null, files = [];
+const rich = (s) => safe(s).split(/\n\n+/).map((b) => { const inline = (t) => t.replace(/\*\*(.+?)(\*\*|$)/g, "<b>$1</b>").replace(/\[(\d)\]/g, `<button class="ref" data-n="$1" aria-expanded="false" aria-label="Source $1">$1</button>`).replace(/\[\d?$/, ""); const [head, ...items] = b.split(/\n- /); return `<p>${inline(head)}</p>` + (items.length ? `<ul>${items.map((i) => `<li>${inline(i)}</li>`).join("")}</ul>` : ""); }).join("");
+function button() { go.innerHTML = running ? icon.stop : icon.send; go.setAttribute("aria-label", running ? "Stop" : "Send"); go.disabled = !running && !q.value.trim(); }
+const wait = (ms, s) => new Promise((r) => { const t = setTimeout(r, ms); s.addEventListener("abort", () => { clearTimeout(t); r(); }); });
+async function answer(question, box) {
+  const stop = running = new AbortController(), deep = $("select").selectedIndex; button();
+  box.className = "ans busy"; box.innerHTML = `<details class="think"><summary>Reading your question</summary><ol></ol></details><div class="txt"></div><div class="acts"><button data-do="copy">Copy</button><button data-do="again">Try again</button></div>`;
+  let text = ""; const steps = deep ? ["Reading your question", "Comparing with common problems", "Checking the care guides", "Ruling out pests"] : ["Reading your question", "Checking the care guides"], t0 = performance.now();
+  for (const s of steps) { $("summary", box).textContent = s; $("ol", box).insertAdjacentHTML("beforeend", `<li>${s}</li>`); log.scrollTop = 1e6; await wait(deep ? 700 : 450, stop.signal); if (stop.signal.aborted) break; }
+  $("summary", box).textContent = `Thought for ${Math.max(1, Math.round((performance.now() - t0) / 1000))} s`;
+  if (!stop.signal.aborted) for await (const w of reply(question, stop.signal)) { text += w; const low = log.scrollHeight - log.scrollTop - log.clientHeight < 60; $(".txt", box).innerHTML = rich(text); if (low) log.scrollTop = 1e6; }
+  if (stop.signal.aborted) $(".txt", box).insertAdjacentHTML("beforeend", `<p style="color:var(--soft)">Stopped.</p>`);
+  box.className = "ans"; box.text = text; if (running === stop) running = null; button(); $("[role=status]").textContent = stop.signal.aborted ? "Stopped" : "Answer ready"; log.scrollTop = 1e6;
+}
+function ask(text) {
+  if (running || !text.trim()) return;
+  $("#hi")?.remove();
+  log.insertAdjacentHTML("beforeend", `<div class="me">${safe(text.trim())}${files.length ? `<small>${files.map(safe).join(", ")}</small>` : ""}</div><article></article>`);
+  const box = log.lastElementChild; box.question = text; q.value = ""; files = []; showFiles(); answer(text, box);
+}
+function showFiles() { $("#files").innerHTML = files.map((f, i) => `<span><i>${safe(f)}</i><button type="button" data-i="${i}" aria-label="Remove ${safe(f)}">×</button></span>`).join(""); }
+$("#hi").insertAdjacentHTML("beforeend", ["The lower leaves are going yellow", "Brown, crispy edges near the window", "Does it need a bigger pot?"].map((t) => `<button>${t}</button>`).join(""));
+$("form").addEventListener("submit", (e) => { e.preventDefault(); running ? running.abort() : ask(q.value); });
+q.addEventListener("input", button);
+q.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!running) ask(q.value); } });
+$("[type=file]").addEventListener("change", (e) => { files.push(...[...e.target.files].map((f) => f.name)); e.target.value = ""; showFiles(); q.focus(); });
+$("#files").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { files.splice(b.dataset.i, 1); showFiles(); } });
+log.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return; const box = b.closest(".ans");
+  if (!box) return ask(b.textContent);
+  if (b.dataset.n) { const was = b.getAttribute("aria-expanded") === "true"; $(".src", box)?.remove(); $$(".ref", box).forEach((x) => x.setAttribute("aria-expanded", false)); if (!was) { const [t, d] = sources[b.dataset.n - 1]; b.setAttribute("aria-expanded", true); $(".txt", box).insertAdjacentHTML("afterend", `<div class="src"><b>${t}</b>${d}</div>`); } }
+  else if (b.dataset.do === "again") { if (!running) answer(box.question, box); }
+  else { const t = box.text.replace(/\*\*|\s?\[\d\]/g, ""); try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement("textarea"); a.value = t; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); } b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1400); }
+});
+button();
+</script>
+</body>
+</html>

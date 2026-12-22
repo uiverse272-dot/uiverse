@@ -1,0 +1,94 @@
+<!doctype html>
+<!-- 3D bar chart — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A week of café visits as a small city of bars. Turn it to look behind the tall ones, or look straight
+     down and it becomes a flat heatmap. Pick a day to bring its row forward. Real CSS boxes, readable by
+     arrow keys, with the numbers in a table for screen readers. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D bar chart</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #dfe5da; --ink: #1f2a24; --soft: #55645b; --focus: #1f2a24; --s: 34px; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.35 "Gill Sans", "Gill Sans Nova", "Avenir Next", system-ui, sans-serif; overflow: hidden; }
+  #view { position: absolute; inset: 0; perspective: 1500px; overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+  #view:active { cursor: grabbing; } #view:focus-visible { outline-offset: -4px; }
+  #plate { position: absolute; left: 50%; top: 57%; width: calc(var(--s) * 12); height: calc(var(--s) * 7); margin: calc(var(--s) * -3.5) 0 0 calc(var(--s) * -6); transform-style: preserve-3d; }
+  #plate::before { content: ""; position: absolute; inset: -14px -14px -14px -14px; background: #f4f6ee; border-radius: 6px; }
+  .bar { position: absolute; width: calc(var(--s) - 7px); height: calc(var(--s) - 7px); left: calc(var(--x) * var(--s) + 3.5px); top: calc(var(--y) * var(--s) + 3.5px); transform-style: preserve-3d; --z: calc(var(--v) * var(--tall) * 1px); transition: opacity .3s; pointer-events: none; }
+  .bar i { position: absolute; background: var(--c); transition: transform .7s cubic-bezier(.2, .9, .3, 1), height .7s cubic-bezier(.2, .9, .3, 1), width .7s cubic-bezier(.2, .9, .3, 1); }
+  .bar .t { inset: 0; transform: translateZ(var(--z)); pointer-events: auto; }
+  .bar .f, .bar .k { left: 0; width: 100%; height: var(--z); transform-origin: top; filter: brightness(.82); }
+  .bar .f { top: 100%; transform: rotateX(90deg); } .bar .k { top: 0; transform: rotateX(90deg); filter: brightness(.7); }
+  .bar .l, .bar .r { top: 0; height: 100%; width: var(--z); transform-origin: left; filter: brightness(.68); }
+  .bar .r { left: 100%; transform: rotateY(-90deg); } .bar .l { left: 0; transform: rotateY(-90deg); filter: brightness(.76); }
+  .bar.on { --c: #1f2a24 !important; }
+  #plate.some .bar:not(.row) { opacity: .16; }
+  .tag { position: absolute; transform: translateZ(1px); color: var(--soft); font-size: 13px; line-height: var(--s); white-space: nowrap; }
+  .day { left: calc(var(--s) * 12 + 24px); height: var(--s); padding: 0 8px; border-radius: 4px; }
+  .day:hover, .day[aria-pressed=true] { background: var(--ink); color: #fff; }
+  .hr { top: calc(var(--s) * 7 + 18px); width: var(--s); text-align: center; }
+  header { position: absolute; left: 28px; top: 24px; max-width: 330px; pointer-events: none; }
+  h1 { font-size: 26px; line-height: 1.1; letter-spacing: -.01em; } header p { color: var(--soft); margin-top: 4px; min-height: 21px; }
+  #flat { position: absolute; right: 28px; top: 24px; background: #f4f6ee; border-radius: 99px; padding: 11px 18px; font-weight: 600; }
+  #flat:hover { background: #fff; }
+  @media (max-width: 620px) { :root { --s: 23px; } header { left: 18px; right: 18px; top: 74px; } #flat { left: 18px; right: auto; top: 18px; } .hr:nth-of-type(even) { visibility: hidden; } .day { left: calc(var(--s) * 12 + 16px); padding: 0 4px; } #plate { margin-left: calc(var(--s) * -5.9); top: 52%; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div id="view" tabindex="0" role="application" aria-label="3D bar chart of café visits by day and hour. Arrow keys move between bars."><div id="plate"></div></div>
+<header><h1>Saturday mornings carry the week</h1><p id="say" aria-live="polite"></p></header>
+<button id="flat" aria-pressed="false">Look from above</button>
+<div class="vh"><table><caption>Visits by day and hour</caption><tbody></tbody></table></div>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], hours = Array.from({ length: 12 }, (_, i) => i + 7);
+const visits = [[22, 58, 41, 20, 17, 38, 46, 24, 15, 19, 14, 6], [25, 61, 44, 22, 19, 41, 49, 26, 16, 21, 15, 7], [24, 63, 47, 23, 20, 44, 52, 27, 18, 22, 17, 8], [27, 66, 45, 25, 21, 46, 55, 29, 19, 26, 20, 11], [29, 64, 50, 31, 28, 52, 60, 38, 33, 41, 36, 22], [9, 34, 78, 96, 104, 88, 71, 56, 44, 35, 27, 14], [5, 21, 59, 82, 90, 76, 62, 47, 33, 22, 13, 6]];
+const ramp = ["#f3dfa2", "#f0bd6a", "#e8904a", "#d65f37", "#a93526"], shade = (v) => ramp[Math.min(4, Math.floor(v / 21))];
+const plate = $("#plate"), say = $("#say"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+plate.innerHTML = visits.map((row, y) => row.map((v, x) => `<div class="bar" data-x="${x}" data-y="${y}" style="--x:${x};--y:${y};--v:${v};--c:${shade(v)}"><i class="k"></i><i class="l"></i><i class="r"></i><i class="f"></i><i class="t"></i></div>`).join("") + `<button class="tag day" style="top:calc(var(--s) * ${y})" aria-pressed="false">${days[y]}</button>`).join("")
+  + hours.map((h, x) => `<span class="tag hr" style="left:calc(var(--s) * ${x})">${h}</span>`).join("");
+$("tbody").innerHTML = `<tr><td></td>${hours.map((h) => `<th scope="col">${h}:00</th>`).join("")}</tr>` + visits.map((r, y) => `<tr><th scope="row">${days[y]}</th>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("");
+const bars = $$(".bar"), at = (x, y) => bars[y * 12 + x];
+let now = { spin: 34, tip: 58, tall: 0 }, goal = { spin: 34, tip: 58, tall: 1.75 }, held = null, moved = 0, cur = [4, 5], row = null, busy = 0;
+function frame() {
+  busy = 0; let left = 0;
+  for (const k in now) { const d = goal[k] - now[k]; now[k] += d * (still ? 1 : held ? .5 : .12); left += Math.abs(d); }
+  plate.style.transform = `rotateX(${now.tip}deg) rotateZ(${now.spin}deg)`; plate.style.setProperty("--tall", goal.tall);
+  if (left > .05) wake();
+}
+const wake = () => { busy ||= requestAnimationFrame(frame); };
+function point(x, y) {
+  cur = [x, y]; bars.forEach((b) => b.classList.remove("on")); at(x, y).classList.add("on");
+  say.textContent = `${days[y]} at ${hours[x]}:00, ${visits[y][x]} visits`;
+}
+function rest() { const all = visits.flat(); say.textContent = row === null ? `${all.reduce((a, b) => a + b).toLocaleString("en")} visits this week. Drag to turn.` : `${days[row]}: ${visits[row].reduce((a, b) => a + b)} visits, busiest at ${hours[visits[row].indexOf(Math.max(...visits[row]))]}:00`; bars.forEach((b) => b.classList.remove("on")); }
+const view = $("#view");
+view.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; held = [e.clientX, e.clientY]; });
+addEventListener("pointermove", (e) => { if (!held) return; goal.spin -= (e.clientX - held[0]) * .35; goal.tip = Math.max(20, Math.min(78, goal.tip - (e.clientY - held[1]) * .25)); held = [e.clientX, e.clientY]; if (goal.tall === 0) flat(false); wake(); });
+for (const t of ["pointerup", "pointercancel"]) addEventListener(t, () => { held = null; });
+view.addEventListener("pointerover", (e) => { const b = e.target.closest(".bar"); if (b && !held) point(+b.dataset.x, +b.dataset.y); });
+view.addEventListener("pointerleave", rest);
+view.addEventListener("keydown", (e) => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d && e.target === view) { e.preventDefault(); point((cur[0] + d[0] + 12) % 12, (cur[1] + d[1] + 7) % 7); } });
+$$(".day").forEach((b, y) => b.addEventListener("click", () => {
+  row = row === y ? null : y; plate.classList.toggle("some", row !== null);
+  $$(".day").forEach((x, i) => x.setAttribute("aria-pressed", i === row)); bars.forEach((x) => x.classList.toggle("row", +x.dataset.y === row)); rest();
+}));
+function flat(on) { const b = $("#flat"); b.setAttribute("aria-pressed", on); b.textContent = on ? "Stand it up" : "Look from above"; goal.tall = on ? 0 : 1.75; }
+$("#flat").addEventListener("click", () => { const on = goal.tall !== 0; flat(on); goal.spin = on ? Math.round(now.spin / 360) * 360 : 34; goal.tip = on ? 0 : 58; wake(); });
+rest(); frame();
+</script>
+</body>
+</html>

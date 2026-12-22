@@ -1,0 +1,136 @@
+<!doctype html>
+<!-- Voice assistant orb — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A living orb for voice products, with a different way of moving for listening, thinking and speaking, so
+     people know whose turn it is without reading a word. Feed it a loudness number from your microphone or
+     voice. Captions show what was heard and said. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Talk to Otto</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #f3efe6; --ink: #1b2036; --soft: #646a80; --focus: #1b2036; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 18px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; overflow: hidden; display: grid; grid-template-rows: 1fr auto auto; justify-items: center; }
+  #orb { width: min(420px, 96vw, 64vh); aspect-ratio: 1; align-self: center; border-radius: 50%; }
+  #orb canvas { width: 100%; height: 100%; display: block; }
+  #cap { width: min(520px, 100% - 40px); min-height: 80px; text-align: center; font-size: 22px; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance; }
+  #cap span { opacity: 0; transition: opacity .3s; } #cap span.in { opacity: 1; } #cap.you { color: var(--soft); }
+  footer { display: flex; gap: 12px; align-items: center; padding: 10px 0 30px; }
+  footer button { min-height: 48px; padding: 0 22px; border-radius: 99px; background: var(--ink); color: #fff8ea; font-weight: 600; transition: transform .15s; } footer button:active { transform: scale(.96); }
+  #mode { min-width: 100px; text-align: right; color: var(--soft); } #end { background: none; color: var(--ink); min-width: 100px; padding: 0; text-align: left; } #end:disabled { opacity: .35; cursor: default; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<button id="orb" aria-label="Talk to Otto"><canvas></canvas></button>
+<p id="cap" aria-live="polite">Tap the orb and ask about your day.</p>
+<footer><span id="mode">Ready</span><button id="talk">Talk</button><button id="end" disabled>End</button></footer>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// Runs a fragment shader over a canvas. paint({ name: number | [2–4 numbers] | canvas }) draws a frame;
+// anything left out keeps its last value. Returns null where WebGL is off.
+function shader(canvas, code) {
+  const gl = canvas.getContext("webgl", { antialias: false, preserveDrawingBuffer: true });
+  if (!gl) return null;
+  const prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, "precision highp float;\n" + code]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(prog, s);
+  }
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(gl.getAttribLocation(prog, "p"), 2, gl.FLOAT, false, 0, 0);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  const units = {};
+  return (values) => {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    for (const [name, v] of Object.entries({ size: [canvas.width, canvas.height], ...values })) {
+      const at = gl.getUniformLocation(prog, name);
+      if (typeof v === "number") gl.uniform1f(at, v);
+      else if (Array.isArray(v)) gl[`uniform${v.length}fv`](at, v);
+      else {
+        const fresh = !(name in units);
+        if (fresh) units[name] = [Object.keys(units).length, gl.createTexture()];
+        gl.activeTexture(gl.TEXTURE0 + units[name][0]);
+        gl.bindTexture(gl.TEXTURE_2D, units[name][1]);
+        if (fresh) {
+          for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        }
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+        gl.uniform1i(at, units[name][0]);
+      }
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+}
+const cv = $("canvas"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const paint = shader(cv, `
+uniform vec2 size; uniform float time, loud, think, warm, awake;
+float hash(vec3 p) { p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+float cloud(vec3 p) { return noise(p) * .55 + noise(p * 2.1 + 3.) * .3 + noise(p * 4.3) * .15; }
+void main() {
+  vec2 p = (gl_FragCoord.xy * 2. - size) / size.y * 1.2; float r = length(p), a = atan(p.y, p.x), t = time;
+  float edge = .76 + .035 * awake + loud * .1 + (noise(vec3(cos(a) * 1.4, sin(a) * 1.4, t * 1.3)) - .5) * (.05 + loud * .3);
+  float spin = think * t * 2.4; vec2 q = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * p / edge;
+  float z = sqrt(max(0., 1. - dot(q, q))); vec3 n = vec3(q, z);
+  vec3 s = n * 1.5 + vec3(0., -t * .22, t * .16); float w = cloud(s + 1.2 * cloud(s * 1.2 + t * .1)), v = cloud(s * 1.7 - w * 1.3 + 5.);
+  vec3 ink = vec3(.09, .13, .42), sea = vec3(.12, .47, .82), sky = vec3(.7, .9, .98), sun = vec3(1., .5, .24), cream = vec3(1., .91, .74);
+  vec3 cool = mix(mix(ink, sea, smoothstep(.3, .55, w)), sky, smoothstep(.5, .74, v)), hot = mix(mix(vec3(.72, .13, .2), sun, smoothstep(.3, .55, w)), cream, smoothstep(.48, .72, v));
+  vec3 c = mix(cool, hot, smoothstep(.0, 1., warm + (w - .5) * 3. * warm * (1. - warm) * 2.));
+  c *= .72 + .42 * z; c += pow(max(0., dot(n, normalize(vec3(-.45, .65, .62)))), 22.) * .55; c += pow(1. - z, 3.) * .28 * mix(vec3(.7, .9, 1.), cream, warm);
+  float ball = smoothstep(edge + .008, edge - .008, r);
+  float ring = 0.; for (int i = 0; i < 3; i++) { float k = fract(t * .45 + float(i) / 3.); ring += smoothstep(.014, 0., abs(r - edge - k * .28)) * (1. - k) * loud; }
+  float glow = smoothstep(edge + .3, edge, r) * .16 * awake; vec3 halo = mix(sea, sun, warm); float al = max(ball, max(glow, ring * .6));
+  gl_FragColor = vec4(mix(halo * al, c, ball), al);
+}`);
+const talks = [["What's left today?", "Two things. The dentist at three, then dinner at Mona's. Leave by half six and you'll miss the traffic."], ["Do I need a coat?", "Not until later. It drops to nine degrees after dark, so take the light one."], ["Move the dentist to Thursday", "Done. Thursday at ten was free, and I've let them know."]];
+let mode = "idle", turn = 0, run = 0, loud = 0, now = { loud: 0, think: 0, warm: 0, awake: 0 }, last = 0, clock = 0;
+/* the only thing to connect: call this with 0 to 1, many times a second, from your audio */
+const level = (v) => { loud = v; };
+function set(m) { mode = m; $("#mode").textContent = { idle: "Ready", listen: "Listening", think: "Thinking", speak: "Speaking" }[m]; $("#talk").textContent = m === "idle" ? "Talk" : m === "listen" ? "Done" : "Interrupt"; $("#end").disabled = m === "idle"; }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function say(text, you, id) {
+  const c = $("#cap"); c.className = you ? "you" : ""; c.innerHTML = text.split(" ").map((w) => `<span>${w}</span>`).join(" ");
+  for (const s of $$("span", c)) { if (id !== run) return; s.className = "in"; level(.45 + Math.random() * .55); await wait(90 + s.textContent.length * 26); level(/[.,?]$/.test(s.textContent) ? .05 : .3); if (/[.,?]$/.test(s.textContent)) await wait(200); }
+  level(0);
+}
+async function start() {
+  const id = ++run, [ask, reply] = talks[turn++ % talks.length];
+  set("listen"); $("#cap").innerHTML = ""; await wait(700); if (id !== run) return; await say(ask, true, id); await wait(500); if (id !== run) return;
+  set("think"); await wait(1500); if (id !== run) return;
+  set("speak"); await say(reply, false, id); if (id !== run) return; await wait(900); if (id === run) set("idle");
+}
+function stop() { run++; level(0); set("idle"); $("#cap").className = ""; $("#cap").textContent = "Tap the orb when you need me."; }
+for (const b of ["#orb", "#talk"]) $(b).addEventListener("click", start);
+$("#end").addEventListener("click", stop);
+function frame(t) {
+  const dt = Math.min(t - last, 50); last = t;
+  const to = { loud: mode === "listen" || mode === "speak" ? loud : 0, think: +(mode === "think"), warm: { idle: 0, listen: 0, think: .5, speak: .95 }[mode], awake: +(mode !== "idle") };
+  for (const k in now) now[k] += (to[k] - now[k]) * (k === "loud" ? .22 : .06);
+  clock += dt / 1000 * (1 + now.loud * 1.3); paint?.({ time: still ? 4 : clock + 4, ...now, ...(still ? { loud: 0, think: 0 } : {}) }); requestAnimationFrame(frame);
+}
+if (!paint) $("#orb").style.background = "radial-gradient(circle at 35% 30%, #fff, #2f7de1 45%, #1b2036)";
+new ResizeObserver(() => { const k = Math.min(devicePixelRatio, 2); cv.width = cv.clientWidth * k; cv.height = cv.clientHeight * k; }).observe(cv);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

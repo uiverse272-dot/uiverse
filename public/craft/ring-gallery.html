@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- 3D ring gallery — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Ten film posters standing in a circle you can spin. It's plain CSS 3D, so each card is a real element
+     that can hold text, links or photos. Flick it and it coasts to the nearest card, use the arrow keys, or
+     press a card to turn it over. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D ring gallery</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #eadfce; --ink: #231a16; --soft: #6b5b50; --focus: #231a16; }
+  html, body { height: 100%; }
+  body { background: linear-gradient(var(--bg) 62%, #d8c8b1); color: var(--ink); font: 15px/1.35 "Optima", "Candara", "Gill Sans", system-ui, sans-serif; overflow: hidden; display: grid; grid-template-rows: 1fr auto; }
+  #scene { --w: 196px; --h: 294px; --r: 372px; overflow: hidden; perspective: 1150px; perspective-origin: 50% 30%; position: relative; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+  #scene:active { cursor: grabbing; }
+  #ring { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
+  .card { position: absolute; width: var(--w); height: var(--h); left: calc(var(--w) / -2); top: calc(var(--h) / -2); transform-style: preserve-3d; transform: rotateY(calc(var(--i) * 36deg)) translateZ(var(--r)); }
+  .card::after { content: ""; position: absolute; left: -6%; right: -6%; top: 100%; height: 46px; background: radial-gradient(closest-side, #2a180e66, transparent); transform: rotateX(90deg) translateZ(-22px); }
+  .turn { position: absolute; inset: 0; width: 100%; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3, .9, .3, 1); text-align: left; }
+  .turn[aria-expanded=true] { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; border-radius: 5px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: var(--b); }
+  .face svg { width: 100%; height: 100%; }
+  .face i { position: absolute; inset: 0; background: #1c0f08; opacity: var(--dim, 0); }
+  .back { transform: rotateY(180deg); background: #fffaf0; padding: 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .turn[aria-expanded=false] .back { background: color-mix(in srgb, var(--b) 55%, #6d5a49); } .turn[aria-expanded=false] .back > * { visibility: hidden; }
+  .back b { font-size: 21px; line-height: 1.05; }
+  .back span { color: var(--soft); }
+  .back em { margin-top: auto; font-style: normal; border-top: 1px solid #d9ccb7; padding-top: 10px; }
+  footer { display: flex; justify-content: center; align-items: center; gap: 22px; padding: 0 20px 26px; }
+  footer button { width: 46px; height: 46px; border-radius: 50%; border: 1.5px solid var(--ink); display: grid; place-items: center; transition: background .2s, color .2s; }
+  footer button:hover { background: var(--ink); color: #fffaf0; }
+  footer p { width: 230px; text-align: center; font-size: 21px; line-height: 1.15; }
+  footer small { display: block; font-size: 14px; color: var(--soft); }
+  @media (max-width: 560px), (max-height: 520px) { #scene { --w: 128px; --h: 192px; --r: 252px; perspective: 860px; } footer { gap: 12px; padding-bottom: 18px; } footer p { width: auto; flex: 1; max-width: 190px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main id="scene" tabindex="0" role="group" aria-label="Film posters. Left and right arrow keys turn the ring."><div id="ring"></div></main>
+<footer>
+  <button id="prev" aria-label="Previous film"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 3 5 9l6 6"/></svg></button>
+  <p aria-live="polite"></p>
+  <button id="next" aria-label="Next film"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 3 6 6-6 6"/></svg></button>
+</footer>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// name, when, about, paper colour, artwork on a 100 × 150 sheet
+const films = [
+  ["Low Tide", "Thu 18:30", "A ferry pilot takes one last crossing with no passengers.", "#f3b63f", `<circle cx="50" cy="58" r="30" fill="#d8402a"/><path d="M0 92q12-8 25 0t25 0 25 0 25 0v58H0z" fill="#14384a"/><path d="M0 108q12-8 25 0t25 0 25 0 25 0v42H0z" fill="#1f5468"/><path d="M32 88h36l-6 12H38z" fill="#fff4dc"/><path d="M49 64v24M50 66l12 18H50z" fill="#fff4dc" stroke="#fff4dc"/>`],
+  ["The Glass Orchard", "Thu 20:45", "Three sisters inherit a greenhouse and a debt.", "#1f4a3a", `<path d="M20 128V62l30-34 30 34v66z" fill="none" stroke="#e9f2d8" stroke-width="2"/><path d="M50 28v100M20 62h60M20 95h60" stroke="#e9f2d8"/><circle cx="38" cy="80" r="9" fill="#f0603a"/><circle cx="62" cy="74" r="7" fill="#f0603a"/><circle cx="58" cy="104" r="11" fill="#f0603a"/><circle cx="36" cy="112" r="6" fill="#ffc24a"/>`],
+  ["Night Bus to Aswan", "Fri 19:00", "Eleven strangers, one radio, and a road that keeps going.", "#25224a", `<circle cx="74" cy="32" r="13" fill="#ffe3a0"/><path d="M0 104 30 78l22 20 20-28 28 30v50H0z" fill="#3b3470"/><rect y="118" width="100" height="32" fill="#12102a"/><rect x="14" y="98" width="60" height="26" rx="5" fill="#f2583e"/><path d="M20 103h10v9H20zm14 0h10v9H34zm14 0h10v9H48z" fill="#ffe3a0"/><circle cx="28" cy="125" r="5" fill="#ece4ff"/><circle cx="60" cy="125" r="5" fill="#ece4ff"/><path d="m74 108 26 8v-3z" fill="#ffe3a0"/>`],
+  ["Paper Boats", "Fri 21:15", "A small flood makes a big friendship.", "#8fc7dc", `<path d="M0 82h100v68H0z" fill="#3f86a8"/><path d="M22 82h56l-12 20H34z" fill="#fff"/><path d="m50 48 18 34H32z" fill="#fff6e2"/><path d="m50 48 18 34H50z" fill="#e4d8bd"/><path d="M56 116h28l-6 10H62z" fill="#ffd257"/><path d="m70 100 9 16H61z" fill="#fff0bd"/>`],
+  ["Five Minutes of Sun", "Sat 14:00", "Winter in the far north, told by the people who wait.", "#ef5a34", `<path d="M50 150 0 60V0h100v60z" fill="#ffd34f"/><path d="M50 150 14 0h20zM50 150 48 0h16zM50 150 80 0h18z" fill="#ff9d3a"/><path d="M0 112q50-24 100 0v38H0z" fill="#2c1a3e"/><path d="M66 92h12v18H66zM62 93l10-10 10 10z" fill="#fff3d8"/>`],
+  ["Twelve Chairs", "Sat 17:30", "Somebody at this dinner has sold the house.", "#f5ede0", `${Array.from({ length: 12 }, (_, i) => `<g transform="translate(${14 + i % 3 * 28} ${20 + (i / 3 | 0) * 28})"><path d="M1 0h14v11H1zM1 11v11M15 11v11" fill="${i === 7 ? "#d8402a" : "#231a16"}" stroke="${i === 7 ? "#d8402a" : "#231a16"}" stroke-width="2"/></g>`).join("")}`],
+  ["Hollow Mountain", "Sat 20:00", "The tunnel was finished on time. That was the problem.", "#c9c2d8", `<path d="m50 26 50 92v32H0v-32z" fill="#453d5e"/><path d="m50 26 14 26-8 6-8-8-10 8-3-4z" fill="#fff"/><path d="M34 150v-26a16 16 0 0 1 32 0v26z" fill="#16121f"/><circle cx="50" cy="130" r="5" fill="#ffcf4a"/>`],
+  ["Lemon Season", "Sun 13:00", "Two rival growers and a wedding neither wanted.", "#fff0b8", `<path d="M50 0v40" stroke="#4d7a37" stroke-width="3"/><path d="M50 22q26-16 38 4-22 12-38-4z" fill="#4d7a37"/><ellipse cx="50" cy="78" rx="30" ry="38" fill="#ffc91f"/><path d="M50 116q0 8 4 10" stroke="#ffc91f" stroke-width="7"/><path d="M34 58q8-14 20-15" fill="none" stroke="#fff3c0" stroke-width="4" stroke-linecap="round"/>`],
+  ["The Understudy", "Sun 16:15", "She knows every line, including the ones that were cut.", "#7a1230", `<path d="M0 0h22q-6 80 0 150H0zM100 0H78q6 80 0 150h22z" fill="#b3203f"/><circle cx="50" cy="66" r="20" fill="#ffe0c2"/><path d="M50 46a20 20 0 0 1 0 40z" fill="#231a16"/><circle cx="43" cy="64" r="2.4" fill="#231a16"/><circle cx="57" cy="64" r="2.4" fill="#ffe0c2"/><ellipse cx="50" cy="124" rx="26" ry="6" fill="#ffd98a"/>`],
+  ["Static", "Sun 21:00", "A repairman hears his own voice on a dead channel.", "#17191c", `<rect x="16" y="44" width="68" height="54" rx="8" fill="#e6dccb"/><rect x="23" y="51" width="42" height="40" rx="5" fill="#2ac0a8"/>${Array.from({ length: 9 }, (_, i) => `<path d="M${25 + i % 3 * 3} ${55 + i * 4}h${22 + i * 7 % 13}" stroke="#0c3f39" stroke-width="2"/>`).join("")}<circle cx="74" cy="60" r="4" fill="#d8402a"/><circle cx="74" cy="73" r="4" fill="#17191c"/><path d="m50 44-16-22M50 44l18-26" stroke="#e6dccb" stroke-width="2"/>`],
+];
+const scene = $("#scene"), ring = $("#ring"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+ring.innerHTML = films.map(([n, when, about, b, art], i) => `<article class="card" style="--i:${i};--b:${b}"><button class="turn" aria-expanded="false" aria-label="${n}, ${when}"><span class="face"><svg viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art}</svg><i></i></span><span class="face back"><b>${n}</b><span>${about}</span><em>${when}<br>Screen ${1 + i % 3}</em></span></button></article>`).join("");
+const cards = $$(".card"), step = 36;
+let turn = 0, speed = 0, goal = 0, held = null, busy = 0, front = -1, moved = 0;
+function frame() {
+  busy = 0;
+  if (!held) { if (goal === null) { turn += speed; speed *= .95; if (Math.abs(speed) < .5) goal = Math.round((turn + speed * 8) / step) * step; } else turn += (goal - turn) * (still ? 1 : .12); }
+  ring.style.transform = `translateZ(calc(var(--r) * -.72)) rotateX(-4deg) rotateY(${turn}deg)`;
+  cards.forEach((c, i) => { const a = Math.cos((turn + i * step) * Math.PI / 180); c.style.setProperty("--dim", (.42 * (1 - a) / 2).toFixed(3)); });
+  const f = ((Math.round(-turn / step) % 10) + 10) % 10;
+  if (f !== front) {
+    front = f; $("footer p").innerHTML = `${films[f][0]}<small>${films[f][1]}</small>`;
+    cards.forEach((c, i) => { $("button", c).tabIndex = i === f ? 0 : -1; if (i !== f) $("button", c).setAttribute("aria-expanded", false); });
+  }
+  if (held || goal === null || Math.abs(goal - turn) > .05) wake();
+}
+const wake = () => { busy ||= requestAnimationFrame(frame); };
+const move = (n) => { goal = (goal ?? Math.round(turn / step) * step) - n * step; speed = 0; wake(); };
+scene.addEventListener("pointerdown", (e) => { held = e.clientX; moved = 0; speed = 0; wake(); });
+addEventListener("pointermove", (e) => { if (held === null) return; const d = (e.clientX - held) * .22; moved += Math.abs(e.clientX - held); turn += d; speed = d; held = e.clientX; });
+for (const t of ["pointerup", "pointercancel"]) addEventListener(t, () => { if (held === null) return; held = null; goal = moved < 6 || still ? Math.round(turn / step) * step : null; wake(); });
+ring.addEventListener("click", (e) => {
+  const b = e.target.closest(".turn"); if (!b || moved > 6) return;
+  const i = cards.indexOf(b.parentElement);
+  if (i === front) return b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") !== "true");
+  let d = (i - front + 10) % 10; if (d > 5) d -= 10; move(d);
+});
+addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); move(d); } });
+$("#prev").addEventListener("click", () => move(-1)); $("#next").addEventListener("click", () => move(1));
+frame();
+</script>
+</body>
+</html>

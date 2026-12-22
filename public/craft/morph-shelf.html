@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- Shelf that morphs between views — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Switch from shelf to list, filter, sort or open a pot, and everything glides to where it belongs. The
+     browser's View Transitions do the moving, so there's no measuring and no animation library. Where
+     they're missing, the same clicks simply switch. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pots by hand</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #f2ebe0; --ink: #2a211b; --soft: #74665a; --line: #dccfbd; --accent: #a8432a; --focus: #a8432a; }
+  html { background: var(--bg); }
+  body { min-height: 100svh; color: var(--ink); font: 16px/1.4 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; padding: 24px 28px 34px; max-width: 980px; margin: auto; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 20px; view-transition-name: bar; }
+  nav h1 { font-size: 27px; font-weight: 500; letter-spacing: -.02em; margin-right: auto; }
+  nav button, nav select { padding: 9px 4px; min-height: 40px; color: var(--soft); background: none; border: 0; cursor: pointer; }
+  nav [aria-pressed=true] { color: var(--accent); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+  #set { display: grid; gap: 14px; grid-template-columns: repeat(4, 1fr); }
+  .pot { display: block; width: 100%; text-align: left; position: relative; }
+  .pot .pic { display: block; background: var(--c); border-radius: 4px; aspect-ratio: 1 / 1.12; overflow: hidden; } .pot svg { width: 100%; height: 100%; }
+  .pot .txt { display: flex; justify-content: space-between; gap: 8px; padding-top: 8px; } .pot small { font-size: 16px; color: var(--soft); } .pot .more { display: none; }
+  #set.list { grid-template-columns: 1fr; gap: 0; } .list .pot { display: grid; grid-template-columns: 58px 1fr; gap: 18px; align-items: center; border-bottom: 1px solid var(--line); padding: 7px 0; } .list .pic { aspect-ratio: 1; } .list .txt { padding: 0; font-size: 19px; } .list .more { display: inline; color: var(--soft); font-size: 16px; margin-inline: auto 24px; }
+  #one { display: grid; grid-template-columns: 1.1fr 1fr; gap: 34px; align-items: center; } #one .pic { background: var(--c); border-radius: 4px; aspect-ratio: 1 / 1.08; overflow: hidden; } #one svg { width: 100%; height: 100%; }
+  #one h2 { font-size: 46px; line-height: 1; font-weight: 500; letter-spacing: -.03em; margin-bottom: 14px; } #one dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 18px 0 24px; } dt { color: var(--soft); }
+  .act { display: flex; gap: 12px; flex-wrap: wrap; } .act button { padding: 12px 18px; border: 1.5px solid var(--ink); } .act .buy { background: var(--ink); color: #fff6ea; }
+  ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.3, .9, .25, 1); }
+  ::view-transition-old(*), ::view-transition-new(*) { height: 100%; width: 100%; object-fit: cover; overflow: clip; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
+  @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+  @media (max-width: 640px) { body { padding: 18px 16px 28px; } #set { grid-template-columns: 1fr 1fr; } #one { grid-template-columns: 1fr; gap: 18px; } #one .pic { aspect-ratio: 1.15; } #one h2 { font-size: 36px; } .list .more { display: none; } nav h1 { width: 100%; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<nav aria-label="Shelf">
+  <h1>Pots by hand</h1>
+  <button data-view="grid" aria-pressed="true">Shelf</button><button data-view="list" aria-pressed="false">List</button>
+  <select aria-label="Show"><option value="">All shapes</option><option>Vase</option><option>Bowl</option><option>Jug</option></select>
+  <button id="sort" aria-pressed="false">Cheapest first</button>
+</nav>
+<main><div id="set"></div><section id="one" hidden></section></main>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// outline of the right half (x, y), glaze, clay, background
+const pots = [
+  ["Heron", "Vase", 84, "Tall, for one branch", "M12 20C14 60 8 78 26 100 40 122 30 166 20 172", "#2f5d62", "#e9d8bd", "#d5dfd6", 28], ["Puddle", "Bowl", 38, "Wide and shallow", "M64 116C60 150 34 168 22 172", "#e0a43a", "#8a4b2c", "#e9d3b4", 12], ["Goose", "Jug", 72, "Pours without dripping", "M18 44C16 70 40 88 40 124 40 156 30 168 24 172", "#f4efe3", "#b0603c", "#c98f7a", 22], ["Lantern", "Vase", 96, "Round, narrow neck", "M10 34C10 56 52 66 52 112 52 150 30 168 20 172", "#a8432a", "#2a211b", "#edc9b6", 24],
+  ["Harbour", "Bowl", 54, "Deep enough for soup", "M54 98C56 138 42 164 24 172", "#27406b", "#d9c4a0", "#c5d2e0", 16], ["Stalk", "Vase", 62, "Slim, slightly crooked", "M16 12C10 50 20 80 18 110 16 140 24 160 20 172", "#7d9150", "#e9d8bd", "#e6e7c8", 30], ["Miller", "Jug", 88, "Holds a litre and a half", "M26 50C24 70 48 92 46 130 44 158 34 168 30 172", "#46362d", "#d9b98a", "#d8c7ae", 26], ["Drum", "Vase", 58, "Straight sides, thick lip", "M40 62C42 66 36 70 36 78 38 120 36 160 34 172", "#e6c9c0", "#8a4b2c", "#a9b8a0", 20],
+].map(([name, kind, price, line, d, glaze, clay, bg, tall], id) => ({ name, kind, price, line, d, glaze, clay, bg, tall, id }));
+const art = (p) => `<svg viewBox="-80 -14 160 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><ellipse cx="6" cy="174" rx="${46}" ry="7" fill="#2a211b" opacity=".18"/>${p.kind === "Jug" ? `<path d="M34 74C76 70 76 132 40 134" fill="none" stroke="${p.glaze}" stroke-width="9" stroke-linecap="round"/>` : ""}${[1, -1].map((s) => `<g transform="scale(${s} 1)"><path d="${p.d}L0 172V${p.d.match(/^M\S+ (\S+?)C/)[1]}z" transform="translate(-.4 0)" fill="${p.glaze}"/></g>`).join("")}<clipPath id="k${p.id}"><path d="${p.d}L0 172V${p.d.match(/^M\S+ (\S+?)C/)[1]}z"/><path d="${p.d}L0 172V${p.d.match(/^M\S+ (\S+?)C/)[1]}z" transform="scale(-1 1)"/></clipPath><g clip-path="url(#k${p.id})"><path d="M-80 146q20-9 40 0t40 0 40 0 40 0v40H-80z" fill="${p.clay}"/><path d="M-60 0h24v200h-24z" fill="#fff" opacity=".14"/><path d="M22 0h50v200H22z" fill="#1a0f08" opacity=".13"/></g><ellipse cx="0" cy="${p.d.match(/^M\S+ (\S+?)C/)[1]}" rx="${p.d.match(/^M(\S+)/)[1]}" ry="${Math.max(2.5, p.d.match(/^M(\S+)/)[1] * .16)}" fill="#1f1510"/></svg>`;
+let view = "grid", kind = "", cheap = false, open = null, bought = new Set();
+function draw() {
+  $("#set").hidden = open !== null; $("#one").hidden = open === null;
+  $("#set").className = view; $$("[data-view]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === view)); $("#sort").setAttribute("aria-pressed", cheap);
+  const list = pots.filter((p) => !kind || p.kind === kind).sort((a, b) => cheap ? a.price - b.price : a.id - b.id);
+  $("#set").innerHTML = open !== null ? "" : list.map((p) => `<button class="pot" data-id="${p.id}" style="--c:${p.bg}"><span class="pic" style="view-transition-name:pic${p.id}">${art(p)}</span><span class="txt" style="view-transition-name:txt${p.id}">${p.name}<span class="more">${p.line}</span><small>£${p.price}</small></span></button>`).join("");
+  const p = pots[open];
+  $("#one").innerHTML = p ? `<div class="pic" style="--c:${p.bg};view-transition-name:pic${p.id}">${art(p)}</div><div style="view-transition-name:txt${p.id}"><h2 tabindex="-1">${p.name}</h2><p>${p.line}. Thrown and glazed in one small kiln, so no two match.</p><dl><dt>Height</dt><dd>${p.tall} cm</dd><dt>Shape</dt><dd>${p.kind}</dd><dt>Price</dt><dd>£${p.price}</dd></dl><div class="act"><button class="buy">${bought.has(p.id) ? "In your basket" : "Add to basket"}</button><button class="back">Back to the shelf</button></div></div>` : "";
+}
+function go(change, then) { const run = () => { change(); draw(); then?.(); }; document.startViewTransition ? document.startViewTransition(run) : run(); }
+$("nav").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) go(() => { open = null; b.dataset.view ? view = b.dataset.view : cheap = !cheap; }); });
+$("select").addEventListener("change", (e) => go(() => { kind = e.target.value; open = null; }));
+const shut = () => { const id = open; go(() => { open = null; }, () => $(`[data-id="${id}"]`)?.focus({ preventScroll: true })); };
+$("#set").addEventListener("click", (e) => { const b = e.target.closest(".pot"); if (b) go(() => { open = +b.dataset.id; }, () => { scrollTo(0, 0); $("h2").focus({ preventScroll: true }); }); });
+$("#one").addEventListener("click", (e) => { if (e.target.closest(".back")) shut(); else if (e.target.closest(".buy")) { bought.add(open); e.target.textContent = "In your basket"; } });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && open !== null) shut(); });
+draw();
+</script>
+</body>
+</html>

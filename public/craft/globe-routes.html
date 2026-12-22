@@ -1,0 +1,127 @@
+<!doctype html>
+<!-- Globe with live routes — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A dotted globe that draws orders flying between cities. Spin it with your hand, or pick a city and it
+     turns to face you and shows only the routes from there. Plain canvas, a tiny outline of the continents
+     and no map service. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Globe with live routes</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #e2492b; --ink: #fff3e0; --deep: #7d1e0d; --sun: #ffd23f; --focus: #fff3e0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.3 "Franklin Gothic Medium", "Libre Franklin", "Arial Narrow", Arial, sans-serif; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  aside { position: absolute; left: 30px; top: 28px; bottom: 28px; width: 190px; display: flex; flex-direction: column; pointer-events: none; }
+  aside > * { pointer-events: auto; }
+  h1 { font-size: 64px; line-height: .9; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+  h1 + p { margin: 8px 0 auto; max-width: 15ch; }
+  li button { width: 100%; min-height: 36px; display: flex; justify-content: space-between; align-items: center; text-align: left; border-top: 1px solid #ffffff55; padding: 6px 2px; transition: padding .2s; }
+  li button:hover { padding-left: 8px; }
+  li button[aria-pressed=true] { background: var(--ink); color: var(--deep); padding-inline: 10px; }
+  li span { font-variant-numeric: tabular-nums; }
+  @media (max-width: 620px) { aside { left: 18px; right: 18px; top: 18px; bottom: 14px; width: auto; } h1 { font-size: 46px; } ul { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<canvas tabindex="0" role="img" aria-label="Globe showing orders travelling between eight cities. Left and right arrow keys turn it."></canvas>
+<aside>
+  <h1 id="n">1,284</h1><p id="what">parcels in the air right now</p>
+  <ul></ul>
+</aside>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// continents as rough outlines, longitude then latitude
+const land = `-168,66 -156,71 -128,70 -110,68 -95,69 -82,68 -80,63 -94,59 -92,57 -82,55 -79,52 -77,57 -77,62 -65,59 -56,52 -60,47 -65,45 -70,43 -74,40 -76,35 -81,31 -80,25 -83,29 -90,29 -97,27 -97,22 -94,18 -88,21 -88,16 -83,14 -83,10 -78,8 -83,8 -92,14 -105,20 -112,30 -117,33 -124,40 -124,48 -135,58 -150,60 -162,55 -158,60
+-78,8 -72,12 -62,10 -50,1 -44,-2 -35,-6 -39,-15 -42,-23 -48,-26 -54,-34 -58,-38 -65,-42 -68,-50 -69,-55 -74,-51 -73,-40 -70,-20 -76,-14 -81,-6 -80,1
+-55,82 -25,82 -20,73 -40,65 -44,60 -52,65 -56,73 -68,77
+-16,14 -17,21 -10,30 -6,35 10,37 11,33 20,31 32,31 35,27 43,12 51,12 48,5 40,-4 40,-15 35,-20 33,-27 27,-34 18,-34 12,-18 13,-6 9,1 8,5 -4,5 -8,4
+-9,37 -9,43 -2,44 -4,48 3,51 8,54 9,57 5,59 5,62 14,68 25,71 40,67 44,68 60,69 70,73 100,77 113,74 140,72 170,69 180,68 178,63 163,61 163,56 157,51 155,58 142,59 135,54 141,50 130,42 127,38 129,35 126,34 125,39 118,38 122,32 117,23 108,21 109,13 105,9 100,13 104,1 101,3 98,9 97,16 92,22 87,21 80,15 77,8 73,17 70,21 66,25 57,26 50,30 48,30 52,24 57,24 59,22 52,16 44,13 39,21 35,28 35,33 36,36 27,37 23,38 22,36 19,41 13,45 18,40 16,38 10,44 3,43 0,39 -5,36
+-5,50 1,51 0,54 -3,58 -6,57 -4,54|-24,64 -14,65 -17,67|131,32 136,34 141,36 141,41 145,44 140,43 136,37|95,5 104,-3 105,-6 101,-3|109,1 117,6 118,1 115,-4 110,-2|131,-1 141,-3 150,-10 141,-9 133,-4|121,18 125,12 126,6 121,9|44,-17 49,-13 50,-16 46,-25 44,-23
+114,-22 122,-18 130,-12 136,-12 141,-17 142,-11 146,-19 153,-26 150,-37 144,-38 138,-35 131,-31 118,-35 115,-33|167,-45 173,-40 178,-38 174,-42 170,-46`
+  .split(/[\n|]/).map((s) => s.split(" ").map((p) => p.split(",").map(Number)));
+const onLand = (x, y) => land.some((g) => g.reduce((odd, [ax, ay], i) => { const [bx, by] = g[(i + 1) % g.length]; return (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !odd : odd; }, false));
+const rad = Math.PI / 180;
+const at = (lon, lat) => [Math.cos(lat * rad) * Math.sin(lon * rad), Math.sin(lat * rad), Math.cos(lat * rad) * Math.cos(lon * rad)];
+const cities = [["Cairo", 31, 30, 212], ["Lagos", 3, 6.5, 148], ["London", 0, 51.5, 196], ["Mumbai", 73, 19, 231], ["Tokyo", 139.7, 35.7, 164], ["Sydney", 151, -34, 77], ["New York", -74, 40.7, 158], ["São Paulo", -46.6, -23.5, 98]].map(([name, lon, lat, n]) => ({ name, lon, lat, n, p: at(lon, lat) }));
+const routes = [[0, 2], [0, 3], [0, 1], [2, 6], [3, 4], [4, 5], [6, 7], [1, 7], [3, 5], [2, 1], [0, 4], [6, 4], [2, 3], [7, 2]].map(([a, b], i) => ({ a, b, off: i * .37 % 1 }));
+const dots = [];
+for (let i = 0; i < 9000; i++) { const y = 1 - 2 * (i + .5) / 9000, l = (i * 137.50776 + 180) % 360 - 180; if (onLand(l, Math.asin(y) / rad)) dots.push(at(l, Math.asin(y) / rad)); }
+
+const cv = $("canvas"), g = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let yaw = -20, tilt = 18, spin = 0, goal = null, held = null, city = null, last = 0;
+function draw(now) {
+  const w = cv.clientWidth, h = cv.clientHeight, k = cv.width / w, slim = w < 620;
+  const R = slim ? Math.min(w * .43, h * .3) : Math.min(h * .43, w * .31), cx = slim ? w / 2 : w * .65, cy = slim ? h * .44 : h / 2;
+  const cr = Math.cos(yaw * rad), sr = Math.sin(yaw * rad), ct = Math.cos(tilt * rad), st = Math.sin(tilt * rad);
+  const see = ([x, y, z]) => { const a = x * cr + z * sr, b = z * cr - x * sr; return [cx + a * R, cy - (y * ct - b * st) * R, y * st + b * ct]; };
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
+  g.fillStyle = "#c93a1e"; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  for (const back of [true, false]) {
+    g.fillStyle = back ? "#a92d14" : "#fff3e0";
+    for (const d of dots) { const [x, y, z] = see(d); if (z < 0 !== back) continue; const s = R * (back ? .006 : .0045 + .005 * z); g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); }
+    g.lineCap = "round";
+    for (const r of routes) {
+      const mine = city === null || r.a === city || r.b === city, A = cities[r.a].p, B = cities[r.b].p, big = Math.acos(A[0] * B[0] + A[1] * B[1] + A[2] * B[2]);
+      const head = still ? .72 : (now * .00022 + r.off) % 1.35;
+      let prev;
+      for (let i = 0; i <= 44; i++) {
+        const t = i / 44, u = Math.sin((1 - t) * big) / Math.sin(big), v = Math.sin(t * big) / Math.sin(big), up = 1 + Math.sin(t * Math.PI) * big * .12;
+        const q = see(A.map((c, j) => (c * u + B[j] * v) * up)), hid = q[2] < 0 && Math.hypot(q[0] - cx, q[1] - cy) < R;
+        if (prev && hid === back) {
+          const tail = head - t, hot = mine && tail > 0 && tail < .34;
+          g.strokeStyle = hot ? "#ffd23f" : "#fff3e0"; g.globalAlpha = (back ? .25 : 1) * (hot ? 1 - tail / .4 : mine ? .34 : .07); g.lineWidth = hot ? 3 - tail * 5 : 1.2;
+          g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(q[0], q[1]); g.stroke();
+        }
+        prev = q;
+      }
+    }
+    g.globalAlpha = 1;
+  }
+  g.font = "600 14px 'Libre Franklin', Arial, sans-serif";
+  cities.forEach((c, i) => {
+    const [x, y, z] = see(c.p); if (z < .08) return;
+    g.fillStyle = "#7d1e0d"; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill();
+    g.fillStyle = "#ffd23f"; g.beginPath(); g.arc(x, y, i === city ? 5 : 3.5, 0, 7); g.fill();
+    if (i === city) { const t = g.measureText(c.name).width; g.fillStyle = "#fff3e0"; g.fillRect(x + 12, y - 13, t + 16, 26); g.fillStyle = "#7d1e0d"; g.fillText(c.name, x + 20, y + 5); }
+  });
+}
+function step(now) {
+  const dt = Math.min(now - last, 40); last = now;
+  if (goal) {
+    const d = ((goal[0] - yaw + 540) % 360 - 180), e = goal[1] - tilt, q = still ? 1 : .08;
+    yaw += d * q; tilt += e * q; if (Math.abs(d) + Math.abs(e) < .1) goal = null;
+  } else if (!held) { yaw += spin * dt; spin *= .97; if (city === null && !still) yaw -= dt * .006; }
+  draw(now); if (!still || goal || held) requestAnimationFrame(step); else last = 0;
+}
+const wake = () => { if (still && !last) { last = performance.now(); requestAnimationFrame(step); } };
+function pick(i) {
+  city = city === i ? null : i; const c = cities[city];
+  $$("li button").forEach((b, j) => b.setAttribute("aria-pressed", j === city));
+  $("#n").textContent = c ? c.n : "1,284"; $("#what").textContent = c ? `parcels to and from ${c.name}` : "parcels in the air right now";
+  if (c) goal = [-c.lon, c.lat * .7]; wake();
+}
+$("ul").innerHTML = cities.map((c) => `<li><button aria-pressed="false">${c.name}<span>${c.n}</span></button></li>`).join("");
+$$("li button").forEach((b, i) => b.addEventListener("click", () => pick(i)));
+cv.addEventListener("pointerdown", (e) => { held = [e.clientX, e.clientY, performance.now()]; goal = null; spin = 0; cv.setPointerCapture(e.pointerId); wake(); });
+cv.addEventListener("pointermove", (e) => { if (!held) return; const d = (e.clientX - held[0]) * .35, n = performance.now(); yaw += d; spin = still ? 0 : d / Math.max(n - held[2], 8); tilt = Math.max(-60, Math.min(60, tilt + (e.clientY - held[1]) * .3)); held = [e.clientX, e.clientY, n]; });
+for (const t of ["pointerup", "pointercancel"]) cv.addEventListener(t, () => { held = null; });
+cv.addEventListener("keydown", (e) => { const d = { ArrowLeft: -25, ArrowRight: 25 }[e.key]; if (d) { e.preventDefault(); goal = [(goal ? goal[0] : yaw) + d, tilt]; wake(); } });
+new ResizeObserver(() => { const k = Math.min(devicePixelRatio, 2); cv.width = cv.clientWidth * k; cv.height = cv.clientHeight * k; draw(performance.now()); }).observe(cv);
+last = performance.now(); requestAnimationFrame(step);
+</script>
+</body>
+</html>

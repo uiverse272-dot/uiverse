@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- List that turns to dust — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Delete a reminder and it crumbles and blows away; press Undo and the same dust gathers back into place.
+     It's an SVG filter on ordinary HTML, so it works on any element with any content, and the rows below
+     close the gap smoothly. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>List that turns to dust</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #f4b79a; --card: #fff7ee; --ink: #3a1a12; --soft: #85594a; --accent: #c23a1d; --focus: #3a1a12; }
+  body { min-height: 100svh; background: var(--bg); color: var(--ink); font: 17px/1.3 "Bookman Old Style", "Iowan Old Style", Georgia, serif; display: grid; place-items: center; padding: 24px 16px; overflow-x: hidden; }
+  main { width: min(470px, 100%); }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; min-height: 44px; }
+  h1 { font-size: 32px; letter-spacing: -.03em; font-weight: 600; }
+  #undo { padding: 11px 2px; text-decoration: underline; text-underline-offset: 4px; } #undo:disabled { opacity: 0; }
+  li { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .4s cubic-bezier(.3, .9, .3, 1); }
+  li.shut { grid-template-rows: 0fr; }
+  li > div { min-height: 0; } li.shut > div { visibility: hidden; }
+  .row { display: grid; grid-template-columns: 44px 1fr 44px; gap: 12px; align-items: center; background: var(--card); border-radius: 14px; padding: 12px 8px 12px 14px; margin-bottom: 9px; }
+  .row svg.art { width: 44px; height: 44px; border-radius: 10px; }
+  .row small { display: block; font-size: 15px; color: var(--soft); }
+  .row button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--soft); transition: background .2s, color .2s; } .row button:hover { background: #f9ddcf; color: var(--accent); }
+  #none { text-align: center; padding: 60px 0; font-size: 21px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Before Friday</h1><button id="undo" disabled>Undo</button></header>
+  <ul></ul><p id="none" hidden>Nothing left. Go outside.</p>
+  <p class="vh" role="status"></p>
+</main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs></defs></svg>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const things = [
+  ["Call the plumber", "Kitchen tap, again", "#2c6e8f", `<path d="M12 16h14a7 7 0 0 1 7 7v4h-7v-3H12z" fill="#dff1f5"/><path d="M29 30q5 6 0 8-5-2 0-8z" fill="#8fd6e8"/><path d="M17 10h8v6h-8z" fill="#dff1f5"/>`],
+  ["Post Nadia's parcel", "Closes at five", "#e0a030", `<path d="M10 16h24v18H10z" fill="#fff3d6"/><path d="M19 16h6v18h-6z" fill="#c23a1d"/><path d="M10 16h24" stroke="#8a5a10" stroke-width="2"/>`],
+  ["Water the ferns", "Not too much", "#3f7a4c", `<path d="M22 36C10 30 10 16 22 8c12 8 12 22 0 28z" fill="#cfe8c4"/><path d="M22 12v26M22 20l-6-3M22 20l6-3M22 27l-7-3M22 27l7-3" stroke="#3f7a4c" stroke-width="2"/>`],
+  ["Buy a birthday candle", "She's turning nine", "#a0457a", `<path d="M18 18h8v18h-8z" fill="#ffe1ef"/><path d="M18 24l8-4M18 31l8-4" stroke="#a0457a" stroke-width="2.5"/><path d="M22 6q6 7 0 11-6-4 0-11z" fill="#ffcf4a"/>`],
+  ["Return the ladder", "It was never ours", "#44406e", `<path d="m15 8-3 28M29 8l3 28M14 15h16M13.5 22h17M13 29h18" stroke="#e6e2ff" stroke-width="3" stroke-linecap="round"/>`],
+];
+const ul = $("ul"), still = matchMedia("(prefers-reduced-motion: reduce)").matches, gone = [];
+ul.innerHTML = things.map(([t, s, c, art]) => `<li><div><div class="row"><svg class="art" viewBox="0 0 44 44" style="background:${c}" aria-hidden="true">${art}</svg><span>${t}<small>${s}</small></span><button aria-label="Delete ${t}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m3 3 10 10M13 3 3 13"/></svg></button></div></div></li>`).join("");
+let count = 0;
+// white to black, left to right: the dark end crumbles first
+const sweep = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="1" preserveAspectRatio="none"><linearGradient id="a"><stop stop-color="#fff"/><stop offset="1"/></linearGradient><rect width="10" height="1" fill="url(#a)"/></svg>`);
+// Runs an element from whole (0) to dust (1), or back again. Grains leave from the right edge first.
+function dust(el, from, to, ms, done) {
+  if (still) return done();
+  const id = "dust" + ++count, w = el.offsetWidth, h = el.offsetHeight;
+  $("defs").insertAdjacentHTML("beforeend", `<filter id="${id}" filterUnits="userSpaceOnUse" x="-60" y="-120" width="${w + 220}" height="${h + 200}" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".62" numOctaves="2" seed="${count}" result="grain"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".011 .02" numOctaves="2" seed="${count + 9}" result="wind"/>
+    <feDisplacementMap in="SourceGraphic" in2="grain" xChannelSelector="R" yChannelSelector="G" result="bits"/>
+    <feDisplacementMap in="bits" in2="wind" xChannelSelector="G" yChannelSelector="R" result="blown"/>
+    <feImage href="${sweep}" x="0" y="-120" width="${w}" height="${h + 200}" preserveAspectRatio="none" result="ramp"/><feFlood flood-color="#000" result="ink"/><feMerge result="order"><feMergeNode in="ink"/><feMergeNode in="ramp"/></feMerge>
+    <feColorMatrix in="grain" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1" result="solid"/><feComposite in="solid" in2="order" operator="arithmetic" k2=".6" k3=".4" result="when"/>
+    <feColorMatrix in="when" class="holes" type="matrix" result="holes"/><feComposite in="blown" in2="holes" operator="in" result="d"/><feOffset in="d"/></filter>`);
+  const f = document.getElementById(id), [bits, wind] = $$("feDisplacementMap", f), holes = $(".holes", f), off = $("feOffset", f), t0 = performance.now();
+  el.style.filter = `url(#${id})`;
+  (function step(now) {
+    const k = Math.min(1, Math.max(0, now - t0) / ms), p = from + (to - from) * k, q = p * p;
+    bits.setAttribute("scale", 90 * q); wind.setAttribute("scale", 230 * q); off.setAttribute("dx", 70 * q); off.setAttribute("dy", -34 * q);
+    holes.setAttribute("values", `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 9 0 0 ${(1.2 - 9.4 * p).toFixed(2)}`);
+    if (k < 1) return requestAnimationFrame(step);
+    el.style.filter = ""; f.remove(); done();
+  })(t0);
+}
+function tell(s) { $("[role=status]").textContent = s; $("#undo").disabled = !gone.length; $("#none").hidden = gone.length < things.length; }
+ul.addEventListener("click", (e) => {
+  const b = e.target.closest("button"), li = b?.closest("li"); if (!b || li.busy) return;
+  li.busy = true; const row = $(".row", li), next = $$("li:not(.shut) button", ul).filter((x) => !x.closest("li").busy);
+  gone.push(li); (next[0] || $("#undo")).focus({ preventScroll: true });
+  tell(`${$("span", row).firstChild.textContent} deleted`);
+  setTimeout(() => { if (li.busy) li.classList.add("folding"); }, 500);
+  dust(row, 0, 1, 1000, () => { li.classList.add("shut"); li.busy = false; });
+  if (!still) row.style.visibility = "";
+});
+$("#undo").addEventListener("click", () => {
+  const li = gone.at(-1); if (!li || li.busy) return; gone.pop(); li.busy = true;
+  const row = $(".row", li); li.classList.remove("shut"); if (!still) row.style.opacity = 0;
+  setTimeout(() => { row.style.opacity = ""; dust(row, 1, 0, 800, () => { li.busy = false; }); }, still ? 0 : 260);
+  tell("Brought back"); if (!gone.length) $("button", li).focus({ preventScroll: true });
+});
+</script>
+</body>
+</html>
