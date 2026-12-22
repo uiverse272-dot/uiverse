@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- Stage light background — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Three spotlights cut through haze above a headline, sway a little, and swing round to follow your
+     pointer. Set the colours, how smoky the room is and how wide the beams are. One light shader that stays
+     readable behind real text, for event pages and launches. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opening night</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --focus: #ffe2b0; }
+  html, body { height: 100%; }
+  body { background: #120c12; color: #fff3df; font: 600 15px/1.35 "Avenir Next", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  main { position: absolute; left: 0; right: 0; bottom: 104px; text-align: center; padding: 0 20px; pointer-events: none; } h1 { font: 700 clamp(46px, 11vw, 96px)/.88 "Didot", "Bodoni MT", "Playfair Display", Georgia, serif; letter-spacing: -.045em; } main p { margin: 16px auto 0; font-size: 17px; max-width: 36ch; }
+  form { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 22px; white-space: nowrap; } form label { display: flex; align-items: center; gap: 10px; } input[type=range] { width: 92px; accent-color: #ffd9a0; height: 32px; }
+  fieldset { border: 0; display: flex; gap: 10px; } fieldset label { width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(var(--a) 33%, var(--b) 0 66%, var(--c) 0); cursor: pointer; } fieldset label:has(:checked) { box-shadow: 0 0 0 3px #120c12, 0 0 0 5px #fff3df; } fieldset label:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 7px; }
+  @media (max-width: 480px) { form { gap: 10px; } form > label { gap: 5px; } fieldset { gap: 7px; } input[type=range] { width: 46px; } main { bottom: 96px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<canvas aria-hidden="true"></canvas>
+<main><h1>The curtain goes up at eight</h1><p>Six weeks of new plays in an old tram shed. Bring a jumper.</p></main>
+<form><fieldset><legend class="vh">Gels</legend></fieldset><label>Haze<input id="haze" type="range" min="0" max="100" value="55"></label><label>Beam<input id="wide" type="range" min="0" max="100" value="38"></label></form>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// Runs a fragment shader over a canvas. paint({ name: number | [2–4 numbers] | canvas }) draws a frame;
+// anything left out keeps its last value. Returns null where WebGL is off.
+function shader(canvas, code) {
+  const gl = canvas.getContext("webgl", { antialias: false, preserveDrawingBuffer: true });
+  if (!gl) return null;
+  const prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, "precision highp float;\n" + code]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(prog, s);
+  }
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(gl.getAttribLocation(prog, "p"), 2, gl.FLOAT, false, 0, 0);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  const units = {};
+  return (values) => {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    for (const [name, v] of Object.entries({ size: [canvas.width, canvas.height], ...values })) {
+      const at = gl.getUniformLocation(prog, name);
+      if (typeof v === "number") gl.uniform1f(at, v);
+      else if (Array.isArray(v)) gl[`uniform${v.length}fv`](at, v);
+      else {
+        const fresh = !(name in units);
+        if (fresh) units[name] = [Object.keys(units).length, gl.createTexture()];
+        gl.activeTexture(gl.TEXTURE0 + units[name][0]);
+        gl.bindTexture(gl.TEXTURE_2D, units[name][1]);
+        if (fresh) {
+          for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        }
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+        gl.uniform1i(at, units[name][0]);
+      }
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+}
+const cv = $("canvas"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches, lin = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
+const gels = { Amber: ["#ffb347", "#ff5a36", "#ffe9c4"], Aquarium: ["#3fd0c0", "#ffd98a", "#4a8cff"], Carnival: ["#ff4f7d", "#ffc53d", "#5fd36a"] };
+const paint = shader(cv, `
+uniform vec2 size, aim; uniform float time, haze, wide; uniform vec3 a, b, c;
+float hash(vec2 p) { vec3 q = fract(p.xyx * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
+float smoke(vec2 p) { return noise(p) * .5 + noise(p * 2.1 + 4.) * .3 + noise(p * 4.3 - 2.) * .2; }
+vec3 lamp(vec2 p, vec2 from, vec2 to, vec3 col, float fog) {
+  vec2 d = normalize(to - from), q = p - from; float along = dot(q, d), off = abs(dot(q, vec2(-d.y, d.x))), w = .022 + max(along, 0.) * wide;
+  float beam = smoothstep(w, w * .25, off) * smoothstep(-.02, .05, along) * (.35 + .65 * smoothstep(w * .5, 0., off)) / (1. + along * 1.1);
+  float floor_ = to.y; vec2 e = (p - vec2(from.x + d.x / d.y * (floor_ - from.y), floor_)) / vec2(length(to - from) * wide * 1.15, .055 + wide * .12);
+  float pool = smoothstep(1.1, .2, length(e)); float bulb = exp(-dot(q, q) * 420.) * 3. + exp(-dot(q, q) * 40.) * .35;
+  return col * (beam * fog * 1.5 + pool * .5 + bulb);
+}
+void main() {
+  vec2 p = gl_FragCoord.xy / size.y; float r = size.x / size.y; float sm = smoke(p * 2.2 + vec2(time * .05, -time * .03)) ; sm = mix(sm, smoke(p * 5. - vec2(time * .09, time * .02)), .35);
+  float fog = mix(.14, .25 + sm * 1.5, haze); vec2 t = vec2(aim.x * r, .12);
+  vec3 l = lamp(p, vec2(r * .5, 1.03), vec2(t.x + sin(time * .5) * .05, .13), a, fog);
+  l += lamp(p, vec2(r * .12, 1.02), vec2(mix(r * .42, t.x, .75) + sin(time * .37 + 2.) * .09, .16), b, fog);
+  l += lamp(p, vec2(r * .88, 1.02), vec2(mix(r * .58, t.x, .75) + sin(time * .43 + 4.) * .09, .16), c, fog);
+  vec3 dark = mix(vec3(.004, .0025, .005), vec3(.018, .009, .016), smoothstep(0., .5, p.y)) ; float slat = smoothstep(.2, .19, p.y);
+  dark += slat * vec3(.012, .007, .006) * (.6 + .4 * step(.06, fract((p.x - r * .5) / (.4 + (.2 - p.y) * 2.4) * 5.)));
+  l *= mix(1., .62 + .38 * step(.05, fract((p.x - r * .5) / (.4 + (.2 - p.y) * 2.4) * 5.)), slat);
+  float mote = step(.9975, hash(floor(p * 210. + vec2(0., time * 5.)))) * dot(l, vec3(.4)) * haze; vec3 v = dark + l + mote; v = v / (1. + v * .55);
+  gl_FragColor = vec4(pow(v, vec3(1. / 2.2)) + (hash(gl_FragCoord.xy + time) - .5) / 140., 1.);
+}`);
+if (!paint) document.body.style.background = "radial-gradient(60% 80% at 50% 0, #a8603a, #120c12)";
+let dye = Object.values(gels)[0].map(lin), want = dye, aim = .5, to = null, last = 0;
+function frame(now) {
+  const t = calm ? 6 : now / 1000, goal = to ?? .5 + Math.sin(t * .28) * .14; aim += (goal - aim) * (calm ? 1 : .05); dye = dye.map((c, i) => c.map((v, j) => v + (want[i][j] - v) * (calm ? 1 : .06)));
+  if (calm || now - last > 24) { last = now; paint?.({ time: t, aim: [aim, 0], haze: $("#haze").value / 100, wide: .06 + $("#wide").value / 100 * .3, a: dye[0], b: dye[1], c: dye[2] }); }
+  if (!calm) requestAnimationFrame(frame);
+}
+const once = () => { if (calm) requestAnimationFrame(frame); };
+$("fieldset").insertAdjacentHTML("beforeend", Object.entries(gels).map(([n, [a, b, c]], i) => `<label title="${n}" style="--a:${a};--b:${b};--c:${c}"><input class="vh" type="radio" name="g" value="${n}" aria-label="${n}"${i ? "" : " checked"}></label>`).join(""));
+$("form").addEventListener("input", (e) => { if (e.target.name === "g") want = gels[e.target.value].map(lin); once(); });
+addEventListener("pointermove", (e) => { to = e.clientX / innerWidth; once(); }); document.documentElement.addEventListener("pointerleave", () => { to = null; });
+new ResizeObserver(() => { const k = Math.min(devicePixelRatio, 1.5, 1500 / innerWidth); cv.width = innerWidth * k; cv.height = innerHeight * k; once(); }).observe(cv); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

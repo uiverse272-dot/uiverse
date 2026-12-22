@@ -1,0 +1,94 @@
+<!doctype html>
+<!-- Pixel game interface kit — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Buttons, health bars, a talking box, an inventory and a switch, all snapped to one pixel grid and drawn
+     from a tiny font in the code. They're wired into a short battle in a kitchen so you can see every state.
+     No images and no font files. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kitchen quest</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --u: 4px; --bg: #2b2140; --panel: #43345f; --edge: #150e24; --lit: #6d5896; --ink: #fff1d0; --gold: #ffc83d; --focus: #ffc83d; }
+  body { min-height: 100svh; background: var(--bg) conic-gradient(#312649 25%, transparent 0 50%, #312649 0 75%, transparent 0) 0 0 / 64px 64px; color: var(--ink); font: 16px/1.4 ui-monospace, Menlo, Consolas, monospace; display: grid; place-items: center; padding: 16px; }
+  main { width: min(720px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .box { background: var(--panel); padding: 16px; margin: var(--u); box-shadow: 0 calc(var(--u) * -1) var(--edge), 0 var(--u) var(--edge), calc(var(--u) * -1) 0 var(--edge), var(--u) 0 var(--edge), inset var(--u) var(--u) var(--lit); min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  .px { display: block; height: calc(var(--p, 2px) * 5); width: auto; fill: currentColor; shape-rendering: crispEdges; max-width: 100%; }
+  .who { display: grid; grid-template-columns: 48px 1fr; gap: 12px; align-items: center; } .who + .who { margin-top: 14px; }
+  .who > svg { width: 48px; height: 48px; shape-rendering: crispEdges; } .who.hit > svg { animation: hit .4s steps(4); } .who.out { opacity: .35; }
+  @keyframes hit { 50% { transform: translateX(8px); filter: brightness(3); } }
+  .top { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+  .bar { height: 16px; background: var(--edge); padding: 4px; } .bar i { display: block; height: 100%; width: calc(var(--v) * 1%); background: linear-gradient(#ffffff70 4px, transparent 0) var(--c); transition: width .4s steps(8); }
+  #foe { display: grid; justify-items: center; align-content: center; gap: 14px; } #foe svg.art { width: 144px; height: 144px; shape-rendering: crispEdges; animation: bob 1.2s steps(2) infinite; } #foe.hit svg.art { animation: hit .4s steps(4); } #foe .bar { width: 100%; }
+  @keyframes bob { 50% { transform: translateY(4px); } }
+  #say { min-height: 62px; display: flex; align-items: center; background: #fff1d0; color: #2b2140; box-shadow: 0 calc(var(--u) * -1) var(--edge), 0 var(--u) var(--edge), calc(var(--u) * -1) 0 var(--edge), var(--u) 0 var(--edge), inset calc(var(--u) * -1) calc(var(--u) * -1) #d9b98a; font-weight: 700; }
+  .acts { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+  .key { padding: 14px 16px 16px; min-height: 44px; background: var(--c, var(--gold)); color: #2b2140; margin: 0 var(--u); box-shadow: 0 calc(var(--u) * -1) var(--edge), 0 var(--u) var(--edge), calc(var(--u) * -1) 0 var(--edge), var(--u) 0 var(--edge), inset 0 calc(var(--u) * -1) #0004, inset 0 var(--u) #fff8; }
+  .key:hover:not(:disabled) { filter: brightness(1.12); } .key:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 calc(var(--u) * -1) var(--edge), 0 var(--u) var(--edge), calc(var(--u) * -1) 0 var(--edge), var(--u) 0 var(--edge), inset 0 var(--u) #0004; } .key:disabled { background: #8a7d9c; cursor: default; } .key:focus-visible { outline: 4px solid #fff; outline-offset: 6px; }
+  .sw { margin-left: auto; display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 44px; } .sw input { appearance: none; -webkit-appearance: none; width: 56px; height: 28px; background: var(--edge); position: relative; cursor: pointer; } .sw input::before { content: ""; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; background: #a897c4; transition: left .16s steps(3); } .sw input:checked::before { left: 32px; background: #7ddf64; }
+  @media (max-width: 560px) { main { grid-template-columns: 1fr; gap: 12px; } #foe svg.art { width: 96px; height: 96px; } .sw { margin-left: 4px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="box" id="party" aria-label="Your party"></section>
+  <section class="box" id="foe" aria-label="Opponent"></section>
+  <p class="box wide" id="say" role="status"></p>
+  <div class="wide acts"><button class="key" data-do="hit"></button><button class="key" data-do="heal" style="--c:#7ddf64"></button><button class="key" data-do="tea" style="--c:#6cc7f2"></button><label class="sw"><span></span><input type="checkbox" role="switch" aria-label="Fast mode"></label></div>
+</main>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// five rows a letter, each row five dots packed into one character
+const font = Object.fromEntries("Aehvhh Buhuhu Cfgggf Duhhhu Evgugv Fvgugg Gfgjhf Hhhvhh Ie444e J722ic Khisih Lggggv Mhrlhh Nhpljh Oehhhe Puhugg Qehlid Ruhuih Sfge1u Tv4444 Uhhhhe Vhhha4 Whhlrh Xha4ah Yha444 Zv248v 0ejlpe 14c44e 2u1egv 3u1e1u 4hhv11 5vgu1u 6eguhe 7v1244 8ehehe 9ehf1e .00004 !44404 ?eh204 /1248g +04e40 -00e00 '44000 ,00048 :04040".split(" ").map((g) => [g[0], [...g.slice(1)].map((c) => parseInt(c, 32))]));
+const text = (s, p = 2) => { let d = "", x = 0; for (const c of s.toUpperCase()) { (font[c] || []).forEach((row, y) => { for (let i = 0; i < 5; i++) if (row >> (4 - i) & 1) d += `M${x + i} ${y}h1v1h-1z`; }); x += c === " " ? 4 : 6; } return `<svg class="px" style="--p:${p}px" viewBox="0 0 ${x} 5" preserveAspectRatio="xMinYMid meet" role="img" aria-label="${s.replace(/"/g, "")}"><path d="${d}"/></svg>`; };
+const ink = { k: "#150e24", w: "#fff1d0", r: "#e8483f", o: "#ff9b3d", y: "#ffc83d", g: "#7ddf64", d: "#3b8a4a", b: "#6cc7f2", p: "#b57be8", s: "#a897c4", m: "#7a5a3a", v: "#5b8f3a" };
+const art = (rows, cls = "") => `<svg class="${cls}" viewBox="0 0 12 12" aria-hidden="true">${rows.split("/").map((r, y) => [...r].map((c, x) => ink[c] ? `<path fill="${ink[c]}" d="M${x} ${y}h1.02v1.02h-1.02z"/>` : "").join("")).join("")}</svg>`;
+const faces = {
+  Pot: "....kkk...../...kbbbk..../..kkkkkkk.../.kbbbbbbbkkk/kkbwbbbwbk.k/bkbkbbbkbk.k/bbbbbbbbbkkk/.kbbkkkbbbk./.kbbbbbbbbk./..kbbbbbbk../...kkkkkk.../..kk....kk..",
+  Onion: ".....g....../....gg.g..../.....gg...../....kppk..../...kpppwk.../..kpppppwk../.kppkppkpwk./.kppkppkppk./.kpppppppsk./..kpkkkpsk../...kkkkkk.../...kk..kk...",
+  Spoon: "....kkkk..../...kyyyyk.../..kywyyyyk../..kykyykyk../..kyyyyyyk../..kyykkyyk../...kyyyyk.../....kyyk..../.....yy...../..kkkyykkk../.....yy...../....kyyk....",
+  Mould: "...kk..kk.../..kvgkkgvk../.kvggggggvk./kvgwwggwwgvk/kvgwrggrwgvk/kvggggggggvk/kvgkkkkkkgvk/kvgkwkwkkgvk/kvggkkkkggvk/.kvggddggvk./..kvggggvk../.kk.kkkk.kk.",
+};
+const start = () => ({ foe: 100, tea: 2, turn: 0, busy: false, team: [["Pot", 90, "#6cc7f2"], ["Onion", 70, "#b57be8"], ["Spoon", 60, "#ffc83d"]].map(([n, hp, c]) => ({ n, hp, max: hp, c })) });
+let s = start();
+const wait = (ms) => new Promise((r) => setTimeout(r, $("input").checked ? ms / 4 : ms));
+const bar = (v, max, c) => `<div class="bar" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${v}"><i style="--v:${v / max * 100};--c:${v / max < .3 ? "#e8483f" : c}"></i></div>`;
+$("#party").innerHTML = s.team.map((h) => `<div class="who">${art(faces[h.n])}<div><div class="top"></div><div class="meter"></div></div></div>`).join("");
+$("#foe").innerHTML = `${text("Old Mould", 3)}${art(faces.Mould, "art")}<div class="meter" style="width:100%"></div>`;
+$("[data-do=hit]").innerHTML = text("Fight"); $("[data-do=heal]").innerHTML = text("Heal"); $(".sw span").innerHTML = text("Fast");
+function show() {
+  $$(".who").forEach((w, i) => { const h = s.team[i]; w.classList.toggle("out", !h.hp); $(".top", w).innerHTML = text(h.n) + text(`${h.hp}/${h.max}`); const m = $(".meter", w), i_ = $("i", m); if (!i_) m.innerHTML = bar(h.hp, h.max, h.c); else fill(m, h.hp, h.max, h.c); });
+  const f = $("#foe .meter"); $("i", f) ? fill(f, s.foe, 100, "#7ddf64") : f.innerHTML = bar(s.foe, 100, "#7ddf64");
+  $("[data-do=tea]").innerHTML = text(`Tea ${s.tea}`); const over = !s.foe || s.team.every((h) => !h.hp);
+  $$(".key").forEach((b) => { b.disabled = s.busy || (b.dataset.do === "tea" && !s.tea && !over); }); if (over && !s.busy) $("[data-do=hit]").innerHTML = text("Again"); return over;
+}
+function fill(m, v, max, c) { const i = $("i", m); i.style.setProperty("--v", v / max * 100); i.style.setProperty("--c", v / max < .3 ? "#e8483f" : c); i.parentElement.setAttribute("aria-valuenow", v); }
+async function say(t) { const el = $("#say"); el.textContent = t; if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; const a = el.animate([{ clipPath: "inset(-8px 100% -8px -8px)" }, { clipPath: "inset(-8px -8px -8px -8px)" }], { duration: 400, easing: "steps(20)" }); await a.finished; }
+const flash = (el) => { el.classList.remove("hit"); void el.offsetWidth; el.classList.add("hit"); };
+$(".acts").addEventListener("click", async (e) => {
+  const b = e.target.closest(".key"); if (!b || s.busy) return;
+  if (!s.foe || s.team.every((h) => !h.hp)) { s = start(); $("[data-do=hit]").innerHTML = text("Fight"); show(); return say("Something green is growing behind the bread bin again."); }
+  s.busy = true; const up = s.team.filter((h) => h.hp), h = up[s.turn++ % up.length], n = 12 + Math.floor(Math.random() * 12);
+  if (b.dataset.do === "hit") { s.foe = Math.max(0, s.foe - n); flash($("#foe")); show(); await say({ Pot: `Pot pours boiling water. ${n} damage!`, Onion: `Onion makes it cry. ${n} damage!`, Spoon: `Spoon goes clang. ${n} damage!` }[h.n]); }
+  else if (b.dataset.do === "heal") { h.hp = Math.min(h.max, h.hp + 22); show(); await say(`${h.n} has a short rest and feels better.`); }
+  else { s.tea--; s.team.forEach((x) => { if (x.hp) x.hp = Math.min(x.max, x.hp + 25); }); show(); await say("Tea for everyone. The whole team perks up."); }
+  await wait(700);
+  if (s.foe) { const t = s.team.filter((x) => x.hp)[Math.floor(Math.random() * s.team.filter((x) => x.hp).length)], m = 9 + Math.floor(Math.random() * 14); t.hp = Math.max(0, t.hp - m); flash($$(".who")[s.team.indexOf(t)]); show(); await say(`Old Mould puffs spores at ${t.n}. ${m} damage.`); await wait(300); }
+  s.busy = false; if (show()) say(s.foe ? "The kitchen is lost. Try again after a nap." : "The kitchen is clean. Everyone gets toast."); b.disabled || b.focus({ preventScroll: true });
+});
+show(); say("Old Mould blocks the bread bin. What will you do?");
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- Tags with weight — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A picker where the choices fall in, pile up and can be thrown about. Tap to choose, drag to toss, shake
+     the box to mix them. The physics is about fifty lines with no library, the tags stay real buttons, and
+     people who prefer less motion get a tidy list. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tags with weight</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #ffd9e3; --ink: #3a1027; --focus: #3a1027; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 600 18px/1.2 "Futura", "Jost", "Century Gothic", "Avenir Next", system-ui, sans-serif; overflow: hidden; display: grid; grid-template: auto 1fr / minmax(0, 1fr); }
+  header { display: flex; justify-content: space-between; align-items: start; gap: 12px; padding: 24px clamp(16px, 4vw, 26px) 0; position: relative; z-index: 2; pointer-events: none; } header > * { pointer-events: auto; }
+  h1 { font-size: clamp(27px, 6vw, 46px); line-height: .98; letter-spacing: -.05em; } #say { margin-top: 10px; min-height: 22px; font-size: 16px; font-weight: 500; max-width: 40ch; }
+  #shake { background: var(--ink); color: #ffe9ef; border-radius: 99px; padding: 13px 20px; white-space: nowrap; }
+  #box { position: absolute; inset: 0; overflow: clip; }
+  #box button { position: absolute; left: 0; top: 0; height: 54px; padding: 0 24px; border-radius: 99px; background: var(--c); color: var(--t, #3a1027); white-space: nowrap; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; will-change: transform; transition: box-shadow .15s; } #box button:active { cursor: grabbing; }
+  #box button[aria-pressed=true] { box-shadow: inset 0 0 0 4px var(--ink); } #box button[aria-pressed=true]::before { content: "✓ "; }
+  #box.tidy { position: static; display: flex; flex-wrap: wrap; align-content: end; gap: 10px; padding: 24px 26px; } #box.tidy button { position: static; transform: none !important; touch-action: auto; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header><div><h1>What shall we<br>cook tonight?</h1><p id="say" role="status">Pick as many as you like.</p></div><button id="shake">Shake</button></header>
+<div id="box" role="group" aria-label="Flavours"></div>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const names = [["Lemon", "#ffd83d"], ["Something spicy", "#e8402f", "#fff3e6"], ["Noodles", "#fff6e2"], ["Aubergine", "#5a2a6e", "#f7e6ff"], ["Under 20 minutes", "#ff9c4a"], ["Mint", "#7fd6a8"], ["One pot", "#2f6fd0", "#eef5ff"], ["Crunchy", "#ffb3c7"], ["Beans", "#a5562f", "#fff0e2"], ["No oven", "#bfe0f5"], ["Garlic, lots", "#fff6e2"], ["Peas", "#6bb33f"], ["Leftovers", "#d9c4f2"]];
+const box = $("#box"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+box.innerHTML = names.map(([n, c, t]) => `<button aria-pressed="false" style="--c:${c}${t ? `;--t:${t}` : ""}">${n}</button>`).join("");
+const list = $$("button", box);
+function pick(b) { b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); const on = list.filter((x) => x.getAttribute("aria-pressed") === "true").map((x) => x.textContent.toLowerCase()); $("#say").textContent = on.length ? `Looking for ${on.length > 1 ? on.slice(0, -1).join(", ") + " and " + on.at(-1) : on[0]}.` : "Pick as many as you like."; if (!calm) fit(tags[list.indexOf(b)]); }
+// Every tag is a stick: two round ends held a fixed length apart. Speed is just the distance since the last step.
+let tags = [], W = 0, H = 0, held = null, busy = 0, rest = 0;
+const fit = (t) => { t.r = t.el.offsetHeight / 2; t.w = t.el.offsetWidth; t.len = Math.max(1, t.w - t.r * 2); wake(); };
+function step() {
+  for (const t of tags) for (const p of [t.a, t.b]) { const vx = (p.x - p.ox) * .992, vy = (p.y - p.oy) * .992; p.ox = p.x; p.oy = p.y; p.x += Math.max(-38, Math.min(38, vx)); p.y += Math.max(-38, Math.min(38, vy)) + .5; }
+  if (held) { const { t, k } = held, x = t.a.x + (t.b.x - t.a.x) * k, y = t.a.y + (t.b.y - t.a.y) * k, s = 1 / ((1 - k) ** 2 + k ** 2) * .32, dx = (held.x - x) * s, dy = (held.y - y) * s; t.a.x += dx * (1 - k); t.a.y += dy * (1 - k); t.b.x += dx * k; t.b.y += dy * k; }
+  for (let n = 0; n < 9; n++) {
+    for (const t of tags) { const dx = t.b.x - t.a.x, dy = t.b.y - t.a.y, d = Math.hypot(dx, dy) || 1, f = (d - t.len) / d / 2; t.a.x += dx * f; t.a.y += dy * f; t.b.x -= dx * f; t.b.y -= dy * f; }
+    for (let i = 0; i < tags.length; i++) for (let j = i + 1; j < tags.length; j++) hit(tags[i], tags[j]);
+    for (const t of tags) for (const p of [t.a, t.b]) { if (p.y > H - t.r) { p.y = H - t.r; p.ox += (p.x - p.ox) * .09; } if (p.x < t.r) p.x = t.r; if (p.x > W - t.r) p.x = W - t.r; }
+  }
+}
+const near = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y; return Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy))); };
+function hit(s, t) { // closest points of the two sticks are always at one of the four ends, unless they cross
+  const R = s.r + t.r; if (Math.min(s.a.x, s.b.x) - R > Math.max(t.a.x, t.b.x) || Math.min(t.a.x, t.b.x) - R > Math.max(s.a.x, s.b.x) || Math.min(s.a.y, s.b.y) - R > Math.max(t.a.y, t.b.y) || Math.min(t.a.y, t.b.y) - R > Math.max(s.a.y, s.b.y)) return;
+  const at = (q, k) => ({ x: q.a.x + (q.b.x - q.a.x) * k, y: q.a.y + (q.b.y - q.a.y) * k });
+  let best = null; for (const [u, v] of [[0, near(s.a, t.a, t.b)], [1, near(s.b, t.a, t.b)], [near(t.a, s.a, s.b), 0], [near(t.b, s.a, s.b), 1]]) { const p = at(s, u), q = at(t, v), d = Math.hypot(p.x - q.x, p.y - q.y); if (!best || d < best.d) best = { u, v, d, nx: p.x - q.x, ny: p.y - q.y }; }
+  if (best.d >= R) return; const { u, v } = best, d = best.d || 1, push = (R - best.d) / d * .5, k = push / ((1 - u) ** 2 + u * u + (1 - v) ** 2 + v * v) * 2, x = best.nx * k, y = (best.ny || -1) * k;
+  s.a.x += x * (1 - u); s.a.y += y * (1 - u); s.b.x += x * u; s.b.y += y * u; t.a.x -= x * (1 - v); t.a.y -= y * (1 - v); t.b.x -= x * v; t.b.y -= y * v;
+}
+const show = () => tags.forEach((t) => { t.el.style.transform = `translate(${(t.a.x + t.b.x) / 2 - t.w / 2}px, ${(t.a.y + t.b.y) / 2 - t.r}px) rotate(${Math.atan2(t.b.y - t.a.y, t.b.x - t.a.x)}rad)`; });
+function frame() { busy = 0; step(); show(); const v = tags.reduce((s, t) => s + Math.abs(t.a.x - t.a.ox) + Math.abs(t.b.y - t.b.oy) + Math.abs(t.a.y - t.a.oy), 0); rest = v < tags.length * .12 && !held ? rest + 1 : 0; if (rest < 40) busy = requestAnimationFrame(frame); }
+const wake = () => { rest = 0; busy ||= requestAnimationFrame(frame); };
+if (calm) { box.className = "tidy"; $("#shake").hidden = true; list.forEach((b) => b.addEventListener("click", () => pick(b))); }
+else {
+  const first = (t, i) => { const x = t.r + (W - t.w) * ((i * .618) % 1), y = -70 - i * 74, a = (i % 5 - 2) * .22; t.a = { x, y, ox: x, oy: y }; t.b = { x: x + t.len * Math.cos(a), y: y + t.len * Math.sin(a) }; t.b.ox = t.b.x; t.b.oy = t.b.y; };
+  tags = list.map((el) => ({ el })); W = box.clientWidth; H = box.clientHeight; tags.forEach(fit); tags.forEach(first); for (let i = 0; i < 90; i++) step();
+  new ResizeObserver(() => { W = box.clientWidth; H = box.clientHeight; tags.forEach(fit); }).observe(box);
+  const pt = (e) => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  tags.forEach((t) => {
+    t.el.addEventListener("pointerdown", (e) => { const p = pt(e); held = { t, k: near(p, t.a, t.b), ...p, sx: p.x, sy: p.y, far: 0 }; t.el.setPointerCapture(e.pointerId); wake(); });
+    t.el.addEventListener("pointermove", (e) => { if (held?.t !== t) return; Object.assign(held, pt(e)); held.far = Math.max(held.far, Math.hypot(held.x - held.sx, held.y - held.sy)); });
+    t.el.addEventListener("pointerup", () => { if (held && held.far < 7) pick(t.el); held = null; }); t.el.addEventListener("pointercancel", () => { held = null; });
+    t.el.addEventListener("click", (e) => { if (!e.detail) pick(t.el); });
+  });
+  $("#shake").addEventListener("click", () => { for (const t of tags) { const x = (Math.random() - .5) * 26, y = 12 + Math.random() * 16, s = (Math.random() - .5) * 14; t.a.ox = t.a.x - x; t.b.ox = t.b.x - x; t.a.oy = t.a.y + y + s; t.b.oy = t.b.y + y - s; } wake(); });
+}
+</script>
+</body>
+</html>

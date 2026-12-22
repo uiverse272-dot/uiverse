@@ -1,0 +1,68 @@
+<!doctype html>
+<!-- Connection beams — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Show how things talk to each other. Light runs along the lines from each source, through the middle and
+     out the other side. Drag any piece and its lines follow, switch one off and its traffic stops. Good for
+     integrations, data flow and "how it works" sections. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One kitchen, every order</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #f7e7c6; --ink: #2b1a12; --soft: #7b6352; --line: #dcc598; --focus: #2b1a12; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 600 14px/1.25 "Gill Sans", "Avenir Next", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  #board { position: absolute; inset: 0; overflow: hidden; } #board > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .wire { fill: none; stroke: var(--line); stroke-width: 3; transition: opacity .3s; } .beam { fill: none; stroke: var(--c); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 16 100; stroke-dashoffset: 16; animation: beam var(--t) linear var(--d) infinite; } @keyframes beam { to { stroke-dashoffset: -100; } } .cut { opacity: .25; } .cut .beam { display: none; }
+  .node { position: absolute; left: 0; top: 0; width: 76px; margin: -38px 0 0 -38px; display: grid; justify-items: center; gap: 6px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; } .node:active { cursor: grabbing; }
+  .node > button { width: 64px; height: 64px; border-radius: 20px; background: #fffaf0; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--ink), 0 5px 0 var(--ink); transition: background .2s, box-shadow .15s, translate .15s; cursor: inherit; } .node > button svg { width: 38px; height: 38px; } .node span { white-space: nowrap; background: var(--bg); padding: 0 5px; border-radius: 4px; }
+  .node > button[aria-pressed=false] { background: #e6d3a8; box-shadow: 0 0 0 2px var(--soft); translate: 0 4px; filter: grayscale(1) opacity(.65); }
+  #hub > button { width: 116px; height: 116px; margin: -26px; border-radius: 34px; background: #e2482d; cursor: grab; } #hub > button svg { width: 74px; height: 74px; } #hub { gap: 34px; } #hub.pop > button { animation: pop .3s; } @keyframes pop { 40% { scale: 1.08; } }
+  h1 { position: absolute; left: 28px; top: 22px; font: 700 30px/1 "Rockwell", "Roboto Slab", Georgia, serif; letter-spacing: -.03em; } #n { position: absolute; right: 28px; bottom: 22px; font-size: 16px; font-variant-numeric: tabular-nums; } #tip { position: absolute; left: 28px; bottom: 22px; color: var(--soft); }
+  @media (max-width: 560px) { h1 { left: 18px; top: 16px; font-size: 25px; } #n { right: auto; left: 18px; bottom: 16px; } #tip { display: none; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div id="board"><svg aria-hidden="true"></svg></div>
+<h1>One kitchen, every order</h1><p id="tip">Drag to move. Tap to switch off.</p><p id="n" role="status"></p>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const art = {
+  till: `<path d="M6 20h28v13H6z" fill="#2f7f86"/><path d="M11 7h18v13H11z" fill="#2b1a12"/><path d="M14 10h12v6H14z" fill="#b8e8c8"/><path d="M10 24h4v3h-4zm7 0h4v3h-4zm7 0h4v3h-4z" fill="#fffaf0"/>`, phone: `<rect x="11" y="4" width="18" height="32" rx="5" fill="#2b1a12"/><path d="M14 9h12v20H14z" fill="#ffc94a"/><path d="M16 17h8v7h-8zM18 17v-2a2 2 0 0 1 4 0v2" fill="#e2482d" stroke="#e2482d"/>`, call: `<path d="M8 8c3-3 6-2 8 2l1 4-3 3c2 4 5 7 9 9l3-3 4 1c4 2 5 5 2 8-5 5-13 1-18-4S3 13 8 8z" fill="#8a4fb0"/>`,
+  hub: `<path d="M8 17h24l-3 17H11z" fill="#fff3da"/><path d="M5 17h30v4H5z" fill="#2b1a12"/><path d="M14 12q-3-4 0-8M20 12q-3-4 0-8M26 12q-3-4 0-8" fill="none" stroke="#fff3da" stroke-width="2.5" stroke-linecap="round"/>`, print: `<path d="M10 4h20v14H10z" fill="#fff" stroke="#2b1a12" stroke-width="2"/><path d="M5 15h30v14H5z" fill="#4a5a6a"/><path d="M10 24h20v12H10z" fill="#fff" stroke="#2b1a12" stroke-width="2"/><path d="M14 28h12M14 32h8" stroke="#2b1a12" stroke-width="2"/>`, bike: `<circle cx="10" cy="27" r="7" fill="none" stroke="#2b1a12" stroke-width="3"/><circle cx="31" cy="27" r="7" fill="none" stroke="#2b1a12" stroke-width="3"/><path d="m10 27 6-12h11l4 12M16 15l6 12h9M26 15l-1-5h5" fill="none" stroke="#e2482d" stroke-width="3" stroke-linejoin="round"/><path d="M4 6h12v9H4z" fill="#2f9a5a"/>`, book: `<path d="M7 6h24v28H7z" fill="#2f5fb0"/><path d="M12 6v28" stroke="#fff" stroke-width="2"/><path d="M17 26l4-6 4 3 4-8" fill="none" stroke="#ffc94a" stroke-width="3"/>`,
+};
+// name, picture, side, place down the side, colour, orders a minute
+const nodes = [["Counter", "till", 0, .24, "#2f7f86", 14], ["App", "phone", 0, .54, "#e09a12", 22], ["Phone", "call", 0, .84, "#8a4fb0", 5], ["Printer", "print", 1, .24, "#4a5a6a"], ["Riders", "bike", 1, .54, "#2f9a5a"], ["Accounts", "book", 1, .84, "#2f5fb0"]].map(([name, pic, side, y, c, rate]) => ({ name, pic, side, y, x: side ? .86 : .14, c, rate, on: true }));
+const hub = { name: "Kitchen", pic: "hub", x: .5, y: .54, on: true, hub: true }, board = $("#board"), svg = $("#board > svg"), all = [...nodes, hub];
+svg.innerHTML = nodes.map((n, i) => `<g data-i="${i}" style="--c:${n.c};--t:${[2.6, 1.9, 3.8, 2.3, 2.9, 3.4][i]}s;--d:${-i * .7}s"><path class="wire" pathLength="100"/><path class="beam" pathLength="100"/></g>`).join("");
+all.forEach((n) => { n.el = Object.assign(document.createElement("div"), { className: "node", innerHTML: `<button${n.hub ? "" : ` aria-pressed="true"`} aria-label="${n.name}"><svg viewBox="0 0 40 40" aria-hidden="true">${art[n.pic]}</svg></button><span aria-hidden="true">${n.name}</span>` }); if (n.hub) n.el.id = "hub"; board.append(n.el); });
+function draw() {
+  const w = board.clientWidth, h = board.clientHeight, hx = hub.x * w, hy = hub.y * h;
+  all.forEach((n) => { n.el.style.transform = `translate(${n.x * w}px, ${n.y * h}px)`; });
+  nodes.forEach((n, i) => { const g = svg.children[i], x = n.x * w, y = n.y * h, a = n.side ? [hx, hy, x, y] : [x, y, hx, hy], m = (a[0] + a[2]) / 2, d = `M${a[0]} ${a[1]}C${m} ${a[1]} ${m} ${a[3]} ${a[2]} ${a[3]}`; for (const p of g.children) p.setAttribute("d", d); g.classList.toggle("cut", !n.on || (n.side === 1 && !nodes.some((s) => !s.side && s.on))); });
+}
+function count() { const n = nodes.reduce((s, x) => s + (x.on && x.rate || 0), 0); $("#n").textContent = n ? `${n} orders a minute` : "No orders coming in"; }
+let held = null;
+all.forEach((n) => {
+  n.el.addEventListener("pointerdown", (e) => { held = { n, x: e.clientX, y: e.clientY, far: 0 }; n.el.setPointerCapture(e.pointerId); });
+  n.el.addEventListener("pointermove", (e) => { if (held?.n !== n) return; const w = board.clientWidth, h = board.clientHeight; held.far += Math.hypot(e.clientX - held.x, e.clientY - held.y); if (held.far < 5) return; n.x = Math.max(50 / w, Math.min(1 - 50 / w, n.x + (e.clientX - held.x) / w)); n.y = Math.max(90 / h, Math.min(1 - 70 / h, n.y + (e.clientY - held.y) / h)); held.x = e.clientX; held.y = e.clientY; draw(); });
+  n.el.addEventListener("pointerup", () => { if (held && held.far < 5) toggle(n); held = null; }); n.el.addEventListener("pointercancel", () => { held = null; });
+  $("button", n.el).addEventListener("click", (e) => { if (!e.detail) toggle(n); });
+  n.el.addEventListener("keydown", (e) => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); n.x = Math.max(.08, Math.min(.92, n.x + d[0] * .02)); n.y = Math.max(.16, Math.min(.88, n.y + d[1] * .02)); draw(); });
+});
+function toggle(n) { if (n.hub) { n.el.classList.remove("pop"); void n.el.offsetWidth; n.el.classList.add("pop"); return; } n.on = !n.on; $("button", n.el).setAttribute("aria-pressed", n.on); draw(); count(); }
+new ResizeObserver(draw).observe(board); count();
+</script>
+</body>
+</html>

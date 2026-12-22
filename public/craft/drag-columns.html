@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- Drag and drop columns — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Drag cards between columns and the rest make room. Each column can have a limit that turns red when it's
+     over, cards can be added in place, and everything can be undone. Works by touch and by keyboard: Space
+     to lift, arrows to move, Space to drop. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Allotment jobs</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  ul, ol { list-style: none; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root { --bg: #3c5a3a; --col: #2e472d; --card: #fdf6e4; --ink: #22301f; --soft: #6b7561; --cream: #f3ecd6; --focus: #ffcf57; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--cream); font: 16px/1.3 "Gill Sans", "Gill Sans Nova", "Avenir Next", system-ui, sans-serif; display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px 12px; } h1 { font-size: 27px; letter-spacing: -.02em; line-height: 1; } #undo { padding: 10px 14px; border-radius: 8px; background: var(--col); } #undo:disabled { opacity: .45; cursor: default; }
+  main { display: grid; grid-template-columns: repeat(3, minmax(214px, 1fr)); gap: 12px; padding: 0 22px 20px; overflow-x: auto; min-height: 0; scroll-snap-type: x proximity; }
+  section { background: var(--col); border-radius: 14px; padding: 12px 10px; display: flex; flex-direction: column; min-height: 0; scroll-snap-align: center; transition: background .2s; } section.over { background: #6e2a20; }
+  h2 { display: flex; justify-content: space-between; font-size: 17px; padding: 0 6px 10px; font-weight: 600; } h2 span { font-variant-numeric: tabular-nums; opacity: .85; font-weight: 400; }
+  ul { flex: 1; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; scrollbar-width: none; padding: 2px; }
+  li { background: var(--card); color: var(--ink); border-radius: 9px; padding: 11px 12px 11px 16px; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; position: relative; flex: none; } li::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 5px; border-radius: 0 4px 4px 0; background: var(--c); }
+  li small { display: flex; justify-content: space-between; color: var(--soft); font-size: 14px; margin-top: 5px; } li.hole { opacity: .28; } li.up { outline: 3px solid var(--focus); outline-offset: 1px; }
+  .fly { position: fixed; z-index: 9; pointer-events: none; margin: 0; box-shadow: 0 18px 34px #0d180c88; rotate: 2.5deg; list-style: none; cursor: grabbing; }
+  .add { margin-top: 8px; text-align: left; padding: 11px 8px; border-radius: 9px; color: var(--cream); } .add:hover { background: #ffffff18; } form { margin-top: 8px; } form input { width: 100%; background: var(--card); color: var(--ink); border: 0; border-radius: 9px; padding: 12px; }
+  @media (max-width: 720px) { main { grid-template-columns: repeat(3, 78vw); } header { padding-inline: 16px; } main { padding-inline: 16px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header><h1>Allotment jobs</h1><button id="undo" disabled>Undo</button></header>
+<main></main>
+<p class="vh" role="status"></p><p class="vh" id="how">Press Space to lift, arrow keys to move, Space to drop, Escape to cancel.</p>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const kinds = { Dig: "#a0622d", Sow: "#4f9a3f", Water: "#2f86b8", Mend: "#d9542b" }, limits = { "This week": 0, "Doing": 3, "Done": 0 };
+let id = 0; const card = (t, k, who) => ({ id: ++id, t, k, who });
+let board = { "This week": [card("Turn the compost", "Dig", "Imre"), card("Plant out the leeks", "Sow", "Salma"), card("Fix the shed hinge", "Mend", "Bea"), card("Sow a second row of radishes", "Sow", "Imre")], "Doing": [card("Net the strawberries", "Mend", "Salma"), card("Soak the squash bed", "Water", "Bea")], "Done": [card("Collect the old bricks", "Mend", "Imre"), card("Clear the bramble corner", "Dig", "Salma"), card("Fill the water butt", "Water", "Bea")] };
+const main = $("main"), past = [], quiet = matchMedia("(prefers-reduced-motion: reduce)").matches, safe = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt()};`), copy = () => Object.fromEntries(Object.entries(board).map(([k, v]) => [k, [...v]]));
+const where = (i) => { for (const c in board) { const n = board[c].findIndex((x) => x.id === i); if (n >= 0) return [c, n]; } };
+let lifted = null, before = null, adding = null;
+main.innerHTML = Object.keys(board).map((c) => `<section data-c="${c}" aria-label="${c}"><h2>${c}<span></span></h2><ul></ul><div class="foot"></div></section>`).join("");
+function draw(focus) {
+  const old = new Map($$("li", main).map((l) => [+l.dataset.id, l.getBoundingClientRect()])), had = focus || +document.activeElement?.dataset?.id;
+  for (const s of $$("section")) {
+    const c = s.dataset.c, l = limits[c], n = board[c].length; s.classList.toggle("over", !!l && n > l); $("h2 span", s).textContent = l ? `${n} of ${l}` : n;
+    $("ul", s).innerHTML = board[c].map((x) => `<li tabindex="0" role="button" aria-describedby="how" aria-pressed="${lifted === x.id}" data-id="${x.id}" class="${lifted === x.id ? "up" : ""}${drag?.id === x.id && drag.fly ? " hole" : ""}" style="--c:${kinds[x.k]}">${safe(x.t)}<small><span>${x.k}</span><span>${x.who}</span></small></li>`).join("");
+    if (adding !== c) $(".foot", s).innerHTML = `<button class="add">Add a job</button>`; else if (!$("form", s)) $(".foot", s).innerHTML = `<form><input aria-label="New job in ${c}" placeholder="What needs doing?" maxlength="60"></form>`;
+  }
+  $("#undo").disabled = !past.length;
+  if (!quiet) for (const l of $$("li", main)) { const a = old.get(+l.dataset.id), b = l.getBoundingClientRect(); if (a && (a.x !== b.x || a.y !== b.y)) l.animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px)` }, { transform: "none" }], { duration: 230, easing: "cubic-bezier(.2, .9, .3, 1)" }); }
+  if (had) $(`[data-id="${had}"]`, main)?.focus({ preventScroll: true });
+}
+function move(i, c, n) { const [from, at] = where(i); n = Math.max(0, Math.min(n, board[c].length - (from === c))); if (from === c && at === n) return false; board[c].splice(n, 0, board[from].splice(at, 1)[0]); return true; }
+const tell = (t) => { $("[role=status]").textContent = t; }, spot = (i) => { const [c, n] = where(i); return `${c}, ${n + 1} of ${board[c].length}`; };
+let drag = null, wait = 0;
+main.addEventListener("pointerdown", (e) => { const l = e.target.closest("li"); if (!l || e.button) return; const r = l.getBoundingClientRect(); drag = { id: +l.dataset.id, x: e.clientX, y: e.clientY, dx: e.clientX - r.x, dy: e.clientY - r.y, w: r.width, touch: e.pointerType !== "mouse" }; if (drag.touch) wait = setTimeout(() => lift(), 220); });
+function lift() { if (!drag || drag.fly) return; before = copy(); const l = $(`[data-id="${drag.id}"]`, main), f = l.cloneNode(true); f.removeAttribute("data-id"); f.className = "fly"; f.style.cssText += `;width:${drag.w}px;background:var(--card);color:var(--ink);border-radius:9px`; document.body.append(f); drag.fly = f; draw(); place(); }
+function place() { drag.fly.style.left = drag.x - drag.dx + "px"; drag.fly.style.top = drag.y - drag.dy + "px"; }
+addEventListener("pointermove", (e) => {
+  if (!drag) return; const far = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
+  if (!drag.fly) { if (far < 6) return; if (drag.touch) { clearTimeout(wait); drag = null; return; } lift(); }
+  drag.x = e.clientX; drag.y = e.clientY; place();
+  const m = main.getBoundingClientRect(); if (drag.x > m.right - 40) main.scrollLeft += 12; if (drag.x < m.left + 40) main.scrollLeft -= 12;
+  const s = $$("section").find((s) => { const r = s.getBoundingClientRect(); return drag.x >= r.left - 6 && drag.x <= r.right + 6; }); if (!s) return;
+  const mid = drag.y - drag.dy + drag.fly.offsetHeight / 2, others = $$("li", s).filter((l) => +l.dataset.id !== drag.id); let n = others.findIndex((l) => { return mid < l.offsetTop - l.parentElement.scrollTop + l.offsetHeight / 2 + s.getBoundingClientRect().top - s.offsetTop; });
+  if (move(drag.id, s.dataset.c, n < 0 ? others.length : n)) draw();
+});
+main.addEventListener("touchmove", (e) => { if (drag?.fly) e.preventDefault(); }, { passive: false });
+function drop(keep) {
+  clearTimeout(wait); if (!drag) return; const { fly, id: i } = drag; drag = null; if (!fly) return; if (!keep) board = before; else if (JSON.stringify(before) !== JSON.stringify(board)) past.push(before); before = null; draw(i);
+  const b = $(`[data-id="${i}"]`, main).getBoundingClientRect(), a = fly.getBoundingClientRect(); fly.remove(); if (!quiet) $(`[data-id="${i}"]`, main).animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) rotate(2.5deg)` }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(.2, .9, .3, 1)" }); tell("Moved to " + spot(i));
+}
+addEventListener("pointerup", () => drop(true)); addEventListener("pointercancel", () => drop(false));
+main.addEventListener("keydown", (e) => {
+  const l = e.target.closest("li"); if (!l) return; const i = +l.dataset.id, [c, n] = where(i), cols = Object.keys(board), k = cols.indexOf(c);
+  if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (lifted) { if (JSON.stringify(before) !== JSON.stringify(board)) past.push(before); lifted = null; tell("Dropped in " + spot(i)); } else { lifted = i; before = copy(); tell("Lifted. " + spot(i)); } draw(i); }
+  else if (e.key === "Escape" && lifted) { board = before; lifted = null; draw(i); tell("Put back"); }
+  else if (/^Arrow/.test(e.key)) { e.preventDefault(); const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key], to = cols[k + d[0]]; if (!to) return; if (lifted) { if (move(i, to, n + d[1])) { draw(i); tell(spot(i)); } } else { const t = board[to][Math.min(Math.max(n + d[1], 0), board[to].length - 1)]; if (t) $(`[data-id="${t.id}"]`).focus(); } $(`[data-id="${lifted || i}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+});
+main.addEventListener("click", (e) => { if (e.target.closest(".add")) { adding = e.target.closest("section").dataset.c; draw(); $("form input").focus(); } });
+main.addEventListener("submit", (e) => { e.preventDefault(); const f = $("input", e.target), t = f.value.trim(); if (!t) { adding = null; return draw(); } past.push(copy()); board[adding].push(card(t, Object.keys(kinds)[id % 4], "You")); f.value = ""; draw(); $("ul", e.target.closest("section")).scrollTop = 1e6; tell("Added"); });
+main.addEventListener("focusout", (e) => { if (e.target.matches("form input") && !e.target.value.trim()) setTimeout(() => { if (!document.activeElement.matches("form input")) { adding = null; draw(); } }, 120); });
+$("#undo").addEventListener("click", () => { board = past.pop(); lifted = null; draw(); tell("Undone"); });
+draw();
+</script>
+</body>
+</html>
