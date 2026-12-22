@@ -69,7 +69,7 @@ export function Overlay({ slug, label, children }: { slug: string; label: string
       />
       {/* the top gap is the sheet's margin, not the overlay's padding: padding would hold the sticky
           bar 24px down and let the page show through above it */}
-      <div className={`${grows || continues ? "" : "anim-sheet "}relative w-full max-w-[1700px] border border-border bg-bg md:mt-6 md:shadow-[6px_6px_0_var(--border)]`}>
+      <div className={`${grows || continues ? "" : "anim-sheet "}relative w-full border border-border bg-bg md:mt-6 md:shadow-[6px_6px_0_var(--border)]`}>
         {/* a bar of its own, so nothing scrolls underneath the close button and hides behind it */}
         <div className="sticky top-0 z-10 flex h-12 items-center justify-between gap-3 border-b border-border bg-bg ps-4 md:ps-5">
           <span className="truncate text-[13px] font-medium text-text-2">{label}</span>

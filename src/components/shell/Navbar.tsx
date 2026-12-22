@@ -42,7 +42,7 @@ export function Navbar({ present }: { present: Present }) {
   }, []);
 
   return (
-    <header className="sticky top-0 z-[60] flex h-16 items-stretch border-b border-border bg-bg">
+    <header className="sticky top-0 short:static z-[60] flex h-16 items-stretch border-b border-border bg-bg">
       <div className="w-16 shrink-0 border-e border-border md:hidden">
         <Logo />
       </div>

@@ -20,7 +20,7 @@ export default async function LayoutsPage() {
     <Shell>
       <PageHeader title={t.layouts.title} sub={t.layouts.sub} />
 
-      <div className="grid gap-4 py-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid gap-4 py-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[137.5rem]:grid-cols-6 min-[181.25rem]:grid-cols-8">
         {LAYOUTS.map((l) => (
           <div key={l.slug} className="border border-border bg-surface p-4">
             <h2 className="pb-3 text-[14px] font-semibold tracking-[-0.015em]">{layoutName(l.example.archetype, l.name, lang)}</h2>

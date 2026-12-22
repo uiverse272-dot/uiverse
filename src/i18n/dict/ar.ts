@@ -123,7 +123,7 @@ const ar: Dict = {
   home: {
     h1: "Uiverse — اكتشف واجهات تستحق البناء",
     categories: "الفئات",
-    captured: "مُلتقطة من الويب الحي",
+    made: "من صنع Uiverse",
     featured: "مختارات",
     recommended: "المزيد للاستكشاف",
     filtered: "{label} · {results}",

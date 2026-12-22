@@ -81,14 +81,15 @@ export function DetailView({
    * scrolling long pages inside.
    */
   const frameWidth = item.live
-    ? `min(100%, ${frameSize.w}px, calc(${DETAIL_MAX_H} * ${frameRatio}))`
+    ? /* a laptop view grows with a big screen; a phone or a tablet stays at most life size */
+      `min(100%, ${device === "desktop" ? "" : `${frameSize.w}px, `}calc(${DETAIL_MAX_H} * ${frameRatio}))`
     : device === "desktop"
       ? `min(100%, calc(${DETAIL_MAX_H} * ${frameRatio}))`
       : `min(100%, ${frameSize.w}px)`;
 
   return (
     <div className={presentation === "overlay" ? "" : "pb-16"}>
-      <div className="mx-auto grid max-w-[1700px] gap-6 px-4 pt-5 md:px-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-6 px-4 pt-5 md:px-5 side:grid-cols-[minmax(0,1fr)_340px] side:min-[137.5rem]:grid-cols-[minmax(0,1fr)_420px]">
         {/* ---------------------------------------------------------- media */}
         {/* min-w-0: the strip of thumbnails scrolls inside, instead of widening the page on phones */}
         <div className="min-w-0">
@@ -172,7 +173,7 @@ export function DetailView({
         </div>
 
         {/* ----------------------------------------------------------- rail */}
-        <aside className="lg:sticky lg:top-20 lg:self-start">
+        <aside className="side:sticky side:top-20 side:self-start short:static">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h1 className="text-[19px] font-bold leading-snug tracking-[-0.02em]">{itemTitle(item, lang)}</h1>
@@ -187,7 +188,7 @@ export function DetailView({
           </div>
 
           
-          <div className="mt-5 grid gap-3">
+          <div className="mt-5 grid gap-3 sm:grid-cols-3 side:grid-cols-1">
             <a
               href={item.live?.src ?? item.capture?.url ?? "#"}
               {...(item.capture || item.live
@@ -285,7 +286,7 @@ export function DetailView({
       </div>
 
       {/* ------------------------------------------------------------- tabs */}
-      <div className="mx-auto mt-8 max-w-[1700px] px-4 md:px-5">
+      <div className="mt-8 px-4 md:px-5">
         {/* scrolls sideways on phones — five mono labels don't fit in 390px */}
         <div
           role="tablist"

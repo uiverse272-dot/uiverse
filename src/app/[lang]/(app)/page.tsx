@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import type { Dict } from "@/i18n/dict";
 import { fill, plural } from "@/i18n/format";
 import { alternates, getI18n } from "@/i18n/server";
-import { ITEMS } from "@/lib/data";
+import { ORIGINALS } from "@/lib/craft";
+import { ITEMS, type Item } from "@/lib/data";
 import { applyFilters, mixFeed, sortItems, type Filters } from "@/lib/query";
 import { Card } from "@/components/feed/Card";
 import { Feed } from "@/components/feed/Feed";
@@ -28,6 +29,21 @@ const CHIPS: { key: keyof Dict["home"]["chips"]; value?: string; filters: Filter
   { key: "threeD", value: "3d", filters: { threed: "true" } },
 ];
 
+/* a row holds six cards, and more on the widest screens rather than bigger ones */
+const ROW = 10;
+
+function Row({ items, eager = 0 }: { items: Item[]; eager?: number }) {
+  return (
+    <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 xl:grid-cols-6 min-[137.5rem]:grid-cols-8 min-[181.25rem]:grid-cols-10">
+      {items.map((i, n) => (
+        <div key={i.slug} className={n < 6 ? undefined : n < 8 ? "hidden min-[137.5rem]:block" : "hidden min-[181.25rem]:block"}>
+          <Card item={i} crop={3 / 4} eager={n < eager} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const { lang } = await getI18n();
   return { alternates: alternates(lang, "/") };
@@ -47,11 +63,12 @@ export default async function HomePage({
   const items = active.value === "components" ? filtered : mixFeed(filtered);
 
   const top = sortItems(ITEMS.filter((i) => i.kind === "screen"));
-  const featured = top.slice(0, 6);
+  /* a row's cards are portrait: only what has a still (or a phone's screen) of that shape */
+  const featured = top.filter((i) => !i.live || i.live.tall || i.live.w < i.live.h).slice(0, ROW);
   const pick = top.find((i) => i.device === "desktop") ?? top[0];
   const browsing = !active.value;
-  /* real captures from the live web, newest first */
-  const captured = sortItems(ITEMS.filter((i) => i.capture && i.kind === "screen"), "new").slice(0, 6);
+  /* our own web pages, after the ones Featured shows; a dashboard drawn that tall is mostly empty */
+  const made = top.filter((i) => i.live?.tall && i.category !== "dashboard" && !featured.includes(i)).slice(0, ROW);
 
   return (
     <>
@@ -63,26 +80,18 @@ export default async function HomePage({
           <ChipRail chips={CHIPS.map((c) => ({ label: t.home.chips[c.key], value: c.value }))} />
         </section>
 
-        {browsing && captured.length ? (
+        {browsing && made.length ? (
           <section className="mt-9">
-            <SectionHead title={t.home.captured} href="/search?q=captured" more={t.common.more} />
-            <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 xl:grid-cols-6">
-              {captured.map((i, n) => (
-                /* the first row is the first thing on screen: its images load first (more than two compete on a slow connection) */
-                <Card key={i.slug} item={i} crop={3 / 4} eager={n < 2} />
-              ))}
-            </div>
+            <SectionHead title={t.home.made} href={`/source/${ORIGINALS.slug}`} more={t.common.more} />
+            {/* the first row is the first thing on screen: its images load first (more than two compete on a slow connection) */}
+            <Row items={made} eager={2} />
           </section>
         ) : null}
 
         {browsing ? (
           <section className="mt-9">
             <SectionHead title={t.home.featured} href="/web" more={t.common.more} />
-            <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 xl:grid-cols-6">
-              {featured.map((i) => (
-                <Card key={i.slug} item={i} crop={3 / 4} />
-              ))}
-            </div>
+            <Row items={featured} />
           </section>
         ) : null}
 

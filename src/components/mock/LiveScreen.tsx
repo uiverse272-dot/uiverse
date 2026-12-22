@@ -6,8 +6,8 @@ import type { Item } from "@/lib/data";
 import { VIEWPORTS, type Viewport } from "./primitives";
 import { fadeIn } from "../motion/fade";
 
-/** Max height budget for the detail preview frame so the full viewport + caption fit on screen. */
-export const DETAIL_MAX_H = "clamp(320px, calc(100dvh - 220px), 780px)";
+/** Max height budget for the detail preview frame so the full viewport + caption fit on screen, whatever its shape. */
+export const DETAIL_MAX_H = "max(min(320px, 100dvh - 40px), 100dvh - 220px)";
 
 /**
  * Logical CSS pixel size a Uiverse Original runs at inside the detail preview frame.
@@ -54,7 +54,7 @@ function LiveFrame({ item, viewport, eager }: { item: Item; viewport: Viewport; 
     const fit = () => {
       const cw = box.clientWidth;
       if (!cw) return;
-      const scale = Math.min(1, cw / w);
+      const scale = cw / w;
       frame.style.transform = `scale(${scale})`;
       frame.style.visibility = "visible";
     };

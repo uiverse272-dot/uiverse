@@ -4,6 +4,9 @@ import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { Moon, Sun } from "../ui/icons";
 
+/** a rail item's word: read out but not drawn where the window is too short for all of them */
+export const RAIL_LABEL = "[@media(max-height:700px)]:sr-only";
+
 export const THEME_SCRIPT = `try{var t=localStorage.getItem('uiv.theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}`;
 
 /* The <html data-theme> attribute is the source of truth; React just observes it. */
@@ -46,10 +49,11 @@ export function ThemeToggle({ rail = false }: { rail?: boolean }) {
       <button
         onClick={next}
         aria-label={label}
+        title={label}
         className="flex flex-col items-center gap-1.5 py-2.5 text-[10.5px] text-text transition-colors hover:text-accent-ink [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:py-1.5"
       >
         {theme === "dark" ? <Sun size={21} /> : <Moon size={21} />}
-        {theme === "dark" ? t.theme.light : t.theme.dark}
+        <span className={RAIL_LABEL}>{theme === "dark" ? t.theme.light : t.theme.dark}</span>
       </button>
     );
   }

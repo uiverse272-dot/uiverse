@@ -38,14 +38,14 @@ export function SectionHead({ title, href, more }: { title: string; href?: strin
 
 export function Shell({ children, wide = true }: { children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className={`mx-auto px-4 md:px-6 ${wide ? "max-w-[2100px]" : "max-w-[1100px]"}`}>{children}</div>
+    <div className={`mx-auto px-4 md:px-6 ${wide ? "" : "max-w-[1100px]"}`}>{children}</div>
   );
 }
 
 export function StickyBar({ children }: { children: React.ReactNode }) {
   return (
-    <div className="sticky top-16 z-50 border-b border-border bg-bg">
-      <div className="mx-auto max-w-[2100px] px-4 md:px-6">{children}</div>
+    <div className="sticky top-16 z-50 short:static border-b border-border bg-bg">
+      <div className="px-4 md:px-6">{children}</div>
     </div>
   );
 }

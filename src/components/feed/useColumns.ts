@@ -3,8 +3,13 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { COLS_COOKIE } from "./colsCookie";
 
-/* thresholds account for the 88px desktop rail */
+/* wider screens get more cards, not bigger ones (ssrColumns accepts up to the first count here);
+   thresholds account for the 88px desktop rail */
 const BREAKPOINTS: [min: number, cols: number][] = [
+  [3300, 10],
+  [2950, 9],
+  [2600, 8],
+  [2250, 7],
   [1900, 6],
   [1540, 5],
   [1180, 4],

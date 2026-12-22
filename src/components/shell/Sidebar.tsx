@@ -1,7 +1,7 @@
 "use client";
 
 import { Link, useI18n, useLocalPath } from "@/i18n/client";
-import { ThemeToggle } from "./Theme";
+import { RAIL_LABEL, ThemeToggle } from "./Theme";
 import { Bookmark, Compass, Grid, Home, Layout, Monitor, Palette, Pen, Phone, Upload, User } from "../ui/icons";
 
 const NAV = [
@@ -56,13 +56,14 @@ export function Sidebar() {
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <aside aria-label={t.nav.rail} className="sticky top-0 hidden h-dvh w-[88px] shrink-0 flex-col border-e border-border bg-bg md:flex">
+    <aside aria-label={t.nav.rail} className="sticky top-0 hidden h-dvh w-[88px] shrink-0 flex-col border-e border-border bg-bg md:flex short:overflow-y-auto short:[scrollbar-width:none]">
       <div className="border-b border-border">
         <Logo />
       </div>
       {/* min-h-0 lets the list shrink and scroll rather than run under the footer; on short laptop
-          screens (~730px) the rail tightens so all eight items fit without scrolling */}
-      <nav aria-label={t.nav.label} className="scroll-x flex min-h-0 flex-1 flex-col items-stretch gap-1 overflow-y-auto py-4 [@media(max-height:820px)]:gap-0 [@media(max-height:820px)]:py-1">
+          screens (~730px) the rail tightens so all eight items fit without scrolling, under 700px it
+          drops to icons, and on a phone held sideways the whole rail scrolls as one */}
+      <nav aria-label={t.nav.label} className="scroll-x flex min-h-0 flex-1 flex-col items-stretch gap-1 overflow-y-auto py-4 short:flex-none short:overflow-visible [@media(max-height:820px)]:gap-0 [@media(max-height:820px)]:py-1">
         {NAV.map((n) => (
           <RailLink key={n.href} href={n.href} Icon={n.Icon} label={t.nav[n.key]} on={active(n.href)} />
         ))}
@@ -91,13 +92,14 @@ function RailLink({
   return (
     <Link
       href={href}
+      title={label}
       aria-current={on ? "page" : undefined}
       className={`flex flex-col items-center gap-1.5 py-2.5 text-[10.5px] transition-colors [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:py-1.5 ${
         on ? "text-accent-ink" : "text-text hover:text-accent-ink"
       }`}
     >
       <Icon size={21} />
-      {label}
+      <span className={RAIL_LABEL}>{label}</span>
     </Link>
   );
 }

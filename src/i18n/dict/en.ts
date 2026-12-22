@@ -125,7 +125,7 @@ const en = {
   home: {
     h1: "Uiverse — discover interfaces worth building",
     categories: "Categories",
-    captured: "Captured from the live web",
+    made: "Made by Uiverse",
     featured: "Featured",
     recommended: "More to explore",
     filtered: "{label} · {results}",

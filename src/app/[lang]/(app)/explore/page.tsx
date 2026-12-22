@@ -42,7 +42,7 @@ function Group({
         <h2 className="text-[17px] font-semibold tracking-[-0.02em]">{title}</h2>
         {note ? <span className="text-[12.5px] text-text-3">{note}</span> : null}
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 min-[137.5rem]:grid-cols-8 min-[181.25rem]:grid-cols-10">
         {tiles.map((t) => (
           <Link
             key={t.href}

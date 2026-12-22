@@ -23,9 +23,9 @@ export function OverlayShell({ kind }: { kind: "screen" | "component" }) {
 
   return (
     <div aria-busy="true" className="anim-fade-in fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-[var(--overlay)] p-0 md:px-6 md:pb-6">
-      <div className="relative w-full max-w-[1700px] border border-border bg-bg md:mt-6 md:shadow-[6px_6px_0_var(--border)]">
+      <div className="relative w-full border border-border bg-bg md:mt-6 md:shadow-[6px_6px_0_var(--border)]">
         <div className="h-12 border-b border-border" />
-        <div className="mx-auto grid max-w-[1700px] gap-6 px-4 pt-5 md:px-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid gap-6 px-4 pt-5 md:px-5 side:grid-cols-[minmax(0,1fr)_340px] side:min-[137.5rem]:grid-cols-[minmax(0,1fr)_420px]">
           <div>
             <div className="flex items-center pb-3">
               <span className="h-[30px] w-[190px] border border-border" />
@@ -36,13 +36,13 @@ export function OverlayShell({ kind }: { kind: "screen" | "component" }) {
                 className="border border-border bg-bg"
                 style={
                   kind === "screen"
-                    ? { width: `min(100%, 1440px, calc(${DETAIL_MAX_H} * 1.6))`, aspectRatio: "1440 / 900" }
-                    : { width: `min(100%, 800px, calc(${DETAIL_MAX_H} * 1.3333))`, aspectRatio: "800 / 600" }
+                    ? { width: `min(100%, calc(${DETAIL_MAX_H} * 1.6))`, aspectRatio: "1440 / 900" }
+                    : { width: `min(100%, calc(${DETAIL_MAX_H} * 1.3333))`, aspectRatio: "800 / 600" }
                 }
               />
             </div>
           </div>
-          <div className="hidden gap-3 lg:grid lg:content-start">
+          <div className="hidden gap-3 side:grid side:content-start">
             <span className="h-6 w-3/4 bg-bg-subtle" />
             <span className="h-4 w-1/2 bg-bg-subtle" />
             <span className="mt-3 h-11 border border-border" />

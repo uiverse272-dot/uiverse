@@ -12,7 +12,7 @@ import { COLS_COOKIE } from "./colsCookie";
  */
 export async function ssrColumns() {
   const remembered = Number((await cookies()).get(COLS_COOKIE)?.value);
-  if (remembered >= 2 && remembered <= 6) return remembered;
+  if (remembered >= 2 && remembered <= 10) return remembered;
   const ua = (await headers()).get("user-agent") ?? "";
   return /iPhone|iPod|Android.+Mobile|Mobi/i.test(ua) ? 2 : 4;
 }

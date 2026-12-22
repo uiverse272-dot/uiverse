@@ -51,7 +51,7 @@ export default function SavedPage() {
       </p>
 
       {saves.length || boards.length ? (
-        <div className="grid grid-cols-2 gap-x-4 gap-y-7 py-7 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-7 py-7 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6 min-[137.5rem]:grid-cols-8 min-[181.25rem]:grid-cols-10">
           {tile("all", t.saved.all)}
           {tile("unsorted", t.saved.unsorted)}
           {boards.map((b) => tile(b.id, b.name))}
