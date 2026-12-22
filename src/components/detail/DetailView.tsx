@@ -90,7 +90,8 @@ export function DetailView({
     <div className={presentation === "overlay" ? "" : "pb-16"}>
       <div className="mx-auto grid max-w-[1700px] gap-6 px-4 pt-5 md:px-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* ---------------------------------------------------------- media */}
-        <div>
+        {/* min-w-0: the strip of thumbnails scrolls inside, instead of widening the page on phones */}
+        <div className="min-w-0">
           <div ref={frameRef} className="flex scroll-mt-20 items-center justify-between gap-3 pb-3">
             <div role="group" aria-label={t.detail.device} className="flex items-center gap-1 border border-border p-0.5">
               {(Object.keys(VIEWPORTS) as Viewport[]).map((d) => (
