@@ -37,6 +37,19 @@ with `uv-`, and the variables people may set are `--uv-accent`, `--uv-radius` an
 shadcn project already defines `--accent` and `--radius`. Its reset clears heading weights and list
 markers, so set those yourself.
 
+A complete website is a folder instead, `src/registry/site-<name>/`, packed into one item with
+several files:
+
+- a file per page, `layout.tsx`, `site.css`, and data or artwork files where the site needs them;
+- `site.tsx`, the whole site as one component for any React app, with the page after the `#`;
+- `app/`, the same pages as real Next.js routes. The shadcn CLI only installs these in a Next.js
+  project, under `app/<name>/`.
+
+`src/registry/_site/` holds what the sites share: the router, `useKept` (keeps a value while you
+move between pages) and `useToday`. `npm run registry` copies in the router and only the helpers a
+site imports, so an installed site has no outside parts. The code panel lists the files and shows
+one at a time.
+
 ### Complete websites
 
 `"complete": true` on a record lists it at `/websites`. It's for sites with every page built, not a

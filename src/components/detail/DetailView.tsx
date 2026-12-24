@@ -421,33 +421,40 @@ function LiveOverview({ item }: { item: Item }) {
   );
 }
 
+type CodeFile = { path: string; target?: string; content: string };
+
 /*
  * The piece's own file is its code: fetched as it's served, so what you copy is what just ran. A
- * component with a React version (lib/registry.ts) opens on that, with the command that installs it.
+ * piece with a React version (lib/registry.ts) opens on that, with the command that installs it. A
+ * website is many files, listed where the command puts them.
  */
 function LiveCode({ item }: { item: Item }) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const c = t.detail.code;
   const { src, react } = item.live!;
   const [format, setFormat] = useState<"react" | "html">(react ? "react" : "html");
   const url = format === "react" ? react! : src;
   /* by URL, so switching back doesn't load it again; null when it failed */
-  const [files, setFiles] = useState<Record<string, string | null>>({});
-  const code = files[url];
+  const [loaded, setLoaded] = useState<Record<string, CodeFile[] | null>>({});
+  const [at, setAt] = useState(0);
+  const files = loaded[url];
+  const many = format === "react" && files && files.length > 1 ? files : null;
+  const file = files?.[many ? at : 0];
+  const code = file?.content;
   useEffect(() => {
-    if (code) return;
+    if (files) return;
     let on = true;
     fetch(url)
       .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
-      .then((text) => (url === react ? (JSON.parse(text).files[0].content as string) : text))
+      .then((text): CodeFile[] => (url === react ? JSON.parse(text).files : [{ path: url, content: text }]))
       .then(
-        (text) => on && setFiles((f) => ({ ...f, [url]: text })),
-        () => on && setFiles((f) => ({ ...f, [url]: null })),
+        (got) => on && setLoaded((l) => ({ ...l, [url]: got })),
+        () => on && setLoaded((l) => ({ ...l, [url]: null })),
       );
     return () => {
       on = false;
     };
-  }, [url, react, code]);
+  }, [url, react, files]);
   const button = "border border-border px-2 py-1 text-[12px] font-medium hover:bg-bg-subtle";
   /* the address this page was opened at; the code only arrives in the browser, so there always is one */
   const install = format === "react" && code ? `npx shadcn@latest add ${window.location.origin}${url}` : null;
@@ -471,7 +478,7 @@ function LiveCode({ item }: { item: Item }) {
               ))}
             </span>
           ) : null}
-          <span className="text-[12px] font-medium text-text-2">{format === "react" ? c.reactFile : c.oneFile}</span>
+          <span className="text-[12px] font-medium text-text-2">{format === "html" ? c.oneFile : many ? plural(c.reactFiles, many.length, lang) : c.reactFile}</span>
         </span>
         <span className="flex items-center gap-3">
           <span className="border border-border px-1.5 py-0.5 font-mono text-[10.5px] text-text-3">{c.original}</span>
@@ -480,11 +487,11 @@ function LiveCode({ item }: { item: Item }) {
               {c.download}
             </a>
           ) : code ? (
-            <button onClick={() => saveText(url.replace(/^.*\/|\.json$/g, "") + ".tsx", code)} className={button}>
+            <button onClick={() => saveText(file!.path.replace(/^.*\//, ""), code)} className={button}>
               {c.download}
             </button>
           ) : null}
-          {code ? <CopyValue key={url} value={code} label={t.common.copy} mono={false} className="border border-border" /> : null}
+          {code ? <CopyValue key={url + at} value={code} label={t.common.copy} mono={false} className="border border-border" /> : null}
         </span>
       </div>
       {install ? (
@@ -495,13 +502,38 @@ function LiveCode({ item }: { item: Item }) {
             </code>
             <CopyValue value={install} label={t.common.copy} mono={false} className="shrink-0 self-stretch border-s border-border bg-surface px-2.5" />
           </div>
-          <p className="pt-2 text-[12px] leading-relaxed text-text-3">{c.installNote}</p>
+          <p className="pt-2 text-[12px] leading-relaxed text-text-3">
+            {many
+              ? fillNodes(c.installSite, {
+                  path: <code dir="ltr" className="font-mono text-text-2">/{many[0].path.split("/")[0]}</code>,
+                  tag: <code dir="ltr" className="font-mono text-text-2">{`<${many[0].content.match(/export default function (\w+)/)?.[1]} />`}</code>,
+                })
+              : c.installNote}
+          </p>
         </div>
       ) : null}
       {/* code reads left to right whatever the page language */}
-      <pre dir="ltr" className="max-h-[560px] overflow-auto p-4 text-left font-mono text-[12px] leading-relaxed text-text-2">
-        {code ?? (code === null ? c.failed : c.loading)}
-      </pre>
+      <div dir="ltr" className={many ? "grid md:grid-cols-[minmax(0,300px)_minmax(0,1fr)]" : undefined}>
+        {many ? (
+          <div role="group" aria-label={c.files} className="max-h-[170px] overflow-y-auto border-b border-border p-1.5 md:max-h-[560px] md:border-b-0 md:border-r">
+            {many.map((f, i) => (
+              <button
+                key={f.path}
+                onClick={() => setAt(i)}
+                aria-pressed={i === at}
+                className={`block w-full px-2 py-1.5 text-left font-mono text-[11.5px] leading-snug wrap-anywhere ${
+                  i === at ? "bg-accent text-accent-fg" : "text-text-2 hover:bg-bg-subtle"
+                }`}
+              >
+                {(f.target ?? f.path).replace("@", "")}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <pre key={url + at} className="max-h-[560px] overflow-auto p-4 text-left font-mono text-[12px] leading-relaxed text-text-2">
+          {code ?? (files === null ? c.failed : c.loading)}
+        </pre>
+      </div>
     </div>
   );
 }
