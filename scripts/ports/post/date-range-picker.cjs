@@ -1,0 +1,2 @@
+module.exports = { vue: { 'DateRangePicker.vue': [[':ref="show"', ':ref="show as VNodeRef"'], [/import \{ ([^}]*) \} from "vue";/, 'import { $1, type VNodeRef } from "vue";']] },
+  svelte: { 'RangeCalendar.svelte': [['if (refocus) months?.', '/* a moment later, when a panel that is just opening can take the focus */\n    if (refocus) tick().then(() => months?.'], ["tabindex=\"0\"]')?.focus();", "tabindex=\"0\"]')?.focus());"], [/import \{ ([^}]*) \} from "svelte";/, 'import { $1, tick } from "svelte";']] } };

@@ -50,6 +50,23 @@ move between pages) and `useToday`. `npm run registry` copies in the router and 
 site imports, so an installed site has no outside parts. The code panel lists the files and shows
 one at a time.
 
+### Vue and Svelte versions
+
+`ports/vue/<slug>/` and `ports/svelte/<slug>/` hold the same pieces as Vue 3.5 and Svelte 5
+components: a folder with the component, its CSS file, an example and any helper files. `"ports": true` on a
+record says it has both. `npm run registry` packs them into `public/r/vue/` and `public/r/svelte/`:
+
+- `npx shadcn-vue@latest add https://www.uiverse.tech/r/vue/<slug>.json` puts the folder in the
+  project's components.
+- `npx shadcn-svelte@latest add https://www.uiverse.tech/r/svelte/<slug>.json` does the same under
+  `$lib/components`. This one needs `npx shadcn-svelte@latest init` to have run.
+
+`npm run ports` writes them from the React files (`scripts/ports/README.md`), so don't edit them by
+hand. After changing a React version that has ports, run `npm run ports -- <slug>`. `ports/` is
+outside `src/` because this app can't compile it, so `tsc` and ESLint skip it, and
+`npm test` checks only that the packed files match, what they import and their CSS. The complete
+websites have no ports yet.
+
 ### Complete websites
 
 `"complete": true` on a record lists it at `/websites`. It's for sites with every page built, not a

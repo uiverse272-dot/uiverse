@@ -1,0 +1,1 @@
+module.exports = { vue: { 'RevenueChart.vue': [['before[at ?? 0]', 'before![at ?? 0]']], 'Chip.vue': [['Math.abs(value) < 0.05', 'Math.abs(value ?? 0) < 0.05']] }, svelte: { 'Chip.svelte': [['Math.abs(value) < 0.05', 'Math.abs(value ?? 0) < 0.05']] } };

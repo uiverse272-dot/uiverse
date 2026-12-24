@@ -1,0 +1,76 @@
+{
+  "$schema": "https://shadcn-svelte.com/schema/registry-item.json",
+  "name": "dialog-set",
+  "type": "registry:block",
+  "title": "Dialog set",
+  "description": "Four dialogs on the native dialog element: a quick question, one that makes you type the name before deleting, a small form, and a step-by-step update note. The browser handles focus and Escape, and each answer is written back to the page.",
+  "author": "Uiverse Originals (MIT)",
+  "files": [
+    {
+      "path": "dialog-set/Dialog.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  /**\n   * Dialog set. Uiverse Originals, MIT: free to use and adapt. Svelte 5, no dependencies.\n   *\n   *   <Dialog {open} onClose={close} title=\"Leave without publishing?\">…</Dialog>\n   *   <ConfirmDialog {open} onClose={close} onConfirm={remove} title=\"Delete this project?\" phrase=\"north-pier\" />\n   *\n   * Built on the native dialog element, so the browser holds the focus, closes on Escape and gives\n   * the focus back. With `sticky`, a click outside nudges the dialog instead of closing it.\n   */\n  import RichText from \"./RichText.svelte\";\n  import type { DialogProps } from \"./types\";\n  import \"./dialog-set.css\";\n\n  let { open, onClose, title, children, sticky }: DialogProps = $props();\n\n  const id = $props.id();\n  let dialog = $state<HTMLDialogElement>();\n  let back = null as Element | null;\n  $effect(() => {\n    if (!open) return;\n    const el = dialog!;\n    if (!el.open) {\n      back = document.activeElement;\n      el.showModal();\n    }\n    /* the browser gives the focus back on Escape; this covers your own setOpen(false) */\n    const to = back as HTMLElement | null;\n    return () => to?.focus();\n  });\n\n  function outside(e: MouseEvent) {\n    const r = (e.currentTarget as HTMLDialogElement).getBoundingClientRect();\n    return (\n      e.target === (e.currentTarget as HTMLDialogElement) && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)\n    );\n  }\n  function onClick(e: MouseEvent) {\n    const el = e.currentTarget as HTMLDialogElement;\n    if (!outside(e)) return;\n    if (!sticky) return el.close();\n    delete el.dataset.shake;\n    void el.offsetWidth; /* restarts the animation */\n    el.dataset.shake = \"\";\n  }\n</script>\n\n{#if open}<dialog\n    bind:this={dialog}\n    class=\"uv-dialog\"\n    data-sticky={sticky || undefined}\n    aria-labelledby={id}\n    onclose={onClose}\n    onclick={onClick}\n    onmousedown={(e) => {\n      if (outside(e)) e.preventDefault(); /* keeps the focus where it was */\n    }}\n  >\n    <h2 {id}><RichText of={title} /></h2>\n    {@render children?.()}\n  </dialog>{/if}\n",
+      "target": "dialog-set/Dialog.svelte"
+    },
+    {
+      "path": "dialog-set/DialogSetExample.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import ConfirmDialog from \"./ConfirmDialog.svelte\";\n  import Dialog from \"./Dialog.svelte\";\n  import DialogButton from \"./DialogButton.svelte\";\n  import InviteForm from \"./InviteForm.svelte\";\n  import \"./dialog-set.css\";\n\n  let open = $state<\"\" | \"leave\" | \"wipe\" | \"invite\">(\"\");\n  let log = $state(\"\");\n  const close = () => (open = \"\");\n</script>\n\n<div style=\"padding: 32px; background: #ffd43d; color: #141414; font: 16px/1.4 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif\">\n  <h2 style=\"margin: 0 0 20px; font: 900 clamp(36px, 8vw, 60px)/.92 'Arial Black', Impact, sans-serif; letter-spacing: -.045em\">\n    Ask before<br />you leap.\n  </h2>\n  <div style=\"display: flex; flex-wrap: wrap; gap: 10px\">\n    <DialogButton onclick={() => (open = \"leave\")}>Question</DialogButton><DialogButton onclick={() => (open = \"wipe\")}>\n      Delete\n    </DialogButton><DialogButton onclick={() => (open = \"invite\")}>Short form</DialogButton>\n  </div>\n  <p role=\"status\" style=\"min-height: 24px; margin: 18px 0 0; font-weight: 700\">{log}</p>\n  <ConfirmDialog\n    open={open === \"leave\"}\n    onClose={close}\n    onConfirm={() => (log = \"Draft saved. You left.\")}\n    title=\"Leave without publishing?\"\n    action=\"Leave\"\n    cancel=\"Keep writing\"\n  >\n    <p>Your draft stays here. Nobody else can see it until you publish.</p>\n  </ConfirmDialog><ConfirmDialog\n    open={open === \"wipe\"}\n    onClose={close}\n    onConfirm={() => (log = \"north-pier was deleted.\")}\n    title=\"Delete this project?\"\n    phrase=\"north-pier\"\n    action=\"Delete project\"\n  >\n    <p>This removes 48 files and 6 people's access. You can't undo it.</p>\n  </ConfirmDialog><Dialog open={open === \"invite\"} onClose={close} title=\"Invite someone\">\n    <p>They get an email with a link that works for 7 days.</p>\n    <InviteForm\n      onCancel={close}\n      onSent={(email) => {\n        log = `Invite sent to ${email}.`;\n        close();\n      }}\n    />\n  </Dialog>\n</div>\n",
+      "target": "dialog-set/DialogSetExample.svelte"
+    },
+    {
+      "path": "dialog-set/ConfirmBody.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import DialogActions from \"./DialogActions.svelte\";\n  import DialogButton from \"./DialogButton.svelte\";\n  import \"./dialog-set.css\";\n\n  let {\n    phrase,\n    action,\n    cancel,\n    onCancel,\n    onConfirm,\n  }: { phrase?: string; action: string; cancel: string; onCancel: () => void; onConfirm: () => void } = $props();\n\n  const id = $props.id();\n  let typed = $state(\"\");\n  const ready = $derived(!phrase || typed === phrase);\n</script>\n\n<form\n  onsubmit={(e) => {\n    e.preventDefault();\n    if (ready) onConfirm();\n  }}\n>\n  {#if phrase}<label for={id}>Type <code>{phrase}</code> to confirm</label><input\n      {id}\n      {@attach (el) => el.focus()}\n      autocomplete=\"off\"\n      autocapitalize=\"none\"\n      spellcheck={false}\n      value={typed}\n      oninput={(e) => (typed = e.currentTarget.value)}\n    />{/if}<DialogActions>\n    <DialogButton onclick={onCancel}>{cancel}</DialogButton><DialogButton type=\"submit\" tone={phrase ? \"danger\" : \"dark\"} disabled={!ready}>\n      {action}\n    </DialogButton>\n  </DialogActions>\n</form>\n",
+      "target": "dialog-set/ConfirmBody.svelte"
+    },
+    {
+      "path": "dialog-set/ConfirmDialog.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import type { DialogProps } from \"./types\";\n  import ConfirmBody from \"./ConfirmBody.svelte\";\n  import Dialog from \"./Dialog.svelte\";\n  import \"./dialog-set.css\";\n\n  /** For what can't be undone: the button unlocks once `phrase` is typed. Leave `phrase` out for a plain question. */\n  let {\n    open,\n    onClose,\n    title,\n    sticky,\n    onConfirm,\n    phrase,\n    action = \"Delete\",\n    cancel = \"Cancel\",\n    children,\n  }: DialogProps & { onConfirm: () => void; phrase?: string; action?: string; cancel?: string } = $props();\n</script>\n\n<Dialog {open} {onClose} {title} sticky={sticky || Boolean(phrase)}>\n  {@render children?.()}<ConfirmBody\n    {phrase}\n    {action}\n    {cancel}\n    onCancel={onClose}\n    onConfirm={() => {\n      onConfirm();\n      onClose();\n    }}\n  />\n</Dialog>\n",
+      "target": "dialog-set/ConfirmDialog.svelte"
+    },
+    {
+      "path": "dialog-set/DialogActions.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import { type Snippet } from \"svelte\";\n  import \"./dialog-set.css\";\n\n  let { children }: { children?: Snippet } = $props();\n</script>\n\n<div class=\"uv-dialog-acts\">{@render children?.()}</div>\n",
+      "target": "dialog-set/DialogActions.svelte"
+    },
+    {
+      "path": "dialog-set/DialogButton.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import type { HTMLButtonAttributes } from \"svelte/elements\";\n  import \"./dialog-set.css\";\n\n  let { tone, children, ...props }: HTMLButtonAttributes & { tone?: \"dark\" | \"danger\" } = $props();\n</script>\n\n<button type=\"button\" class=\"uv-dialog-btn\" data-tone={tone} {...props}>{@render children?.()}</button>\n",
+      "target": "dialog-set/DialogButton.svelte"
+    },
+    {
+      "path": "dialog-set/InviteForm.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import DialogActions from \"./DialogActions.svelte\";\n  import DialogButton from \"./DialogButton.svelte\";\n  import \"./dialog-set.css\";\n\n  let { onSent, onCancel }: { onSent: (email: string) => void; onCancel: () => void } = $props();\n\n  let email = $state(\"\");\n  let error = $state(\"\");\n</script>\n\n<form\n  novalidate\n  onsubmit={(e) => {\n    e.preventDefault();\n    if (/^\\S+@\\S+\\.\\S{2,}$/.test(email)) onSent(email);\n    else error = email ? \"That doesn't look like an email address.\" : \"Enter an email address.\";\n  }}\n>\n  <label for=\"uv-invite\">Email</label><input\n    id=\"uv-invite\"\n    type=\"email\"\n    {@attach (el) => el.focus()}\n    placeholder=\"name@company.com\"\n    value={email}\n    aria-invalid={!!error}\n    aria-describedby=\"uv-invite-error\"\n    oninput={(e) => {\n      email = e.currentTarget.value;\n      error = \"\";\n    }}\n  />\n  <p id=\"uv-invite-error\" role=\"alert\" class=\"uv-dialog-error\">{error}</p>\n  <DialogActions>\n    <DialogButton onclick={onCancel}>Cancel</DialogButton><DialogButton type=\"submit\" tone=\"dark\">Send invite</DialogButton>\n  </DialogActions>\n</form>\n",
+      "target": "dialog-set/InviteForm.svelte"
+    },
+    {
+      "path": "dialog-set/RichText.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import type { Rich } from \"./rich\";\n\n  let { of }: { of?: Rich } = $props();\n</script>\n\n{#if typeof of === \"function\"}{@render (of as Snippet)()}{:else if of && typeof of === \"object\"}{@render of.snippet(of.value)}{:else}{of}{/if}\n",
+      "target": "dialog-set/RichText.svelte"
+    },
+    {
+      "path": "dialog-set/rich.ts",
+      "type": "registry:component",
+      "content": "import type { Snippet } from \"svelte\";\n\n/** Plain text, or a snippet. For a snippet that takes a value, bind(icon, \"star\"). */\nexport type Rich = string | number | Snippet | Bound | null | undefined;\n\ntype Bound = { snippet: Snippet<[unknown]>; value: unknown };\n\nexport const bind = <T>(snippet: Snippet<[T]>, value: T): Bound => ({ snippet: snippet as Snippet<[unknown]>, value });\n",
+      "target": "dialog-set/rich.ts"
+    },
+    {
+      "path": "dialog-set/types.ts",
+      "type": "registry:component",
+      "content": "import type { Snippet } from \"svelte\";\nimport type { Rich } from \"./rich\";\n\nexport type DialogProps = { open: boolean; onClose: () => void; title: Rich; children?: Snippet; sticky?: boolean };\n",
+      "target": "dialog-set/types.ts"
+    },
+    {
+      "path": "dialog-set/dialog-set.css",
+      "type": "registry:file",
+      "content": ".uv-dialog, .uv-dialog * { box-sizing: border-box; }\n.uv-dialog { --_y: var(--uv-accent, #ffd43d); width: min(440px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px); margin: auto; padding: 24px; overflow: auto; border: 2.5px solid #141414; background: #fff; color: #141414; font-size: 16px; line-height: 1.4; box-shadow: 10px 10px 0 #141414; }\n.uv-dialog[open] { animation: uv-dialog-drop .28s cubic-bezier(.2, 1.4, .4, 1); }\n@keyframes uv-dialog-drop { from { transform: translateY(-26px) rotate(-1.5deg); opacity: 0; } }\n.uv-dialog::backdrop { background: repeating-linear-gradient(45deg, #141414cc 0 6px, #141414b8 6px 12px); }\n.uv-dialog[data-sticky] { border-top: 14px solid; border-image: repeating-linear-gradient(-45deg, #141414 0 14px, #ffd43d 14px 28px) 14; border-image-width: 14px 0 0; outline: 2.5px solid #141414; }\n.uv-dialog[data-shake] { animation: uv-dialog-shake .35s; }\n@keyframes uv-dialog-shake { 25% { transform: translateX(-7px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }\n.uv-dialog h2 { margin: 0 0 8px; font-size: 25px; font-weight: 700; line-height: 1.1; letter-spacing: -.01em; }\n.uv-dialog p { margin: 0; color: #56524a; }\n.uv-dialog label { display: block; margin: 16px 0 5px; font-weight: 700; }\n.uv-dialog input { width: 100%; height: 46px; margin: 0; padding: 0 12px; border: 2.5px solid #141414; border-radius: 0; background: #fff; color: inherit; font: inherit; }\n.uv-dialog input:focus { outline: 0; background: color-mix(in srgb, var(--_y) 22%, #fff); }\n.uv-dialog code { padding: 2px 6px; background: color-mix(in srgb, var(--_y) 50%, #fff); font: 700 15px ui-monospace, Menlo, monospace; }\n.uv-dialog-error { min-height: 23px; color: #d3321d !important; font-weight: 700; }\n.uv-dialog-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 22px; }\n.uv-dialog-btn { margin: 0; padding: 10px 18px; border: 2.5px solid #141414; border-radius: 0; background: #fff; color: #141414; font: inherit; font-weight: 700; cursor: pointer; }\n.uv-dialog-btn:hover:not(:disabled) { background: var(--uv-accent, #ffd43d); }\n.uv-dialog-btn:focus-visible { outline: 2px solid #141414; outline-offset: 2px; }\n.uv-dialog-btn[data-tone=\"dark\"] { background: #141414; color: #fff; }\n.uv-dialog-btn[data-tone=\"dark\"]:hover:not(:disabled) { background: #3a3a3a; }\n.uv-dialog-btn[data-tone=\"danger\"] { background: #d3321d; color: #fff; }\n.uv-dialog-btn[data-tone=\"danger\"]:hover:not(:disabled) { background: #a92614; }\n.uv-dialog-btn:disabled { border-color: #a9a59b; background: #e3e0d8; color: #77736a; cursor: not-allowed; }\n@media (max-width: 480px) { .uv-dialog { box-shadow: 6px 6px 0 #141414; } }\n@media (prefers-reduced-motion: reduce) { .uv-dialog { animation: none !important; } }\n",
+      "target": "dialog-set/dialog-set.css"
+    }
+  ]
+}

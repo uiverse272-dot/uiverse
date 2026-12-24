@@ -1,0 +1,1 @@
+module.exports = (cut) => { cut('  const vars = { background, "--_grain": grain, "--_blend": blend, "--_rate": speed || 1, "--_run": speed ? "running" : "paused", ...style } as CSSProperties;\n', ''); cut('style={vars}', 'style={{ background, "--_grain": grain, "--_blend": blend, "--_rate": speed || 1, "--_run": speed ? "running" : "paused", ...style } as CSSProperties}'); };

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { REGISTRY_DIR, componentFile, siteFiles, type RegistryFile } from "./registry";
+import { PORTS_DIR, REGISTRY_DIR, componentFile, portFiles, siteFiles, type Port, type RegistryFile } from "./registry";
 
 /** Every file under a folder, by its path in there. */
 const folder = (dir: string) =>
@@ -16,3 +16,6 @@ export function registryFiles(slug: string): RegistryFile[] {
   const one = path.join(REGISTRY_DIR, `${slug}.tsx`);
   return existsSync(one) ? componentFile(slug, readFileSync(one, "utf8")) : siteFiles(slug, folder(path.join(REGISTRY_DIR, slug)), folder(path.join(REGISTRY_DIR, "_site")));
 }
+
+/** The same for its Vue or Svelte version, from ports/. */
+export const readPort = (port: Port, slug: string) => portFiles(port, slug, folder(path.join(PORTS_DIR, port, slug)));

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://shadcn-svelte.com/schema/registry-item.json",
+  "name": "pager-set",
+  "type": "registry:block",
+  "title": "Pagination set",
+  "description": "Four ways through a long list, all driving the same archive: numbered pages with smart gaps, a compact pager with a jump box, a scrubber you drag, and a load-more button that shows how far you've read. Arrow keys turn the page.",
+  "author": "Uiverse Originals (MIT)",
+  "files": [
+    {
+      "path": "pager-set/Pagination.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  /**\n   * Pagination set. Uiverse Originals, MIT: free to use and adapt. Svelte 5, no dependencies.\n   *\n   *   <Pagination {page} pages={24} onChange={(v) => (page = v)} />\n   *   <PageJump {page} pages={24} onChange={(v) => (page = v)} />\n   *   <PageScrubber {page} pages={24} onChange={(v) => (page = v)} />\n   *   <LoadMore shown={30} total={118} onMore={load} />\n   *\n   * Pages count from 1. Set --uv-accent on a parent to recolour them.\n   */\n  import { pageList, type PagerProps } from \"./pager-set\";\n  import Arrow from \"./Arrow.svelte\";\n  import \"./pager-set.css\";\n\n  let { page, pages, onChange, near = 1 }: PagerProps & { /** neighbours on each side of the page */ near?: number } = $props();\n</script>\n\n<nav class=\"uv-pager\" aria-label=\"Pages\">\n  <Arrow {page} {pages} {onChange} by={-1} />{#each pageList(page, pages, near) as n, i (n === \"gap\" ? `gap${i}` : n)}{#if n === \"gap\"}<i>\n        …\n      </i>{:else}<button type=\"button\" aria-label={`Page ${n}`} aria-current={n === page ? \"page\" : undefined} onclick={() => onChange(n)}>\n        {n}\n      </button>{/if}{/each}<Arrow {page} {pages} {onChange} by={1} />\n</nav>\n",
+      "target": "pager-set/Pagination.svelte"
+    },
+    {
+      "path": "pager-set/PagerSetExample.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import LoadMore from \"./LoadMore.svelte\";\n  import PageJump from \"./PageJump.svelte\";\n  import PageScrubber from \"./PageScrubber.svelte\";\n  import Pagination from \"./Pagination.svelte\";\n  import \"./pager-set.css\";\n\n  const PER = 5;\n  const letters = Array.from(\n    { length: 118 },\n    (_, i) =>\n      [\n        \"To Harriet, from the lighthouse\",\n        \"On the matter of the missing boat\",\n        \"A recipe, with corrections\",\n        \"Notes on the comet\",\n        \"Regarding the piano\",\n        \"Directions to the summer house\",\n      ][(i * 7) % 6],\n  );\n\n  let page = $state(6);\n  let shown = $state(30);\n  const pages = Math.ceil(letters.length / PER);\n  const start = $derived((page - 1) * PER);\n</script>\n\n<div\n  style=\"display: grid; gap: 14px; max-width: 680px; padding: 24px; background: #f3f1ea; color: #1c1a17; font: 16px/1.4 'Iowan Old Style', Palatino, Georgia, serif\"\n>\n  <h2 style=\"margin: 0; font-size: 27px; font-weight: 600; border-bottom: 3px double\">The letters archive</h2>\n  <ol start={start + 1} style=\"margin: 0; padding-inline-start: 44px; line-height: 2; list-style: decimal\">\n    {#each letters.slice(start, start + PER) as l, i (start + i)}<li>{l}</li>{/each}\n  </ol>\n  <Pagination {page} {pages} onChange={(next) => (page = next)} /><PageJump {page} {pages} onChange={(next) => (page = next)} /><PageScrubber\n    {page}\n    {pages}\n    onChange={(next) => (page = next)}\n  /><LoadMore {shown} total={letters.length} onMore={() => (shown = Math.min(letters.length, shown + PER))} label=\"Load 5 more\" />\n</div>\n",
+      "target": "pager-set/PagerSetExample.svelte"
+    },
+    {
+      "path": "pager-set/Arrow.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import { type PagerProps } from \"./pager-set\";\n  import \"./pager-set.css\";\n\n  let { page, pages, onChange, by }: PagerProps & { by: 1 | -1 } = $props();\n\n  const to = $derived(page + by);\n</script>\n\n<button type=\"button\" aria-label={by < 0 ? \"Previous page\" : \"Next page\"} disabled={to < 1 || to > pages} onclick={() => onChange(to)}>\n  <svg viewBox=\"0 0 24 24\"><path d={by < 0 ? \"m14 6-6 6 6 6\" : \"m10 6 6 6-6 6\"} /></svg>\n</button>\n",
+      "target": "pager-set/Arrow.svelte"
+    },
+    {
+      "path": "pager-set/LoadMore.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import \"./pager-set.css\";\n\n  let { shown, total, onMore, label = \"Load more\" }: { shown: number; total: number; onMore: () => void; label?: string } = $props();\n</script>\n\n<div class=\"uv-pager uv-pager-more\">\n  <button type=\"button\" disabled={shown >= total} onclick={onMore}>{label}</button>\n  <div><i style:transform={`scaleX(${Math.min(1, shown / total)})`}></i></div>\n  <output>{shown} of {total}</output>\n</div>\n",
+      "target": "pager-set/LoadMore.svelte"
+    },
+    {
+      "path": "pager-set/PageJump.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import { type PagerProps } from \"./pager-set\";\n  import Arrow from \"./Arrow.svelte\";\n  import \"./pager-set.css\";\n\n  let { page, pages, onChange }: PagerProps = $props();\n\n  const go = (input: HTMLInputElement) => {\n    const n = Math.round(Number(input.value));\n    if (n) onChange(Math.max(1, Math.min(pages, n)));\n    else input.value = String(page);\n  };\n</script>\n\n<div class=\"uv-pager uv-pager-jump\">\n  <Arrow {page} {pages} {onChange} by={-1} /><span>\n    Page {#key page}<input\n        defaultValue={String(page)}\n        inputmode=\"numeric\"\n        aria-label=\"Go to page\"\n        onfocusin={(e) => e.currentTarget.select()}\n        onfocusout={(e) => go(e.currentTarget)}\n        onkeydown={(e) => e.key === \"Enter\" && go(e.currentTarget)}\n      />{/key} of {pages}\n  </span><Arrow {page} {pages} {onChange} by={1} />\n</div>\n",
+      "target": "pager-set/PageJump.svelte"
+    },
+    {
+      "path": "pager-set/PageScrubber.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import { type PagerProps } from \"./pager-set\";\n  import \"./pager-set.css\";\n\n  let { page, pages, onChange }: PagerProps = $props();\n</script>\n\n<div class=\"uv-pager uv-pager-scrub\" style:--gaps={Math.max(1, pages - 1)}>\n  <input type=\"range\" min={1} max={pages} value={page} aria-label=\"Page\" oninput={(e) => onChange(Number(e.currentTarget.value))} />\n</div>\n",
+      "target": "pager-set/PageScrubber.svelte"
+    },
+    {
+      "path": "pager-set/pager-set.ts",
+      "type": "registry:component",
+      "content": "/** 1 … 5 [6] 7 … 24: always both ends, the page and its neighbours, and never a gap that hides one page */\nexport function pageList(page: number, pages: number, near = 1): (number | \"gap\")[] {\n  const keep = new Set([1, pages]);\n  for (let i = page - near; i <= page + near; i++) if (i >= 1 && i <= pages) keep.add(i);\n  if (page <= 3 + near) for (let i = 1; i <= Math.min(pages, 3 + near * 2); i++) keep.add(i);\n  if (page >= pages - 2 - near) for (let i = Math.max(1, pages - 2 - near * 2); i <= pages; i++) keep.add(i);\n  const out: (number | \"gap\")[] = [];\n  [...keep]\n    .sort((a, b) => a - b)\n    .forEach((n, i, all) => {\n      const gap = i ? n - all[i - 1] : 1;\n      if (gap === 2) out.push(n - 1);\n      else if (gap > 2) out.push(\"gap\");\n      out.push(n);\n    });\n  return out;\n}\n\nexport type PagerProps = { page: number; pages: number; onChange: (page: number) => void };\n",
+      "target": "pager-set/pager-set.ts"
+    },
+    {
+      "path": "pager-set/pager-set.css",
+      "type": "registry:file",
+      "content": ".uv-pager { --_a: var(--uv-accent, #9c1f2e); --_line: #cfcabd; display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }\n.uv-pager, .uv-pager * { box-sizing: border-box; }\n.uv-pager button { min-width: 36px; height: 36px; margin: 0; padding: 0 6px; border: 0; border-radius: 18px; background: none; color: inherit; font: inherit; cursor: pointer; }\n.uv-pager button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 10%, transparent); }\n.uv-pager button:disabled { opacity: .3; cursor: default; }\n.uv-pager button[aria-current] { background: var(--_a); color: #fff; }\n.uv-pager :focus-visible { outline: 2px solid var(--_a); outline-offset: 2px; }\n.uv-pager svg { display: block; width: 18px; height: 18px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }\n.uv-pager svg:is([dir=\"rtl\"], [dir=\"rtl\"] *):not(:where([dir=\"rtl\"] [dir=\"ltr\"], [dir=\"rtl\"] [dir=\"ltr\"] *)) { transform: scaleX(-1); }\n.uv-pager i { width: 26px; text-align: center; font-style: normal; opacity: .6; }\n.uv-pager-jump { gap: 8px; }\n.uv-pager-jump input { width: 52px; height: 34px; margin: 0; text-align: center; border: 1px solid; border-radius: 0; background: #fff; color: #1c1a17; font: inherit; }\n.uv-pager-scrub { position: relative; height: 40px; }\n.uv-pager-scrub::before { content: \"\"; position: absolute; left: 9px; right: 9px; height: 13px; background: repeating-linear-gradient(90deg, var(--_line) 0 1px, transparent 1px calc((100% - 1px) / var(--gaps))); }\n.uv-pager-scrub input { position: relative; appearance: none; width: 100%; height: 40px; margin: 0; background: none; cursor: pointer; }\n.uv-pager-scrub input::-webkit-slider-thumb { appearance: none; width: 14px; height: 24px; border: 0; border-radius: 5px; background: var(--_a); }\n.uv-pager-scrub input::-moz-range-thumb { width: 14px; height: 24px; border: 0; border-radius: 5px; background: var(--_a); }\n.uv-pager-more { flex-wrap: nowrap; gap: 16px; }\n.uv-pager-more button { padding: 0 16px; border: 1px solid; border-radius: 0; white-space: nowrap; }\n.uv-pager-more div { flex: 1; height: 3px; background: var(--_line); }\n.uv-pager-more div i { display: block; width: auto; height: 100%; background: var(--_a); opacity: 1; transform-origin: 0 0; transition: transform .3s; }\n.uv-pager-more div i:is([dir=\"rtl\"], [dir=\"rtl\"] *):not(:where([dir=\"rtl\"] [dir=\"ltr\"], [dir=\"rtl\"] [dir=\"ltr\"] *)) { transform-origin: 100% 0; }\n.uv-pager-more output { white-space: nowrap; opacity: .7; }\n@media (max-width: 420px) { .uv-pager button { min-width: 30px; padding: 0 2px; } .uv-pager i { width: 18px; } .uv-pager-more button { padding: 0 12px; } }\n@media (prefers-reduced-motion: reduce) { .uv-pager * { transition: none !important; } }\n",
+      "target": "pager-set/pager-set.css"
+    }
+  ]
+}

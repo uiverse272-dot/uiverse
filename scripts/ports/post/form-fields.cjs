@@ -1,0 +1,1 @@
+module.exports = { vue: { 'PasswordField.vue': [[/const \{[\s\S]*?\} = defineProps<[\s\S]*?>\(\);/, 'const { label, min = 10, onChange } = defineProps<{ label: string; min?: number; onChange?: (value: string) => void }>();'], ['type="password"', 'type="password"\n    :label="label"'], [/import type \{ FieldProps \} from ".\/types";\n/, '']] } };

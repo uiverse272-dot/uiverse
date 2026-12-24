@@ -1,0 +1,52 @@
+{
+  "$schema": "https://shadcn-svelte.com/schema/registry-item.json",
+  "name": "print-wipe",
+  "type": "registry:block",
+  "title": "Screen print comparison",
+  "description": "Drag across a botanical print to reveal its color layers or switch to a second ink palette.",
+  "author": "Uiverse Originals (MIT)",
+  "files": [
+    {
+      "path": "print-wipe/PrintWipe.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  /**\n   * Screen print comparison. Uiverse Originals, MIT: free to use and adapt. Svelte 5, no dependencies.\n   *\n   *   <PrintWipe label=\"Reveal the colour\">{#snippet before()}<img src=\"/drawing.png\" alt=\"\" />{/snippet}{#snippet after()}<img src=\"/print.png\" alt=\"\" />{/snippet}</PrintWipe>\n   *\n   * Drag across to wipe from one picture to another. It is a real range input underneath, so arrow keys, Home and End work\n   * and a screen reader hears a slider. Both sides can be anything; make them the same shape.\n   */\n  import { untrack } from \"svelte\";\n  import RichText from \"./RichText.svelte\";\n  import type { PrintWipeProps } from \"./types\";\n  import \"./print-wipe.css\";\n\n  let { label, before, after, value, defaultValue = 50, onChange, class: className = \"\", style, ...rest }: PrintWipeProps = $props();\n\n  let own = $state.raw(untrack(() => defaultValue));\n  const at = $derived(Math.max(0, Math.min(100, value ?? own)));\n</script>\n\n<div class={`uv-wipe ${className}`} style=\"--_at: {`${at}%`}; {style ?? ''}\" {...rest}>\n  <div><RichText of={before} /></div>\n  <div class=\"uv-wipe-top\"><RichText of={after} /></div>\n  <input\n    type=\"range\"\n    aria-label={label}\n    min={0}\n    max={100}\n    value={at}\n    aria-valuetext={`${Math.round(at)}%`}\n    oninput={(e) => {\n      own = +e.currentTarget.value;\n      onChange?.(+e.currentTarget.value);\n    }}\n  /><span class=\"uv-wipe-bar\" aria-hidden=\"true\"><i>↔</i></span>\n</div>\n",
+      "target": "print-wipe/PrintWipe.svelte"
+    },
+    {
+      "path": "print-wipe/PrintWipeExample.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import Botanica from \"./Botanica.svelte\";\n  import PrintWipe from \"./PrintWipe.svelte\";\n  import \"./print-wipe.css\";\n\n  const INKS = [\n    { paper: \"#faac78\", leaf: \"#163d33\", flower: \"#e5381e\" },\n    { paper: \"#b8dbe6\", leaf: \"#252576\", flower: \"#ff8739\" },\n  ];\n\n  let n = $state(0);\n</script>\n\n<div class=\"uv-wipe-demo\">\n  <div>\n    <h2>Botanica</h2>\n    <button type=\"button\" onclick={() => (n = 1 - n)}>Switch inks</button>\n  </div>\n  <PrintWipe label=\"Reveal the ink\">{#snippet before()}<Botanica />{/snippet}{#snippet after()}<Botanica inks={INKS[n]} />{/snippet}</PrintWipe>\n  <div><span>Ink layers</span><span>Line drawing</span></div>\n</div>\n",
+      "target": "print-wipe/PrintWipeExample.svelte"
+    },
+    {
+      "path": "print-wipe/Botanica.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import \"./print-wipe.css\";\n\n  /** A sample print: three flowers, as line work or in two inks on coloured paper. */\n  let { inks }: { inks?: { paper: string; leaf: string; flower: string } } = $props();\n\n  const { paper, leaf, flower } = $derived(inks ?? { paper: \"#f5f0df\", leaf: \"none\", flower: \"none\" });\n</script>\n\n<svg viewBox=\"0 0 560 366\" aria-hidden=\"true\">\n  <rect width=\"560\" height=\"366\" fill={paper} /><g stroke={inks ? \"#221d17\" : \"#544c37\"}>\n    {#each [[112, 130, 1], [291, 92, 0.75], [414, 190, 1.18]] as [x, y, s] (x)}<g transform={`translate(${x} ${y}) scale(${s})`}>\n        <path d=\"M0 0Q-20 160 62 390\" stroke-width=\"5\" fill=\"none\" />{#each [0, 1, 2, 3, 4] as j (j)}<path\n            transform={`translate(${j * 6} ${90 + j * 43}) scale(${j % 2 ? -1 : 1} 1)`}\n            d=\"M0 0Q65 -65 112 -53Q80 22 0 0\"\n            fill={leaf}\n          />{/each}{#each { length: 14 } as _, i}<ellipse\n            cy=\"-49\"\n            rx=\"16\"\n            ry=\"45\"\n            transform={`rotate(${((i * 360) / 14).toFixed(2)})`}\n            fill={flower}\n          />{/each}<circle r=\"27\" fill={leaf} />\n      </g>{/each}\n  </g>\n</svg>\n",
+      "target": "print-wipe/Botanica.svelte"
+    },
+    {
+      "path": "print-wipe/RichText.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import type { Rich } from \"./rich\";\n\n  let { of }: { of?: Rich } = $props();\n</script>\n\n{#if typeof of === \"function\"}{@render (of as Snippet)()}{:else if of && typeof of === \"object\"}{@render of.snippet(of.value)}{:else}{of}{/if}\n",
+      "target": "print-wipe/RichText.svelte"
+    },
+    {
+      "path": "print-wipe/rich.ts",
+      "type": "registry:component",
+      "content": "import type { Snippet } from \"svelte\";\n\n/** Plain text, or a snippet. For a snippet that takes a value, bind(icon, \"star\"). */\nexport type Rich = string | number | Snippet | Bound | null | undefined;\n\ntype Bound = { snippet: Snippet<[unknown]>; value: unknown };\n\nexport const bind = <T>(snippet: Snippet<[T]>, value: T): Bound => ({ snippet: snippet as Snippet<[unknown]>, value });\n",
+      "target": "print-wipe/rich.ts"
+    },
+    {
+      "path": "print-wipe/types.ts",
+      "type": "registry:component",
+      "content": "import type { Rich } from \"./rich\";\nimport type { HTMLAttributes } from \"svelte/elements\";\n\nexport type PrintWipeProps = Omit<HTMLAttributes<HTMLDivElement>, \"children\" | \"onChange\"> & {\n  /** Names the slider. */\n  label: string;\n  /** Underneath, seen past the handle. */\n  before: Rich;\n  /** On top, seen up to the handle. */\n  after: Rich;\n  /** How much of `after` shows, 0 to 100. Leave it out and it keeps track itself. */\n  value?: number;\n  defaultValue?: number;\n  onChange?: (value: number) => void;\n};\n",
+      "target": "print-wipe/types.ts"
+    },
+    {
+      "path": "print-wipe/print-wipe.css",
+      "type": "registry:file",
+      "content": ".uv-wipe { position: relative; overflow: hidden; border-radius: var(--uv-radius, 6px); }\n.uv-wipe, .uv-wipe * { box-sizing: border-box; }\n.uv-wipe > div > * { display: block; inline-size: 100%; }\n.uv-wipe-top { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--_at)) 0 0); }\n.uv-wipe:is([dir=\"rtl\"], [dir=\"rtl\"] *):not(:where([dir=\"rtl\"] [dir=\"ltr\"], [dir=\"rtl\"] [dir=\"ltr\"] *)) .uv-wipe-top { clip-path: inset(0 0 0 calc(100% - var(--_at))); }\n/* the input lies over everything and can't be seen; a hair-thin thumb keeps the handle exactly under the pointer */\n.uv-wipe input { position: absolute; inset: 0; z-index: 2; appearance: none; -webkit-appearance: none; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }\n.uv-wipe input::-webkit-slider-thumb { -webkit-appearance: none; inline-size: 1px; block-size: 100%; }\n.uv-wipe input::-moz-range-thumb { inline-size: 1px; block-size: 100%; border: 0; }\n.uv-wipe-bar { position: absolute; z-index: 1; inset-block: 0; inset-inline-start: var(--_at); inline-size: 2px; margin-inline-start: -1px; background: #fff; pointer-events: none; }\n.uv-wipe-bar i { position: absolute; inset-block-start: 50%; inset-inline-start: 50%; display: grid; place-items: center; inline-size: 44px; block-size: 44px; margin: -22px; border-radius: 50%; background: #fff; color: #111; font: 24px/1 system-ui, sans-serif; box-shadow: 0 3px 12px #0004; }\n.uv-wipe input:focus-visible ~ .uv-wipe-bar i { outline: 3px solid var(--uv-accent, #1f6feb); outline-offset: 2px; }\n.uv-wipe-demo { display: grid; justify-content: center; grid-template-columns: minmax(0, 560px); gap: 20px; padding: 40px 20px; background: #282624; color: #f6ebd6; font: 14px -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", Arial, sans-serif; }\n.uv-wipe-demo > div:not(.uv-wipe) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }\n.uv-wipe-demo h2 { margin: 0; font: italic 32px Georgia, \"Iowan Old Style\", \"Times New Roman\", serif; }\n.uv-wipe-demo button { min-block-size: 44px; padding: 0 16px; border: 1px solid #f6ebd64d; border-radius: 99px; background: none; color: inherit; font: inherit; cursor: pointer; }\n.uv-wipe-demo button:hover { background: #ffffff14; }\n.uv-wipe-demo button:focus-visible { outline: 3px solid #ff845a; outline-offset: 3px; }\n.uv-wipe-demo > div:last-child { font: 12px/1.5 ui-monospace, \"SF Mono\", Menlo, monospace; letter-spacing: .055em; text-transform: uppercase; }\n",
+      "target": "print-wipe/print-wipe.css"
+    }
+  ]
+}

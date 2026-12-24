@@ -1,0 +1,45 @@
+{
+  "$schema": "https://shadcn-vue.com/schema/registry-item.json",
+  "name": "accordion-set",
+  "type": "registry:block",
+  "title": "Accordion for product details",
+  "description": "Details elements that glide open in CSS alone, one at a time. Each section holds something useful, a brew timer you can run, a size table and care notes, and the page still works with scripts turned off.",
+  "author": "Uiverse Originals (MIT)",
+  "files": [
+    {
+      "path": "accordion-set/Accordion.vue",
+      "type": "registry:component",
+      "content": "<script setup lang=\"ts\">\n/**\n * Accordion. Uiverse Originals, MIT: free to use and adapt. Vue 3.5, no dependencies.\n *\n *   <Accordion single :items=\"[{ title: 'Shipping', content: 'Two days.' }]\" :default-open=\"0\" />\n *\n * Built on the native details element, so the browser handles the keyboard, find-in-page and, with\n * `single`, closing the others. The height glides in CSS; where a browser can't, it just opens.\n */\nimport { useId } from \"vue\";\nimport { RichText, type Rich } from \"./rich\";\nimport \"./accordion-set.css\";\n\nconst {\n  items,\n  single = false,\n  defaultOpen,\n} = defineProps<{\n  items: { title?: Rich; content?: Rich }[];\n  /** opening one closes the others */\n  single?: boolean;\n  /** the index of the section that starts open */\n  defaultOpen?: number;\n}>();\n\nconst name = useId();\n</script>\n\n<template>\n  <div class=\"uv-acc\">\n    <details v-for=\"(item, i) in items\" :key=\"i\" :name=\"single ? name : undefined\" :open=\"i === defaultOpen\">\n      <summary><RichText :of=\"item.title\" /><i aria-hidden=\"true\"></i></summary>\n      <div class=\"uv-acc-in\"><RichText :of=\"item.content\" /></div>\n    </details>\n  </div>\n</template>\n"
+    },
+    {
+      "path": "accordion-set/AccordionSetExample.vue",
+      "type": "registry:component",
+      "content": "<script setup lang=\"ts\">\nimport { h } from \"vue\";\nimport Accordion from \"./Accordion.vue\";\nimport BrewTimer from \"./BrewTimer.vue\";\nimport \"./accordion-set.css\";\n\nconst sizes = [\n  [\"250 g\", \"about 14 cups\", \"$14\"],\n  [\"500 g\", \"about 28 cups\", \"$26\"],\n  [\"1 kg\", \"about 55 cups\", \"$48\"],\n];\n\nconst items = [\n  {\n    title: \"How to brew\",\n    content: () => [\"18 g of coffee, 290 g of water just off the boil. Pour in three goes and stop when the timer does.\", h(BrewTimer)],\n  },\n  {\n    title: \"Where it's from\",\n    content:\n      \"Forty small farms around one washing station, 1,900 metres up. Picked by hand from October to December, then dried on raised beds for three weeks.\",\n  },\n  {\n    title: \"Sizes and prices\",\n    content: () =>\n      h(\"table\", { style: \"width: 100%\" }, [\n        h(\"tbody\", [\n          sizes.map((r) =>\n            h(\"tr\", { key: r[0] }, [r.map((c, i) => h(\"td\", { key: c, style: { padding: \"6px 0\", textAlign: i === 2 ? \"end\" : \"start\" } }, [c]))]),\n          ),\n        ]),\n      ]),\n  },\n  { title: \"Keep it fresh\", content: \"Leave it in the bag, press the air out and keep it in a cupboard. Please don't put it in the fridge.\" },\n];\n</script>\n\n<template>\n  <div\n    style=\"\n      --uv-accent: #b0451c;\n      max-width: 520px;\n      padding: 24px 28px;\n      border-radius: 4px;\n      background: #f6eddc;\n      color: #2b1a10;\n      font:\n        16px/1.45 &quot;Rockwell&quot;,\n        &quot;Roboto Slab&quot;,\n        Georgia,\n        serif;\n    \"\n  >\n    <h2 style=\"margin: 0; font-size: 28px; font-weight: 700; line-height: 1.05\">Dune No. 4</h2>\n    <p style=\"margin: 6px 0 14px; color: #755c48\">Dark roast. Date, cocoa, a little smoke.</p>\n    <Accordion single :default-open=\"0\" :items=\"items\" />\n  </div>\n</template>\n"
+    },
+    {
+      "path": "accordion-set/BrewTimer.vue",
+      "type": "registry:component",
+      "content": "<script setup lang=\"ts\">\nimport { computed, ref } from \"vue\";\nimport { FULL, stages } from \"./accordion-set\";\nimport { useEffect } from \"./effect\";\nimport \"./accordion-set.css\";\n\n/* counts ten times too fast, so you can watch it work */\nconst start = ref(0);\nconst secs = ref(0);\nconst running = computed(() => start.value > 0 && secs.value < FULL);\nuseEffect(() => {\n  if (!running.value) return;\n  const id = setInterval(() => (secs.value = Math.min(FULL, (Date.now() - start.value) / 100)), 100);\n  return () => clearInterval(id);\n}, [running, start]);\nconst left = computed(() => Math.ceil(FULL - secs.value));\n\nconst onClick = () => {\n  const wasRunning = running.value;\n  secs.value = 0;\n  start.value = wasRunning ? 0 : Date.now();\n};\n</script>\n\n<template>\n  <div style=\"display: flex; gap: 16px; align-items: center; margin-top: 12px\">\n    <div\n      style=\"display: grid; place-items: center; width: 92px; height: 92px; flex: none; border-radius: 50%\"\n      :style=\"{ background: `radial-gradient(#f6eddc 36px, transparent 37px), conic-gradient(#b0451c ${(secs / FULL) * 360}deg, #d9c8ab 0)` }\"\n    >\n      <b style=\"font-size: 20px; font-variant-numeric: tabular-nums\">{{ Math.floor(left / 60) }}:{{ String(left % 60).padStart(2, \"0\") }}</b>\n    </div>\n    <div>\n      <b role=\"status\">{{ start ? stages.filter(([s]) => secs >= s).at(-1)![1] : \"Ready when you are\" }}</b\n      ><br /><button\n        type=\"button\"\n        @click=\"onClick\"\n        style=\"margin-top: 8px; padding: 9px 18px; border: 0; background: #2b1a10; color: #f6eddc; font: inherit; font-weight: 700; cursor: pointer\"\n      >\n        {{ running ? \"Stop\" : \"Start timer\" }}\n      </button>\n    </div>\n  </div>\n</template>\n"
+    },
+    {
+      "path": "accordion-set/accordion-set.ts",
+      "type": "registry:component",
+      "content": "export const FULL = 165;\n\nexport const stages: [number, string][] = [\n  [0, \"Wet the grounds, 40 g\"],\n  [35, \"Pour to 160 g\"],\n  [80, \"Pour to 290 g\"],\n  [130, \"Let it drain\"],\n  [FULL, \"Done. Enjoy.\"],\n];\n"
+    },
+    {
+      "path": "accordion-set/effect.ts",
+      "type": "registry:component",
+      "content": "import { onBeforeUnmount, onMounted, watch, type WatchSource } from \"vue\";\n\n/** Runs once the page has updated: when this appears, then whenever something in `deps` changes. What it returns cleans up. */\nexport function useEffect(run: () => void | (() => void), deps: WatchSource[] = []) {\n  let clean: void | (() => void);\n  const go = () => {\n    clean?.();\n    clean = run();\n  };\n  onMounted(() => {\n    go();\n    if (deps.length) watch(deps, go, { flush: \"post\" });\n  });\n  onBeforeUnmount(() => clean?.());\n}\n"
+    },
+    {
+      "path": "accordion-set/rich.ts",
+      "type": "registry:component",
+      "content": "import { h, type Component, type FunctionalComponent } from \"vue\";\n\n/** Plain text, or anything Vue can draw: an icon component, a .vue file, or () => h(\"b\", \"Hi\"). */\nexport type Rich = string | number | Component | null | undefined;\n\nexport const RichText: FunctionalComponent<{ of?: Rich | (() => unknown) }> = ({ of }) =>\n  (typeof of === \"function\"\n    ? (of as () => never)()\n    : Array.isArray(of)\n      ? of.map((part, i) => h(RichText, { of: part, key: i }))\n      : of && typeof of === \"object\"\n        ? h(of)\n        : [of]) as never; // in a list, so that server and browser agree where the text ends\nRichText.props = [\"of\"];\n"
+    },
+    {
+      "path": "accordion-set/accordion-set.css",
+      "type": "registry:component",
+      "content": ".uv-acc { --_line: var(--uv-line, currentColor); interpolate-size: allow-keywords; border-bottom: 2px solid var(--_line); }\n.uv-acc details { border-top: 2px solid var(--_line); }\n.uv-acc summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; font-weight: 700; font-size: 17px; cursor: pointer; list-style: none; }\n.uv-acc summary::-webkit-details-marker { display: none; }\n.uv-acc summary:hover { color: var(--uv-accent, inherit); }\n.uv-acc summary:focus-visible { outline: 2px solid var(--uv-accent, currentColor); outline-offset: 2px; }\n/* the plus turns into a minus */\n.uv-acc summary i { flex: none; width: 16px; height: 16px; background: linear-gradient(currentColor, currentColor) center / 100% 2.5px no-repeat, linear-gradient(currentColor, currentColor) center / 2.5px 100% no-repeat; transition: background-size .3s, transform .3s; }\n.uv-acc [open] > summary i { background-size: 100% 2.5px, 2.5px 0; transform: rotate(180deg); }\n.uv-acc details::details-content { height: 0; overflow: clip; opacity: 0; transition: height .34s cubic-bezier(.3, .8, .3, 1), opacity .3s, content-visibility .34s allow-discrete; }\n.uv-acc details[open]::details-content { height: auto; opacity: 1; }\n.uv-acc-in { padding-bottom: 18px; }\n@media (prefers-reduced-motion: reduce) { .uv-acc details::details-content, .uv-acc summary i { transition: none; } }\n"
+    }
+  ]
+}

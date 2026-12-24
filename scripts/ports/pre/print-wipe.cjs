@@ -1,0 +1,1 @@
+module.exports = (cut) => { cut('const { paper = "#f5f0df", leaf = "none", flower = "none" } = inks ?? {};', 'const { paper, leaf, flower } = inks ?? { paper: "#f5f0df", leaf: "none", flower: "none" };'); };

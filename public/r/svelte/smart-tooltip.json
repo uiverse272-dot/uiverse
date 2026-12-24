@@ -1,0 +1,64 @@
+{
+  "$schema": "https://shadcn-svelte.com/schema/registry-item.json",
+  "name": "smart-tooltip",
+  "type": "registry:block",
+  "title": "Tooltip and popover that find room",
+  "description": "One small positioning function behind four things: a hover tooltip, a rich hint, a click popover and a hint you can drag anywhere. Push the target to an edge and the bubble flips, slides and keeps its arrow pointing home.",
+  "author": "Uiverse Originals (MIT)",
+  "files": [
+    {
+      "path": "smart-tooltip/Tooltip.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  /**\n   * Tooltip and popover that find room. Uiverse Originals, MIT: free to use and adapt.\n   * Svelte 5, no dependencies.\n   *\n   *   <Tooltip text=\"Undo\" keys=\"⌘Z\"><button aria-label=\"Undo\">…</button></Tooltip>\n   *   <Popover label=\"View options\">{#snippet trigger()}<button>View</button>{/snippet}…</Popover>\n   *\n   * The bubble tries the side you ask for, then its opposite, then the others, slides along the edge\n   * to stay in the window, and keeps its arrow on the target. Both use the browser's top layer, so\n   * no overflow or z-index can cut them off.\n   */\n  import { onMount, type Snippet } from \"svelte\";\n  import { hidden, pin, type Side } from \"./smart-tooltip\";\n  import RichText from \"./RichText.svelte\";\n  import type { Rich } from \"./rich\";\n  import \"./smart-tooltip.css\";\n\n  let { text, keys, side = \"top\", delay = 350, children }: { text: Rich; keys?: string; side?: Side; delay?: number; children?: Snippet } = $props();\n\n  const id = $props.id();\n  let box = $state<HTMLSpanElement>();\n  let tip = $state<HTMLSpanElement>();\n  let timer: ReturnType<typeof setTimeout> | undefined;\n  let unpin: (() => void) | undefined;\n\n  function hide() {\n    clearTimeout(timer);\n    if (unpin) hidden.at = Date.now();\n    unpin?.();\n    unpin = undefined;\n  }\n  function show() {\n    hide();\n    timer = setTimeout(\n      () => {\n        unpin = pin(tip!, box!.firstElementChild!, side);\n      },\n      Date.now() - hidden.at < 300 ? 0 : delay,\n    );\n  }\n  onMount(() => {\n    box!.firstElementChild?.setAttribute(\"aria-describedby\", id);\n    return () => {\n      clearTimeout(timer);\n      unpin?.();\n    };\n  });\n</script>\n\n<!-- svelte-ignore a11y_no_static_element_interactions -->\n<span\n  bind:this={box}\n  style=\"display: contents\"\n  onpointerenter={(e) => e.pointerType === \"mouse\" && show()}\n  onpointerleave={hide}\n  onpointerdown={hide}\n  onfocusin={show}\n  onfocusout={hide}\n  onkeydown={(e) => e.key === \"Escape\" && hide()}\n>\n  {@render children?.()}\n</span><span bind:this={tip} {id} role=\"tooltip\" popover=\"manual\" class=\"uv-tip\">\n  <RichText of={text} />{#if keys}<kbd>{keys}</kbd>{/if}\n</span>\n",
+      "target": "smart-tooltip/Tooltip.svelte"
+    },
+    {
+      "path": "smart-tooltip/SmartTooltipExample.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import { toCss } from \"./style\";\n  import Icon from \"./Icon.svelte\";\n  import Popover from \"./Popover.svelte\";\n  import Tooltip from \"./Tooltip.svelte\";\n  import \"./smart-tooltip.css\";\n\n  const tool = {\n    display: \"grid\",\n    placeItems: \"center\",\n    width: \"40px\",\n    height: \"40px\",\n    padding: 0,\n    border: 0,\n    borderRadius: \"9px\",\n    background: \"none\",\n    color: \"inherit\",\n    cursor: \"pointer\",\n  } as const;\n\n  let grid = $state(true);\n</script>\n\n<div\n  style=\"display: grid; place-items: center; min-height: 260px; padding: 24px; border-radius: 16px; background: #dcd6f0; background-size: 40px 40px; color: #251a45; font: 14px/1.42 'Gill Sans', 'Avenir Next', system-ui, sans-serif\"\n  style:background-image={grid\n    ? \"linear-gradient(#bfb5de66 1px, transparent 1px), linear-gradient(90deg, #bfb5de66 1px, transparent 1px)\"\n    : undefined}\n>\n  <div role=\"toolbar\" aria-label=\"Editing\" style=\"display: flex; gap: 4px; padding: 6px; border-radius: 14px; background: #faf8ff\">\n    <Tooltip text=\"Undo\" keys=\"⌘Z\">\n      <button type=\"button\" style={toCss(tool)} aria-label=\"Undo\"><Icon d=\"M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3\" /></button>\n    </Tooltip><Tooltip text=\"Comment\" keys=\"C\">\n      <button type=\"button\" style={toCss(tool)} aria-label=\"Comment\"><Icon d=\"M4 5h16v11H11l-5 4v-4H4Z\" /></button>\n    </Tooltip><Tooltip text=\"Export as PNG or SVG\" keys=\"⌘E\">\n      <button type=\"button\" style={toCss(tool)} aria-label=\"Export\"><Icon d=\"M12 4v11m0 0-4-4m4 4 4-4M5 20h14\" /></button>\n    </Tooltip><Popover label=\"View options\">\n      <label style=\"display: flex; gap: 10px\">\n        <input type=\"checkbox\" checked={grid} onchange={(e) => (grid = e.currentTarget.checked)} /> Show grid\n      </label>{#snippet trigger()}<button type=\"button\" style={toCss(tool)} aria-label=\"View options\">\n          <Icon d=\"M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0\" />\n        </button>{/snippet}\n    </Popover>\n  </div>\n</div>\n",
+      "target": "smart-tooltip/SmartTooltipExample.svelte"
+    },
+    {
+      "path": "smart-tooltip/Icon.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import \"./smart-tooltip.css\";\n\n  let { d }: { d: string } = $props();\n</script>\n\n<svg viewBox=\"0 0 24 24\" width=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path {d} />\n</svg>\n",
+      "target": "smart-tooltip/Icon.svelte"
+    },
+    {
+      "path": "smart-tooltip/Popover.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import { type Snippet } from \"svelte\";\n  import { pin, type Side } from \"./smart-tooltip\";\n  import RichText from \"./RichText.svelte\";\n  import type { Rich } from \"./rich\";\n  import \"./smart-tooltip.css\";\n\n  let { trigger, label, side = \"bottom\", children }: { trigger: Rich; label: string; side?: Side; children?: Snippet } = $props();\n\n  const id = $props.id();\n  let open = $state(false);\n  let box = $state<HTMLSpanElement>();\n  let pop = $state<HTMLDivElement>();\n\n  $effect(() => {\n    const button = box!.firstElementChild;\n    button?.setAttribute(\"aria-expanded\", String(open));\n    button?.setAttribute(\"aria-controls\", id);\n  });\n\n  $effect(() => {\n    if (!open) return;\n    const target = box!.firstElementChild as HTMLElement;\n    const el = pop!;\n    const unpin = pin(el, target, side);\n    el.querySelector<HTMLElement>(\"input, button, a[href], select, textarea\")?.focus({ preventScroll: true });\n    const away = (e: PointerEvent) => {\n      if (!el.contains(e.target as Node) && !target.contains(e.target as Node)) open = false;\n    };\n    const key = (e: KeyboardEvent) => {\n      if (e.key === \"Escape\") {\n        open = false;\n        target.focus();\n      }\n    };\n    document.addEventListener(\"pointerdown\", away);\n    document.addEventListener(\"keydown\", key);\n    return () => {\n      unpin();\n      document.removeEventListener(\"pointerdown\", away);\n      document.removeEventListener(\"keydown\", key);\n    };\n  });\n</script>\n\n<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->\n<span bind:this={box} style=\"display: contents\" onclick={() => (open = !open)}><RichText of={trigger} /></span>\n<div bind:this={pop} {id} role=\"dialog\" aria-label={label} popover=\"manual\" class=\"uv-tip uv-pop\">{@render children?.()}</div>\n",
+      "target": "smart-tooltip/Popover.svelte"
+    },
+    {
+      "path": "smart-tooltip/RichText.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import type { Rich } from \"./rich\";\n\n  let { of }: { of?: Rich } = $props();\n</script>\n\n{#if typeof of === \"function\"}{@render (of as Snippet)()}{:else if of && typeof of === \"object\"}{@render of.snippet(of.value)}{:else}{of}{/if}\n",
+      "target": "smart-tooltip/RichText.svelte"
+    },
+    {
+      "path": "smart-tooltip/rich.ts",
+      "type": "registry:component",
+      "content": "import type { Snippet } from \"svelte\";\n\n/** Plain text, or a snippet. For a snippet that takes a value, bind(icon, \"star\"). */\nexport type Rich = string | number | Snippet | Bound | null | undefined;\n\ntype Bound = { snippet: Snippet<[unknown]>; value: unknown };\n\nexport const bind = <T>(snippet: Snippet<[T]>, value: T): Bound => ({ snippet: snippet as Snippet<[unknown]>, value });\n",
+      "target": "smart-tooltip/rich.ts"
+    },
+    {
+      "path": "smart-tooltip/smart-tooltip.ts",
+      "type": "registry:component",
+      "content": "export type Side = \"top\" | \"bottom\" | \"left\" | \"right\";\n\n/** Puts `el` beside `target` and returns the side it used. */\nexport function place(el: HTMLElement, target: Element, want: Side = \"top\", gap = 12, pad = 10): Side {\n  const t = target.getBoundingClientRect();\n  const w = el.offsetWidth,\n    h = el.offsetHeight,\n    W = innerWidth,\n    H = innerHeight;\n  const room = { top: t.top - gap - pad - h, bottom: H - t.bottom - gap - pad - h, left: t.left - gap - pad - w, right: W - t.right - gap - pad - w };\n  const flip = ({ top: \"bottom\", bottom: \"top\", left: \"right\", right: \"left\" } as const)[want];\n  const side = ([want, flip, \"bottom\", \"top\", \"right\", \"left\"] as Side[]).find((s) => room[s] >= 0) ?? want;\n  const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(v, Math.max(a, b)));\n  const cx = t.left + t.width / 2,\n    cy = t.top + t.height / 2,\n    upright = side === \"top\" || side === \"bottom\";\n  const x = upright ? clamp(cx - w / 2, pad, W - w - pad) : side === \"left\" ? t.left - gap - w : t.right + gap;\n  const y = upright ? (side === \"top\" ? t.top - gap - h : t.bottom + gap) : clamp(cy - h / 2, pad, H - h - pad);\n  el.style.left = `${Math.round(x)}px`;\n  el.style.top = `${Math.round(y)}px`;\n  el.style.setProperty(\"--ax\", upright ? `${clamp(cx - x, 16, w - 16)}px` : side === \"left\" ? \"100%\" : \"0px\");\n  el.style.setProperty(\"--ay\", upright ? (side === \"top\" ? \"100%\" : \"0px\") : `${clamp(cy - y, 16, h - 16)}px`);\n  return side;\n}\n\n/** Shows `el` in the top layer and keeps it on its target while anything scrolls or resizes. */\nexport function pin(el: HTMLElement, target: Element, side: Side) {\n  el.showPopover();\n  const move = () => place(el, target, side);\n  move();\n  addEventListener(\"scroll\", move, { capture: true, passive: true });\n  addEventListener(\"resize\", move);\n  return () => {\n    removeEventListener(\"scroll\", move, { capture: true });\n    removeEventListener(\"resize\", move);\n    if (el.isConnected && el.matches(\":popover-open\")) el.hidePopover();\n  };\n}\n\n/* moving between neighbours skips the wait */\nexport const hidden = { at: 0 };\n",
+      "target": "smart-tooltip/smart-tooltip.ts"
+    },
+    {
+      "path": "smart-tooltip/style.ts",
+      "type": "registry:component",
+      "content": "/** A number of pixels, or nothing. */\nexport const px = (n: number | string | null | undefined) => (typeof n === \"number\" ? `${n}px` : (n ?? undefined));\n\n/** { color: \"red\" } as \"color: red\". */\nexport const toCss = (style: Record<string, string | number | null | undefined> = {}) =>\n  Object.entries(style)\n    .filter(([, v]) => v != null)\n    .map(([k, v]) => `${k.startsWith(\"--\") ? k : k.replace(/[A-Z]/g, (c) => \"-\" + c.toLowerCase())}: ${v}`)\n    .join(\"; \");\n",
+      "target": "smart-tooltip/style.ts"
+    },
+    {
+      "path": "smart-tooltip/smart-tooltip.css",
+      "type": "registry:file",
+      "content": ".uv-tip { position: fixed; inset: 0 auto auto 0; box-sizing: border-box; width: max-content; max-width: min(260px, calc(100vw - 20px)); margin: 0; padding: 7px 11px; border: 0; overflow: visible; border-radius: 9px; background: #251a45; color: #fff; font-size: 14px; line-height: 1.42; pointer-events: none; }\n.uv-tip::after { content: \"\"; position: absolute; left: var(--ax); top: var(--ay); width: 11px; height: 11px; margin: -5.5px; border-radius: 2px; background: inherit; transform: rotate(45deg); }\n.uv-tip kbd { margin-inline-start: 8px; font: inherit; opacity: .7; }\n.uv-tip:popover-open { animation: uv-tip-in .12s; }\n@keyframes uv-tip-in { from { opacity: 0; } }\n.uv-pop { padding: 14px 16px; background: #faf8ff; color: #251a45; pointer-events: auto; box-shadow: 0 18px 44px -18px #251a45aa; }\n@media (prefers-reduced-motion: reduce) { .uv-tip:popover-open { animation: none; } }\n",
+      "target": "smart-tooltip/smart-tooltip.css"
+    }
+  ]
+}

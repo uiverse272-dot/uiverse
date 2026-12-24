@@ -72,12 +72,24 @@ export function Toaster({ label = "Notifications" }: { label?: string }) {
     ol.current!.style.setProperty("--all", `${y}px`);
   }, [toasts]);
 
+  /* a toast that goes away under the pointer or with the focus sends no "left" event: look for ourselves, or the clock stays stopped */
+  useEffect(() => {
+    if (!open) return;
+    const check = () => {
+      const el = ol.current;
+      if (el && !el.contains(document.activeElement) && !(el.matches(":hover") && matchMedia("(hover: hover)").matches)) setOpen(false);
+    };
+    const timer = setTimeout(check, 150);
+    document.addEventListener("pointermove", check);
+    return () => { clearTimeout(timer); document.removeEventListener("pointermove", check); };
+  }, [open, toasts]);
+
   return (
     <>
       <style href="uv-stacked-toasts" precedence="medium">{css}</style>
       <ol
         ref={ol} className="uv-toasts" role="status" aria-label={label} data-open={(open && live.length > 0) || undefined}
-        onPointerEnter={() => setOpen(true)} onPointerLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+        onPointerEnter={() => setOpen(true)} onPointerLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(e.currentTarget.matches(":hover"))}
       >
         {toasts.map((t) => {
           const i = live.indexOf(t);

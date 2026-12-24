@@ -1,0 +1,1 @@
+module.exports = { vue: { 'FileTree.vue': [[/const branch = \(parent: string\) =>/, 'const branch = (parent: string): VNode[] =>'], [/import \{ ([^}]*) \} from "vue";/, (_, a) => `import { ${a}, type VNode } from "vue";`]] } };

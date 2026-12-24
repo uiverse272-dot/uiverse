@@ -1,0 +1,58 @@
+{
+  "$schema": "https://shadcn-svelte.com/schema/registry-item.json",
+  "name": "stacked-toasts",
+  "type": "registry:block",
+  "title": "Stacked toasts",
+  "description": "New notifications push older ones back into a deck; hover or focus fans the deck out to read them all.",
+  "author": "Uiverse Originals (MIT)",
+  "files": [
+    {
+      "path": "stacked-toasts/Toaster.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  /**\n   * Stacked toasts. Uiverse Originals, MIT: free to use and adapt. Svelte 5.56 or newer, no dependencies.\n   *\n   *   <Toaster />                                  once, near the root of your app\n   *   toast(\"Payment received\", { text: \"From Najd Studio\", kind: \"success\" })     from anywhere\n   *\n   * New ones push the old back into a deck; hover or focus fans it out and stops the clock. `action`\n   * adds a button, such as Undo.\n   */\n  import { onMount } from \"svelte\";\n  import { list, NONE, subscribe } from \"./stacked-toasts\";\n  import Item from \"./Item.svelte\";\n  import \"./stacked-toasts.css\";\n\n  let { label = \"Notifications\" }: { label?: string } = $props();\n\n  let toasts = $state.raw(NONE);\n  onMount(() => {\n    const read = () => (toasts = list);\n    read();\n    return subscribe(read);\n  });\n  let open = $state(false);\n  let ol = $state<HTMLOListElement>();\n  const live = $derived(toasts.filter((t) => !t.out));\n\n  /* where each one goes when the deck fans out depends on how tall the ones below it are */\n  $effect(() => {\n    void toasts;\n    let y = 0;\n    for (const li of ol!.querySelectorAll<HTMLElement>(\"li:not([data-out])\")) {\n      li.style.setProperty(\"--y\", String(y));\n      y += li.offsetHeight + 10;\n    }\n    ol!.style.setProperty(\"--all\", `${y}px`);\n  });\n\n  /* a toast that goes away under the pointer or with the focus sends no \"left\" event: look for ourselves, or the clock stays stopped */\n  $effect(() => {\n    void toasts;\n    if (!open) return;\n    const check = () => {\n      const el = ol;\n      if (el && !el.contains(document.activeElement) && !(el.matches(\":hover\") && matchMedia(\"(hover: hover)\").matches)) open = false;\n    };\n    const timer = setTimeout(check, 150);\n    document.addEventListener(\"pointermove\", check);\n    return () => {\n      clearTimeout(timer);\n      document.removeEventListener(\"pointermove\", check);\n    };\n  });\n</script>\n\n<ol\n  bind:this={ol}\n  class=\"uv-toasts\"\n  role=\"status\"\n  aria-label={label}\n  data-open={(open && live.length > 0) || undefined}\n  onpointerenter={() => (open = true)}\n  onpointerleave={() => (open = false)}\n  onfocusin={() => (open = true)}\n  onfocusout={(e) => !e.currentTarget.contains(e.relatedTarget as Element | null) && (open = e.currentTarget.matches(\":hover\"))}\n>\n  {#each toasts as t (t.id)}{const i = $derived(live.indexOf(t))}<Item toast={t} index={Math.max(0, i)} still={open} />{/each}\n</ol>\n",
+      "target": "stacked-toasts/Toaster.svelte"
+    },
+    {
+      "path": "stacked-toasts/StackedToastsExample.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import { toast } from \"./stacked-toasts\";\n  import type { Options } from \"./types\";\n  import Toaster from \"./Toaster.svelte\";\n  import \"./stacked-toasts.css\";\n\n  const samples: [string, Options][] = [\n    [\"Payment received\", { text: \"SAR 4,200 from Najd Studio\", kind: \"success\" }],\n    [\"Deploy finished\", { text: \"The new version went live in 48s\" }],\n    [\"Storage almost full\", { text: \"You've used 92% of 50 GB\", kind: \"warning\" }],\n    [\"Message archived\", { action: { label: \"Undo\", onClick: () => toast(\"Message restored\", { kind: \"success\" }) } }],\n  ];\n\n  let n = $state(0);\n</script>\n\n<div style=\"display: grid; place-items: center; min-height: 320px; border-radius: 16px; background: #f3f4f6\">\n  <button\n    type=\"button\"\n    onclick={() => {\n      toast(...samples[n % samples.length]);\n      n = n + 1;\n    }}\n    style=\"height: 40px; padding: 0 16px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; color: #111827; font: 600 13px ui-sans-serif, system-ui, sans-serif; cursor: pointer\"\n  >\n    Show a notification\n  </button><Toaster />\n</div>\n",
+      "target": "stacked-toasts/StackedToastsExample.svelte"
+    },
+    {
+      "path": "stacked-toasts/Item.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import { dismiss, marks, MAX } from \"./stacked-toasts\";\n  import RichText from \"./RichText.svelte\";\n  import type { Toast } from \"./types\";\n  import \"./stacked-toasts.css\";\n\n  let { toast: t, index, still }: { toast: Toast; index: number; still: boolean } = $props();\n\n  const { id, ms = 6000, out } = $derived(t);\n  $effect(() => {\n    void id;\n    if (!ms || still || out) return;\n    const timer = setTimeout(() => dismiss(id), ms);\n    return () => clearTimeout(timer);\n  });\n</script>\n\n<li data-out={out || undefined} data-deep={index > 2 || undefined} style:--i={Math.min(index, 3)} style:z-index={MAX - index}>\n  <i data-kind={t.kind} aria-hidden=\"true\">{marks[t.kind ?? \"info\"]}</i>\n  <div>\n    <b><RichText of={t.title} /></b>{#if t.text}<p><RichText of={t.text} /></p>{/if}{#if t.action}<button\n        type=\"button\"\n        class=\"uv-toasts-act\"\n        onclick={() => {\n          t.action!.onClick();\n          dismiss(id);\n        }}\n      >\n        {t.action.label}\n      </button>{/if}\n  </div>\n  <button type=\"button\" class=\"uv-toasts-x\" aria-label=\"Dismiss\" onclick={() => dismiss(id)}>×</button>\n</li>\n",
+      "target": "stacked-toasts/Item.svelte"
+    },
+    {
+      "path": "stacked-toasts/RichText.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import type { Rich } from \"./rich\";\n\n  let { of }: { of?: Rich } = $props();\n</script>\n\n{#if typeof of === \"function\"}{@render (of as Snippet)()}{:else if of && typeof of === \"object\"}{@render of.snippet(of.value)}{:else}{of}{/if}\n",
+      "target": "stacked-toasts/RichText.svelte"
+    },
+    {
+      "path": "stacked-toasts/rich.ts",
+      "type": "registry:component",
+      "content": "import type { Snippet } from \"svelte\";\n\n/** Plain text, or a snippet. For a snippet that takes a value, bind(icon, \"star\"). */\nexport type Rich = string | number | Snippet | Bound | null | undefined;\n\ntype Bound = { snippet: Snippet<[unknown]>; value: unknown };\n\nexport const bind = <T>(snippet: Snippet<[T]>, value: T): Bound => ({ snippet: snippet as Snippet<[unknown]>, value });\n",
+      "target": "stacked-toasts/rich.ts"
+    },
+    {
+      "path": "stacked-toasts/stacked-toasts.ts",
+      "type": "registry:component",
+      "content": "import type { Rich } from \"./rich\";\nimport type { Options, Toast } from \"./types\";\n\nexport type Kind = \"info\" | \"success\" | \"warning\" | \"error\";\n\n/* one list for the whole app, so toast() works outside components too */\nexport const MAX = 5,\n  NONE: Toast[] = [];\n\nexport let list = NONE,\n  nextId = 0;\n\nexport const readers = new Set<() => void>();\n\nexport const set = (next: Toast[]) => {\n  list = next;\n  readers.forEach((tell) => tell());\n};\n\nexport const subscribe = (tell: () => void) => {\n  readers.add(tell);\n  return () => {\n    readers.delete(tell);\n  };\n};\n\n/** Shows a toast and returns a function that closes it. */\nexport function toast(title: Rich, options: Options = {}) {\n  const id = ++nextId;\n  set([{ ...options, id, title }, ...list].slice(0, MAX));\n  return () => dismiss(id);\n}\n\nexport function dismiss(id: number) {\n  set(list.map((t) => (t.id === id ? { ...t, out: true } : t)));\n  setTimeout(() => set(list.filter((t) => t.id !== id)), 300);\n}\n\nexport const marks = { info: \"i\", success: \"✓\", warning: \"!\", error: \"×\" };\n",
+      "target": "stacked-toasts/stacked-toasts.ts"
+    },
+    {
+      "path": "stacked-toasts/types.ts",
+      "type": "registry:component",
+      "content": "import type { Rich } from \"./rich\";\nimport type { Kind } from \"./stacked-toasts\";\n\nexport type Options = {\n  text?: Rich;\n  kind?: Kind;\n  /** milliseconds; 0 stays until closed */ ms?: number;\n  action?: { label: string; onClick: () => void };\n};\n\nexport type Toast = Options & { id: number; title: Rich; out?: boolean };\n",
+      "target": "stacked-toasts/types.ts"
+    },
+    {
+      "path": "stacked-toasts/stacked-toasts.css",
+      "type": "registry:file",
+      "content": ".uv-toasts { position: fixed; bottom: 24px; inset-inline-end: 24px; z-index: 900; width: min(340px, calc(100vw - 32px)); height: var(--h, 0); margin: 0; padding: 0; list-style: none; font: 13px/1.35 ui-sans-serif, system-ui, \"Segoe UI\", sans-serif; pointer-events: none; }\n.uv-toasts[data-open] { height: var(--all); pointer-events: auto; }\n.uv-toasts > li { position: absolute; bottom: 0; box-sizing: border-box; display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: start; width: 100%; padding: 14px; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; color: #111827; box-shadow: 0 10px 30px -12px #0004; pointer-events: auto; transform-origin: 50% 0; transform: translateY(calc(var(--i) * -14px)) scale(calc(1 - var(--i) * .05)); opacity: calc(1 - var(--i) * .25); transition: transform .4s cubic-bezier(.2, .8, .2, 1), opacity .4s; }\n@starting-style { .uv-toasts > li { transform: translateY(110%); opacity: 0; } }\n.uv-toasts > li[data-deep] { opacity: 0; pointer-events: none; }\n.uv-toasts[data-open] > li { transform: translateY(calc(var(--y) * -1px)); opacity: 1; pointer-events: auto; }\n.uv-toasts > li[data-out], .uv-toasts[data-open] > li[data-out] { opacity: 0; transform: translateX(60%); transition-duration: .3s; }\n.uv-toasts:is([dir=\"rtl\"], [dir=\"rtl\"] *):not(:where([dir=\"rtl\"] [dir=\"ltr\"], [dir=\"rtl\"] [dir=\"ltr\"] *)) > li[data-out] { transform: translateX(-60%); }\n.uv-toasts i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #2563eb; color: #fff; font-style: normal; font-size: 12px; font-weight: 700; }\n.uv-toasts i[data-kind=\"success\"] { background: #15803d; } .uv-toasts i[data-kind=\"warning\"] { background: #b45309; } .uv-toasts i[data-kind=\"error\"] { background: #b91c1c; }\n.uv-toasts b { display: block; font-weight: 600; line-height: 22px; }\n.uv-toasts p { margin: 0; color: #5b6270; }\n.uv-toasts button { margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: #6b7280; font: inherit; cursor: pointer; }\n.uv-toasts-x { width: 24px; height: 24px; font-size: 17px !important; line-height: 1 !important; }\n.uv-toasts-x:hover { background: #f3f4f6; color: #111827; }\n.uv-toasts .uv-toasts-act { margin-top: 6px; color: #1d4ed8; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }\n.uv-toasts button:focus-visible { outline: 2px solid #2563eb; }\n@media (prefers-reduced-motion: reduce) { .uv-toasts > li { transition: none; } }\n",
+      "target": "stacked-toasts/stacked-toasts.css"
+    }
+  ]
+}

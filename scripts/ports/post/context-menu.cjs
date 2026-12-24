@@ -1,0 +1,1 @@
+module.exports = { svelte: { 'Menu.svelte': [['{const kids = $derived(item.items)}{#if item === "-"}<hr />{:else}<button', '{#if item === "-"}<hr />{:else}{const kids = $derived(item.items)}<button']] } };

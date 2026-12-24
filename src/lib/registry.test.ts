@@ -4,8 +4,8 @@ import { createElement, type ComponentType } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CRAFT_RECORDS } from "./craft";
-import { REGISTRY_DIR, REGISTRY_OUT, registryJson, registrySlugs } from "./registry";
-import { registryFiles } from "./registry-read";
+import { PORTS_DIR, PORT_NAMES, REGISTRY_DIR, REGISTRY_OUT, portSlugs, registryJson, registrySlugs } from "./registry";
+import { readPort, registryFiles } from "./registry-read";
 
 const at = (...p: string[]) => path.join(process.cwd(), ...p);
 const slugs = registrySlugs(readdirSync(at(REGISTRY_DIR))).sort();
@@ -16,7 +16,7 @@ describe("React versions of Uiverse Originals", () => {
   });
 
   it("are packed as they are written (npm run registry)", () => {
-    expect(readdirSync(at(REGISTRY_OUT)).sort()).toEqual(slugs.map((s) => `${s}.json`));
+    expect(readdirSync(at(REGISTRY_OUT)).filter((f) => !(PORT_NAMES as string[]).includes(f)).sort()).toEqual(slugs.map((s) => `${s}.json`));
     for (const s of slugs) expect(readFileSync(at(REGISTRY_OUT, `${s}.json`), "utf8") === registryJson(s, registryFiles(s)), `${s}: run npm run registry`).toBe(true);
   });
 
@@ -48,5 +48,34 @@ describe("React versions of Uiverse Originals", () => {
   it.each(slugs)("%s renders on a server", async (s) => {
     const mod = (await (registryFiles(s).length > 1 ? import(`../registry/${s}/site.tsx`) : import(`../registry/${s}.tsx`))) as { default: ComponentType };
     expect(renderToString(createElement(mod.default))).toContain("uv-");
+  });
+});
+
+describe.each(PORT_NAMES)("%s versions of Uiverse Originals", (port) => {
+  const ported = portSlugs(readdirSync(at(PORTS_DIR, port))).sort();
+
+  it("are flagged in craft.json, all of them and nothing else, next to a React version", () => {
+    expect(CRAFT_RECORDS.filter((r) => r.ports).map((r) => r.slug).sort()).toEqual(ported);
+    expect(ported.filter((s) => !slugs.includes(s))).toEqual([]);
+  });
+
+  it("are packed as they are written (npm run registry)", () => {
+    expect(readdirSync(at(REGISTRY_OUT, port)).sort()).toEqual(ported.map((s) => `${s}.json`));
+    for (const s of ported) expect(readFileSync(at(REGISTRY_OUT, port, `${s}.json`), "utf8") === registryJson(s, readPort(port, s), port), `${s}: run npm run registry`).toBe(true);
+  });
+
+  it("import only the framework and their own files, prefix their keyframes and respect reduced motion", () => {
+    const framework = port === "vue" ? /^vue$/ : /^svelte(\/[\w-]+)?$/;
+    for (const s of ported) {
+      const files = readPort(port, s), all = files.map((f) => f.content).join("\n");
+      for (const f of files) {
+        expect([...f.content.matchAll(/(?:from|import) "([^"]+)"/g)].map((m) => m[1]).filter((m) => !framework.test(m) && !files.some((x) => [x.path, x.path.replace(/\.ts$/, "")].includes(path.posix.join(path.posix.dirname(f.path), m)))), f.path).toEqual([]);
+        expect(f.content, f.path).not.toMatch(/className=|from "react/);
+      }
+      expect(files[0].content, s).toMatch(/Uiverse Originals, MIT: free to use and adapt\.[\s*]+(Vue 3\.5|Svelte 5)/);
+      expect(files[1].path, s).toMatch(/Example\.(vue|svelte)$/);
+      expect([...all.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]).filter((k) => !k.startsWith("uv-")), s).toEqual([]);
+      if (/@keyframes|transition:/.test(all)) expect(all, s).toMatch(/prefers-reduced-motion/);
+    }
   });
 });

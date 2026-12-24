@@ -4,12 +4,25 @@ import { CRAFT_RECORDS } from "./craft";
  * React versions of Uiverse Originals. A component is one file, src/registry/<slug>.tsx; a complete website is a
  * folder, src/registry/site-<name>/, with a file per page and its Next.js routes in app/. `npm run registry` packs
  * each into public/r/<slug>.json, which `npx shadcn add` installs and the code panel shows.
+ *
+ * Vue and Svelte versions are a folder each, ports/<vue|svelte>/<slug>/, packed into public/r/<vue|svelte>/<slug>.json
+ * for `npx shadcn-vue add` and `npx shadcn-svelte add`. They're outside src/ because this app can't compile them.
  */
 export const REGISTRY_DIR = "src/registry";
 export const REGISTRY_OUT = "public/r";
+export const PORTS_DIR = "ports";
+
+export const PORTS = {
+  vue: { ext: ".vue", schema: "https://shadcn-vue.com/schema/registry-item.json" },
+  svelte: { ext: ".svelte", schema: "https://shadcn-svelte.com/schema/registry-item.json" },
+};
+export type Port = keyof typeof PORTS;
+export const PORT_NAMES = Object.keys(PORTS) as Port[];
 
 /** What's in the registry, from the names in src/registry. `_site` holds what the websites share. */
 export const registrySlugs = (names: string[]) => names.filter((f) => f.endsWith(".tsx") || f.startsWith("site-")).map((f) => f.replace(/\.tsx$/, ""));
+
+export const portSlugs = (names: string[]) => names.filter((f) => !f.startsWith("."));
 
 export type RegistryFile = { path: string; type: string; target?: string; content: string };
 
@@ -33,12 +46,27 @@ export function siteFiles(slug: string, own: Record<string, string>, shared: Rec
     .map(([at, content]) => file(at, content));
 }
 
-export function registryJson(slug: string, files: RegistryFile[]) {
+/**
+ * A Vue or Svelte version's files, given its folder: the component with the usage notes first, then the example. Each
+ * CLI keeps the folder in its own way: shadcn-vue by `path`, and shadcn-svelte by `target`, under $lib/components.
+ */
+export function portFiles(port: Port, slug: string, own: Record<string, string>): RegistryFile[] {
+  const { ext } = PORTS[port];
+  const rank = (at: string) => (own[at].includes("Uiverse Originals") ? 0 : at.endsWith(`Example${ext}`) ? 1 : at.endsWith(ext) ? 2 : at.endsWith(".ts") ? 3 : 4);
+  return Object.keys(own)
+    .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1))
+    .map((at) => {
+      const file = { path: `${slug}/${at}`, type: "registry:component", content: own[at] };
+      return port === "vue" ? file : { ...file, type: at.endsWith(".css") ? "registry:file" : file.type, target: file.path };
+    });
+}
+
+export function registryJson(slug: string, files: RegistryFile[], port?: Port) {
   const r = CRAFT_RECORDS.find((x) => x.slug === slug);
-  if (!r) throw new Error(`src/registry has ${slug}, which has no record in craft.json`);
+  if (!r) throw new Error(`${port ? `${PORTS_DIR}/${port}` : REGISTRY_DIR} has ${slug}, which has no record in craft.json`);
   return `${JSON.stringify(
     {
-      $schema: "https://ui.shadcn.com/schema/registry-item.json",
+      $schema: port ? PORTS[port].schema : "https://ui.shadcn.com/schema/registry-item.json",
       name: slug,
       type: files.length > 1 ? "registry:block" : "registry:component",
       title: r.title,

@@ -27,6 +27,9 @@ export type Live = {
   dir: "ltr" | "rtl";
   /** its React version, as the shadcn registry item served from public/ (lib/registry.ts) */
   react?: string;
+  /** its Vue and Svelte versions, for shadcn-vue and shadcn-svelte */
+  vue?: string;
+  svelte?: string;
   /** a whole website of several pages: listed on the Complete websites page */
   complete?: boolean;
 };
@@ -51,6 +54,8 @@ type CraftRecord = {
   has3d?: boolean;
   /** has a React version in src/registry/ */
   react?: boolean;
+  /** has a Vue and a Svelte version in ports/ */
+  ports?: boolean;
   /** a whole website of several pages, not one page of one */
   complete?: boolean;
   title: string;
@@ -128,7 +133,7 @@ export function craftItems(): Item[] {
       style: r.style,
       platform: r.device ? PLATFORM[r.device] : (r.platform ?? "web"),
       device: r.device ?? "desktop",
-      tech: r.react ? ["react", "html"] : ["html"],
+      tech: [...(r.react ? ["react"] : []), ...(r.ports ? ["vue", "svelte"] : []), "html"],
       componentType: r.componentType,
       blocks: [],
       hasCode: true,
@@ -150,6 +155,7 @@ export function craftItems(): Item[] {
         aboutAr: r.aboutAr,
         dir: r.dir === "rtl" ? "rtl" : "ltr",
         ...(r.react ? { react: `/r/${r.slug}.json` } : {}),
+        ...(r.ports ? { vue: `/r/vue/${r.slug}.json`, svelte: `/r/svelte/${r.slug}.json` } : {}),
         ...(r.complete ? { complete: true } : {}),
       },
     } satisfies Item;

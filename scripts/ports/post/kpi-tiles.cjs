@@ -1,0 +1,1 @@
+module.exports = { vue: { 'KpiTile.vue': [['"aria-hidden": "true" }, [null])', '"aria-hidden": "true" }, slots.default?.())'], [/import \{ ([^}]*) \} from "vue";/, (_, a) => `import { ${a}, useSlots } from "vue";`], ['const open = ref(false);', 'const slots = useSlots();\nconst open = ref(false);']] } };

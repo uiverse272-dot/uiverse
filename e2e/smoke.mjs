@@ -17,7 +17,7 @@ async function page(guide = '{"status":"off","step":0}') {
 }
 
 /* every main page answers, and the ones that should 404 do */
-for (const [path, want] of [["/", 200], ["/ar", 200], ["/web/fintech", 200], ["/apps", 200], ["/websites", 200], ["/ar/websites", 200], ["/r/button-kit.json", 200], ["/components/hero", 200], ["/explore", 200], ["/palettes", 200], ["/layouts", 200], ["/sketch", 200], ["/saved", 200], ["/saved/all", 200], ["/ar/saved/unsorted", 200], ["/similar?bg=0b0d10&accent=5b8cff&text=f2f5f8", 200], ["/upload?bg=fdf1d6&accent=f8dc3d&text=0254ca", 200], ["/ar/sketch", 200], ["/pricing", 200], ["/finds", 200], ["/ar/finds/submit", 200], ["/component/o-credit-card", 200], ["/screen/o-hero-arabic", 200], ["/legal/privacy", 200], ["/ar/legal/takedown", 200], ["/search?q=fintech", 200], ["/web/bogus", 404], ["/creators", 404]]) {
+for (const [path, want] of [["/", 200], ["/ar", 200], ["/web/fintech", 200], ["/apps", 200], ["/websites", 200], ["/ar/websites", 200], ["/r/button-kit.json", 200], ["/r/vue/button-kit.json", 200], ["/r/svelte/button-kit.json", 200], ["/components/hero", 200], ["/explore", 200], ["/palettes", 200], ["/layouts", 200], ["/sketch", 200], ["/saved", 200], ["/saved/all", 200], ["/ar/saved/unsorted", 200], ["/similar?bg=0b0d10&accent=5b8cff&text=f2f5f8", 200], ["/upload?bg=fdf1d6&accent=f8dc3d&text=0254ca", 200], ["/ar/sketch", 200], ["/pricing", 200], ["/finds", 200], ["/ar/finds/submit", 200], ["/component/o-credit-card", 200], ["/screen/o-hero-arabic", 200], ["/legal/privacy", 200], ["/ar/legal/takedown", 200], ["/search?q=fintech", 200], ["/web/bogus", 404], ["/creators", 404]]) {
   const r = await fetch(base + path);
   log(r.status === want, `${path} → ${r.status}`);
 }
@@ -87,6 +87,17 @@ log(/image\/jpeg/.test(await rpc.text()), "MCP screenshot");
   const piece = p.frameLocator('iframe[src*="login-simple"]').first();
   await piece.getByRole("button", { name: "Sign in", exact: true }).click();
   log(await piece.locator("[aria-invalid=true]").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a live form answers a submit");
+  await p.context().close();
+}
+
+/* a piece's code in each framework, with the command that installs it */
+{
+  const p = await page();
+  await p.goto(`${base}/component/o-button-kit`);
+  for (const [name, cli, at] of [["Vue", "shadcn-vue", "vue/"], ["Svelte", "shadcn-svelte", "svelte/"], ["React", "shadcn", ""]]) {
+    await p.getByRole("group", { name: "Code format" }).getByRole("button", { name, exact: true }).click();
+    log(await p.getByText(`npx ${cli}@latest add ${base}/r/${at}button-kit.json`).waitFor({ timeout: 5000 }).then(() => true, () => false), `${name} code and install command`);
+  }
   await p.context().close();
 }
 

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://shadcn-svelte.com/schema/registry-item.json",
+  "name": "pricing-toggle",
+  "type": "registry:block",
+  "title": "Pricing toggle",
+  "description": "A sliding monthly / yearly control; the prices count to their new values instead of jumping.",
+  "author": "Uiverse Originals (MIT)",
+  "files": [
+    {
+      "path": "pricing-toggle/Pricing.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  /**\n   * Pricing toggle. Uiverse Originals, MIT: free to use and adapt. Svelte 5.56 or newer, no dependencies.\n   *\n   *   <Pricing plans={[{ name: \"Pro\", monthly: 29, yearly: 23.2, features: [\"Unlimited projects\"] }]} />\n   *\n   * A sliding control, and prices that count to their new value instead of jumping. `yearly` is the\n   * price per month when paid by the year. <CountTo> works on its own for any number.\n   */\n  import RichText from \"./RichText.svelte\";\n  import type { Plan } from \"./types\";\n  import CountTo from \"./CountTo.svelte\";\n  import \"./pricing-toggle.css\";\n\n  let {\n    plans,\n    currency = \"USD\",\n    locale = \"en-US\",\n    saving,\n    words = {},\n  }: {\n    plans: Plan[];\n    currency?: string;\n    locale?: string;\n    /** beside the yearly choice, such as \"−20%\" */ saving?: string;\n    words?: { monthly?: string; yearly?: string; per?: string; billed?: string; period?: string };\n  } = $props();\n\n  let yearly = $state(false);\n  const name = $props.id();\n  const w = $derived({ monthly: \"Monthly\", yearly: \"Yearly\", per: \"/ month\", billed: \"billed yearly\", period: \"Billing period\", ...words });\n  /* whole prices stay whole; while counting towards 23.20 the cents show */\n  const money = (cents: boolean) => (v: number) =>\n    new Intl.NumberFormat(locale, { style: \"currency\", currency, minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 }).format(\n      v,\n    );\n</script>\n\n<div class=\"uv-price\">\n  <div class=\"uv-price-seg\" role=\"radiogroup\" aria-label={w.period}>\n    <label><input type=\"radio\" {name} checked={!yearly} onchange={() => (yearly = false)} />{w.monthly}</label><label>\n      <input type=\"radio\" {name} checked={yearly} onchange={() => (yearly = true)} />{w.yearly}{#if saving}<small>{saving}</small>{/if}\n    </label>\n  </div>\n  <div class=\"uv-price-plans\">\n    {#each plans as p (p.name)}{const price = $derived(yearly ? p.yearly : p.monthly)}{const year = $derived(p.yearly * 12)}\n      <section class=\"uv-price-plan\" aria-label={p.name} data-badge={p.badge}>\n        <div>\n          {p.name}{#if p.badge}<small>{p.badge}</small>{/if}\n        </div>\n        <div class=\"uv-price-num\"><b><CountTo value={price} format={money(price % 1 !== 0)} /></b>{w.per}</div>\n        <p class=\"uv-price-note\">\n          {#if yearly}{`${money(year % 1 !== 0)(year)} ${w.billed}`}{/if}\n        </p>\n        <ul>\n          {#each p.features as f (f)}<li>{f}</li>{/each}\n        </ul>\n        {#if p.action}<div class=\"uv-price-act\"><RichText of={p.action} /></div>{/if}\n      </section>{/each}\n  </div>\n</div>\n",
+      "target": "pricing-toggle/Pricing.svelte"
+    },
+    {
+      "path": "pricing-toggle/PricingToggleExample.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import Pricing from \"./Pricing.svelte\";\n  import \"./pricing-toggle.css\";\n</script>\n\n{#snippet buy(label: string, main = false)}<button\n    type=\"button\"\n    style=\"width: 100%; height: 42px; border: 1px solid #3f3f46; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer\"\n    style:background={main ? \"#a78bfa\" : \"none\"}\n    style:color={main ? \"#160c2e\" : \"#f4f4f5\"}\n  >\n    {label}\n  </button>{/snippet}\n\n{#snippet action()}{@render buy(\"Choose Starter\")}{/snippet}\n\n{#snippet action2()}{@render buy(\"Choose Pro\", true)}{/snippet}\n\n<div\n  style=\"max-width: 700px; padding: 28px 24px; border-radius: 18px; background: #0b0b0f; font-family: ui-sans-serif, system-ui, 'Segoe UI', sans-serif\"\n>\n  <Pricing\n    saving=\"−20%\"\n    plans={[\n      { name: \"Starter\", monthly: 12, yearly: 9.6, features: [\"3 projects\", \"Basic analytics\", \"Email support\"], action: action },\n      {\n        name: \"Pro\",\n        monthly: 29,\n        yearly: 23.2,\n        badge: \"Popular\",\n        features: [\"Unlimited projects\", \"Advanced analytics\", \"Priority support\"],\n        action: action2,\n      },\n    ]}\n  />\n</div>\n",
+      "target": "pricing-toggle/PricingToggleExample.svelte"
+    },
+    {
+      "path": "pricing-toggle/CountTo.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import { untrack } from \"svelte\";\n  import \"./pricing-toggle.css\";\n\n  /** Shows `value`, and counts to it whenever it changes. */\n  let { value, format = String, ms = 600 }: { value: number; format?: (value: number) => string; ms?: number } = $props();\n\n  let out = $state<HTMLSpanElement>();\n  let from = untrack(() => value);\n  $effect(() => {\n    void ms; /* before paint, or the new value would flash first */\n    const start = from;\n    if (start === value) return;\n    if (matchMedia(\"(prefers-reduced-motion: reduce)\").matches) {\n      from = value;\n      return;\n    }\n    const t0 = performance.now();\n    let frame = 0;\n    const step = (t: number) => {\n      const k = Math.min(1, Math.max(0, (t - t0) / ms));\n      from = k < 1 ? start + (value - start) * (1 - (1 - k) ** 3) : value;\n      out!.textContent = format(from);\n      if (k < 1) frame = requestAnimationFrame(step);\n    };\n    step(t0);\n    frame = requestAnimationFrame(step);\n    return () => cancelAnimationFrame(frame);\n  });\n</script>\n\n{#key value}<span bind:this={out}>{format(value)}</span>{/key}\n",
+      "target": "pricing-toggle/CountTo.svelte"
+    },
+    {
+      "path": "pricing-toggle/RichText.svelte",
+      "type": "registry:component",
+      "content": "<script lang=\"ts\">\n  import type { Snippet } from \"svelte\";\n  import type { Rich } from \"./rich\";\n\n  let { of }: { of?: Rich } = $props();\n</script>\n\n{#if typeof of === \"function\"}{@render (of as Snippet)()}{:else if of && typeof of === \"object\"}{@render of.snippet(of.value)}{:else}{of}{/if}\n",
+      "target": "pricing-toggle/RichText.svelte"
+    },
+    {
+      "path": "pricing-toggle/rich.ts",
+      "type": "registry:component",
+      "content": "import type { Snippet } from \"svelte\";\n\n/** Plain text, or a snippet. For a snippet that takes a value, bind(icon, \"star\"). */\nexport type Rich = string | number | Snippet | Bound | null | undefined;\n\ntype Bound = { snippet: Snippet<[unknown]>; value: unknown };\n\nexport const bind = <T>(snippet: Snippet<[T]>, value: T): Bound => ({ snippet: snippet as Snippet<[unknown]>, value });\n",
+      "target": "pricing-toggle/rich.ts"
+    },
+    {
+      "path": "pricing-toggle/types.ts",
+      "type": "registry:component",
+      "content": "import type { Rich } from \"./rich\";\n\nexport type Plan = {\n  name: string;\n  monthly: number;\n  /** per month, paid by the year */ yearly: number;\n  features: string[];\n  badge?: string;\n  action?: Rich;\n};\n",
+      "target": "pricing-toggle/types.ts"
+    },
+    {
+      "path": "pricing-toggle/pricing-toggle.css",
+      "type": "registry:file",
+      "content": ".uv-price, .uv-price * { box-sizing: border-box; }\n.uv-price { --_a: var(--uv-accent, #a78bfa); container-type: inline-size; display: grid; justify-items: center; gap: 26px; color: #f4f4f5; font-size: 14px; line-height: 1.4; }\n.uv-price-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 4px; border: 1px solid #27272a; border-radius: 99px; background: #18181b; }\n.uv-price-seg::before { content: \"\"; position: absolute; top: 4px; bottom: 4px; inset-inline-start: 4px; width: calc(50% - 4px); border-radius: 99px; background: #f4f4f5; transition: inset-inline-start .45s cubic-bezier(.2, .8, .2, 1.15); }\n.uv-price-seg:has(label:last-of-type :checked)::before { inset-inline-start: 50%; }\n.uv-price-seg label { position: relative; display: grid; grid-auto-flow: column; gap: 6px; align-items: center; justify-content: center; height: 36px; padding: 0 18px; border-radius: 99px; color: #a1a1aa; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color .3s; }\n.uv-price-seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }\n.uv-price-seg label:has(:checked) { color: #0b0b0f; }\n.uv-price-seg label:has(:focus-visible) { outline: 2px solid var(--_a); outline-offset: 2px; }\n.uv-price-seg small { font-size: 11px; color: #22c55e; }\n.uv-price-seg label:has(:checked) small { color: #15803d; }\n.uv-price-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 14px; width: 100%; }\n.uv-price-plan { display: flex; flex-direction: column; padding: 22px; border: 1px solid #27272a; border-radius: 18px; background: #111114; }\n.uv-price-plan[data-badge] { border-color: color-mix(in srgb, var(--_a) 40%, #111114); background: linear-gradient(180deg, color-mix(in srgb, var(--_a) 16%, #111114), #111114 70%); }\n.uv-price-plan > div:first-child { display: flex; align-items: center; justify-content: space-between; min-height: 24px; font-weight: 650; }\n.uv-price-plan > div:first-child small { padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--_a) 24%, #111114); color: color-mix(in srgb, var(--_a) 70%, #fff); font-size: 11px; font-weight: 600; }\n.uv-price-num { display: flex; align-items: baseline; gap: 6px; margin-top: 14px; color: #8f8f99; }\n.uv-price-num b { color: #f4f4f5; font-size: 44px; font-weight: 700; line-height: 1.3; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }\n.uv-price-note { min-height: 18px; margin: 0; color: #8f8f99; font-size: 12.5px; }\n.uv-price ul { display: grid; gap: 8px; margin: 16px 0 20px; padding: 0; list-style: none; color: #d4d4d8; }\n.uv-price li::before { content: \"✓\"; margin-inline-end: 8px; color: var(--_a); }\n.uv-price-act { margin-top: auto; }\n@media (prefers-reduced-motion: reduce) { .uv-price *, .uv-price *::before { transition: none !important; } }\n",
+      "target": "pricing-toggle/pricing-toggle.css"
+    }
+  ]
+}

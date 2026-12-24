@@ -423,22 +423,28 @@ function LiveOverview({ item }: { item: Item }) {
 
 type CodeFile = { path: string; target?: string; content: string };
 
+const FORMATS = { react: "React", vue: "Vue", svelte: "Svelte", html: "HTML" };
+type Format = keyof typeof FORMATS;
+const CLI = { react: "shadcn", vue: "shadcn-vue", svelte: "shadcn-svelte" };
+
 /*
  * The piece's own file is its code: fetched as it's served, so what you copy is what just ran. A
- * piece with a React version (lib/registry.ts) opens on that, with the command that installs it. A
- * website is many files, listed where the command puts them.
+ * piece with a React, Vue or Svelte version (lib/registry.ts) opens on the first of those, with the
+ * command that installs it. One of several files lists them where the command puts them.
  */
 function LiveCode({ item }: { item: Item }) {
   const { lang, t } = useI18n();
   const c = t.detail.code;
-  const { src, react } = item.live!;
-  const [format, setFormat] = useState<"react" | "html">(react ? "react" : "html");
-  const url = format === "react" ? react! : src;
+  const { src: html, react, vue, svelte } = item.live!;
+  const urls = { react, vue, svelte, html };
+  const formats = (Object.keys(FORMATS) as Format[]).filter((f) => urls[f]);
+  const [format, setFormat] = useState(formats[0]);
+  const url = urls[format]!;
   /* by URL, so switching back doesn't load it again; null when it failed */
   const [loaded, setLoaded] = useState<Record<string, CodeFile[] | null>>({});
   const [at, setAt] = useState(0);
   const files = loaded[url];
-  const many = format === "react" && files && files.length > 1 ? files : null;
+  const many = files && files.length > 1 ? files : null;
   const file = files?.[many ? at : 0];
   const code = file?.content;
   useEffect(() => {
@@ -446,7 +452,7 @@ function LiveCode({ item }: { item: Item }) {
     let on = true;
     fetch(url)
       .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
-      .then((text): CodeFile[] => (url === react ? JSON.parse(text).files : [{ path: url, content: text }]))
+      .then((text): CodeFile[] => (url === html ? [{ path: url, content: text }] : JSON.parse(text).files))
       .then(
         (got) => on && setLoaded((l) => ({ ...l, [url]: got })),
         () => on && setLoaded((l) => ({ ...l, [url]: null })),
@@ -454,26 +460,45 @@ function LiveCode({ item }: { item: Item }) {
     return () => {
       on = false;
     };
-  }, [url, react, files]);
+  }, [url, html, files]);
   const button = "border border-border px-2 py-1 text-[12px] font-medium hover:bg-bg-subtle";
   /* the address this page was opened at; the code only arrives in the browser, so there always is one */
-  const install = format === "react" && code ? `npx shadcn@latest add ${window.location.origin}${url}` : null;
+  const install = format !== "html" && code ? `npx ${CLI[format]}@latest add ${window.location.origin}${url}` : null;
+  const mono = (text?: string) => (
+    <code dir="ltr" className="font-mono text-text-2">
+      {text}
+    </code>
+  );
+  const note = () => {
+    if (!many) return c.installNote;
+    const [folder] = many[0].path.split("/");
+    if (format === "react") return fillNodes(c.installSite, { path: mono(`/${folder}`), tag: mono(`<${many[0].content.match(/export default function (\w+)/)?.[1]} />`) });
+    return fillNodes(`${c.installPort} ${format === "vue" ? c.setupVue : c.setupSvelte} ${c.copyPort}`, {
+      path: mono(folder),
+      example: mono(many.find((f) => /Example\.\w+$/.test(f.path))?.path.split("/")[1]),
+      version: <bdi>{many[0].content.match(/(Vue|Svelte) \d+(\.\d+)?/)?.[0]}</bdi>,
+      init: mono("npx shadcn-svelte@latest init"),
+    });
+  };
   return (
     <div className="border border-border bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
         <span className="flex flex-wrap items-center gap-3">
-          {react ? (
+          {formats.length > 1 ? (
             <span role="group" aria-label={c.format} className="flex items-center gap-1 border border-border p-0.5">
-              {(["react", "html"] as const).map((f) => (
+              {formats.map((f) => (
                 <button
                   key={f}
-                  onClick={() => setFormat(f)}
+                  onClick={() => {
+                    setFormat(f);
+                    if (f !== format) setAt(0);
+                  }}
                   aria-pressed={format === f}
                   className={`px-2.5 py-1 text-[12px] font-medium transition-colors ${
                     format === f ? "bg-accent text-accent-fg" : "text-text-2 hover:text-text"
                   }`}
                 >
-                  {f === "react" ? "React" : "HTML"}
+                  {FORMATS[f]}
                 </button>
               ))}
             </span>
@@ -483,7 +508,7 @@ function LiveCode({ item }: { item: Item }) {
         <span className="flex items-center gap-3">
           <span className="border border-border px-1.5 py-0.5 font-mono text-[10.5px] text-text-3">{c.original}</span>
           {format === "html" ? (
-            <a href={src} download className={button}>
+            <a href={html} download className={button}>
               {c.download}
             </a>
           ) : code ? (
@@ -503,12 +528,7 @@ function LiveCode({ item }: { item: Item }) {
             <CopyValue value={install} label={t.common.copy} mono={false} className="shrink-0 self-stretch border-s border-border bg-surface px-2.5" />
           </div>
           <p className="pt-2 text-[12px] leading-relaxed text-text-3">
-            {many
-              ? fillNodes(c.installSite, {
-                  path: <code dir="ltr" className="font-mono text-text-2">/{many[0].path.split("/")[0]}</code>,
-                  tag: <code dir="ltr" className="font-mono text-text-2">{`<${many[0].content.match(/export default function (\w+)/)?.[1]} />`}</code>,
-                })
-              : c.installNote}
+            {note()}
           </p>
         </div>
       ) : null}
