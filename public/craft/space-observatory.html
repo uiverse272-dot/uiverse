@@ -1,0 +1,840 @@
+<!doctype html>
+<!-- Observatory landing page — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Farfield, a small invented night-sky residency. The sky chart, Milky Way, moon phase, moonrise and dark hours are
+     worked out for the real date: slide the hour, pick a night. Scroll out past five bodies, each its own shader,
+     then choose a room and book a night. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Farfield — nights under a dark sky</title>
+<style>
+  :root {
+    --bg: #12141d; --deep: #0d0f16; --ink: #f1f4f4; --soft: #a9b5c0; --line: rgba(214, 236, 244, .24); --faint: rgba(214, 236, 244, .12); --ice: #bfeaf0; --bad: #ffb39a;
+    --sans: "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.2, .7, .2, 1); --pad: 40px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); scroll-behavior: smooth; scroll-padding-top: 24px; }
+  body { background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; text-align: inherit; }
+  a { color: inherit; text-decoration: none; }
+  svg, canvas { display: block; }
+  :focus-visible { outline: 1px solid #fff; outline-offset: 4px; border-radius: 3px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .lt svg { height: 1.7em; width: auto; max-width: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  .wrap { max-width: 1520px; margin: 0 auto; padding: 0 var(--pad); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 46px; padding: 0 24px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 23px; font-size: 15px; white-space: nowrap; transition: background-color .2s, color .2s, border-color .2s; }
+  .btn:hover { background: #fff; color: #12141d; border-color: #fff; }
+  .btn.go { background: #f1f4f4; color: #12141d; border-color: #f1f4f4; }
+  .btn.go:hover { background: #fff; }
+  .link { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+
+  /* ── opening ── */
+  .hero { position: relative; height: 100vh; height: 100svh; min-height: 560px; overflow: hidden; }
+  .hero > canvas, .deep canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 28px var(--pad); font-size: 15px; }
+  .bar .lt { font-size: 17px; }
+  .bar nav { display: flex; align-items: center; gap: 32px; }
+  .bar nav a:not(.btn) { padding: 8px 0; background: linear-gradient(currentColor, currentColor) 0 90% / 0 1px no-repeat; transition: background-size .3s var(--ease); }
+  .bar nav a:not(.btn):hover { background-size: 100% 1px; }
+
+  .say { position: absolute; left: var(--pad); top: 25%; width: min(410px, calc(100% - var(--pad) * 2)); }
+  .say p { font-size: 23px; line-height: 1.38; text-wrap: pretty; }
+  .now { position: absolute; left: var(--pad); top: calc(25% + 176px); display: flex; align-items: center; gap: 16px; font-size: 14px; line-height: 1.45; color: var(--soft); }
+  .now svg { width: 52px; height: 52px; flex: none; color: #fff; }
+  .now b { display: block; color: var(--ink); font-weight: 400; }
+  .hero h1 { position: absolute; left: var(--pad); bottom: 52px; width: min(62%, 1000px); }
+  .hero h1 svg { width: 100%; height: auto; }
+
+  /* ── tonight ── */
+  .tonight { padding-top: 120px; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
+  h2.lt { font-size: 48px; line-height: 1; font-weight: 400; margin-left: -2px; }
+  .head p { color: var(--soft); max-width: 27em; text-wrap: pretty; }
+  .sky { display: grid; grid-template-columns: minmax(0, 640px) minmax(0, 1fr); gap: 72px; margin-top: 56px; align-items: center; }
+  .dome { position: relative; }
+  .dome canvas { width: 100%; aspect-ratio: 1; touch-action: pan-y; cursor: crosshair; }
+  .hour { display: grid; grid-template-columns: auto 1fr; gap: 0 24px; align-items: center; margin-top: 20px; font-size: 14px; color: var(--soft); }
+  .hour output { font-size: 24px; color: var(--ink); min-width: 74px; }
+  input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; height: 40px; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); }
+  input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border: 0; border-radius: 50%; background: #fff; }
+  input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.3); }
+  .facts { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 40px; align-items: center; }
+  .disc { position: relative; width: 232px; aspect-ratio: 1; }
+  .disc canvas { width: 100%; height: 100%; border-radius: 50%; }
+  .disc::before { content: ""; position: absolute; inset: -20px; border: 1px solid var(--line); border-radius: 50%; }
+  .disc i { position: absolute; inset: -20px; transform: rotate(calc(var(--p, 0) * 360deg)); }
+  .disc i::after { content: ""; position: absolute; left: calc(50% - 5px); top: -5px; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+  .facts h3 { font-size: 25px; font-weight: 400; line-height: 1.2; }
+  .facts h3 + p { color: var(--soft); margin-top: 8px; }
+  dl.t { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
+  dl.t div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--faint); }
+  dl.t dt { color: var(--soft); }
+  dl.t dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .best { margin-top: 28px; padding-top: 0; color: var(--soft); min-height: 3em; text-wrap: pretty; }
+  .nights { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); margin-top: 56px; border-block: 1px solid var(--line); }
+  .nights button { position: relative; display: grid; justify-items: center; gap: 10px; padding: 18px 0 14px; font-size: 13px; line-height: 1.35; color: var(--soft); text-align: center; transition: color .2s, background-color .2s; }
+  .nights button:hover { color: #fff; background: rgba(191, 234, 240, .05); }
+  .nights button::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: #fff; transform: scaleX(0); transition: transform .35s var(--ease); }
+  .nights [aria-pressed=true] { color: #fff; }
+  .nights [aria-pressed=true]::before { transform: none; }
+  .nights svg { width: 28px; height: 28px; }
+
+  /* ── outward ── */
+  .deep { position: relative; height: 700vh; margin-top: 140px; }
+  .deep .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+  .stop { position: absolute; left: var(--pad); bottom: 56px; width: min(620px, calc(100% - var(--pad) * 2)); visibility: hidden; opacity: 0; }
+  .stop h3 { margin-bottom: 22px; }
+  .stop h3 svg { height: 118px; width: auto; max-width: 100%; overflow: visible; fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+  .stop h3 path { stroke-dasharray: 1; stroke-dashoffset: var(--off, 0); }
+  .stop p { max-width: 27em; font-size: 18px; text-wrap: pretty; }
+  .stop small { display: block; margin-top: 14px; font-size: 14px; color: var(--soft); }
+  .far { position: absolute; left: var(--pad); top: 48px; }
+  .far p { font-size: 14px; color: var(--soft); }
+  .far .n { font-size: 27px; color: var(--ink); line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .way { --w: 112px; position: absolute; right: var(--pad); bottom: 44px; display: flex; list-style: none; margin-right: -24px; }
+  .way::before { content: ""; position: absolute; left: calc(var(--w) / 2); right: calc(var(--w) / 2); top: 12px; height: 1px; background: rgba(255, 255, 255, .5); }
+  .way::after { content: ""; position: absolute; left: calc(var(--w) / 2 - 7px); top: 6px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transform: translateX(calc(var(--s, 0) * var(--w))); }
+  .way li { width: var(--w); }
+  .way button { display: grid; justify-items: center; align-content: start; gap: 13px; width: 100%; height: 48px; padding-top: 9px; font-size: 14px; line-height: 1.4; color: var(--soft); white-space: nowrap; transition: color .2s; }
+  .way button::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1px solid #fff; background: #14161f; position: relative; }
+  .way button:hover, .way [aria-current=true] { color: #fff; }
+
+  /* ── rooms ── */
+  .rooms { padding-top: 140px; }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 56px; }
+  .room { position: relative; display: flex; flex-direction: column; }
+  .room figure { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: var(--deep); }
+  .room canvas { width: 100%; height: 100%; }
+  .room figcaption { position: absolute; left: 24px; top: 24px; }
+  .room figcaption .lt { font-size: 21px; }
+  .room p { margin-top: 18px; color: var(--soft); text-wrap: pretty; flex: 1; max-width: 26em; }
+  .room div { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .room div b { font-weight: 400; font-size: 18px; }
+
+  /* ── booking ── */
+  .book { padding-block: 140px 120px; }
+  .form { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 72px; margin-top: 56px; align-items: start; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .cal span { font-size: 13px; color: var(--soft); padding-bottom: 10px; text-align: center; }
+  .cal button { position: relative; aspect-ratio: 1 / .92; border-top: 1px solid var(--faint); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 14px; transition: background-color .2s, color .2s; }
+  .cal button svg { width: 26px; height: 26px; }
+  .cal button em { position: absolute; left: 18%; right: 18%; bottom: 9px; height: 1px; background: var(--faint); }
+  .cal button em::after { content: ""; position: absolute; left: 0; top: 0; height: 100%; width: calc(var(--d) * 100%); background: var(--ice); }
+  .cal button:hover:not(:disabled) { background: rgba(191, 234, 240, .08); }
+  .cal button:disabled { cursor: default; color: #8792a0; }
+  .cal button:disabled svg { opacity: .3; }
+  .cal button:disabled em { visibility: hidden; }
+  .cal [aria-pressed=true], .cal [aria-pressed=true]:hover:not(:disabled) { background: #f1f4f4; color: #12141d; border-radius: 4px; }
+  .cal [aria-pressed=true] em { background: rgba(18, 20, 29, .2); }
+  .cal [aria-pressed=true] em::after { background: #12141d; }
+  .key { margin-top: 18px; font-size: 14px; color: var(--soft); display: flex; gap: 8px 28px; flex-wrap: wrap; }
+  .key i { display: inline-block; width: 28px; height: 1px; background: var(--ice); vertical-align: middle; margin-right: 10px; }
+  .pick { border-top: 1px solid var(--line); padding-top: 20px; }
+  .pick h3 { font-weight: 400; font-size: 25px; line-height: 1.25; }
+  .pick h3 + p { color: var(--soft); margin-top: 6px; min-height: 3em; }
+  fieldset { border: 0; margin-top: 22px; }
+  legend, .lab { font-size: 14px; color: var(--soft); margin-bottom: 8px; display: block; }
+  .opts { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 4px; }
+  .opts label { position: relative; display: grid; place-items: center; height: 46px; font-size: 14px; cursor: pointer; text-align: center; transition: background-color .2s, color .2s; }
+  .opts label + label { border-left: 1px solid var(--faint); }
+  .opts input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .opts label:hover { background: rgba(191, 234, 240, .08); }
+  .opts label:has(:checked) { background: #f1f4f4; color: #12141d; }
+  .opts label:has(:focus-visible) { outline: 1px solid #fff; outline-offset: 3px; }
+  .step { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
+  .step .lab { margin: 0; }
+  .step div { display: flex; align-items: center; gap: 6px; }
+  .step button { width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; font-size: 20px; line-height: 1; transition: border-color .2s; }
+  .step button:hover:not(:disabled) { border-color: #fff; }
+  .step button:disabled { opacity: .4; cursor: default; }
+  .step output { width: 34px; text-align: center; }
+  .fld { display: block; margin-top: 16px; }
+  .fld input { width: 100%; height: 46px; background: var(--deep); border: 1px solid var(--line); border-radius: 4px; padding: 0 14px; outline: 0; transition: border-color .2s; }
+  .fld input:hover { border-color: rgba(214, 236, 244, .45); }
+  .fld input:focus { border-color: #fff; }
+  .fld input[aria-invalid=true] { border-color: var(--bad); }
+  .err { display: block; font-size: 14px; color: var(--bad); }
+  .err:not(:empty) { margin-top: 6px; }
+  .sum { display: flex; justify-content: space-between; align-items: baseline; margin: 24px 0 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .sum b { font-weight: 400; font-size: 25px; font-variant-numeric: tabular-nums; }
+  .pick .btn { width: 100%; }
+  .fine { font-size: 14px; color: var(--soft); margin-top: 14px; }
+  .ticket { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 72px; margin-top: 56px; align-items: center; }
+  .ticket[hidden], .form[hidden] { display: none; }
+  .ticket figure { position: relative; aspect-ratio: 3 / 4; overflow: hidden; }
+  .ticket canvas { width: 100%; height: 100%; }
+  .ticket h3 { font-weight: 400; font-size: 34px; line-height: 1.2; max-width: 16em; text-wrap: balance; }
+  .ticket ul { list-style: none; margin: 28px 0 32px; max-width: 460px; }
+  .ticket li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--faint); }
+  .ticket li span { color: var(--soft); }
+
+  footer { border-top: 1px solid var(--line); padding: 32px 0 40px; font-size: 14px; color: var(--soft); }
+  footer .wrap { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; }
+  footer p { max-width: 34em; }
+  footer a { white-space: nowrap; color: var(--ink); padding: 10px 0; }
+
+  @media (max-width: 1180px) {
+    .sky { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+    .facts { grid-template-columns: 1fr; gap: 44px; }
+    .disc { width: 200px; margin: 20px 0 0 20px; }
+    dl.t { grid-template-columns: 1fr; margin-top: 28px; }
+    .form { grid-template-columns: minmax(0, 1fr) 360px; gap: 48px; }
+    .ticket { grid-template-columns: 360px minmax(0, 1fr); gap: 48px; }
+  }
+  @media (max-width: 860px) {
+    :root { --pad: 24px; }
+    .bar { padding-block: 20px; }
+    .bar nav { gap: 22px; }
+    .say { top: auto; bottom: calc(168px + 13.4vw); }
+    .say p { font-size: 20px; }
+    .now { top: auto; bottom: calc(88px + 13.4vw); }
+    .hero h1 { width: calc(100% - var(--pad) * 2); bottom: 44px; }
+    .tonight, .rooms { padding-top: 88px; }
+    .head { flex-direction: column; align-items: flex-start; gap: 18px; }
+    h2.lt { font-size: 38px; }
+    .sky, .form, .ticket { grid-template-columns: minmax(0, 1fr); gap: 48px; margin-top: 40px; }
+    .facts { grid-template-columns: 180px minmax(0, 1fr); gap: 40px; }
+    .disc { width: 160px; }
+    dl.t { grid-template-columns: 1fr 1fr; }
+    .nights { grid-template-columns: repeat(14, 68px); overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad); }
+    .nights button::before { top: 0; }
+    .deep { margin-top: 96px; }
+    .stop { bottom: 74px; }
+    .stop h3 svg { height: 84px; }
+    .stop h3 { margin-bottom: 14px; }
+    .stop p { font-size: 17px; }
+    .far { top: 32px; }
+    .way button span { display: none; }
+    .way { --w: 48px; left: calc(var(--pad) - 20px); right: auto; bottom: 12px; margin: 0; }
+    .three { gap: 14px; margin-top: 40px; }
+    .room figcaption { left: 14px; top: 14px; } .room figcaption .lt { font-size: 16px; }
+    .book { padding-block: 88px; }
+    .ticket figure { max-width: 420px; }
+  }
+  @media (max-width: 620px) {
+    .bar nav a:not(.btn) { display: none; }
+    .bar .btn { height: 42px; padding: 0 18px; }
+    .facts { grid-template-columns: 128px minmax(0, 1fr); gap: 34px; }
+    .disc { width: 112px; margin: 14px 0 0 14px; }
+    .disc::before, .disc i { inset: -14px; }
+    .facts h3 { font-size: 21px; }
+    dl.t { grid-template-columns: 1fr; }
+    .three { grid-template-columns: 1fr; gap: 44px; }
+    .room figure { aspect-ratio: 1; }
+    .room figcaption { left: 20px; top: 20px; } .room figcaption .lt { font-size: 21px; }
+    .cal button { aspect-ratio: auto; height: 66px; gap: 5px; }
+    .cal button svg { width: 20px; height: 20px; }
+    .cal button em { bottom: 6px; }
+    footer .wrap { flex-direction: column; align-items: flex-start; }
+  }
+  @media (max-width: 350px) { .say p { font-size: 18px; } }
+  @media (max-height: 700px) { .stop h3 svg { height: 72px; } .stop p { font-size: 16px; } .now { display: none; } .say { bottom: 130px; } }
+  @media (max-height: 700px) and (min-width: 861px) { .say { bottom: auto; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<header class="hero" id="top">
+  <canvas id="open" role="img" aria-label="A streak of cold light rising from a dark planet's horizon and bending through a glass moon"></canvas>
+  <div class="bar"><a href="#top" class="lt" data-t="Farfield" data-w=".85"></a>
+    <nav aria-label="Main"><a href="#tonight">Tonight</a><a href="#outward">Outward</a><a href="#rooms">Rooms</a><a class="btn go" href="#book">Book a night</a></nav></div>
+  <div class="say"><p>An observatory with three bedrooms, on a plateau 1,840 metres up and sixty kilometres from the nearest street light.</p></div>
+  <div class="now" id="now"></div>
+  <h1 class="lt" data-t="FARFIELD" data-w=".42"></h1>
+</header>
+
+<main>
+<section class="tonight wrap" id="tonight">
+  <div class="head"><h2 class="lt" data-t="Tonight" data-w=".6" id="t-title"></h2><p id="t-date"></p></div>
+  <div class="sky">
+    <div class="dome">
+      <canvas id="dome" role="img" aria-label="Chart of the whole sky over Farfield, with the zenith in the middle"></canvas>
+      <label class="hour"><output id="clock"></output><input type="range" id="hour" min="0" max="84" step="1" aria-label="Hour of the night"></label>
+    </div>
+    <div>
+      <div class="facts"><div class="disc"><canvas id="disc" width="464" height="464" role="img" aria-label="The moon as it will look"></canvas><i></i></div><div><h3 id="phase"></h3><p id="lit"></p></div></div>
+      <dl class="t" id="times"></dl>
+      <p class="best" id="best" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="nights" id="nights" role="group" aria-label="Choose a night"></div>
+</section>
+
+<section class="deep" id="outward" aria-label="Outward, past five bodies">
+  <div class="pin">
+    <canvas id="deep" aria-hidden="true"></canvas>
+    <div class="far"><p>Distance from the garden</p><p class="n" id="dist"></p><p id="lighttime"></p></div>
+    <div id="stops"></div>
+    <ol class="way" id="way"></ol>
+  </div>
+</section>
+
+<section class="rooms wrap" id="rooms">
+  <div class="head"><h2 class="lt" data-t="Three rooms" data-w=".6"></h2><p>Each has its own telescope, a red reading lamp and a bell that rings only if you ask to be woken for something.</p></div>
+  <div class="three" id="three"></div>
+</section>
+
+<section class="book wrap" id="book">
+  <div class="head"><h2 class="lt" data-t="Book a night" data-w=".6"></h2><p>The best nights are near the new moon. The line under each date shows how long the sky stays fully dark with the moon down.</p></div>
+  <form class="form" id="form" novalidate>
+    <div><div class="cal" id="cal"></div><p class="key"><span><i></i>Dark, moonless hours</span><span>Grey nights are taken</span></p></div>
+    <div class="pick">
+      <h3 id="p-date"></h3><p id="p-sky" aria-live="polite"></p>
+      <fieldset><legend>Room</legend><div class="opts" id="opts"></div></fieldset>
+      <div class="step"><span class="lab" id="g-l">Guests</span><div role="group" aria-labelledby="g-l"><button type="button" id="less" aria-label="One guest fewer">−</button><output id="guests" aria-live="polite">1</output><button type="button" id="more" aria-label="One guest more">+</button></div></div>
+      <label class="fld"><span class="lab">Name</span><input id="name" autocomplete="name" aria-describedby="e-name"><span class="err" id="e-name"></span></label>
+      <label class="fld"><span class="lab">Email</span><input id="email" type="email" autocomplete="email" aria-describedby="e-email"><span class="err" id="e-email"></span></label>
+      <p class="sum"><span>One night, supper and breakfast</span><b id="total"></b></p>
+      <button class="btn go">Hold this night</button>
+      <p class="fine">Nothing is charged. If cloud wins, you move the night for free.</p>
+    </div>
+  </form>
+  <div class="ticket" id="ticket" hidden>
+    <figure><canvas id="stub" role="img" aria-label="Your ticket, printed with the moon of that night"></canvas></figure>
+    <div><h3 id="k-title" tabindex="-1"></h3><ul id="k-list"></ul><button class="btn" id="again">Change the booking</button></div>
+  </div>
+</section>
+</main>
+<footer><div class="wrap"><p>Farfield is an invented place at 46.5° north, 15° east. The moon and stars above are calculated for that spot and are real; bookings go nowhere and stay on this page.</p><a href="#top" class="link">Back to the horizon</a></div></footer>
+
+<script id="scene" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 size;                  // canvas in px
+uniform float S, cell, t, seed, grain;
+uniform vec3 a, b;                  // two things at most: centre x, y and radius, in units of S from the middle, y up
+uniform vec2 kind;                  // what they are
+uniform float mixb;                 // how much of the second one shows
+uniform vec4 beam;                  // the streak behind: angle, offset, width, strength
+uniform vec2 light;                 // the pointer
+uniform vec4 sky;                   // moon phase 0…1; latitude and sidereal angle (radians); daylight 0…1
+uniform vec3 c0, c1, c2, c3, c4;    // night, haze, glow, heat, core
+
+float sq(float x) { return x * x; }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y);
+}
+float fbm(vec2 p) { float v = 0., k = .5; for (int i = 0; i < 4; i++) { v += k * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; k *= .5; } return v; }
+/* the whole picture is one "temperature"; this turns it into ink, like a thermal print */
+vec3 ink(float v) {
+  vec3 c = mix(c0, c1, smoothstep(.02, .34, v));
+  c = mix(c, c2, smoothstep(.3, .58, v));
+  c = mix(c, c3, smoothstep(.62, .82, v));
+  return mix(c, c4, smoothstep(.82, 1.06, v));
+}
+float edge(float r, float R) { return smoothstep(1., 1. - 3. / (S * R), r); }
+
+/* a streak of light through the middle of the picture */
+float streak(vec2 p, vec4 k) {
+  vec2 d = vec2(cos(k.x), sin(k.x));
+  float s = dot(p, d), n = dot(p, vec2(-d.y, d.x)) - k.y - light.y * .03;
+  n += .14 * s * s;
+  float far = smoothstep(.4, -1.2, s), w = (.05 + .17 * far * far) * k.z;
+  float v = exp(-sq(n / w)) * mix(.62, 1.02, smoothstep(.2, -.5, s)) * smoothstep(1.7, .5, s);
+  float h = .3 * exp(-sq(n / (.24 + .4 * far))) * smoothstep(1.9, -.2, s);
+  return (v + h * (1. - v)) * k.w;
+}
+/* clear glass: the light wells up into a flame inside it */
+float glass(vec2 q, float ang, float under) {
+  float r = length(q); if (r > 1.05) return 0.; vec2 d = vec2(cos(ang), sin(ang));
+  float z = sqrt(max(0., 1. - r * r)), lens = 1. / (1. + .6 * z), al = dot(q, d), si = dot(q, vec2(d.y, -d.x));
+  float x = al * mix(1., lens * 1.35, .7) - light.y * .12, n = si * lens * 1.3 - .16 * al * al - .06 + light.x * .14;
+  float body = .57 * smoothstep(-.42, .4, .02 + .66 * exp(-sq((n + .08) / .34)) + .03 * sin(t * .4) - x);
+  float g = body + .56 * exp(-sq((x - .14) / .46) - sq((n + .03 + x * .16) / .2)) * smoothstep(-.2, .5, body * 2.);
+  g += .2 * smoothstep(.9, -.2, al) * (1. - body);
+  g *= mix(1., .3, smoothstep(.1, 1., al * .8 + si * .45 + .12));
+  return g + .13 * sq(1. - z) * smoothstep(.1, -1., si);
+}
+/* craters push the surface about; the light does the rest */
+vec2 dents(vec2 u, float n) {
+  vec2 i = floor(u * n), f = fract(u * n), s = vec2(0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(x, y), h = hash2(i + g + n * 7.3), d = f - g - .2 - .6 * h; float R = .1 + .34 * h.x * h.y + .05, l = length(d) / R;
+    s += d / (l * R + .001) * (smoothstep(.25, .85, l) * smoothstep(1.02, .85, l) * 1.1 - smoothstep(.95, 1.08, l) * smoothstep(1.7, 1.08, l) * .6) * step(.25, h.y);
+  }
+  return s;
+}
+float moon(vec2 q) {
+  float r2 = dot(q, q); if (r2 >= 1.) return 0.;
+  float z = sqrt(1. - r2), ph = sky.x * 6.28318;
+  vec2 u = q / (1. + z);
+  float sea = smoothstep(.42, .66, fbm(u * 3.1 + 4.7));
+  vec3 n = normalize(vec3(q + (dents(u, 3.) * .3 + dents(u + 3., 7.) * .26 + dents(u + 9., 15.) * .18) * (1. - .55 * sea), z));
+  vec3 L = normalize(vec3(sin(ph), .08, -cos(ph)));
+  float lit = max(0., dot(n, L)), soft = smoothstep(-.12, .5, dot(vec3(q, z), L));
+  return .07 + soft * (.1 + pow(lit, .75) * .56) * (1. - .42 * sea) + .05 * sq(1. - z);
+}
+/* a red world: dust on the move, lit from the lower left */
+float storm(vec2 q) {
+  float r = length(q); if (r >= 1.) return .3 * exp(-(r - 1.) * 7.) * smoothstep(.6, -.8, dot(q / r, vec2(.72, .69)));
+  float z = sqrt(1. - r * r); vec3 n = vec3(q, z);
+  vec2 u = vec2(atan(n.x, z) + t * .04, asin(q.y)); u = mat2(.94, .34, -.34, .94) * u;
+  vec2 w = vec2(fbm(u * 2. + 2.), fbm(u * 2. + 8.3 + t * .02));
+  float f = fbm(vec2(u.x * 1.4, u.y * 3.) + w * 1.5), d = dot(n, normalize(vec3(-.62, -.5, .6)));
+  float v = smoothstep(-.35, .8, d) * (.4 + .62 * smoothstep(.22, .72, f)) + .12 * smoothstep(.3, 1., d);
+  v *= 1. - .3 * smoothstep(.5, .7, fbm(u * vec2(3., 8.) + w)) * smoothstep(0., .4, d);
+  return max(v, .06) + .34 * pow(1. - z, 2.5) * smoothstep(.2, -.9, dot(q, vec2(.72, .69)));
+}
+/* rings: bands by radius, a real gap, and the planet's shadow across them */
+float rings(vec2 q) {
+  q = mat2(.93, -.36, .36, .93) * q;
+  float r = length(q), v = 0.;
+  if (r < 1.) {
+    float z = sqrt(1. - r * r), lat = q.y * .94 + z * .28, d = dot(vec3(q, z), normalize(vec3(-.7, .25, .55)));
+    float bands = .5 + .5 * sin(lat * 17. + 2.4 * noise(vec2(lat * 9., 3.)) + .5 * fbm(vec2(q.x * 3. + t * .06, lat * 14.)));
+    v = smoothstep(-.25, .85, d) * (.42 + .46 * bands * smoothstep(1., .2, abs(lat)));
+    v *= 1. - .7 * smoothstep(.05, 0., abs(q.y + .06 + .3 * sqrt(max(0., 1. - q.x * q.x)) * .55)) * smoothstep(-.2, .4, d);
+    v = max(v, .05) + .22 * pow(1. - z, 3.) * smoothstep(.3, -1., q.x);
+  }
+  vec2 k = vec2(q.x, q.y / .3); float R = length(k);
+  float band = smoothstep(1.28, 1.34, R) * smoothstep(2.42, 2.36, R);
+  float tone = .3 + .34 * noise(vec2(R * 34., 1.)) + .2 * noise(vec2(R * 90., 5.)) - .25 * smoothstep(1.62, 1.4, R);
+  tone *= 1. - .96 * smoothstep(.035, .02, abs(R - 2.03));
+  vec2 away = vec2(.74, .67);                                    // the sun's far side, in the plane of the rings
+  tone *= 1. - .9 * smoothstep(1.05, .85, abs(k.x * away.y - k.y * away.x)) * smoothstep(.0, .4, dot(k, away));
+  tone *= 1.1 - .3 * smoothstep(-2., 2.4, q.x);
+  if (q.y < 0. || r > 1.) v = mix(v, tone, band * (.9 + .1 * step(r, 1.)));
+  return v + .12 * exp(-sq(max(0., r - 1.) * 1.6));
+}
+/* ice coming apart in sunlight: a straight tail and a slow curved one */
+float comet(vec2 q) {
+  vec2 p = mat2(.77, -.64, .64, .77) * q;                       // the tail runs up and to the right
+  float s = max(p.x, 0.), r = length(p);
+  float n = p.y + .05 * s * s, w = .16 + .34 * s;
+  float grainy = fbm(vec2(s * 1.6 - t * .5, n / w * 3.4)), fine = noise(vec2(s * .9 - t * .8, n / w * 13.));
+  float dust = exp(-sq(n / w)) * exp(-s * .32) * (.42 + .6 * grainy + .16 * fine) * smoothstep(-.1, .5, p.x + .3 * exp(-n * n * 9.));
+  float ni = p.y - .16 * s, ion = .62 * exp(-sq(ni / (.03 + .045 * s))) * exp(-s * .22) * (.7 + .5 * noise(vec2(s * 5. - t * 2., 2.))) * step(0., p.x);
+  float head = 1.12 * exp(-sq(r / .24)) + .45 * exp(-r * 2.6);
+  return min(max(max(dust, ion), head), 1.05);
+}
+/* two arms, seen from the side of a hill */
+float spiral(vec2 q) {
+  q = mat2(.83, .56, -.56, .83) * q; q.y /= .4;
+  float r = length(q), th = atan(q.y, q.x), w = th * 2. - log(r + .03) * 5.4 + t * .05;
+  float cloud = fbm(q * 3.2 + vec2(cos(w), sin(w)) * .3), arm = pow(.5 + .5 * cos(w + cloud * 1.6), 1.5);
+  float v = exp(-r * .8) * (.2 + 1.05 * arm * (.4 + 1.1 * cloud)) * smoothstep(2.3, .8, r);
+  v *= 1. - .5 * pow(.5 + .5 * cos(w - 1.7 + cloud * 2.), 4.) * smoothstep(.12, .4, r);
+  return v * smoothstep(.0, .3, r) + .74 * exp(-sq(r / .3)) + .12 * exp(-r * 2.);
+}
+/* the sky overhead right now: the band is where the Milky Way really is */
+float dome(vec2 q) {
+  float r = length(q); if (r >= 1.) return 0.;
+  float alt = 1.5708 * (1. - r), az = atan(-q.x, q.y), la = sky.y;
+  float sd = sin(la) * sin(alt) + cos(la) * cos(alt) * cos(az), cd = sqrt(max(1e-4, 1. - sd * sd));
+  float ra = sky.z - atan(-sin(az) * cos(alt), (sin(alt) - sin(la) * sd) / cos(la));
+  float A = ra - 3.36603, sb = sd * .45598 + cd * .88999 * cos(A);
+  float l = 2.14557 - atan(cd * sin(A), sd * .88999 - cd * .45598 * cos(A)), B = asin(clamp(sb, -1., 1.));
+  float centre = .5 + .5 * cos(l), c = fbm(vec2(cos(l), sin(l)) * 3. + B * 6.) , f = fbm(vec2(cos(l), sin(l)) * 9. + B * 22. + 3.);
+  float v = exp(-sq(B / (.13 + .13 * centre))) * (.3 + .6 * centre) * (.5 + 1.05 * c);
+  v *= 1. - .6 * exp(-sq((B - .02 * sin(l * 5.)) / .035)) * smoothstep(.35, .6, f) * smoothstep(.2, .6, centre);
+  v += .2 * exp(-sq(B / .42)) + .1 * r * r;
+  return mix(v, .3 + .1 * r, sky.w);
+}
+/* the opening picture: a dark world's horizon, dawn breaking over it, and a streak going up through a glass moon */
+float rise(vec2 p, vec3 g) {
+  vec2 c = vec2(g.x - .62 + kind.y, g.y - 1.86), q = p - c; float R = 1.42, r = length(q);
+  vec2 sun = vec2(cos(1.02), sin(1.02)); float near = dot(q / r, sun);
+  float v = streak(p - g.xy, beam);
+  if (r < R) {
+    float dep = (R - r) / R, z = sqrt(max(0., 1. - r * r / (R * R)));
+    float lip = smoothstep(.55, 1., near);
+    v = v * .3 * exp(-dep * 16.) + .5 * exp(-dep * 90.) * lip + .26 * exp(-dep * 11.) * lip + .05 * fbm(q * 5.) * z;
+  } else {
+    float up = r - R;
+    v = max(v, .62 * exp(-up * 75.) * smoothstep(.5, .9, near) + .5 * exp(-sq(up / .05)) * smoothstep(.95, 1., near));
+    v += .3 * exp(-up * 4.) * smoothstep(.2, 1., near) * (1. - v);
+  }
+  vec2 m = (p - g.xy) / g.z; float mr = length(m);
+  v *= 1. - .7 * smoothstep(.98, 1., mr) * exp(-(mr - 1.) * 9.) * smoothstep(-.2, .7, dot(m, vec2(cos(beam.x), sin(beam.x))));
+  return mix(v, glass(m, beam.x, v), edge(mr, g.z));
+}
+float draw(float k, vec3 g, vec2 p, out float solid) {
+  vec2 q = (p - g.xy) / g.z; float r = length(q); solid = edge(r, g.z);
+  if (k < .5) { solid = 1.; return rise(p, g); }
+  if (k < 1.5) return moon(q);
+  if (k < 2.5) return storm(q);
+  if (k < 3.5) { return rings(q); }
+  if (k < 4.5) { solid = 0.; return comet(q); }
+  if (k < 5.5) { solid = 0.; return spiral(q); }
+  if (k < 6.5) return dome(q);
+  return glass(q, beam.x, 0.);
+}
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), p = vec2(px.x - size.x * .5, size.y * .5 - px.y) / S;
+  float so, v = kind.x > .5 && beam.w > 0. ? streak(p, beam) : 0.;
+  float k = draw(kind.x, a, p, so);
+  v = mix(max(v * (1. - .5 * so), k), k, so);
+  if (mixb > .001) { float o = draw(kind.y, b, p, so); v = mix(max(v, o * mixb), o, so * mixb); }
+
+  /* grain: it moves the temperature first, so tones break up into each other, then the ink itself */
+  float n1 = cell > 1.05 ? noise(px / cell + seed * 37.) : hash(px + seed * 37.), n2 = hash(floor(px / cell) + 91.7 + seed);
+  v += (n1 - .5) * grain * (.075 + .04 * smoothstep(.02, .3, v) - .05 * smoothstep(.5, .62, v));
+  gl_FragColor = vec4(ink(v) + (n2 - .5) * grain * .1, 1.);
+}
+</script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const TAU = Math.PI * 2, RAD = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k;
+  const ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+
+  /* ── the lettering: every glyph is drawn here, as strokes on a grid ──
+     Cap height 10, lowercase from y 3, baseline y 10. "width | stroke; stroke", a stroke is x,y points;
+     its corners are rounded unless the point ends in "s" (sharp). "~" in front keeps corners tight. */
+  const GLYPHS = {
+    A: "9|0,10 0,0 9,0 9,10;0,6 9,6", B: "9|0,4.8 0,0s 8.2,0 8.2,4.8 0,4.8;0,4.8 9,4.8 9,10 0,10s 0,4.8", C: "8.6|8.6,0 0,0 0,10 8.6,10",
+    D: "9|0,5 0,0s 9,0 9,10 0,10s 0,5", E: "8.4|8.4,0 0,0 0,10 8.4,10;0,5 7,5", F: "8.4|8.4,0 0,0 0,10;0,5 7,5", G: "9|8.8,0 0,0 0,10 9,10 9,5.2s 5,5.2",
+    H: "9|0,0 0,10;9,0 9,10;0,5 9,5", I: "0|0,0 0,10", J: "7.6|7.6,0 7.6,10 0,10 0,7", K: "8.4|0,0 0,10;0,5 2.6,5;~8.2,0 2.6,5 8.4,10", L: "7.8|0,0 0,10 7.8,10",
+    M: "12|0,10 0,0 12,0 12,10;6,0 6,10", N: "9|~0,10 0,0 9,10 9,0", O: "9.4|4.7,0 9.4,0 9.4,10 0,10 0,0 4.7,0", P: "9|0,10 0,0s 9,0 9,6 0,6",
+    Q: "9.6|4.7,0 9.4,0 9.4,10 0,10 0,0 4.7,0;6.2,7 9.8,11.2", R: "9|0,10 0,0s 9,0 9,5.6 0,5.6;4,5.6 9,5.6 9,10", S: "9|8.8,0 0,0 0,5 9,5 9,10 .2,10",
+    T: "9.6|0,0 9.6,0;4.8,0 4.8,10", U: "9|0,0 0,10 9,10 9,0", V: "9.4|~0,0 4.7,10 9.4,0", W: "12|0,0 0,10 12,10 12,0;6,0 6,10", X: "8.8|0,0 8.8,10;8.8,0 0,10",
+    Y: "9|0,0 0,5.6 9,5.6 9,0;4.5,5.6 4.5,10", Z: "9|~0,0 9,0 0,10 9,10",
+    0: "8|4,0 8,0 8,10 0,10 0,0 4,0", 1: "2.4|~0,2 2.4,0 2.4,10", 2: "7.6|0,0 7.6,0 7.6,5 0,5 0,10 7.6,10", 3: "7.6|0,0 7.6,0 7.6,10 0,10;1.6,5 7.6,5",
+    4: "7.8|0,0 0,6.4 7.8,6.4;7.8,0 7.8,10", 5: "7.6|7.4,0 0,0s 0,4.6s 7.6,4.6 7.6,10 0,10", 6: "7.8|7.4,0 0,0 0,10 7.8,10 7.8,4.6 0,4.6", 7: "7.4|~0,0 7.4,0 2.8,10",
+    8: "8|4,0 7.6,0 7.6,4.8 .4,4.8 .4,0 4,0;4,4.8 8,4.8 8,10 0,10 0,4.8 4,4.8", 9: "7.8|7.8,5.4 0,5.4 0,0 7.8,0 7.8,10 .4,10",
+    a: "6.2|.4,3 6.2,3 6.2,10;6.2,6.2 0,6.2 0,10 6.2,10", b: "6.4|0,0 0,10s 6.4,10 6.4,3 0,3", c: "5.8|5.8,3 0,3 0,10 5.8,10", d: "6.4|6.4,0 6.4,10s 0,10 0,3 6.4,3",
+    e: "6.4|6,10 0,10 0,3 6.4,3 6.4,6.6 0,6.6", f: "3.8|3.8,0 1.4,0 1.4,10;0,3 3.8,3", g: "6.4|6.4,10 0,10 0,3 6.4,3s 6.4,13 .6,13", h: "6.2|0,0 0,10;0,3 6.2,3 6.2,10",
+    i: "0|0,3 0,10;0,.5 0,.6", j: "1.4|1.4,3 1.4,13 -.6,13;1.4,.5 1.4,.6", k: "5.8|0,0 0,10;0,6.4 1.8,6.4;~5.4,3 1.8,6.4 5.8,10", l: "1.4|0,0 0,10 1.4,10",
+    m: "9.8|0,10 0,3 9.8,3 9.8,10;4.9,3 4.9,10", n: "6.2|0,10 0,3s 6.2,3 6.2,10", o: "6.6|3.3,3 6.6,3 6.6,10 0,10 0,3 3.3,3", p: "6.4|0,13 0,3s 6.4,3 6.4,10 0,10",
+    q: "6.4|6.4,13 6.4,3s 0,3 0,10 6.4,10", r: "3.8|0,10 0,3 3.8,3", s: "5.8|5.6,3 0,3 0,6.5 5.8,6.5 5.8,10 .2,10", t: "4|1.4,.8 1.4,10 4,10;0,3 3.8,3",
+    u: "6.2|0,3 0,10 6.2,10;6.2,3 6.2,10", v: "6.4|~0,3 3.2,10 6.4,3", w: "9.8|0,3 0,10 9.8,10 9.8,3;4.9,3 4.9,10", x: "6|0,3 6,10;6,3 0,10",
+    y: "6.4|0,3 0,10 6.4,10;6.4,3 6.4,13 .6,13", z: "6|~0,3 6,3 0,10 6,10",
+    " ": "3|", ".": "0|0,9.9 0,10", ",": "0|0,9.8 0,11.6", ":": "0|0,4 0,4.1;0,9.9 0,10", "-": "4|0,5.6 4,5.6", "–": "7|0,5.6 7,5.6", "+": "5.6|0,5.6 5.6,5.6;2.8,2.8 2.8,8.4",
+    "/": "5|5,0 0,10", "'": "0|0,0 0,2", "&": "8.4|~8.4,10 1.4,3 1.4,0 6,0 6,3 0,6.4 0,10 5,10 8.4,6", "(": "1.8|1.8,-1 0,-1 0,11 1.8,11", ")": "1.8|0,-1 1.8,-1 1.8,11 0,11",
+    "!": "0|0,0 0,7;0,9.9 0,10", "?": "6.6|0,0 6.6,0 6.6,5 3,5 3,7.2;3,9.9 3,10", "°": "2.6|1.3,0 2.6,0 2.6,2.6 0,2.6 0,0 1.3,0", "%": "8|8,0 0,10;0,0 0,2;8,8 8,10", "·": "0|0,5.6 0,5.7", "#": "8|2.4,0 1.4,10;6.6,0 5.6,10;0,3.2 8,3.2;0,6.8 8,6.8",
+  };
+  const N = (n) => +n.toFixed(2);
+  /* one stroke → SVG path, with its corners rounded */
+  function stroke(s, r) {
+    if (s[0] === "~") { s = s.slice(1); r = .5; }
+    const pts = s.split(" ").map((q) => { const [x, y] = q.replace("s", "").split(",").map(Number); return { x, y, sharp: q.endsWith("s") }; });
+    let d = `M${pts[0].x} ${pts[0].y}`;
+    for (let i = 1; i < pts.length; i++) {
+      const b = pts[i], c = pts[i + 1], a = pts[i - 1];
+      if (!c || b.sharp) { d += `L${b.x} ${b.y}`; continue; }
+      const la = Math.hypot(a.x - b.x, a.y - b.y), lc = Math.hypot(c.x - b.x, c.y - b.y);
+      const k = Math.min(r, la * (i === 1 ? .96 : .5), lc * (i === pts.length - 2 ? .96 : .5));
+      const p = (o, l, m) => `${N(b.x + (o.x - b.x) / l * m)} ${N(b.y + (o.y - b.y) / l * m)}`;
+      d += `L${p(a, la, k)}C${p(a, la, k * .45)} ${p(c, lc, k * .45)} ${p(c, lc, k)}`;
+    }
+    return d;
+  }
+  /* a line of text → { d: path data, w: width }, in glyph units */
+  function letter(text, gap = 3, r = 2.8) {
+    let x = 0, d = "";
+    for (const ch of text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’‘]/g, "'").replace(/—/g, "–")) {
+      const g = GLYPHS[ch]; if (g === undefined) continue;
+      const [w, body] = g.split("|");
+      if (body) d += body.split(";").map((s) => shift(stroke(s, r), x)).join("");
+      x += +w + gap;
+    }
+    return { d, w: Math.max(0, x - gap) };
+  }
+  const shift = (d, dx) => { let odd = false; return d.replace(/-?[\d.]+/g, (n) => (odd = !odd) ? N(+n + dx) : n); };
+  const svgText = (t, w = .7, unit) => { const { d, w: len } = letter(t); return `<svg viewBox="-.5 -.5 ${N(len + 1)} ${/[a-z,]/.test(t) ? 14 : 11}" stroke-width="${w}" aria-hidden="true"><path d="${d}"${unit ? ' pathLength="1"' : ""}/></svg><span class="sr">${t}</span>`; };
+  document.querySelectorAll(".lt").forEach((e) => (e.innerHTML = svgText(e.dataset.t, e.dataset.w)));
+  /* the same letters on a canvas */
+  const cache = new Map();
+  function write(g, s, x, y, cap, weight = .8, align = 0) {
+    if (!cache.has(s)) { const l = letter(s); cache.set(s, { p: new Path2D(l.d), w: l.w }); }
+    const L = cache.get(s), k = cap / 10;
+    g.save(); g.translate(x - L.w * k * align, y); g.scale(k, k); g.lineWidth = weight; g.lineCap = g.lineJoin = "round"; g.stroke(L.p); g.restore();
+  }
+
+  /* ── the sky, worked out ───────────────────────────────────────
+     Short series for sun and moon (good to a fraction of a degree), for a house at 46.5° N, 15° E, clocks at UTC+1. */
+  const LAT = 46.5, LON = 15, ZONE = 3600e3, DAY = 864e5;
+  const days = (ms) => ms / DAY - 10957.5, sin = (d) => Math.sin(d * RAD), cos = (d) => Math.cos(d * RAD), turn = (d) => ((d % 360) + 360) % 360;
+  const sidereal = (ms) => turn(280.46062 + 360.98564737 * days(ms) + LON);
+  const toEq = (l, b) => { const e = 23.4393; return { ra: turn(Math.atan2(sin(l) * cos(e) - Math.tan(b * RAD) * sin(e), cos(l)) / RAD), dec: Math.asin(sin(b) * cos(e) + cos(b) * sin(e) * sin(l)) / RAD }; };
+  function sun(ms) { const d = days(ms), g = 357.529 + .98560028 * d, l = 280.459 + .98564736 * d + 1.915 * sin(g) + .02 * sin(2 * g); return { l: turn(l), ...toEq(l, 0) }; }
+  function moonAt(ms) {
+    const d = days(ms), L = 218.316 + 13.176396 * d, M = 134.963 + 13.064993 * d, F = 93.272 + 13.22935 * d, D = 297.85 + 12.190749 * d, G = 357.529 + .98560028 * d;
+    const l = L + 6.289 * sin(M) + 1.274 * sin(2 * D - M) + .658 * sin(2 * D) + .214 * sin(2 * M) - .186 * sin(G) - .114 * sin(2 * F) + .059 * sin(2 * D - 2 * M) + .057 * sin(2 * D - G - M) + .053 * sin(2 * D + M) + .046 * sin(2 * D - G) + .041 * sin(M - G);
+    const b = 5.128 * sin(F) + .281 * sin(M + F) + .278 * sin(M - F) + .173 * sin(2 * D - F);
+    return { l: turn(l), km: 385001 - 20905 * cos(M) - 3699 * cos(2 * D - M) - 2956 * cos(2 * D), ...toEq(l, b) };
+  }
+  const phaseAt = (ms) => turn(moonAt(ms).l - sun(ms).l) / 360, litOf = (p) => (1 - Math.cos(p * TAU)) / 2;
+  function horizon(ra, dec, ms) {
+    const h = sidereal(ms) - ra, alt = Math.asin(sin(LAT) * sin(dec) + cos(LAT) * cos(dec) * cos(h)) / RAD;
+    return { alt, az: turn(Math.atan2(-cos(dec) * sin(h), sin(dec) * cos(LAT) - cos(dec) * sin(LAT) * cos(h)) / RAD) };
+  }
+  const altOf = (f, ms) => { const o = f(ms); return horizon(o.ra, o.dec, ms).alt; };
+  const PHASES = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
+  const nameOf = (p) => { const near = [0, .25, .5, .75, 1].findIndex((q) => Math.abs(p - q) < .02); return near >= 0 ? PHASES[near % 4 * 2] : PHASES[Math.floor(p * 4) * 2 + 1]; };
+  const hhmm = (ms) => (ms ? new Date(ms + ZONE).toISOString().slice(11, 16) : "not tonight");
+  const house = (ms, o) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...o }).format(ms + ZONE);
+  /* one night, noon to noon */
+  const known = new Map();
+  function night(noon) {
+    if (known.has(noon)) return known.get(noon);
+    const n = { noon, dark: 0 }, step = 6e5; let s0 = altOf(sun, noon), m0 = altOf(moonAt, noon);
+    for (let ms = noon + step; ms <= noon + DAY; ms += step) {
+      const s = altOf(sun, ms), m = altOf(moonAt, ms), when = (a, b, at) => ms - step + step * (at - a) / (b - a);
+      if (s0 > -.83 && s <= -.83) n.sunset = when(s0, s, -.83); if (s0 < -.83 && s >= -.83) n.sunrise = when(s0, s, -.83);
+      if (s0 > -18 && s <= -18) n.from = when(s0, s, -18); if (s0 < -18 && s >= -18) n.to = when(s0, s, -18);
+      if (m0 < .1 && m >= .1) n.rise = when(m0, m, .1); if (m0 > .1 && m <= .1) n.set = when(m0, m, .1);
+      if (s < -18 && m < 0) n.dark += step; s0 = s; m0 = m;
+    }
+    n.phase = phaseAt(noon + DAY / 2); known.set(noon, n); return n;
+  }
+  const span = (ms) => { const m = Math.round(ms / 6e5) * 10; return m ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : "none"; };
+  const clockNow = Date.now(), first = Math.floor((clockNow + ZONE - DAY / 4) / DAY) * DAY + DAY / 2 - ZONE;      // before six in the morning it is still last night
+  /* a phase drawn as one white shape */
+  function phaseSvg(p) {
+    const r = 9, k = Math.cos(p * TAU) * r, wax = p < .5, sweep = wax ? 1 : 0;
+    return `<svg viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width=".7"/><path fill="currentColor" d="M0 -9A9 9 0 0 ${sweep} 0 9A${Math.abs(N(k)) || .01} 9 0 0 ${(k > 0) === wax ? 0 : 1} 0 -9Z"/></svg>`;
+  }
+
+  /* ── WebGL ── */
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255), INK = (...c) => c.map(rgb);
+  const ICE = INK("#12141d", "#17405f", "#bfeaf0", "#2f7fe0", "#0c1440"), SILVER = INK("#13151c", "#2b3a52", "#eceae2", "#9fb4c6", "#42607e"), RUST = INK("#191317", "#4a1f33", "#ff9a5c", "#e0352a", "#3a0d16"),
+    GOLD = INK("#16141b", "#3a2f5e", "#ffd9a0", "#e88a3c", "#4a1a2c"), MINT = INK("#10161a", "#0f4650", "#c4f5d6", "#33a68e", "#0a2b38"), ROSE = INK("#15121d", "#3a2570", "#ffb0b8", "#e24a92", "#2c0c44");
+  function engine() {
+    const c = document.createElement("canvas"), gl = c.getContext("webgl", { antialias: false, alpha: false, preserveDrawingBuffer: true });
+    if (!gl) return null;
+    let pr, at; const make = () => {
+      pr = gl.createProgram(); at = {};
+      for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, $("scene").textContent.trim()]]) {
+        const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(s)); return false; }
+        gl.attachShader(pr, s);
+      }
+      gl.linkProgram(pr); gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const a = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0); return true;
+    };
+    if (!make()) return null;
+    c.addEventListener("webglcontextlost", (e) => e.preventDefault()); c.addEventListener("webglcontextrestored", make);
+    const base = { t: 6, seed: 1, grain: 1, a: [0, 0, .4], b: [0, 0, .1], kind: [0, 0], mixb: 0, beam: [.8, 0, 1, 0], light: [0, 0], sky: [.25, LAT * RAD, 0, 0] };
+    /* draws into a 2D context; all the page's pictures share this one GL canvas */
+    return (g, w, h, ink, u) => {
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      gl.viewport(0, 0, w, h);
+      const all = { ...base, size: [w, h], S: Math.min(w, h), ...u, c0: ink[0], c1: ink[1], c2: ink[2], c3: ink[3], c4: ink[4] }; all.cell = all.cell || Math.max(1, all.S / 900);
+      for (const k in all) { const l = k in at ? at[k] : (at[k] = gl.getUniformLocation(pr, k)), v = all[k]; if (typeof v === "number") gl.uniform1f(l, v); else gl[`uniform${v.length}fv`](l, v); }
+      gl.drawArrays(gl.TRIANGLES, 0, 3); g.drawImage(c, 0, 0);
+    };
+  }
+  /* no WebGL: a lit ball and a band of light in plain gradients */
+  function plain(g, w, h, ink, u) {
+    const S = u.S || Math.min(w, h), c = (i, a = 1) => `rgba(${ink[i].map((v) => Math.round(v * 255))},${a})`, a = u.a || [0, 0, .4], x = w / 2 + a[0] * S, y = h / 2 - a[1] * S, R = a[2] * S;
+    g.fillStyle = c(0); g.fillRect(0, 0, w, h); const kind = u.kind ? u.kind[0] : 0;
+    if (kind === 6 || kind === 1) {                                     // the sky chart, or the moon at its phase
+      g.fillStyle = c(1); g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill(); if (kind === 6) return;
+      const p = (u.sky || [.3])[0], wax = p < .5, e = Math.cos(p * TAU) * R; g.fillStyle = c(2); g.beginPath(); g.arc(x, y, R, -Math.PI / 2, Math.PI / 2, !wax); g.ellipse(x, y, Math.abs(e), R, 0, Math.PI / 2, -Math.PI / 2, (e > 0) === wax); g.fill(); return;
+    }
+    g.save(); g.translate(x, y); g.rotate(-(u.beam ? u.beam[0] : .8)); g.globalAlpha = u.beam ? Math.min(1, u.beam[3]) : 1;
+    const l = g.createLinearGradient(0, -S * .3, 0, S * .3); [[0, c(1, 0)], [.35, c(1)], [.46, c(2)], [.5, c(3)], [.54, c(2)], [.65, c(1)], [1, c(1, 0)]].forEach((s) => l.addColorStop(...s)); g.fillStyle = l; g.fillRect(-3 * S, -S * .3, 6 * S, S * .6); g.globalAlpha = 1;
+    const o = g.createRadialGradient(-R * .4, 0, 0, -R * .2, 0, R * 1.2); [[0, c(3)], [.4, c(2)], [.8, c(1)], [1, c(0)]].forEach((s) => o.addColorStop(...s)); g.fillStyle = o; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill(); g.restore();
+  }
+  const live = engine() || plain, still = live === plain ? plain : engine() || live;
+  const fit = (cv, cap = 1.5) => { const r = cv.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, cap), w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return [cv.getContext("2d"), w, h, k]; };
+  const ring = (g, x, y, a, b = a, rot = 0, al = .7) => { g.globalAlpha = al; g.beginPath(); g.ellipse(x, y, a, b, rot, 0, TAU); g.stroke(); g.globalAlpha = 1; };
+  const dot = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+
+  /* ── opening ── */
+  let pull = [0, 0], lean = [0, 0];
+  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") pull = [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2]; }, { passive: true });
+  function opening(t) {
+    const [g, w, h, k] = fit($("open")), tall = w / h < .9, S = tall ? Math.min(h * .72, w * 1.3) : h, m = tall ? [.13, w / k > 600 ? .4 : .53, .15] : [Math.min(.42, w / h * .27), .2, .17];
+    live(g, w, h, ICE, { S, a: m, kind: [0, tall ? .36 : 0], beam: [.9, 0, tall ? .62 : .8, 1], t, light: lean, seed: calm.matches ? 1 : Math.floor(t * 9) % 16 });
+    const x = w / 2 + m[0] * S, y = h / 2 - m[1] * S, R = m[2] * S; g.strokeStyle = g.fillStyle = "#fff"; g.lineWidth = Math.max(.8, k * .9);
+    ring(g, x, y, R * 1.34); const q = 2.6 + t * .1; dot(g, x + Math.cos(q) * R * 1.34, y + Math.sin(q) * R * 1.34, 3.2 * k);
+    ring(g, x, y, R * 3.1, R * 3.1, 0, .4); const q2 = 3.5 + t * .035; dot(g, x + Math.cos(q2) * R * 3.1, y + Math.sin(q2) * R * 3.1, 6.5 * k);
+    ring(g, x - R * .9, y + R * 1.5, R * .7, R * .7, 0, .5);
+    const d = .9; g.globalAlpha = .55; g.beginPath(); g.moveTo(x - Math.cos(d) * S * 2 + R * .3, y + Math.sin(d) * S * 2 + R * .2); g.lineTo(x + Math.cos(d) * S * 2 + R * .3, y - Math.sin(d) * S * 2 + R * .2); g.stroke(); g.globalAlpha = 1;
+    /* the pure white ellipse of the set */
+    g.beginPath(); g.ellipse(x + R * .55, y + R * .5, R * .56, R * (.25 + .04 * Math.sin(t * .4)), -d, 0, TAU); g.fill();
+  }
+
+  /* ── tonight ── */
+  const S = "Dubhe 11.062 61.75 1.8;Merak 11.031 56.38 2.4;Phecda 11.897 53.69 2.4;Megrez 12.257 57.03 3.3;Alioth 12.9 55.96 1.8;Mizar 13.399 54.93 2.2;Alkaid 13.792 49.31 1.9;Caph .153 59.15 2.3;Schedar .675 56.54 2.2;Tsih .945 60.72 2.2;Ruchbah 1.43 60.24 2.7;Segin 1.907 63.67 3.4;Polaris 2.53 89.26 2;Kochab 14.845 74.16 2.1;Pherkad 15.345 71.83 3;Betelgeuse 5.919 7.41 .5;Rigel 5.242 -8.2 .1;Bellatrix 5.419 6.35 1.6;Saiph 5.796 -9.67 2.1;Alnitak 5.679 -1.94 1.8;Alnilam 5.604 -1.2 1.7;Mintaka 5.533 -.3 2.2;Castor 7.577 31.89 1.6;Pollux 7.755 28.03 1.1;Alhena 6.629 16.4 1.9;Mebsuta 6.732 25.13 3;Aldebaran 4.599 16.51 .9;Elnath 5.438 28.61 1.7;Alcyone 3.791 24.11 2.9;Capella 5.278 46 .1;Menkalinan 5.992 44.95 1.9;Mahasim 5.995 37.21 2.6;Hassaleh 4.95 33.17 2.7;Sirius 6.752 -16.72 -1.5;Mirzam 6.378 -17.96 2;Wezen 7.14 -26.39 1.8;Adhara 6.977 -28.97 1.5;Procyon 7.655 5.22 .4;Gomeisa 7.453 8.29 2.9;Regulus 10.139 11.97 1.4;Algieba 10.333 19.84 2;Zosma 11.235 20.52 2.6;Denebola 11.818 14.57 2.1;Arcturus 14.261 19.18 0;Izar 14.75 27.07 2.4;Muphrid 13.911 18.4 2.7;Seginus 14.535 38.31 3;Spica 13.42 -11.16 1;Alphecca 15.578 26.71 2.2;Vega 18.616 38.78 0;Sheliak 18.835 33.36 3.5;Sulafat 18.982 32.69 3.2;Deneb 20.69 45.28 1.3;Sadr 20.37 40.26 2.2;Albireo 19.512 27.96 3.1;Aljanah 20.77 33.97 2.5;Fawaris 19.75 45.13 2.9;Altair 19.846 8.87 .8;Tarazed 19.771 10.61 2.7;Alshain 19.922 6.41 3.7;Antares 16.49 -26.43 1;Dschubba 16.006 -22.62 2.3;Markab 23.079 15.21 2.5;Scheat 23.063 28.08 2.4;Algenib .221 15.18 2.8;Alpheratz .14 29.09 2.1;Enif 21.736 9.88 2.4;Mirach 1.162 35.62 2.1;Almach 2.065 42.33 2.1;Mirfak 3.405 49.86 1.8;Algol 3.136 40.96 2.1;Hamal 2.12 23.46 2;Fomalhaut 22.961 -29.62 1.2;Eltanin 17.943 51.49 2.2;Rastaban 17.507 52.3 2.8;Kornephoros 16.504 21.49 2.8;Diphda .726 -17.99 2;Rasalhague 17.582 12.56 2.1".split(";").map((s) => { const [n, r, d, m] = s.split(" "); return { n, ra: r * 15, dec: +d, m: +m }; });
+  const LINES = "Dubhe Merak Phecda Megrez Dubhe;Megrez Alioth Mizar Alkaid;Caph Schedar Tsih Ruchbah Segin;Kochab Pherkad;Betelgeuse Bellatrix Mintaka Alnilam Alnitak Betelgeuse;Mintaka Rigel Saiph Alnitak;Castor Pollux Alhena;Castor Mebsuta Alhena;Aldebaran Elnath;Capella Menkalinan Mahasim Elnath Hassaleh Capella;Mirzam Sirius Wezen Adhara;Procyon Gomeisa;Regulus Algieba Zosma Denebola Regulus;Muphrid Arcturus Izar Seginus Arcturus;Vega Sheliak Sulafat Vega;Deneb Sadr Albireo;Aljanah Sadr Fawaris;Tarazed Altair Alshain;Antares Dschubba;Markab Scheat Alpheratz Algenib Markab Enif;Alpheratz Mirach Almach;Mirfak Algol;Eltanin Rastaban".split(";").map((l) => l.split(" "));
+  const star = Object.fromEntries(S.map((s) => [s.n, s]));
+  let chosen = first, seek = null, spots = [];
+  const slot = () => chosen + 5 * 3600e3 + +$("hour").value * 6e5;                    // the slider starts at five in the afternoon
+  function sky() {
+    const [g, w, , k] = fit($("dome"), 2), R = w * .435, c = w / 2, ms = slot(), sa = altOf(sun, ms);
+    still(g, w, w, ICE, { S: w, a: [0, 0, .435], kind: [6, 0], sky: [0, LAT * RAD, sidereal(ms) * RAD, ss(-14, 2, sa)], cell: Math.max(1, k * .8) });
+    g.globalCompositeOperation = "destination-in"; dot(g, c, c, R); g.globalCompositeOperation = "source-over";
+    g.strokeStyle = g.fillStyle = "#fff"; g.lineWidth = k * .8;
+    ring(g, c, c, R, R, 0, .85); ring(g, c, c, R * 2 / 3, R * 2 / 3, 0, .28); ring(g, c, c, R / 3, R / 3, 0, .28);
+    g.globalAlpha = .7; g.beginPath(); for (let i = 0; i < 72; i++) { const a = i * TAU / 72, l = i % 18 ? (i % 6 ? .012 : .022) : .034; g.moveTo(c + Math.cos(a) * R, c + Math.sin(a) * R); g.lineTo(c + Math.cos(a) * R * (1 + l), c + Math.sin(a) * R * (1 + l)); } g.stroke(); g.globalAlpha = 1;
+    [["N", 0, -1], ["E", -1, 0], ["S", 0, 1], ["W", 1, 0]].forEach(([s, x, y]) => write(g, s, c + x * R * 1.09, c + y * R * 1.09 - 5 * k, 10 * k, .9, .5));
+    /* east is on the left: you are lying on your back */
+    const put = (o) => { const r = (90 - o.alt) / 90 * R; return [c - Math.sin(o.az * RAD) * r, c - Math.cos(o.az * RAD) * r]; };
+    spots = S.map((s) => { const o = horizon(s.ra, s.dec, ms); return { ...s, ...o, p: put(o) }; }).filter((s) => s.alt > 0);
+    const m = moonAt(ms), mo = horizon(m.ra, m.dec, ms), ph = phaseAt(ms); let moonUp = "";
+    const up = Object.fromEntries(spots.map((s) => [s.n, s])), dim = 1 - ss(-13, -2, sa) * .85;
+    g.lineWidth = k * .7; g.globalAlpha = .5 * dim; g.beginPath();
+    for (const l of LINES) for (let i = 1; i < l.length; i++) { const a = up[l[i - 1]], b = up[l[i]]; if (a && b) { g.moveTo(...a.p); g.lineTo(...b.p); } } g.stroke();
+    g.globalAlpha = dim; for (const s of spots) dot(g, ...s.p, Math.max(1, 4.1 - s.m * .85) * k * w / k / 640);
+    const labels = innerWidth < 620 ? 4 : 7; [...spots].sort((a, b) => a.m - b.m).filter((s) => s.alt > 18 && !(mo.alt > 0 && Math.hypot(s.p[0] - put(mo)[0], s.p[1] - put(mo)[1]) < 44 * k)).slice(0, labels).forEach((s) => write(g, s.n, s.p[0] + (s.p[0] > c + R * .55 ? -9 : 9) * k, s.p[1] - 13 * k, 8 * k, .95, s.p[0] > c + R * .55 ? 1 : 0));
+    g.globalAlpha = 1;
+    if (mo.alt > 0) {
+      const [x, y] = put(mo), r = 13 * k, wax = ph < .5; g.fillStyle = "#1a2a3c"; dot(g, x, y, r); g.fillStyle = "#fff"; g.save(); g.translate(x, y); g.rotate(-mo.az * RAD + Math.PI);
+      g.beginPath(); g.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, !wax); const e = Math.cos(ph * TAU) * r; g.ellipse(0, 0, Math.abs(e), r, 0, Math.PI / 2, -Math.PI / 2, (e > 0) === wax); g.fill(); g.restore();
+      ring(g, x, y, r * 1.6, r * 1.6, 0, .7); moonUp = ` The moon is ${Math.round(mo.alt)}° up in the ${wind(mo.az)}.`;
+    }
+    const near = seek && spots.map((s) => ({ s, d: Math.hypot(s.p[0] - seek[0] * k, s.p[1] - seek[1] * k) })).sort((a, b) => a.d - b.d)[0];
+    if (near && near.d < 34 * k) { ring(g, ...near.s.p, 11 * k); $("best").textContent = `${near.s.n} is ${Math.round(near.s.alt)}° up in the ${wind(near.s.az)}, magnitude ${near.s.m}.`; }
+    else { const b = [...spots].filter((s) => s.alt > 15).sort((a, b) => a.m - b.m).slice(0, 3).map((s) => s.n); $("best").textContent = `${sa > -6 ? "Still light. Coming out first" : "Brightest overhead"}: ${b.slice(0, -1).join(", ")} and ${b[b.length - 1]}.${moonUp}`; }
+    $("clock").textContent = hhmm(ms); $("hour").setAttribute("aria-valuetext", hhmm(ms));
+  }
+  const wind = (a) => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(a / 45) % 8];
+  function disc() { const c = $("disc"); still(c.getContext("2d"), 464, 464, SILVER, { S: 464, a: [0, 0, .5], kind: [1, 0], sky: [night(chosen).phase, 0, 0, 0], cell: 1 }); }
+  function pickNight(noon) {
+    chosen = noon; const n = night(noon), p = n.phase, km = moonAt(noon + DAY / 2).km;
+    $("t-title").innerHTML = svgText(noon === first ? "Tonight" : house(noon, { weekday: "long" }), .6);
+    $("t-date").textContent = `${house(noon, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}. The whole sky from horizon to horizon, as if you were lying on the lawn with your head to the north.`;
+    $("phase").textContent = nameOf(p); $("lit").textContent = `${Math.round(litOf(p) * 100)}% lit, ${Math.round(p * 29.53)} days old and ${(Math.round(km / 1000) * 1000).toLocaleString("en-GB")} km away`;
+    document.querySelector(".disc").style.setProperty("--p", p);
+    $("times").innerHTML = [["Sunset", hhmm(n.sunset)], ["Moonrise", hhmm(n.rise)], ["Fully dark", hhmm(n.from)], ["Moonset", hhmm(n.set)], ["First light", hhmm(n.to)], ["Dark, moon down", span(n.dark)]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("");
+    [...$("nights").children].forEach((b) => b.setAttribute("aria-pressed", +b.dataset.n === noon));
+    disc(); sky();
+  }
+  $("nights").innerHTML = Array.from({ length: 14 }, (_, i) => { const n = first + i * DAY; return `<button data-n="${n}" aria-label="${house(n, { weekday: "long", day: "numeric", month: "long" })}, ${nameOf(night(n).phase).toLowerCase()}">${phaseSvg(night(n).phase)}<span>${i ? house(n, { weekday: "short" }) : "Tonight"}<br>${house(n, { day: "numeric", month: "short" })}</span></button>`; }).join("");
+  $("nights").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) pickNight(+b.dataset.n); });
+  $("hour").value = 33; $("hour").addEventListener("input", sky);
+  $("dome").addEventListener("pointermove", (e) => { const r = e.target.getBoundingClientRect(); seek = [e.clientX - r.left, e.clientY - r.top]; sky(); });
+  $("dome").addEventListener("pointerdown", (e) => { const r = e.target.getBoundingClientRect(); seek = [e.clientX - r.left, e.clientY - r.top]; sky(); });
+  $("dome").addEventListener("pointerleave", () => { seek = null; sky(); });
+  { const p = night(first).phase; $("now").innerHTML = `${phaseSvg(p)}<p>Tonight's moon<b>${nameOf(p)}, ${Math.round(litOf(p) * 100)}% lit</b></p>`; }
+
+  /* ── outward ── */
+  const BODIES = [
+    { n: "MOON", tag: "The Moon", km: 384400, k: 1, ink: SILVER, at: [.36, .02, .37], small: [0, .22, .3], beam: [5.56, .3, .6, .72], p: "Look along the line between night and day. That is where the craters still have shadows in them.", s: "Start here. Any telescope in the house, any clear night but the new moon." },
+    { n: "MARS", tag: "Mars", km: 225e6, k: 2, ink: RUST, at: [.38, .02, .33], small: [0, .22, .28], beam: [.4, .1, .7, .33], p: "Some years a dust storm starts in one valley and closes over the whole planet within weeks.", s: "Best near opposition, about every 26 months. Long Window and Dome Loft." },
+    { n: "SATURN", tag: "Saturn", km: 1.43e9, k: 3, ink: GOLD, at: [.36, .05, .2], small: [0, .22, .15], beam: [.7, -.2, .5, .32], p: "The main rings are 280,000 kilometres across and, in most places, about ten metres thick.", s: "The one that makes people swear quietly. Any telescope in the house." },
+    { n: "HALLEY", tag: "Halley's Comet", km: 5.2e9, k: 4, ink: MINT, at: [.02, .02, .36], small: [-.16, .1, .26], beam: [.7, 0, .5, 0], p: "It is out near the far end of its orbit now, dark and frozen. It comes back in the summer of 2061.", s: "Too faint for us. We point at the empty patch of sky and tell you about it." },
+    { n: "ANDROMEDA", tag: "Andromeda", km: 2.4e19, k: 5, ink: ROSE, at: [.34, .08, .46], small: [0, .2, .34], beam: [.7, 0, .5, 0], p: "The farthest thing you can see without a telescope. This light set out two and a half million years ago.", s: "Highest on autumn evenings. No telescope: lie on the lawn and wait twenty minutes." },
+  ];
+  $("stops").innerHTML = BODIES.map((b) => `<article class="stop"><h3>${svgText(b.n, .55, true).replace(/(<span class="sr">).*?(<)/, `$1${b.tag}$2`)}</h3><p>${b.p}</p><small>${b.s}</small></article>`).join("");
+  $("way").innerHTML = BODIES.map((b, i) => `<li><button data-i="${i}"><span>${b.tag}</span><span class="sr" style="display:block">Go to ${b.tag}</span></button></li>`).join("");
+  $("way").querySelectorAll("button").forEach((b, i) => { b.innerHTML = `<span>${BODIES[i].tag}</span>`; b.setAttribute("aria-label", BODIES[i].tag); });
+  const deep = $("outward"), stops = [...$("stops").children], ways = [...$("way").querySelectorAll("button")];
+  const travel = () => deep.offsetHeight - innerHeight;
+  $("way").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) scrollTo({ top: deep.offsetTop + travel() * (+b.dataset.i + .5) / 5 - (+b.dataset.i ? 0 : travel() * .08), behavior: calm.matches ? "auto" : "smooth" }); });
+  /* where a body is, u steps from its own stop: far up ahead, then here, then past your left shoulder */
+  function place(b, u, tall) {
+    const h = tall ? b.small : b.at, e = 1 - Math.pow(1 - ss(-.75, -.22, u), 2), o = clamp((u - .24) / .46, 0, 1), z = mix(.03, 1, e) * (1 + 7 * o * o * o);
+    return [mix(tall ? .3 : .62, h[0], e) - o * o * (tall ? 1.4 : 2.3), mix(.42, h[1], e) - o * o * .9, h[2] * z];
+  }
+  const far = (km) => (km < 1e6 ? `${(Math.round(km / 100) * 100).toLocaleString("en-GB")} km` : km < 1e9 ? `${Math.round(km / 1e6)} million km` : km < 1e12 ? `${(km / 1e9).toFixed(1)} billion km` : km < 9.46e15 ? `${(km / 9.46e12).toFixed(1)} light years` : km < 9.46e18 ? `${Math.round(km / 9.46e12).toLocaleString("en-GB")} light years` : `${(km / 9.46e18).toFixed(1)} million light years`);
+  const late = (km) => { const s = km / 299792; return s < 90 ? `Light takes ${s.toFixed(1)} seconds` : s < 5400 ? `Light takes ${Math.round(s / 60)} minutes` : s < 172800 ? `Light takes ${(s / 3600).toFixed(1)} hours` : s < 3.2e7 ? `Light takes ${Math.round(s / 86400)} days` : s < 3.2e13 ? `Light takes ${Math.round(s / 3.156e7).toLocaleString("en-GB")} years` : `Light takes ${(s / 3.156e13).toFixed(1)} million years`; };
+  let shown = -1;
+  function outward(t) {
+    const s = clamp((scrollY - deep.offsetTop) / travel(), 0, 1) * 5, [g, w, h, k] = fit($("deep"), 1.25), tall = w / h < .9, U = tall ? Math.min(w * 1.25, h) : h;
+    const i = clamp(Math.floor(s), 0, 4), u = s - i - .5, j = u > 0 ? Math.min(4, i + 1) : Math.max(0, i - 1), near = i !== j && Math.abs(u) > .22;
+    const from = u > 0 ? i : j, to = u > 0 ? j : i, cross = near ? ss(-.28, .28, u > 0 ? u - .5 : u + .5) : i === from ? 0 : 1;
+    const A = BODIES[near ? from : i], B = BODIES[near ? to : i], ink = A.ink.map((c, q) => c.map((v, z) => mix(v, B.ink[q][z], near ? cross : 0)));
+    const ua = s - (near ? from : i) - .5, ub = s - to - .5, last = (b, q) => (b === BODIES[4] && q > 0 ? 0 : b === BODIES[0] && q < 0 ? 0 : q);
+    const a = place(A, last(A, ua), tall), b = place(B, last(B, ub), tall), beam = [mix(A.beam[0], B.beam[0], cross), mix(A.beam[1], B.beam[1], cross) - s * .02, mix(A.beam[2], B.beam[2], cross), mix(A.beam[3], B.beam[3], cross) * (tall ? .45 : 1)];
+    live(g, w, h, ink, { S: U, a, b, kind: [A.k, B.k], mixb: near ? ss(-.8, -.45, ub) : 0, beam, t, light: lean, sky: [.2 + .02 * Math.sin(t * .1), 0, 0, 0], seed: calm.matches ? 1 : Math.floor(t * 9) % 16 });
+    /* orbits: a pair round whatever is nearest, and one long path we travel along */
+    g.strokeStyle = g.fillStyle = "#fff"; g.lineWidth = Math.max(.8, k * .9);
+    const show = near && cross > .5 ? b : a, body = near && cross > .5 ? B : A, x = w / 2 + show[0] * U, y = h / 2 - show[1] * U, r = show[2] * U * (body.k === 3 ? 2.75 : body.k === 4 ? .62 : 1.2), al = 1 - ss(.02, .3, Math.abs(u) - .2);
+    if (al > .01) { ring(g, x, y, r, r, 0, .75 * al); g.globalAlpha = al; const q = 3.9 + t * .1 + i; dot(g, x + Math.cos(q) * r, y + Math.sin(q) * r, 4 * k); ring(g, x - r * .8, y + r * .85, r * .42, r * .42, 0, .45 * al); }
+    const Rl = U * 2.1, cx = w * .44, cy = h / 2 + U * .3 + Rl; ring(g, cx, cy - U * .62, Rl, Rl, 0, .45); g.globalAlpha = 1;
+    for (let q = 0; q < 5; q++) { const v = -Math.PI / 2 + (q + .5 - s) * .52; dot(g, cx + Math.cos(v) * Rl, cy - U * .62 + Math.sin(v) * Rl, (q === i ? 6 : 3) * k); }
+    /* words and numbers */
+    stops.forEach((e, q) => {
+      const v = s - q - .5, d = q === 0 && v < 0 || q === 4 && v > 0 ? 0 : Math.abs(v), o = 1 - ss(.3, .44, d);
+      e.style.visibility = o > .01 ? "visible" : "hidden"; e.style.opacity = o; e.style.transform = `translateY(${N((v > 0 ? -1 : 1) * ss(.26, .46, d) * 28)}px)`; e.style.setProperty("--off", calm.matches ? 0 : N(ss(.24, .42, d) * (v < 0 ? 1 : 0)));
+    });
+    const L = clamp(s - .5, 0, 4), lo = Math.floor(L), hi = Math.min(4, lo + 1), fr = ss(.2, .8, L - lo), km = Math.exp(mix(Math.log(BODIES[lo].km), Math.log(BODIES[hi].km), fr));
+    $("dist").textContent = far(km); $("lighttime").textContent = late(km);
+    $("way").style.setProperty("--s", clamp(s - .5, 0, 4));
+    if (i !== shown) { shown = i; ways.forEach((e, q) => e.setAttribute("aria-current", q === i)); }
+  }
+
+  /* ── rooms ── */
+  const ROOMS = [
+    { n: "North Cell", eur: 140, max: 1, ink: SILVER, beam: [1.25, 0, .8, 1], a: [.06, .02, .24], p: "One bed under a sliding hatch that opens on Polaris. A 10 cm refractor on a stand you can lift with one hand." },
+    { n: "Long Window", eur: 210, max: 2, ink: RUST, beam: [.5, 0, 1.1, 1], a: [-.08, -.06, .27], p: "The bed faces seven metres of glass and the whole southern sky. A 20 cm reflector waits on the terrace." },
+    { n: "Dome Loft", eur: 340, max: 4, ink: ROSE, beam: [2.35, 0, 1, 1], a: [.05, -.02, .3], p: "Two beds up a ladder, inside a dome of your own. You turn it by hand. A 35 cm reflector, and someone to help." },
+  ];
+  $("three").innerHTML = ROOMS.map((r, i) => `<article class="room"><figure><canvas aria-hidden="true"></canvas><figcaption><h3 class="lt" style="font-weight:400">${svgText(r.n, .85)}</h3></figcaption></figure><p>${r.p}</p><div><b>€${r.eur} a night</b><button class="btn" data-r="${i}" aria-label="Choose ${r.n}">Choose</button></div></article>`).join("");
+  function roomArt() {
+    ROOMS.forEach((r, i) => {
+      const [g, w, h, k] = fit($("three").querySelectorAll("canvas")[i], 2), S = w, x = w / 2 + r.a[0] * S, y = h / 2 - r.a[1] * S, R = r.a[2] * S;
+      still(g, w, h, r.ink, { S, a: r.a, kind: [7, 0], beam: [r.beam[0], r.a[1] * Math.cos(r.beam[0]) - r.a[0] * Math.sin(r.beam[0]), r.beam[2], 1], cell: Math.max(1, k * .8) });
+      g.strokeStyle = g.fillStyle = "#fff"; g.lineWidth = k * .9; ring(g, x, y, R * 1.3); dot(g, x + Math.cos(4 + i * 2) * R * 1.3, y + Math.sin(4 + i * 2) * R * 1.3, 3.4 * k);
+      ring(g, w * (i === 1 ? .1 : .95), h * 1.25, h * .62, h * .62, 0, .6); const q = i === 1 ? -1.25 : -1.95; dot(g, w * (i === 1 ? .1 : .95) + Math.cos(q) * h * .62, h * 1.25 + Math.sin(q) * h * .62, 5.5 * k);
+      const d = r.beam[0]; g.beginPath(); g.ellipse(x + Math.sin(d) * R * .74, y + Math.cos(d) * R * .74, R * .6, R * .28, -d, 0, TAU); g.fill();
+    });
+  }
+  $("three").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { setRoom(+b.dataset.r); $("ticket").hidden = true; $("form").hidden = false; $("book").scrollIntoView(); $("opts").querySelector(":checked").focus({ preventScroll: true }); } });
+
+  /* ── booking ── */
+  let room = 1, guests = 1, date = 0;
+  const taken = (noon, r) => { let x = Math.imul((noon / DAY | 0) * 7 + r * 13 + 5, 2654435761) >>> 0; x ^= x >>> 13; x = Math.imul(x, 1597334677) >>> 0; return (x >>> 7) % 10 < 3; };
+  $("opts").innerHTML = ROOMS.map((r, i) => `<label><input type="radio" name="room" value="${i}"${i === room ? " checked" : ""}>${r.n}</label>`).join("");
+  $("opts").addEventListener("change", (e) => setRoom(+e.target.value));
+  const best = () => Array.from({ length: 35 }, (_, i) => first + i * DAY).filter((n) => !taken(n, room)).sort((a, b) => night(b).dark - night(a).dark)[0];
+  function setRoom(r) { room = r; $("opts").querySelectorAll("input")[r].checked = true; guests = Math.min(guests, ROOMS[r].max); if (!date || taken(date, r)) date = best(); calendar(); }
+  function calendar() {
+    const lead = (new Date(first + ZONE).getUTCDay() + 6) % 7, longest = Math.max(...Array.from({ length: 35 }, (_, i) => night(first + i * DAY).dark)), hold = document.activeElement && document.activeElement.dataset.d;
+    $("cal").innerHTML = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<span>${d}</span>`).join("") + "<i></i>".repeat(lead) + Array.from({ length: 35 }, (_, i) => {
+      const n = first + i * DAY, o = night(n), no = taken(n, room), dd = +house(n, { day: "numeric" });
+      return `<button type="button" data-d="${n}" aria-pressed="${n === date}"${no ? " disabled" : ""} style="--d:${N(o.dark / longest)}" aria-label="${house(n, { weekday: "long", day: "numeric", month: "long" })}, ${nameOf(o.phase).toLowerCase()}, ${o.dark ? span(o.dark) + " dark" : "no moonless dark"}${no ? ", taken" : ""}">${phaseSvg(o.phase)}${dd === 1 || !i ? house(n, { day: "numeric", month: "short" }) : dd}<em></em></button>`;
+    }).join("");
+    if (hold) { const b = $("cal").querySelector(`[data-d="${hold}"]`); if (b) b.focus({ preventScroll: true }); }
+    const o = night(date); $("p-date").textContent = house(date, { weekday: "long", day: "numeric", month: "long" });
+    $("p-sky").textContent = `${nameOf(o.phase)}. ${o.dark ? `${span(o.dark)} of full dark with the moon down, from ${hhmm(o.from)} at the earliest.` : "The moon is up through all the dark hours, so come for the craters."}`;
+    $("guests").textContent = guests; $("less").disabled = guests <= 1; $("more").disabled = guests >= ROOMS[room].max;
+    $("total").textContent = `€${ROOMS[room].eur + (guests - 1) * 45}`;
+  }
+  $("cal").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { date = +b.dataset.d; calendar(); } });
+  $("less").addEventListener("click", () => { guests--; calendar(); }); $("more").addEventListener("click", () => { guests++; calendar(); });
+  const check = (id, ok, msg) => { $("e-" + id).textContent = ok ? "" : msg; $(id).setAttribute("aria-invalid", !ok); return ok; };
+  const okName = () => check("name", $("name").value.trim().length > 1, "Who should we expect?"), okMail = () => check("email", /^\S+@\S+\.\S{2,}$/.test($("email").value.trim()), "This needs a full address, like you@example.com");
+  $("name").addEventListener("input", () => $("e-name").textContent && okName()); $("email").addEventListener("input", () => $("e-email").textContent && okMail());
+  $("form").addEventListener("submit", (e) => {
+    e.preventDefault(); const a = okName(), b = okMail(); if (!a || !b) { $(a ? "email" : "name").focus(); return; }
+    $("form").hidden = true; $("ticket").hidden = false;
+    const r = ROOMS[room], o = night(date), who = $("name").value.trim().split(/\s+/)[0];
+    $("k-title").textContent = `${who}, the ${r.n} is held for ${house(date, { weekday: "long", day: "numeric", month: "long" })}.`;
+    const li = [["Arrive", "from 16:00"], ["Supper", hhmm(o.sunset + 45 * 6e4)], ["Fully dark", hhmm(o.from)], ["Guests", guests], ["To pay when you arrive", $("total").textContent]];
+    $("k-list").replaceChildren(...li.map(([x, y]) => { const l = document.createElement("li"), s = document.createElement("span"); s.textContent = x; l.append(s, String(y)); return l; }));
+    stub(); $("book").scrollIntoView(); $("k-title").focus({ preventScroll: true });
+  });
+  function stub() {
+    if ($("ticket").hidden) return;
+    const [g, w, h, k] = fit($("stub"), 2), r = ROOMS[room], o = night(date), S = w, m = w * .07;
+    still(g, w, h, r.ink, { S, a: [.12, .06, .3], kind: [1, 0], beam: [.95, .0, .8, .9], sky: [o.phase, 0, 0, 0], cell: Math.max(1, k * .8) });
+    g.strokeStyle = g.fillStyle = "#fff"; g.lineWidth = k * .9; const x = w / 2 + .12 * S, y = h / 2 - .06 * S; ring(g, x, y, S * .36); dot(g, x + Math.cos(2.4) * S * .36, y + Math.sin(2.4) * S * .36, 4 * k); ring(g, 0, h * 1.2, h * .5, h * .5, 0, .6); dot(g, Math.cos(-1.05) * h * .5, h * 1.2 + Math.sin(-1.05) * h * .5, 6 * k);
+    write(g, house(date, { day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\//g, "."), m, m, S * .034, .8); write(g, r.n, w - m, m, S * .034, .8, 1);
+    write(g, "FARFIELD", m, h - m - S * .1, S * .1, .5); write(g, nameOf(o.phase), m, m + S * .058, S * .026, .85);
+  }
+  $("again").addEventListener("click", () => { $("ticket").hidden = true; $("form").hidden = false; $("cal").querySelector("[aria-pressed=true]").focus({ preventScroll: true }); });
+
+  /* ── one loop, only for what is on screen ── */
+  const see = new Map([[$("open"), true], [$("deep"), false]]); let dirty = true;
+  const io = new IntersectionObserver((l) => l.forEach((e) => { see.set(e.target, e.isIntersecting); dirty = true; })); see.forEach((_, c) => io.observe(c));
+  let last = 0, time = 6;
+  function draw() { if (see.get($("open"))) opening(time); if (see.get($("deep"))) outward(time); }
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    if (document.hidden) { last = 0; return; }
+    const dt = last ? Math.min(.1, (ms - last) / 1000) : 0; last = ms;
+    if (calm.matches) { if (dirty) { dirty = false; draw(); } return; }
+    time += dt; for (const i of [0, 1]) lean[i] += (pull[i] - lean[i]) * (1 - Math.exp(-dt * 3)); draw();
+  }
+  addEventListener("scroll", () => { dirty = true; }, { passive: true });
+  let wait = 0; const redo = () => { dirty = true; clearTimeout(wait); wait = setTimeout(() => { sky(); roomArt(); stub(); }, 80); };
+  addEventListener("resize", redo); calm.addEventListener("change", () => { dirty = true; });
+  pickNight(first); setRoom(1); roomArt(); opening(time); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

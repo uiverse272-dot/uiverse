@@ -1,0 +1,603 @@
+<!doctype html>
+<!-- Yoga flow for iPad — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Build a class and follow it: drag poses into order, set how long each lasts, then press play. The figure moves
+     from pose to pose on its own joints, breathes with the count, shows either side, the muscles at work and a gentler
+     version of every pose, while window light crosses the room as the class goes on.
+     The room is one WebGL shader; where WebGL is off the same skeleton is drawn on a 2D canvas. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Yoga flow</title>
+<style>
+  :root {
+    --night: #16203a; --night-2: #202d4d; --line: #ffffff24; --ink: #f7f0e4; --soft: #b9c1d6; --sun: #ffce7a; --clay: #6d3524; --clay-2: #83432f; --clay-ink: #f3d9ca;
+    --face: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--night); color: var(--ink); font: 500 16px/1.45 var(--face); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; overflow: hidden; -webkit-user-select: none; user-select: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:disabled { opacity: .35; cursor: default; }
+  :focus-visible { outline: 2.5px solid var(--sun); outline-offset: 3px; }
+  svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .app { position: relative; display: grid; grid-template: minmax(0, 1fr) 204px / minmax(0, 1fr) 356px; height: 100vh; height: 100dvh; min-height: 620px; }
+  #room { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .stage { position: relative; padding: 26px 0 0 32px; pointer-events: none; }
+  .stage > * { pointer-events: auto; }
+  h1 { font-size: 46px; line-height: 1.02; font-weight: 600; letter-spacing: -.025em; }
+  #side { margin-top: 6px; font-size: 18px; color: var(--soft); }
+  .player { position: absolute; left: 32px; bottom: 20px; display: flex; align-items: center; gap: 10px; }
+  .player button { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #16203ad9; }
+  .player button:hover { background: #0f1730; }
+  .player svg { width: 22px; height: 22px; }
+  #play { position: relative; width: 84px; height: 84px; background: var(--ink); color: var(--night); }
+  #play:hover { background: #fff; }
+  #play svg { width: 30px; height: 30px; fill: currentColor; stroke: none; }
+  #lung { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--sun); pointer-events: none; }
+  .breath { margin-left: 12px; padding: 8px 16px; border-radius: 26px; background: #16203ad9; line-height: 1.25; min-width: 150px; }
+  .breath b { display: block; font-size: 19px; font-weight: 600; }
+  .breath span { font-size: 15px; color: var(--soft); }
+
+  /* the pose, written on the wall */
+  .about { position: relative; display: flex; flex-direction: column; gap: 18px; padding: 30px 32px 18px 12px; overflow: auto; }
+  .total { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; color: var(--soft); }
+  .total b { font-size: 24px; font-weight: 600; color: var(--ink); letter-spacing: -.01em; }
+  .cue { font-size: 17px; line-height: 1.5; }
+  .about h2 { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+  .areas { display: flex; flex-wrap: wrap; gap: 6px; }
+  .areas button { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1.5px solid #ffffff52; background: #16203a99; font-weight: 600; font-size: 15px; }
+  .areas [aria-pressed="true"] { background: var(--sun); border-color: var(--sun); color: #2b1c05; }
+  .gentle { display: grid; grid-template-columns: 1fr auto; gap: 10px 14px; align-items: center; padding: 14px 0; border: solid var(--line); border-width: 1px 0; }
+  .gentle p { font-size: 16px; line-height: 1.4; }
+  .gentle p b { display: block; font-size: 15px; font-weight: 600; }
+  .switch { position: relative; width: 56px; height: 40px; }
+  .switch::before { content: ""; position: absolute; inset: 4px 0; border-radius: 16px; background: #ffffff30; transition: background .2s; }
+  .switch::after { content: ""; position: absolute; left: 4px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); transition: transform .25s cubic-bezier(.3, .9, .4, 1.2); }
+  .switch[aria-checked="true"]::before { background: var(--sun); }
+  .switch[aria-checked="true"]::after { transform: translateX(24px); background: var(--night); }
+  .edit { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; align-items: center; }
+  .step { display: flex; align-items: center; }
+  .step button, .icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #16203a99; border: 1.5px solid #ffffff52; }
+  .step button:hover:enabled, .icon:hover:enabled { border-color: var(--ink); }
+  .step output { min-width: 68px; text-align: center; font-weight: 600; font-size: 18px; }
+  .step svg, .icon svg { width: 18px; height: 18px; }
+  .acts { grid-column: 1 / -1; display: flex; gap: 8px; }
+  .acts .text { flex: 1; min-height: 44px; border-radius: 22px; background: #16203a99; border: 1.5px solid #ffffff52; font-weight: 600; font-size: 15px; }
+  .acts .text:hover:enabled { border-color: var(--ink); }
+
+  /* the class, laid along the floor */
+  .flow { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; background: linear-gradient(#5e2c1e, #7a3e2b 30%); }
+  .flow ol { display: flex; gap: 6px; list-style: none; overflow-x: auto; padding: 14px 12px 14px 32px; scrollbar-width: none; scroll-padding: 0 60px; }
+  .card { position: relative; flex: none; width: 128px; height: 176px; border-radius: 10px; background: var(--clay); color: var(--clay-ink); transition: transform .28s cubic-bezier(.2, .8, .3, 1), background .2s; will-change: transform; }
+  .card.on { background: #f1dfc9; color: #3a1a10; }
+  .card.drag { z-index: 5; transition: none; box-shadow: 0 18px 30px -10px #2a0f07b0; cursor: grabbing; }
+  .card .open { position: absolute; inset: 0; border-radius: inherit; text-align: left; padding: 116px 10px 0; }
+  .card canvas { position: absolute; left: 4px; top: 18px; width: 120px; height: 96px; pointer-events: none; }
+  .card b { display: block; font-size: 15px; letter-spacing: -.02em; line-height: 1.15; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card span { font-size: 14px; opacity: .92; }
+  .grip { position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 40px; cursor: grab; touch-action: none; border-radius: 10px 10px 0 0; }
+  .grip::before { content: ""; position: absolute; left: 50%; top: 9px; width: 26px; height: 7px; margin-left: -13px; border: solid currentColor; border-width: 1.5px 0; opacity: .6; }
+  .bar { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 4px; border-radius: 2px; background: #0002; overflow: hidden; }
+  .card:not(.on) .bar { background: #ffffff1c; }
+  .bar i { display: block; height: 100%; background: #c2532f; transform-origin: 0 0; transform: scaleX(0); }
+  .card:not(.on) .bar i { background: var(--clay-ink); }
+  .more { align-self: center; margin: 0 32px 0 10px; width: 92px; height: 148px; border-radius: 10px; border: 2px dashed #f3d9ca99; color: var(--clay-ink); font-weight: 600; line-height: 1.25; display: grid; place-content: center; justify-items: center; gap: 10px; }
+  .more:hover { border-color: #fff; color: #fff; }
+  .more svg { width: 24px; height: 24px; }
+
+  dialog { margin: auto; width: min(880px, calc(100vw - 48px)); max-height: calc(100vh - 60px); border: 0; border-radius: 16px; padding: 24px; background: var(--night-2); color: var(--ink); box-shadow: 0 40px 80px -20px #000a; }
+  dialog::backdrop { background: #0a1022b8; }
+  dialog header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  dialog h2 { font-size: 26px; font-weight: 600; letter-spacing: -.015em; }
+  .lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 8px; }
+  .lib button { padding: 6px 12px 12px; border-radius: 10px; background: var(--night); text-align: left; line-height: 1.25; }
+  .lib button:hover { background: #0f1730; }
+  .lib canvas { display: block; width: 100%; aspect-ratio: 5 / 4; }
+  .lib b { display: block; font-weight: 600; }
+  .lib span { font-size: 14px; color: var(--soft); }
+  .safe { margin-top: 14px; font-size: 14px; color: var(--soft); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  @media (orientation: portrait), (max-width: 900px) {
+    .app { grid-template: minmax(0, 1fr) auto 204px / minmax(0, 1fr); }
+    .about { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 36px; padding: 20px 32px 22px; background: linear-gradient(#5e2c1e00, #17203a 0); overflow: visible; }
+    .total { grid-column: 1 / -1; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+    .gentle { border: 0; padding: 0; align-self: start; }
+    .edit { align-self: start; }
+  }
+  @media (max-width: 640px) {
+    body { overflow: auto; }
+    .app { height: auto; grid-template: 460px auto auto / minmax(0, 1fr); }
+    .stage { padding: 16px 0 0 16px; }
+    #room { height: 640px; }
+    h1 { font-size: 34px; }
+    .player { left: 16px; bottom: 12px; gap: 6px; }
+    .player button { width: 44px; height: 44px; } #play { width: 64px; height: 64px; }
+    .breath { margin-left: 0; min-width: 0; padding: 8px 12px; } .breath span { display: none; }
+    .about { grid-template-columns: 1fr; padding: 16px; }
+    .flow ol { padding-left: 16px; } .more { margin-right: 16px; width: 72px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <canvas id="room" role="img"></canvas>
+  <section class="stage" id="stage" aria-label="Now">
+    <h1 id="name"></h1>
+    <p id="side"></p>
+    <div class="player">
+      <button type="button" id="prev" aria-label="Previous pose"><svg viewBox="0 0 24 24"><path d="M18 5v14L8 12zM6 5v14" fill="currentColor"/></svg></button>
+      <button type="button" id="play" aria-label="Pause"><span id="lung"></span><svg viewBox="0 0 24 24"><path id="glyph"/></svg></button>
+      <button type="button" id="next" aria-label="Skip to next pose"><svg viewBox="0 0 24 24"><path d="M6 5v14l10-7zM18 5v14" fill="currentColor"/></svg></button>
+      <p class="breath"><b id="breath"></b><span id="count"></span></p>
+    </div>
+  </section>
+
+  <section class="about" aria-label="This pose">
+    <p class="total"><span id="left"></span><b id="total"></b></p>
+    <p class="cue" id="cue"></p>
+    <div><h2>Works on</h2><div class="areas" id="areas"></div></div>
+    <div class="gentle"><p><b>Gentler</b><span id="soft"></span></p><button type="button" class="switch" id="gentle" role="switch" aria-checked="false" aria-label="Show the gentler version"></button></div>
+    <div class="edit">
+      <span>Hold for</span>
+      <div class="step"><button type="button" id="less" aria-label="10 seconds less"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button><output id="hold"></output><button type="button" id="plus" aria-label="10 seconds more"><svg viewBox="0 0 20 20"><path d="M4 10h12M10 4v12"/></svg></button></div>
+      <span>One breath</span>
+      <div class="step"><button type="button" id="quick" aria-label="Shorter breath"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button><output id="pace"></output><button type="button" id="slow" aria-label="Longer breath"><svg viewBox="0 0 20 20"><path d="M4 10h12M10 4v12"/></svg></button></div>
+      <div class="acts">
+        <button type="button" class="icon" id="earlier" aria-label="Move this pose earlier"><svg viewBox="0 0 20 20"><path d="M16 10H4m5-5-5 5 5 5"/></svg></button>
+        <button type="button" class="icon" id="later" aria-label="Move this pose later"><svg viewBox="0 0 20 20"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></button>
+        <button type="button" class="text" id="swap">Other side</button>
+        <button type="button" class="text" id="drop">Remove</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="flow" aria-label="Your flow">
+    <ol id="flow"></ol>
+    <button type="button" class="more" id="add"><svg viewBox="0 0 20 20"><path d="M3 10h14M10 3v14"/></svg>Add<br>a pose</button>
+  </section>
+</main>
+<dialog id="lib" aria-labelledby="lt"><header><h2 id="lt">Add a pose</h2><button type="button" class="icon" id="shut" aria-label="Close"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg></button></header><div class="lib" id="grid"></div><p class="safe">General guidance only. Come out of any pose that hurts.</p></dialog>
+<p class="sr" id="say" role="status"></p>
+
+<script>
+const $ = (s) => document.querySelector(s);
+
+/* ---------- the body ----------
+   x runs along the mat, y is up, z comes towards you. Sizes are in metres. A pose gives the pelvis, the direction of the
+   spine, where the wrists and ankles are and which way elbows and knees point; arms and legs are then solved from the
+   bone lengths, so nothing can stretch. Each pose is written for one side and mirrored across the mat for the other. */
+const BONE = { arm: .28, fore: .25, thigh: .43, shin: .42 };
+const P = {
+  mountain: { name: "Mountain", hold: 30, works: ["Feet", "Core"], cue: "Stand tall, feet under your hips. Let the shoulders drop and the palms turn forward.", soft: "Stand with your feet wider and your hands on your heart.",
+    p: [0, .935, 0], up: [0, 1, 0], hr: [.03, .86, .22], hl: [.03, .86, -.22], er: [-1, 0, .3], el: [-1, 0, -.3], fr: [0, .08, .09], fl: [0, .08, -.09],
+    ease: { hr: [.17, 1.26, .03], hl: [.17, 1.27, -.03], er: [-.2, -1, .8], el: [-.2, -1, -.8], fr: [0, .08, .17], fl: [0, .08, -.17], p: [0, .925, 0] } },
+  chair: { name: "Chair", hold: 30, works: ["Thighs", "Glutes", "Shoulders"], cue: "Sit back as if onto a low stool. Keep the weight in your heels and reach up.", soft: "Sit half as deep and bring your hands to your thighs.",
+    p: [-.3, .56, 0], up: [.5, .87, 0], hip: [.62, .78, 0], hr: [.42, 1.36, .15], hl: [.42, 1.36, -.15], fr: [0, .08, .1], fl: [0, .08, -.1], look: [.95, .25, 0],
+    ease: { p: [-.2, .72, 0], hr: [.13, .62, .15], hl: [.13, .62, -.15], up: [.55, .84, 0] } },
+  fold: { name: "Forward fold", hold: 40, works: ["Hamstrings", "Back"], cue: "Hinge from the hips and let the head hang. Shift your weight towards your toes.", soft: "Bend your knees as much as you like and rest your hands on your shins.",
+    p: [-.07, .925, 0], hip: [.75, -.55, 0], up: [.18, -1, 0], hr: [.2, .07, .16], hl: [.2, .07, -.16], er: [-.2, 0, 1], el: [-.2, 0, -1], fr: [0, .08, .09], fl: [0, .08, -.09], look: [-.75, -.6, 0], tip: [1, -.2, 0],
+    ease: { p: [-.16, .8, 0], hip: [.85, -.2, 0], up: [.62, -.8, 0], hr: [.17, .34, .13], hl: [.17, .34, -.13], look: [-.4, -1, 0] } },
+  plank: { name: "Plank", hold: 30, works: ["Core", "Shoulders", "Arms"], cue: "Hands under shoulders. Press the floor away and reach back through your heels.", soft: "Lower both knees and keep the same long line from knees to head.",
+    p: [-.03, .47, 0], up: [.975, .22, 0], hr: [.43, .05, .19], hl: [.43, .05, -.19], er: [-1, 0, .3], el: [-1, 0, -.3], fr: [-.85, .17, .08], fl: [-.85, .17, -.08], tr: [.45, -.9, 0], tl: [.45, -.9, 0], look: [.55, -.85, 0], tip: [1, 0, 0],
+    ease: { p: [-.04, .4, 0], up: [.93, .36, 0], fr: [-.72, .13, .08], fl: [-.72, .13, -.08], kr: [.2, -1, 0], kl: [.2, -1, 0], tr: [-.75, .5, 0], tl: [-.75, .5, 0] } },
+  cobra: { name: "Cobra", hold: 30, works: ["Back", "Shoulders"], cue: "Press the tops of your feet down. Lift from the back, not the hands, and keep the elbows close.", soft: "Rest on your forearms and lift only as far as is easy.",
+    p: [-.17, .115, 0], hip: [.93, .34, 0], up: [.42, .9, 0], hr: [.3, .05, .21], hl: [.3, .05, -.21], er: [-1, .1, .2], el: [-1, .1, -.2], fr: [-1, .055, .08], fl: [-1, .055, -.08], tr: [-1, -.05, 0], tl: [-1, -.05, 0], look: [.97, .24, 0],
+    ease: { hip: [.97, .18, 0], up: [.68, .72, 0], hr: [.46, .05, .18], hl: [.46, .05, -.18], er: [-.6, -1, .1], el: [-.6, -1, -.1], look: [1, 0, 0] } },
+  dog: { name: "Downward dog", hold: 60, works: ["Hamstrings", "Calves", "Shoulders"], cue: "Push the floor forward and send your hips up and back. Heels sink, neck stays loose.", soft: "Bend both knees and stay high on your toes.",
+    p: [-.09, .86, 0], up: [.62, -.785, 0], hr: [.58, .05, .19], hl: [.58, .05, -.19], er: [.2, -.4, 1], el: [.2, -.4, -1], fr: [-.47, .1, .1], fl: [-.47, .1, -.1], tr: [1, -.1, 0], tl: [1, -.1, 0], look: [-.9, -.3, 0], tip: [.5, -.85, 0],
+    ease: { p: [-.1, .8, 0], up: [.68, -.73, 0], fr: [-.42, .17, .1], fl: [-.42, .17, -.1], tr: [.6, -.8, 0], tl: [.6, -.8, 0] } },
+  lunge: { name: "Low lunge", hold: 40, own: "right", works: ["Hips", "Thighs"], cue: "Front knee over the ankle, back knee down. Let the hips sink and reach through your fingers.", soft: "Rest both hands on your front thigh and put a folded blanket under your knee.",
+    p: [.03, .42, 0], hip: [.08, 1, 0], up: [-.1, 1, 0], hr: [.02, 1.42, .14], hl: [.02, 1.42, -.14], er: [.3, 0, 1], el: [.3, 0, -1], fr: [.45, .08, .1], fl: [-.76, .06, -.1], tl: [-1, -.05, 0], kr: [.5, 1, 0], kl: [-.1, -1, 0], look: [.93, .36, 0],
+    ease: { p: [.0, .47, 0], up: [.06, 1, 0], hr: [.35, .58, .14], hl: [.34, .58, -.02], er: [-.6, .2, 1], el: [-.6, .2, -1], look: [1, 0, 0] } },
+  warrior: { name: "Warrior two", hold: 50, own: "left", works: ["Thighs", "Hips", "Shoulders"], cue: "Bend the front knee towards the little toe. Arms long and level, eyes over the front hand.", soft: "Take a shorter stance and rest your hands on your hips.",
+    p: [-.02, .63, 0], up: [0, 1, 0], face: [0, 0, 1], hr: [-.72, 1.075, 0], hl: [.72, 1.075, 0], er: [0, -1, -.3], el: [0, -1, -.3], fl: [.52, .08, .02], fr: [-.76, .08, -.04], tl: [1, 0, 0], tr: [.35, 0, 1], kl: [1, .5, .25], kr: [-.3, .5, 1], look: [1, .02, .12],
+    ease: { p: [-.05, .74, 0], fl: [.38, .08, .02], fr: [-.62, .08, -.04], hr: [-.24, .84, .03], hl: [.14, .84, .03], er: [-1, .1, -.5], el: [1, .1, -.5] } },
+  triangle: { name: "Triangle", hold: 50, own: "left", works: ["Side body", "Hamstrings", "Hips"], cue: "Reach long over the front leg, then let the hand come down. Stack one shoulder over the other.", soft: "Rest your lower hand on your thigh and look straight ahead.",
+    p: [-.1, .81, 0], hip: [.42, .9, 0], up: [.93, .34, 0], face: [0, .06, 1], hl: [.5, .26, .06], hr: [.24, 1.95, 0], er: [-1, 0, 0], el: [0, 0, -1], fl: [.47, .08, .02], fr: [-.62, .08, -.04], tl: [1, 0, 0], tr: [.35, 0, 1], kl: [.3, .4, 1], kr: [-.3, .4, 1], look: [.1, .75, .65], tip: [1, .3, 0],
+    ease: { up: [.66, .75, 0], hip: [.25, .97, 0], hl: [.31, .56, .09], hr: [-.13, .9, .1], er: [-1, .4, -.3], el: [-.4, 1, -1], look: [.2, 0, 1] } },
+  tree: { name: "Tree", hold: 40, own: "left", works: ["Feet", "Hips", "Core"], cue: "Press foot and thigh into each other. Find one still point to look at and grow up from there.", soft: "Keep your toes on the floor with the heel against your ankle.",
+    p: [0, .93, 0], up: [0, 1, 0], face: [.25, 0, .97], hl: [.03, 1.9, .03], hr: [-.03, 1.9, .03], el: [1, 0, -.1], er: [-1, 0, -.1], fl: [.04, .08, 0], tl: [.3, 0, 1], fr: [-.03, .6, .1], tr: [.1, -1, .1], kr: [-1, .1, .45], look: [.25, 0, .97],
+    ease: { fr: [-.04, .15, .05], tr: [-.45, -.75, .5], hl: [.05, 1.27, .19], hr: [.0, 1.27, .19], el: [1, -.7, 0], er: [-1, -.7, 0] } },
+  seated: { name: "Seated fold", hold: 60, works: ["Hamstrings", "Back"], cue: "Lengthen first, then fold. Hold your shins or feet without pulling.", soft: "Bend your knees over a rolled blanket and sit up taller.",
+    p: [-.4, .12, 0], hip: [.3, .95, 0], up: [.86, .5, 0], hr: [.32, .17, .13], hl: [.32, .17, -.13], er: [-.2, -.4, 1], el: [-.2, -.4, -1], fr: [.44, .07, .08], fl: [.44, .07, -.08], tr: [.1, 1, 0], tl: [.1, 1, 0], kr: [0, 1, .1], kl: [0, 1, -.1], look: [.55, -.8, 0], tip: [1, .25, 0],
+    ease: { up: [.5, .87, 0], hip: [.1, 1, 0], fr: [.3, .07, .08], fl: [.3, .07, -.08], hr: [.15, .23, .13], hl: [.15, .23, -.13], look: [.9, -.35, 0] } },
+  bridge: { name: "Bridge", hold: 40, works: ["Glutes", "Back", "Thighs"], cue: "Feet under the knees. Press down through your heels and let the hips float up.", soft: "Lift halfway, or slide a cushion under your hips and rest.",
+    p: [-.03, .44, 0], hip: [.9, -.3, 0], up: [.72, -.69, 0], face: [.69, .72, 0], hr: [-.17, .045, .2], hl: [-.17, .045, -.2], er: [0, .4, 1], el: [0, .4, -1], fr: [-.42, .08, .1], fl: [-.42, .08, -.1], tr: [-1, 0, 0], tl: [-1, 0, 0], kr: [-.6, 1, 0], kl: [-.6, 1, 0], look: [-.2, 1, 0], tip: [1, .1, 0],
+    ease: { p: [-.05, .25, 0], hip: [.98, -.1, 0], up: [.95, -.3, 0], face: [.3, .95, 0], fr: [-.45, .08, .1], fl: [-.45, .08, -.1] } },
+  child: { name: "Child's pose", hold: 60, works: ["Back", "Hips"], cue: "Sit back to your heels and let the forehead rest. Breathe into the back of your ribs.", soft: "Take the knees wide and lay your arms back beside you.",
+    p: [-.42, .2, 0], hip: [.86, .5, 0], up: [.98, -.2, 0], hr: [.56, .05, .16], hl: [.56, .05, -.16], er: [0, .3, 1], el: [0, .3, -1], fr: [-.44, .05, .09], fl: [-.44, .05, -.09], tr: [-1, 0, 0], tl: [-1, 0, 0], kr: [1, .32, .12], kl: [1, .32, -.12], look: [.1, -1, 0], tip: [1, -.35, 0],
+    ease: { hr: [-.38, .05, .31], hl: [-.38, .05, -.31], er: [.3, .1, 1], el: [.3, .1, -1], kr: [1, .3, .7], kl: [1, .3, -.7] } },
+};
+const AREAS = { Feet: "footR footL", Calves: "calfR calfL shinR shinL", Thighs: "thighR thighL", Hamstrings: "thighR thighL gluteR gluteL", Glutes: "gluteR gluteL hips", Hips: "hips thighR thighL", Core: "belly waist", Back: "ribR ribL waist", "Side body": "ribR ribL waist belly", Shoulders: "yoke armR armL", Arms: "armR armL foreR foreL" };
+
+/* small vector kit */
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = (a) => Math.hypot(...a), unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const mix = (a, b, t) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t), square = (a, axis) => unit(add(a, axis, -dot(a, axis)));
+
+function full(key, side, gentle) {          /* every value filled in, then mirrored if it is the other side */
+  const s = { ...P[key], ...(gentle ? P[key].ease : {}) }, front = (u) => [u[1], -u[0], 0];
+  const q = { p: s.p, up: s.up, hip: s.hip || s.up, face: s.face || front(s.up), hipFace: s.face || front(s.hip || s.up), look: s.look || s.face || front(s.up), tip: s.tip || s.up, hr: s.hr, hl: s.hl, er: s.er || [-1, 0, .2], el: s.el || [-1, 0, -.2], fr: s.fr, fl: s.fl, kr: s.kr || [1, .2, 0], kl: s.kl || [1, .2, 0], tr: s.tr || [1, 0, .08], tl: s.tl || [1, 0, -.08] };
+  if (!P[key].own || P[key].own === side) return q;
+  const m = {}, other = { hr: "hl", hl: "hr", er: "el", el: "er", fr: "fl", fl: "fr", kr: "kl", kl: "kr", tr: "tl", tl: "tr" };
+  for (const k in q) m[other[k] || k] = [q[k][0], q[k][1], -q[k][2]];
+  return m;
+}
+function bend(a, target, l1, l2, pole) {    /* a two-bone limb: where the elbow or knee goes, and where the end really lands */
+  let d = sub(target, a), L = Math.min(len(d), (l1 + l2) * .998); d = unit(d);
+  const along = (l1 * l1 - l2 * l2 + L * L) / (2 * L), out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+  return [add(add(a, d, along), square(pole, d), out), add(a, d, L)];
+}
+const NAMES = "hips gluteR gluteL belly waist ribR ribL yoke chest neck skull jaw nose hair bun thighR calfR shinR footR thighL calfL shinL footL armR foreR handR armL foreL handL thumbR thumbL".split(" ");
+function skin(q, air) {                     /* the solved pose as 31 tapered pieces: [from, radius, to, radius] */
+  const U = unit(q.up), F = square(q.face, U), R = cross(F, U), HU = unit(q.hip), HF = square(q.hipFace, HU), HR = cross(HF, HU), o = {};
+  const s1 = add(q.p, HU, .15), s2 = add(s1, unit(add(HU, U)), .14), s3 = add(s2, U, .17), mid = add(s2, U, .03);
+  const T = unit(add(unit(q.tip), U, .35)), top = add(s3, T, .1), look = square(q.look, unit(q.tip)), K = unit(q.tip), side = cross(look, K), head = add(top, K, .085);
+  o.hips = [add(q.p, HR, .062), .092, add(q.p, HR, -.062), .092];
+  o.belly = [add(q.p, HU, .02), .098, s1, .084]; o.waist = [s1, .083, s2, .092];
+  o.ribR = [add(mid, R, .034), .086 + air * .006, add(add(s3, R, .066), U, -.045), .074 + air * .007]; o.ribL = [add(mid, R, -.034), .086 + air * .006, add(add(s3, R, -.066), U, -.045), .074 + air * .007];
+  const sr = add(add(s3, R, .15), U, -.02), sl = add(add(s3, R, -.15), U, -.02);
+  o.yoke = [sr, .045, sl, .045]; o.chest = [add(add(add(s2, U, .08), F, .062), R, .05), .044 + air * .004, add(add(add(s2, U, .08), F, .062), R, -.05), .044 + air * .004];
+  o.neck = [add(s3, T, -.03), .05, add(top, T, .02), .042];
+  o.skull = [add(head, look, -.022), .087, add(add(head, K, .035), look, -.004), .08]; o.jaw = [add(add(head, look, .03), K, -.05), .044, add(add(head, look, .036), K, .01), .058];
+  o.nose = [add(add(head, look, .098), K, -.012), .009, add(add(head, look, .09), K, .025), .006];
+  o.hair = [add(add(head, look, -.04), K, .012), .089, add(add(head, look, -.018), K, .058), .076]; o.bun = [add(add(head, look, -.1), K, .1), .042, add(add(head, look, -.115), K, .11), .036];
+  for (const [S, n, h, sh] of [["R", "r", add(q.p, HR, .092), sr], ["L", "l", add(q.p, HR, -.092), sl]]) {
+    const [knee, ankle] = bend(h, q["f" + n], BONE.thigh, BONE.shin, q["k" + n]), shin = unit(sub(ankle, knee)), back = square(add(unit(sub(knee, h)), shin, -1), shin), toe = unit(q["t" + n]);
+    o["glute" + S] = [add(add(h, HF, -.05), HU, -.012), .083, add(h, unit(sub(knee, h)), .08), .078];
+    o["thigh" + S] = [h, .08, knee, .05];
+    const bulge = Number.isFinite(back[0]) && len(back) > .1 ? back : HF; const calf = add(add(knee, shin, .13), bulge, -.014 * Math.sign(dot(bulge, toe) || 1));
+    o["calf" + S] = [knee, .047, calf, .05]; o["shin" + S] = [calf, .049, ankle, .031];
+    const sole = add(ankle, [0, 1, 0], -.03 * Math.abs(toe[0] + toe[2])); o["foot" + S] = [add(sole, toe, -.035), .033, add(add(sole, toe, .155), [0, 1, 0], -.012 * Math.abs(toe[0] + toe[2])), .02];
+    const [elbow, wrist] = bend(sh, q["h" + n], BONE.arm, BONE.fore, q["e" + n]), reach = unit(sub(wrist, elbow)), flat = wrist[1] < .09;
+    const hand = flat ? unit([Math.abs(reach[0]) < .2 ? 1 : reach[0], 0, reach[2] * .4]) : reach;
+    o["arm" + S] = [sh, .046, elbow, .034]; o["fore" + S] = [elbow, .035, wrist, .023]; const palm = Math.abs(hand[1]) > .7 ? unit([1, 0, 0]) : [0, 1, 0], out = square(flat ? [0, 0, S === "R" ? -1 : 1] : add(palm, HU, .3), hand);
+    o["hand" + S] = [add(wrist, hand, .045), .027, add(wrist, hand, .14), .0145]; o["thumb" + S] = [add(wrist, hand, .03), .016, add(add(wrist, hand, .088), out, .042), .0095];
+  }
+  o.face = { at: head, look, side, up: K };
+  return o;
+}
+
+/* ---------- the room ---------- */
+const N = NAMES.length;
+const ROOM = `
+precision highp float;
+uniform vec2 size, centre; uniform float scale, bare, sun; uniform vec4 A[${N}], B[${N}], ball; uniform vec3 look, side, crown, head; uniform float heat[${N}];
+float hash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
+float fbm(vec2 p) { return noise(p) * .5 + noise(p * 2.1 + 3.) * .3 + noise(p * 4.7 + 9.) * .2; }
+float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
+float piece(vec3 p, vec4 a, vec4 b) { vec3 q = p - a.xyz, d = b.xyz - a.xyz; float h = clamp(dot(q, d) / dot(d, d), 0., 1.); return length(q - d * h) - mix(a.w, b.w, h); }
+#define PIECE(i) piece(p, A[i], B[i])
+float body(vec3 p) {
+  float t = PIECE(0);
+  t = smin(t, min(PIECE(1), PIECE(2)), .05); t = smin(t, PIECE(3), .06); t = smin(t, PIECE(4), .06);
+  t = smin(t, smin(PIECE(5), PIECE(6), .07), .05); t = smin(t, PIECE(7), .055); t = smin(t, PIECE(8), .04); t = smin(t, PIECE(9), .05);
+  float h = smin(PIECE(10), PIECE(11), .05); h = smin(h, PIECE(12), .022); h = min(h, PIECE(13)); h = min(h, PIECE(14));
+  float d = smin(t, h, .025);
+  float a = smin(smin(PIECE(15), PIECE(16), .03), smin(PIECE(17), PIECE(18), .035), .03), b = smin(smin(PIECE(19), PIECE(20), .03), smin(PIECE(21), PIECE(22), .035), .03);
+  float r = smin(smin(PIECE(23), PIECE(24), .025), min(PIECE(25), PIECE(29)), .025), l = smin(smin(PIECE(26), PIECE(27), .025), min(PIECE(28), PIECE(30)), .025);
+  return min(min(d, min(smin(t, a, .05), smin(t, b, .05))), min(smin(t, r, .05), smin(t, l, .05)));
+}
+vec2 near(vec3 o, vec3 d) { vec3 q = o - ball.xyz; float b = dot(q, d), c = dot(q, q) - ball.w * ball.w, h = b * b - c; return h < 0. ? vec2(1e5, -1.) : vec2(max(0., -b - sqrt(h)), -b + sqrt(h)); }
+float shade(vec3 o, vec3 d, float soft) {
+  vec2 n = near(o, d); if (n.y < 0.) return 1.;
+  float s = 1., t = max(.02, n.x); for (int i = 0; i < 22; i++) { float h = body(o + d * t); s = min(s, .5 + .5 * h / (soft * t)); if (s < 0. || t > n.y) break; t += clamp(h, .025, .16); }
+  s = max(s, 0.); return s * s * (3. - 2. * s);
+}
+/* a tall window behind you, two panes by three; its light slides as the class goes on */
+vec3 sunDir() { return normalize(vec3(mix(-.95, .75, sun), mix(.62, .8, sin(sun * 3.14)), .95)); }
+float window(vec3 p, vec3 s) {
+  vec2 q = (p + s * ((3.4 - p.z) / s.z)).xy - vec2(mix(-2.9, 2.5, sun), 3.05); float b = .045;
+  vec2 e = smoothstep(b, -b, abs(q) - vec2(1.0, 1.35)); vec2 g = abs(vec2(abs(q.x) - .0, abs(abs(q.y)) - .46));
+  float bars = smoothstep(.02, .065, g.x) * smoothstep(.02, .065, g.y);
+  float leaf = smoothstep(.40, .62, fbm(q * 1.7 + vec2(3., 1.)) + .16 * q.x + .1);
+  return e.x * e.y * bars * mix(1., .28, leaf * .75);
+}
+void main() {
+  vec2 uv = (gl_FragCoord.xy - centre) / scale; float D = 5.2, tilt = .085;
+  vec3 ro = vec3(0., .84 + D * sin(tilt), D * cos(tilt)), f = vec3(0., -sin(tilt), -cos(tilt)), u = vec3(0., cos(tilt), -sin(tilt)), rd = normalize(f * D + vec3(uv.x, 0., 0.) + u * uv.y);
+  vec3 S = sunDir(), warm = mix(vec3(1.5, 1.02, .6), vec3(1.42, 1.12, .8), sin(sun * 3.14)); vec3 col = vec3(0.); float alpha = 1.;
+  float tf = rd.y < 0. ? -ro.y / rd.y : 1e5, tw = (-1.25 - ro.z) / rd.z, tb = min(tf, tw); vec3 p = ro + rd * tb;
+  if (bare < .5) {
+    float sunny = window(p, S); if (sunny > .01) sunny *= shade(p + vec3(0., .004, .004), S, .045);
+    if (tw < tf) {
+      float n = fbm(p.xy * 1.3), brush = noise(vec2(p.x * 3. + p.y * 5., p.y * 3. - p.x * 4.)) * .5 + noise(p.xy * 60.) * .2;
+      vec3 c = vec3(.0125, .023, .066) * (.72 + .7 * n + .28 * brush);
+      float low = smoothstep(.0, .9, p.y);
+      col = c * (1.25 + .5 * (1. - low)) + vec3(.09, .035, .016) * exp(-p.y * 2.6) * .55;
+      col += c * warm * sunny * 4. + warm * sunny * vec3(.175, .108, .042);
+      if (p.y < .085) { col *= .62; col += vec3(.02) * smoothstep(.07, .085, p.y); }
+      col *= .55 + .45 * smoothstep(0., .25, p.y);
+    } else {
+      float n = fbm(p.xz * 2.2) * .6 + noise(p.xz * 26.) * .22 + noise(p.xz * 90.) * .18;
+      vec3 c = vec3(.30, .105, .052) * (.7 + .55 * n);
+      vec2 m = abs(p.xz) - vec2(1.13, .36); float md = length(max(m, 0.)) + min(max(m.x, m.y), 0.) - .015;
+      float weave = .88 + .12 * sin(p.x * 340.) * sin(p.z * 340.);
+      vec3 matc = vec3(.034, .108, .125) * weave * (.9 + .2 * n); matc *= mix(1., 1.45, smoothstep(.012, .0, abs(md + .045)));
+      c = mix(c, matc, smoothstep(.004, -.004, md)); if (md > 0.) c *= .55 + .45 * smoothstep(0., .05, md);
+      vec2 b = near(p, vec3(0., 1., 0.)); float ao = 1.;
+      if (b.y > 0.) { float d1 = body(p + vec3(0., .035, 0.)), d2 = body(p + vec3(0., .16, 0.)); ao = clamp(.18 + d1 * 9., 0., 1.) * clamp(.35 + d2 * 3.2, 0., 1.); ao = mix(1., ao, .8); }
+      float depth = smoothstep(-1.25, .8, p.z);
+      col = c * (vec3(.50, .47, .52) * mix(.55, 1.1, depth)) * ao + c * warm * sunny * 1.75;
+    }
+  } else alpha = 0.;
+  /* the figure */
+  vec2 n = near(ro, rd);
+  if (n.y > 0.) {
+    float t = n.x, best = 1e3, bt = t; bool hit = false; float px = 1.3 / scale;
+    for (int i = 0; i < 56; i++) { float h = body(ro + rd * t); if (h < best) { best = h; bt = t; } if (h < .0009) { hit = true; break; } t += h * .93; if (t > n.y) break; }
+    float cover = hit ? 1. : smoothstep(px, 0., best); if (!hit) t = bt;
+    if (cover > .01) {
+      vec3 q = ro + rd * t; vec2 e = vec2(1., -1.) * .0022; p = q;
+      vec3 m = normalize(e.xyy * body(q + e.xyy) + e.yyx * body(q + e.yyx) + e.yxy * body(q + e.yxy) + e.xxx * body(q + e.xxx));
+      /* blend the colours of whatever is nearest: skin, top, leggings or hair; and see how hard it is working */
+      vec3 base = vec3(0.); float g = 0., first = 1e3, all = 0., bare1 = 0., locks = 0., strand = noise(vec2(dot(q - head, crown) * 26., dot(q - head, side) * 160.));
+      for (int i = 0; i < ${N}; i++) first = min(first, PIECE(i));
+      for (int i = 0; i < ${N}; i++) {
+        float d = PIECE(i); vec3 dye = vec3(.36, .165, .092);
+        g = max(g, heat[i] * smoothstep(.022, -.004, d));
+        bool legs = i < 4 || (i > 14 && i < 18) || (i > 18 && i < 22), shirt = i > 3 && i < 9 && i != 7, hair = i == 13 || i == 14;
+        if (legs) dye = vec3(.235, .275, .44); else if (shirt) dye = vec3(.80, .64, .44); else if (hair) dye = vec3(.022, .014, .014) * (.6 + 1.1 * strand);
+        if (legs || shirt || hair) d -= .004; if (i == 7) d += .012;
+        float w = exp(-max(d - first + .004, 0.) * 800.); all += w; base += dye * w; if (hair) locks += w; else if (!legs && !shirt) bare1 += w;
+      }
+      base /= max(all, 1e-9); float skinny = bare1 / max(all, 1e-9), hairy = locks / max(all, 1e-9);
+      if (skinny > .5) { /* closed eyes, brows and mouth */
+        vec3 h = q - head; vec3 l = vec3(dot(h, side), dot(h, crown), dot(h, look));
+        if (l.z > .03) { vec2 g = vec2(abs(l.x) - .032, l.y - .012); float lid = abs(g.y + .006 - g.x * g.x * 9.) - .0022; lid = max(lid, abs(g.x) - .017); base *= mix(.22, 1., smoothstep(0., .0025, lid));
+          float brow = max(abs(g.y - .026 + g.x * g.x * 7.) - .0026, abs(g.x) - .02); base *= mix(.4, 1., smoothstep(0., .003, brow));
+          float lip = max(abs(l.y + .05 - l.x * l.x * 4.) - .0045, abs(l.x) - .021); base = mix(vec3(.30, .075, .06), base, smoothstep(0., .004, lip)); } }
+      float lit = window(q, S); if (lit > .01) lit *= bare > .5 ? 1. : shade(q + m * .012, S, .06);
+      float ao = clamp(.3 + body(q + m * .06) * 11.5, 0., 1.), floorAo = mix(.55, 1., smoothstep(0., .28, q.y + m.y * .1));
+      float sky = .5 + .5 * m.y, key = max(0., dot(m, normalize(vec3(-.55, .6, .65)))), rim = pow(1. - max(0., dot(m, -rd)), 3.);
+      vec3 L = vec3(.40, .46, .66) * (.22 + .5 * sky) + vec3(.72, .66, .62) * key * key + vec3(.42, .17, .09) * max(0., -m.y) * .6;
+      if (bare > .5) L *= 1.45;
+      vec3 c = base * L * mix(ao, 1., .25) * floorAo + base * warm * lit * max(0., dot(m, S)) * 1.55 + base * rim * vec3(.5, .55, .75) * .55 * ao;
+      c += skinny * vec3(.12, .03, .012) * pow(1. - abs(dot(m, S)), 3.) * .35;
+      c += hairy * vec3(.10, .085, .08) * pow(max(0., dot(reflect(rd, m), S)), 14.);
+      /* working muscles glow */
+      c = mix(c, vec3(1.35, .50, .035) * (.34 + .8 * key + .3 * sky), g * .86); c += vec3(.6, .22, .02) * g * rim;
+      col = mix(col, c, cover); alpha = max(alpha, cover);
+      if (bare > .5) col = c * cover;
+    }
+  }
+  if (bare < .5) { vec2 v = gl_FragCoord.xy / size - .5; col *= 1. - dot(v, v) * .55; }
+  col = col / (1. + max(col - .55, 0.) * .75);
+  col = pow(max(bare > .5 ? col / max(alpha, .001) : col, 0.), vec3(.4545)); col += (hash(gl_FragCoord.xy) - .5) / 200.;
+  gl_FragColor = vec4(col * alpha, alpha);
+}`;
+
+const room = $("#room"), view = { w: 0, h: 0, x: 0, y: 0, scale: 1 };
+let gl = null, U = {}, flat2d = null, quality = Math.min(1.5, devicePixelRatio || 1), slow = false, timed = 0, late = 0;
+function start() {
+  gl = room.getContext("webgl", { antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
+  if (!gl) { flat2d = room.getContext("2d"); return; }
+  const prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, ROOM]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(prog, s);
+  }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(gl.getAttribLocation(prog, "p"), 2, gl.FLOAT, false, 0, 0);
+  for (const n of ["size", "centre", "scale", "bare", "sun", "A", "B", "ball", "look", "side", "crown", "head", "heat"]) U[n] = gl.getUniformLocation(prog, n);
+}
+function bounds(o) {                        /* a ball round the whole body, so empty wall costs nothing */
+  const pts = NAMES.flatMap((n) => [o[n][0], o[n][2]]), c = [0, 1, 2].map((i) => (Math.min(...pts.map((p) => p[i])) + Math.max(...pts.map((p) => p[i]))) / 2);
+  return [...c, Math.max(...pts.map((p) => len(sub(p, c)))) + .12];
+}
+function render(o, v, bare, heat) {         /* v: canvas size, where the mat's middle is, pixels per metre */
+  if (!gl) return figure(flat2d, o, v, bare, heat);
+  gl.viewport(0, 0, v.w, v.h);
+  gl.uniform2f(U.size, v.w, v.h); gl.uniform2f(U.centre, v.x, v.y); gl.uniform1f(U.scale, v.scale); gl.uniform1f(U.bare, bare ? 1 : 0); gl.uniform1f(U.sun, bare ? .35 : light);
+  gl.uniform4fv(U.A, NAMES.flatMap((n) => [...o[n][0], o[n][1]])); gl.uniform4fv(U.B, NAMES.flatMap((n) => [...o[n][2], o[n][3]]));
+  gl.uniform4fv(U.ball, bounds(o)); gl.uniform1fv(U.heat, heat);
+  gl.uniform3fv(U.look, o.face.look); gl.uniform3fv(U.side, o.face.side); gl.uniform3fv(U.crown, o.face.up); gl.uniform3fv(U.head, o.face.at);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+/* no WebGL: the same pieces as rounded limbs, back to front */
+function figure(c, o, v, bare, heat) {
+  const X = (p) => [v.x + p[0] * v.scale, v.h - v.y - (p[1] - .84 - p[2] * .085) * v.scale];
+  if (bare) c.clearRect(0, 0, v.w, v.h);
+  else {
+    const floor = X([0, 0, -1.25])[1], g = c.createLinearGradient(0, 0, 0, floor); g.addColorStop(0, "#1b2747"); g.addColorStop(1, "#2b365a");
+    c.fillStyle = g; c.fillRect(0, 0, v.w, floor); c.fillStyle = "#8d4b35"; c.fillRect(0, floor, v.w, v.h - floor);
+    const w = v.scale, lx = v.x + (light - .5) * w * 2.4; c.fillStyle = "#ffd89a30"; for (let i = 0; i < 6; i++) c.fillRect(lx - w * .55 + (i % 2) * w * .57, floor - w * 1.8 + (i >> 1) * w * .56, w * .53, w * .52);
+    const [a, b] = [X([-1.13, 0, -.36]), X([1.13, 0, .36])]; c.fillStyle = "#44696c"; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], a[1]); c.lineTo(b[0] + 14, b[1]); c.lineTo(a[0] - 14, b[1]); c.fill();
+    c.fillStyle = "#1b0b0740"; c.beginPath(); c.ellipse(X(bounds(o))[0], X([0, 0, .05])[1], w * .6, w * .07, 0, 0, 7); c.fill();
+  }
+  const tone = (n) => /skull|jaw|nose|neck|arm|fore|hand|thumb|foot|yoke/.test(n) ? ["#c98f6c", "#8d573d"] : /hair|bun/.test(n) ? ["#3a2a26", "#1d1311"] : /rib|chest|waist/.test(n) ? ["#f3e2c4", "#b79f7c"] : ["#b9c0d6", "#737d9e"];
+  NAMES.map((n, i) => ({ n, i, z: (o[n][0][2] + o[n][2][2]) / 2 })).sort((a, b) => a.z - b.z).forEach(({ n, i }) => {
+    const [a, ra, b, rb] = o[n], p = X(a), q = X(b), t = Math.atan2(q[1] - p[1], q[0] - p[0]), s = v.scale, [hi, lo] = heat[i] ? ["#ffc061", "#c9722a"] : tone(n), g = c.createLinearGradient(p[0] - ra * s, p[1] - ra * s, p[0] + ra * s, p[1] + ra * s);
+    g.addColorStop(.1, hi); g.addColorStop(1, lo); c.fillStyle = g; c.beginPath(); c.arc(...p, ra * s, t + 1.57, t - 1.57); c.arc(...q, rb * s, t - 1.57, t + 1.57); c.fill();
+  });
+}
+const COLD = new Array(N).fill(0), stills = {};
+function still(key, side, gentle) {         /* a small picture of one pose, drawn once and kept */
+  const id = key + (P[key].own ? side : "") + gentle; if (stills[id]) return stills[id];
+  const o = skin(full(key, side, gentle), 0), b = bounds(o), w = 220, h = 176, k = Math.min(.96 * w / 2 / (b[3] - .08), 96), out = document.createElement("canvas");
+  room.width = out.width = w; room.height = out.height = h;
+  const v = { w, h, scale: k, x: w / 2 - b[0] * k, y: h / 2 - (b[1] - .84) * k };
+  v.y = Math.max(16 + .84 * k, v.y);
+  render(o, v, true, COLD); out.getContext("2d").drawImage(room, 0, 0);
+  measure(); dirty = true;
+  return stills[id] = out;
+}
+function measure() {
+  const app = $("#app").getBoundingClientRect(), r = room.getBoundingClientRect(), st = $("#stage").getBoundingClientRect(), k = quality;
+  room.width = Math.round(r.width * k); room.height = Math.round(r.height * k);
+  const scale = Math.min(st.width / 2.42, (st.height - 148) / 1.93);
+  Object.assign(view, { w: room.width, h: room.height, scale: scale * k, x: (st.left - app.left + st.width / 2 + (st.width > 700 ? 14 : 0)) * k, y: (r.height - (st.height - 128) + .84 * scale) * k });
+}
+
+/* ---------- the class ---------- */
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let uid = 0; const stepOf = (key, side, hold) => ({ id: ++uid, key, side: side || "right", hold: hold || P[key].hold, gentle: false });
+const flow = [stepOf("mountain"), stepOf("fold"), stepOf("dog"), stepOf("lunge", "right"), stepOf("warrior", "left"), stepOf("triangle", "left"), stepOf("plank"), stepOf("cobra"), stepOf("tree", "right"), stepOf("child")];
+const state = { cur: flow[4], t: 12, playing: !calm.matches, pace: 8, lit: new Set(["Thighs"]) };
+let light = .3, breathAt = 0, from = null, shown = null, blend = 1, dirty = true;
+const index = () => flow.indexOf(state.cur), total = () => flow.reduce((n, s) => n + s.hold, 0), before = () => flow.slice(0, index()).reduce((n, s) => n + s.hold, 0) + state.t;
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`, words = (s) => [Math.floor(s / 60) && `${Math.floor(s / 60)} min`, s % 60 && `${s % 60} s`].filter(Boolean).join(" ") || "0 s";
+const target = () => full(state.cur.key, state.cur.side, state.cur.gentle);
+function moveTo() { from = shown || target(); blend = calm.matches ? 1 : 0; dirty = true; }
+function choose(step, t = 0) {
+  const changed = step !== state.cur; state.cur = step; state.t = t;
+  if (changed) state.lit = new Set([P[step.key].works[0]]);
+  moveTo(); refresh(); if (changed) $("#say").textContent = `${P[step.key].name}. ${sideName(step)}`;
+}
+const sideName = (s) => P[s.key].own ? (s.side === "right" ? "Right side" : "Left side") : "Both sides together";
+function skip(d) { const i = index() + d; if (i >= flow.length) { state.playing = false; choose(flow[0]); } else choose(flow[Math.max(0, i)]); }
+function between(a, b, t) {                 /* every joint travels; feet and hands lift a little if they have far to go */
+  const e = t * t * (3 - 2 * t), q = {};
+  for (const k in b) {
+    q[k] = mix(a[k], b[k], e);
+    if (/^(up|hip|face|hipFace|look|tip|e.|k.|t.)$/.test(k)) { if (len(q[k]) < .25) q[k] = add(q[k], k === "up" || k === "hip" || k === "tip" ? [0, 0, .4] : [0, .4, .1]); q[k] = unit(q[k]); }
+    if (/^[hf][rl]$/.test(k)) q[k][1] += Math.min(.16, len(sub(a[k], b[k])) * .3) * Math.sin(Math.PI * e);
+  }
+  return q;
+}
+
+/* ---------- drawing the interface ---------- */
+const $all = (s) => [...document.querySelectorAll(s)];
+const GLYPH = { play: "M7 4.500v15l12.500-7.500z", pause: "M6.500 5h4v14h-4zM13.500 5h4v14h-4z" };
+function paint(canvas, key, side, gentle) { canvas.width = 220; canvas.height = 176; canvas.getContext("2d").drawImage(still(key, side, gentle), 0, 0); }
+function cards() {
+  const list = $("#flow"), old = new Map([...list.children].map((c) => [+c.dataset.id, c]));
+  flow.forEach((s, i) => {
+    let c = old.get(s.id);
+    if (!c) {
+      c = document.createElement("li"); c.className = "card"; c.dataset.id = s.id;
+      c.innerHTML = `<button type="button" class="open"><b></b><span></span></button><canvas aria-hidden="true"></canvas><div class="grip" title="Drag to reorder"></div><div class="bar"><i></i></div>`;
+    }
+    old.delete(s.id); if (list.children[i] !== c) list.insertBefore(c, list.children[i] || null);
+    const look = s.key + s.side + s.gentle; if (c.dataset.look !== look) { c.dataset.look = look; paint(c.querySelector("canvas"), s.key, s.side, s.gentle); }
+    c.querySelector("b").textContent = P[s.key].name;
+    c.querySelector("span").textContent = `${clock(s.hold)}${P[s.key].own ? (s.side === "right" ? ", right" : ", left") : ""}`;
+    c.querySelector("button").setAttribute("aria-label", `${P[s.key].name}, ${sideName(s).toLowerCase()}, ${words(s.hold)}. Step ${i + 1} of ${flow.length}`);
+    c.classList.toggle("on", s === state.cur); c.querySelector("button").setAttribute("aria-current", s === state.cur ? "step" : "false");
+  });
+  old.forEach((c) => c.remove());
+}
+function reveal(smooth) { const c = $("#flow .on"), l = $("#flow"); if (c) l.scrollTo({ left: c.offsetLeft - l.offsetLeft - l.clientWidth / 2 + 64, behavior: smooth && !calm.matches ? "smooth" : "auto" }); }
+let last = null;
+function refresh() {
+  const s = state.cur, p = P[s.key], i = index();
+  $("#name").textContent = p.name; $("#side").textContent = `${sideName(s)}. Step ${i + 1} of ${flow.length}`;
+  $("#cue").textContent = p.cue; $("#soft").textContent = p.soft; $("#gentle").setAttribute("aria-checked", s.gentle);
+  $("#areas").innerHTML = p.works.map((a) => `<button type="button" data-a="${a}" aria-pressed="${state.lit.has(a)}">${a}</button>`).join("");
+  $("#hold").textContent = clock(s.hold); $("#less").disabled = s.hold <= 10; $("#plus").disabled = s.hold >= 300;
+  $("#pace").textContent = `${state.pace} s`; $("#quick").disabled = state.pace <= 5; $("#slow").disabled = state.pace >= 14;
+  $("#earlier").disabled = !i; $("#later").disabled = i === flow.length - 1; $("#drop").disabled = flow.length < 2; $("#swap").disabled = !p.own;
+  $("#total").textContent = words(total());
+  $("#play").setAttribute("aria-label", state.playing ? "Pause" : "Play"); $("#glyph").setAttribute("d", state.playing ? GLYPH.pause : GLYPH.play);
+  room.setAttribute("aria-label", `A figure on a mat in ${p.name}${p.own ? ", " + sideName(s).toLowerCase() : ""}${s.gentle ? ", gentler version" : ""}`);
+  cards(); if (last !== s) { reveal(last); last = s; }
+  tick(); dirty = true;
+}
+function tick() {                           /* the parts that change with time */
+  const s = state.cur, sum = total(), done = before();
+  $("#left").textContent = `${clock(done)} done, ${clock(sum - Math.floor(done))} to go`;
+  $("#count").textContent = `Breath ${Math.min(Math.floor(state.t / state.pace) + 1, Math.ceil(s.hold / state.pace))} of ${Math.ceil(s.hold / state.pace)}`;
+  $all(".card").forEach((c, i) => { c.querySelector("i").style.transform = `scaleX(${i < index() ? 1 : i > index() ? 0 : state.t / s.hold})`; });
+}
+
+/* ---------- one loop for everything ---------- */
+let then = 0, drawn = 0, word = "";
+function loop(now) {
+  const dt = Math.min(.1, (now - then) / 1000 || 0); then = now;
+  if (!document.hidden) {
+    if (state.playing) { state.t += dt; if (state.t >= state.cur.hold) skip(1); tick(); }
+    if (!calm.matches || state.playing) breathAt = (breathAt + dt / state.pace) % 1;
+    const air = breathAt < .45 ? .5 - .5 * Math.cos(breathAt / .45 * Math.PI) : .5 + .5 * Math.cos((breathAt - .45) / .55 * Math.PI), say = breathAt < .45 ? "Breathe in" : "Breathe out";
+    if (word !== say) $("#breath").textContent = word = say;
+    $("#lung").style.transform = `scale(${calm.matches ? 1.08 : 1.04 + air * .26})`; $("#lung").style.opacity = 1 - air * .35;
+    const goal = before() / total(); light += (goal - light) * (calm.matches ? 1 : Math.min(1, dt * 2.5));
+    if (blend < 1) { blend = Math.min(1, blend + dt / 1.9); dirty = true; }
+    const often = slow ? (blend < 1 ? 120 : 900) : 0, moving = !calm.matches;
+    if (dirty || (moving && now - drawn > often)) {
+      const t0 = performance.now(); if (!slow || dirty || moving) {
+        shown = blend < 1 ? between(from, target(), blend) : target();
+        if (slow) { const k = blend < 1 ? .6 : 1; if (k !== quality) { quality = k; measure(); } }
+        const lit = [...state.lit].flatMap((a) => AREAS[a].split(" ")), pulse = calm.matches ? 1 : .72 + .28 * air;
+        render(skin(shown, calm.matches ? 0 : air), view, false, NAMES.map((n) => lit.includes(n) ? pulse : 0));
+      }
+      if (gl && !slow && timed < 10) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); if (performance.now() - t0 > 26 && ++late > 2) { late = 0; if (quality > 1) { quality = 1; timed = 0; } else if (performance.now() - t0 > 90) { slow = true; quality = 1; } else if (quality > .7) { quality = .7; timed = 0; } else slow = true; measure(); } timed++; }
+      drawn = performance.now(); dirty = false;
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- controls ---------- */
+$("#play").addEventListener("click", () => { state.playing = !state.playing; refresh(); });
+$("#prev").addEventListener("click", () => state.t > 3 ? choose(state.cur) : skip(-1)); $("#next").addEventListener("click", () => skip(1));
+$("#areas").addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a; state.lit.has(a) ? state.lit.delete(a) : state.lit.add(a); b.setAttribute("aria-pressed", state.lit.has(a)); dirty = true; });
+$("#gentle").addEventListener("click", () => { state.cur.gentle = !state.cur.gentle; moveTo(); refresh(); });
+const hold = (d) => { state.cur.hold = Math.max(10, Math.min(300, state.cur.hold + d)); state.t = Math.min(state.t, state.cur.hold - 1); refresh(); };
+$("#less").addEventListener("click", () => hold(-10)); $("#plus").addEventListener("click", () => hold(10));
+const pace = (d) => { state.pace += d; refresh(); }; $("#quick").addEventListener("click", () => pace(-1)); $("#slow").addEventListener("click", () => pace(1));
+const shift = (d) => { const i = index(); flow.splice(i, 1); flow.splice(i + d, 0, state.cur); last = null; refresh(); $("#say").textContent = `${P[state.cur.key].name} is now step ${index() + 1}`; };
+$("#earlier").addEventListener("click", () => shift(-1)); $("#later").addEventListener("click", () => shift(1));
+$("#swap").addEventListener("click", () => { state.cur.side = state.cur.side === "right" ? "left" : "right"; moveTo(); refresh(); });
+$("#drop").addEventListener("click", () => { const i = index(); flow.splice(i, 1); choose(flow[Math.min(i, flow.length - 1)]); });
+$("#flow").addEventListener("click", (e) => { const b = e.target.closest(".open"); if (b) choose(flow.find((s) => s.id === +b.parentNode.dataset.id)); });
+
+/* dragging a card by its handle */
+let drag = null;
+$("#flow").addEventListener("pointerdown", (e) => {
+  const g = e.target.closest(".grip"); if (!g) return;
+  const card = g.parentNode; drag = { card, x: e.clientX, start: e.clientX, step: flow.find((s) => s.id === +card.dataset.id), scroll: $("#flow").scrollLeft };
+  g.setPointerCapture(e.pointerId); card.classList.add("drag"); e.preventDefault();
+});
+$("#flow").addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const { card, step } = drag, list = $("#flow"), W = 134; let dx = e.clientX - drag.x, i = flow.indexOf(step);
+  while (Math.abs(dx) > W * .55) {
+    const d = Math.sign(dx), other = list.children[i + d]; if (!other) break;
+    flow.splice(i, 1); flow.splice(i + d, 0, step); list.insertBefore(card, d > 0 ? other.nextSibling : other); drag.x += d * W; dx -= d * W; i += d;
+    if (!calm.matches) other.animate([{ transform: `translateX(${d * W}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.3,1)" });
+  }
+  card.style.transform = `translate(${dx}px, -8px) rotate(${Math.max(-4, Math.min(4, dx / 14))}deg)`;
+});
+for (const t of ["pointerup", "pointercancel"]) $("#flow").addEventListener(t, (e) => {
+  if (!drag) return;
+  const { card, step, start } = drag; drag = null; card.classList.remove("drag"); card.style.transform = "";
+  if (Math.abs(e.clientX - start) < 5) choose(step); else { refresh(); $("#say").textContent = `${P[step.key].name} is now step ${flow.indexOf(step) + 1}`; }
+});
+
+/* the pose library */
+const lib = $("#lib");
+$("#add").addEventListener("click", () => {
+  if (!$("#grid").children.length) { $("#grid").innerHTML = Object.entries(P).map(([k, p]) => `<button type="button" data-k="${k}"><canvas aria-hidden="true"></canvas><b>${p.name}</b><span>${p.works.join(", ")}</span></button>`).join(""); $all("#grid canvas").forEach((c) => paint(c, c.parentNode.dataset.k, P[c.parentNode.dataset.k].own || "right", false)); }
+  lib.showModal();
+});
+$("#shut").addEventListener("click", () => lib.close());
+lib.addEventListener("click", (e) => {
+  if (e.target === lib) return lib.close();
+  const b = e.target.closest("[data-k]"); if (!b) return;
+  const twin = flow.filter((s) => s.key === b.dataset.k).at(-1), s = stepOf(b.dataset.k, P[b.dataset.k].own && twin ? (twin.side === "right" ? "left" : "right") : P[b.dataset.k].own); /* a second one takes the other side */
+  flow.splice(index() + 1, 0, s); lib.close(); choose(s); $("#add").focus();
+});
+addEventListener("keydown", (e) => {
+  if (lib.open || e.metaKey || e.ctrlKey) return;
+  if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); $("#play").click(); }
+  else if (e.key === "ArrowRight" && !e.target.closest("ol")) skip(1); else if (e.key === "ArrowLeft" && !e.target.closest("ol")) skip(-1);
+});
+
+try { start(); } catch (e) { console.warn(e); }
+measure(); shown = target(); refresh(); light = before() / total();
+new ResizeObserver(() => { measure(); reveal(); dirty = true; }).observe($("#app"));
+requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>

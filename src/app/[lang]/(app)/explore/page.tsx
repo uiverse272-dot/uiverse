@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { Link } from "@/i18n/client";
 import type { Lang } from "@/i18n/config";
 import { alternates, getI18n } from "@/i18n/server";
-import type { Item } from "@/lib/data";
-import { browseLink, type Scope } from "@/lib/query";
-import { CATEGORIES, COMPONENT_TYPES, INDUSTRIES, STYLES, TECHNOLOGIES, PLATFORMS, name, type Term } from "@/lib/taxonomy";
+import { ITEMS, type Item } from "@/lib/data";
+import { applyFilters, browseLink, type Scope } from "@/lib/query";
+import { CATEGORIES, COMPONENT_TYPES, INDUSTRIES, LIFESTYLE, LOOKS, STYLES, TECHNOLOGIES, PLATFORMS, name, type Term } from "@/lib/taxonomy";
 import { LazyPreview } from "@/components/mock/LazyPreview";
 import { PageHeader, Shell } from "@/components/feed/Section";
 
@@ -24,6 +24,13 @@ function tiles(lang: Lang, param: string, list: readonly Term[], order?: Scope[]
     return link ? [{ href: link.href, label: name(list, t.slug, lang), count: link.count, item: link.cover }] : [];
   });
 }
+
+/* looks and lifestyle topics have a page each, and a page holds every kind of design */
+const pageTiles = (lang: Lang, path: string, list: readonly Term[], key: "look" | "life"): Tile[] =>
+  list.flatMap((l) => {
+    const items = applyFilters(ITEMS, { [key]: l.slug });
+    return items.length ? [{ href: `${path}/${l.slug}`, label: name(list, l.slug, lang), count: items.length, item: items[0] }] : [];
+  });
 
 function Group({
   title,
@@ -76,6 +83,8 @@ export default async function ExplorePage() {
       <div className="pt-8">
         {/* the first group is on screen; the rest draw their sample previews as they come near */}
         <Group title={e.byType} tiles={tiles(lang, "category", CATEGORIES)} lazy={false} />
+        <Group title={e.byLook} tiles={pageTiles(lang, "/looks", LOOKS, "look")} />
+        <Group title={e.byLife} tiles={pageTiles(lang, "/lifestyle", LIFESTYLE, "life")} />
         <Group title={e.byComponent} note={e.componentNote} tiles={tiles(lang, "component", COMPONENT_TYPES, ["components"])} />
         <Group title={e.byIndustry} tiles={tiles(lang, "industry", INDUSTRIES)} />
         <Group title={e.byStyle} tiles={tiles(lang, "style", STYLES)} />

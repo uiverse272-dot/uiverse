@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useI18n, useLocalPath } from "@/i18n/client";
 import { LangSwitch } from "./LangSwitch";
+import { onPath } from "./onPath";
 import {
-  Bookmark, Close, Compass, Dots, Grid, Home, ImageIcon, Layout, Monitor, Pages, Palette, Pen, Phone, Search, Sparkle, Tag, Upload, User,
+  Bookmark, Close, Compass, Dots, Grid, Home, ImageIcon, Layers, Layout, Monitor, Pages, Palette, Pen, Phone, Search, Sparkle, Tag, Upload, User,
 } from "../ui/icons";
 import { useFocusTrap } from "../ui/useFocusTrap";
 import { startGuide } from "../guide/events";
@@ -25,6 +26,7 @@ const MORE = [
   { href: "/web", key: "web", Icon: Monitor },
   { href: "/apps", key: "apps", Icon: Phone },
   { href: "/websites", key: "sites", Icon: Pages },
+  { href: "/looks", key: "collections", Icon: Layers },
   { href: "/components", key: "parts", Icon: Grid },
   { href: "/layouts", key: "layouts", Icon: Layout },
   { href: "/palettes", key: "palettes", Icon: Palette },
@@ -37,14 +39,12 @@ const MORE = [
   { href: "/pricing", key: "pricing", Icon: Tag },
 ] as const;
 
-const isOn = (pathname: string, href: string) =>
-  href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
 export function BottomNav() {
   const { t } = useI18n();
   const pathname = useLocalPath();
   const [open, setOpen] = useState(false);
-  const moreOn = MORE.some((m) => isOn(pathname, m.href));
+  const moreOn = MORE.some((m) => onPath(pathname, m.href));
 
   return (
     <>
@@ -52,7 +52,7 @@ export function BottomNav() {
       <nav aria-label={t.nav.label} className="fixed inset-x-0 bottom-0 z-[60] border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="flex h-14 items-stretch">
           {TABS.map(({ href, key, Icon }) => {
-            const active = !open && isOn(pathname, href);
+            const active = !open && onPath(pathname, href);
             return (
               <Link
                 key={href}
@@ -124,7 +124,7 @@ function MoreSheet({ pathname, onClose }: { pathname: string; onClose: () => voi
         </div>
         <div className="grid grid-cols-5">
           {MORE.map(({ href, key, Icon }) => {
-            const on = isOn(pathname, href);
+            const on = onPath(pathname, href);
             return (
               <Link
                 key={href}

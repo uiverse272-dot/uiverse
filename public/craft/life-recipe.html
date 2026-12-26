@@ -1,0 +1,409 @@
+<!doctype html>
+<!-- Recipe page — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     One recipe, and one pan seen from above that fills up as you scroll through the steps. Change how many it serves and every
+     amount follows (eggs stay whole, and the pan shows that many), switch between metric and US, tick things off, run several
+     timers at once, or open cook mode for big type. The food is modelled as height maps in FOOD and lit in one shader. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skillet eggs with aubergine and butter beans</title>
+<style>
+  :root {
+    --red: #bb2512; --red-deep: #a51f0f; --red-line: #e0604c; --butter: #ffdb61; --butter-2: #f3c437; --cream: #fff4d8; --plum: #2b1027; --plum-2: #46213f; --plum-soft: #6b4a43;
+    --slab: "Rockwell", "Rockwell Nova", "Roboto Slab", "Bookman Old Style", "Georgia", serif;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.25, .8, .3, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--red); color: var(--cream); font: 500 18px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--butter); outline-offset: 3px; }
+  h1, h2, h3, .num { font-family: var(--slab); font-weight: 700; letter-spacing: -.035em; line-height: 1; text-wrap: balance; }
+  .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; flex: none; }
+
+  .page { display: grid; grid-template-columns: minmax(0, 53fr) minmax(0, 47fr); }
+  .pan { position: sticky; top: 0; height: 100vh; height: 100dvh; }
+  .pan canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .pan p { position: absolute; left: 32px; bottom: 28px; font-size: 16px; line-height: 1.35; width: 10em; transition: opacity .3s; }
+  .text { position: relative; padding: 0 56px 0 8px; }
+
+  header { padding: 52px 0 36px; }
+  h1 { font-size: clamp(44px, 5.5vw, 88px); color: var(--butter); text-wrap: wrap; }
+  header > p { margin-top: 20px; font-size: 21px; line-height: 1.4; max-width: 26em; }
+  .set { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; margin-top: 26px; }
+  .serve { display: flex; align-items: center; gap: 4px; }
+  .serve > span { margin-right: 8px; } .serve output { width: 44px; text-align: center; font: 700 32px/1 var(--slab); color: var(--butter); }
+  .round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--butter); color: var(--plum); transition: transform .15s var(--ease), background .15s; }
+  .round:hover:not(:disabled) { background: #fff; } .round:active { transform: scale(.92); } .round:disabled { background: var(--red-line); cursor: default; }
+  .units { display: flex; }
+  .units button { height: 44px; padding: 0 4px; margin-right: 16px; border-bottom: 3px solid transparent; } .units button[aria-pressed="true"] { border-color: var(--butter); font-weight: 700; }
+  .cook { height: 48px; padding: 0 22px; background: var(--plum); color: var(--butter); font-weight: 700; border-radius: 4px; transition: background .15s; } .cook:hover { background: var(--plum-2); }
+
+  .need { background: var(--butter); color: var(--plum); margin: 0 -56px 0 -8px; padding: 32px 56px 30px 32px; }
+  .need h2, .steps h2 { font-size: 34px; }
+  .need .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .need .top p { font-size: 16px; }
+  .need ul { list-style: none; margin-top: 14px; }
+  .need li + li { border-top: 1px solid #2b102726; }
+  .need label { display: grid; grid-template-columns: 26px 9.2em 1fr; gap: 12px; align-items: center; min-height: 44px; cursor: pointer; line-height: 1.25; }
+  .need label:hover { background: var(--butter-2); box-shadow: -10px 0 var(--butter-2), 10px 0 var(--butter-2); }
+  .need input { appearance: none; width: 24px; height: 24px; border: 2.5px solid var(--plum); border-radius: 3px; cursor: pointer; } .need :focus-visible { outline-color: var(--plum); }
+  .need input:checked { background: var(--plum) linear-gradient(var(--butter), var(--butter)) 50% / 0 0; }
+  .need input:checked::after { content: ""; display: block; width: 6px; height: 12px; margin: 0 0 0 6px; border: solid var(--butter); border-width: 0 3px 3px 0; transform: rotate(42deg); }
+  .need b { font-weight: 700; } .need .got b, .need .got span { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--plum-soft); }
+
+  .steps { padding: 44px 0 12vh; }
+  .step { min-height: 74vh; padding: 28px 0; display: grid; align-content: center; }
+  .step .num { font-size: 96px; color: var(--butter); line-height: .8; }
+  .step h3 { font-size: 42px; margin-top: 16px; color: var(--cream); }
+  .step p { margin-top: 14px; font-size: 20px; max-width: 28em; } .step p b, .big b { color: var(--butter); font-weight: 700; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  .time { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px; border: 2.5px solid var(--butter); border-radius: 4px; color: var(--butter); font-weight: 700; transition: background .15s, color .15s; }
+  .time:hover, .time.going { background: var(--butter); color: var(--plum); }
+  .end { padding: 0 0 60px; max-width: 30em; } .end small { display: block; margin-top: 16px; font-size: 15px; }
+
+  /* timers that are running */
+  .clocks { position: fixed; z-index: 30; right: 20px; bottom: 20px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: calc(100vw - 40px); }
+  .clock { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 18px; background: var(--plum); color: var(--cream); border-radius: 4px; box-shadow: 0 6px 18px #2b102766; }
+  .clock > span { display: grid; margin-right: 8px; font-size: 14px; line-height: 1.2; min-width: 92px; } .clock b { font: 700 28px/1 var(--slab); font-variant-numeric: tabular-nums; color: var(--butter); }
+  .clock button { min-width: 40px; height: 40px; display: grid; place-items: center; border-radius: 4px; font-size: 15px; font-weight: 700; } .clock button:hover { background: var(--plum-2); }
+  .clock.done { background: var(--butter); color: var(--plum); animation: ring .5s ease-in-out 6 alternate; } .clock.done b { color: var(--plum); } .clock.done button:hover { background: var(--butter-2); }
+  @keyframes ring { to { transform: translateY(-5px); } }
+
+  /* cook mode */
+  dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; border: 0; background: var(--plum); color: var(--cream); overflow: hidden auto; }
+  dialog[open] { display: grid; grid-template-columns: 42fr 58fr; }
+  .slot { position: relative; min-height: 0; } .slot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .big { display: flex; flex-direction: column; padding: 28px 56px 32px 16px; min-width: 0; }
+  .big .top { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+  .big h2 { margin-top: auto; font-size: clamp(38px, 5.4vw, 84px); color: var(--butter); outline: none; }
+  .big .say { margin: 24px 0 0; font-size: clamp(22px, 2.35vw, 36px); line-height: 1.34; font-weight: 500; }
+  .big .row { margin-bottom: 28px; } .big .time { height: 60px; font-size: 21px; }
+  .go { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: auto; }
+  .go button { height: 76px; font: 700 24px/1 var(--slab); border-radius: 4px; background: var(--plum-2); color: var(--cream); } .go button:last-child { background: var(--butter); color: var(--plum); } .go button:disabled { opacity: .35; cursor: default; }
+  .bar { height: 6px; background: var(--plum-2); margin: 18px 0 24px; } .bar i { display: block; height: 100%; background: var(--butter); transform-origin: 0 0; transition: transform .4s var(--ease); }
+  .cooking .clocks { bottom: 134px; right: 56px; } .cooking .clock:not(.done) { background: var(--plum-2); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  @media (max-width: 1100px) { .text { padding-right: 32px; } .need { margin-right: -32px; padding-right: 32px; } .need label { grid-template-columns: 26px 1fr; row-gap: 0; padding: 7px 0; } .need label span { grid-column: 2; } .step h3 { font-size: 36px; } .big { padding-right: 32px; } }
+  @media (max-width: 760px) {
+    .page { display: block; }
+    .pan { height: 46vh; height: 46svh; z-index: 5; background: var(--red); box-shadow: 0 8px 12px -6px #0003; } .pan p { display: none; }
+    .text { padding: 0 20px; } .need { margin: 0 -20px; padding: 28px 20px; } header { padding: 22px 0 30px; } h1 { font-size: clamp(38px, 11.6vw, 60px); } header > p { font-size: 18px; margin-top: 14px; }
+    .set { gap: 10px 20px; margin-top: 18px; } .step { min-height: 46vh; } .step .num { font-size: 64px; } .step h3 { font-size: 32px; } .step p { font-size: 18px; }
+    .clocks, .cooking .clocks { left: 12px; right: 12px; bottom: 12px; max-width: none; } .clock { padding-left: 12px; flex: 1; justify-content: space-between; } .clock > span { margin-right: 0; min-width: 78px; }
+    dialog[open] { grid-template-columns: 1fr; grid-template-rows: 32vh 1fr; } .big { padding: 14px 20px 16px; } .big .say { margin-top: 14px; } .big h2 { margin-top: 0; } .bar { margin: 8px 0 16px; } .go button { height: 60px; font-size: 20px; } .cooking .clocks { bottom: 90px; } .big .time { height: 50px; font-size: 18px; } .big .row { margin-bottom: 90px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="pan" id="pan"><canvas id="view" role="img" aria-label="The pan from above, as it looks at this step"></canvas><p id="look"></p></div>
+  <div class="text">
+    <header>
+      <h1>Skillet eggs with aubergine and butter beans</h1>
+      <p>One pan, <span data-total></span> from cold hob to table, and bread to wipe it clean. Scroll to cook: the pan fills as you go.</p>
+      <div class="set">
+        <div class="serve" role="group" aria-label="How many it serves"><span>Serves</span><button class="round" id="less" aria-label="One fewer"><svg class="ic" viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button><output id="count" aria-live="polite">3</output><button class="round" id="more" aria-label="One more"><svg class="ic" viewBox="0 0 20 20"><path d="M4 10h12M10 4v12"/></svg></button></div>
+        <div class="units" role="group" aria-label="Units"><button id="metric" aria-pressed="true">Metric</button><button id="us" aria-pressed="false">US</button></div>
+        <button class="cook" id="open">Cook mode</button>
+      </div>
+    </header>
+    <section class="need" aria-labelledby="need-t">
+      <div class="top"><h2 id="need-t">Get out</h2><p id="ready" aria-live="polite"></p></div>
+      <ul id="list"></ul>
+    </section>
+    <section class="steps" aria-label="Method" id="steps"></section>
+    <div class="end"><p>Eat it straight from the pan. Without the eggs, the sauce keeps for three days in the fridge: warm it through and crack fresh eggs in.</p><small>A sample recipe. Cook eggs through if you are pregnant or cooking for small children. Contains egg, milk and wheat.</small></div>
+  </div>
+</main>
+<div class="clocks" id="clocks" role="group" aria-label="Timers"></div>
+<dialog id="mode" aria-labelledby="mode-t">
+  <div class="slot" id="slot"></div>
+  <div class="big">
+    <div class="top"><span id="where"></span><button class="round" id="close" aria-label="Leave cook mode"><svg class="ic" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div>
+    <div class="bar"><i id="bar"></i></div>
+    <h2 id="mode-t" tabindex="-1"></h2><p class="say" id="say"></p><div class="row" id="mode-time"></div>
+    <div class="go"><button id="prev">Back</button><button id="next">Next</button></div>
+  </div>
+</dialog>
+<p class="sr" id="tell" role="status"></p>
+
+<script>
+/* ---------- the recipe ---------- */
+const $ = (id) => document.getElementById(id);
+let serves = 3, us = false;
+const FR = { 0: "", .25: "¼", .33: "⅓", .5: "½", .67: "⅔", .75: "¾" };
+/* a number the way a cook would say it: quarters, and nothing smaller */
+const frac = (n) => { const q = Math.max(.25, Math.round(n * 4) / 4), w = Math.floor(q); return (w || "") + FR[q - w] || "0"; };
+const some = (n, one, many = one + "s") => `${frac(n)} ${Math.round(n * 4) / 4 > 1 ? many : one}`;
+const near = (n, step) => Math.round(n / step) * step;
+/* amounts for n people: [amount, what it is, how it is written inside a step] */
+const LIST = {
+  aub: (n) => [some(n / 2, "large", "large"), `${n > 2 ? "aubergines" : "aubergine"}, in ${us ? "⅜ inch" : "1 cm"} rounds`],
+  oil: (n) => us ? [some(n * 1.5, "tbsp", "tbsp"), "olive oil"] : [`${near(n * 22, 5)} ml`, "olive oil"],
+  onion: (n) => [some(n / 2, "onion"), "thinly sliced"],
+  garlic: (n) => [`${n} ${n > 1 ? "cloves" : "clove"}`, "garlic, sliced"],
+  paprika: (n) => [some(n / 2, "tsp", "tsp"), "smoked paprika"],
+  cumin: (n) => [some(n / 4, "tsp", "tsp"), "cumin seeds"],
+  tomato: (n) => us ? [`${some(n / 2, "can")} (${near(n * 7, 1)} oz)`, "chopped tomatoes"] : [`${n * 200} g`, `chopped tomatoes (${some(n / 2, "tin")})`],
+  beans: (n) => us ? [`${some(n / 2, "can")} (${near(n * 7.5, 1)} oz)`, "butter beans, drained"] : [`${n * 120} g`, `butter beans, drained (${some(n / 2, "tin")})`],
+  egg: (n) => [`${n}`, n > 1 ? "eggs" : "egg"],
+  feta: (n) => us ? [`${frac(n * 1.4)} oz`, "feta"] : [`${n * 40} g`, "feta"],
+  parsley: (n) => us ? [some(n * .12 + .1, "cup"), "parsley leaves"] : [`${n * 5} g`, "parsley leaves"],
+  bread: (n) => [`${n}`, n > 1 ? "flatbreads" : "flatbread"],
+};
+const say = (k) => `<b>${LIST[k](serves)[0]}</b>`;
+const panSize = () => { const cm = [20, 24, 26, 28, 30, 32][serves - 1]; return us ? `${Math.round(cm / 2.54)} inch` : `${cm} cm`; };
+const simmer = () => 7 + serves;      /* more in the pan takes longer to thicken */
+const batches = () => serves > 4 ? 2 : 1;
+const STEPS = [
+  { title: "Brown the aubergine", look: "Dark gold on both sides, and soft when you press it.", text: () => `Heat most of the ${say("oil")} of oil in a ${panSize()} pan over a high heat. Lay in ${say("aub")} ${LIST.aub(serves)[1].split(",")[0]}, in rounds${batches() > 1 ? ", <b>in two batches</b>" : ""}. Leave them alone until they colour, turn once, then lift them out.`, timers: () => [["First side", 4], ["Second side", 4]] },
+  { title: "Soften the onion", look: "Soft, see-through and just turning gold.", text: () => `Turn the heat down to medium. Add the rest of the oil, ${say("onion")} and ${say("garlic")} of garlic with a good pinch of salt. Stir now and then.`, timers: () => [["Onion", 8]] },
+  { title: "Simmer the tomatoes", look: "Thick enough that a spoon leaves a trail.", text: () => `Stir in ${say("paprika")} of paprika and ${say("cumin")} of cumin seeds for half a minute. Tip in ${say("tomato")} of tomatoes and let it bubble until it thickens.`, timers: () => [["Sauce", simmer()]] },
+  { title: "Beans in, aubergine back", look: "Everything half sunk in the sauce.", text: () => `Fold in ${say("beans")} of butter beans, then tuck the aubergine back in around the edge. Warm it through and taste for salt.`, timers: () => [["Warm through", 3]] },
+  { title: () => serves > 1 ? "Crack in the eggs" : "Crack in the egg", look: "White set, yolk still loose. Two more minutes for firm.", text: () => serves > 1 ? `Make ${say("egg")} hollows with the back of a spoon and crack an egg into each. Put a lid on and turn the heat to low.` : `Make a hollow in the middle with the back of a spoon and crack the egg into it. Put a lid on and turn the heat to low.`, timers: () => [["Eggs", 6]] },
+  { title: "Finish and eat", look: "Feta, parsley, and a warm flatbread to tear.", text: () => `Crumble over ${say("feta")} of feta, scatter ${say("parsley")} of parsley and a pinch of chilli flakes. Tear up ${say("bread")} ${LIST.bread(serves)[1]} and pass the pan round.`, timers: () => [] },
+];
+const titleOf = (s) => typeof s.title === "function" ? s.title() : s.title;
+const totalTime = () => 8 * batches() + 8 + simmer() + 3 + 6 + 3;
+
+/* ---------- the food, seen from above, in millimetres ----------
+   each function gets a point and returns [height, red, green, blue, cover, gloss] or null outside the shape */
+const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+function noise(x, y) { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), p = hash(i, j), q = hash(i + 1, j), r = hash(i, j + 1), s = hash(i + 1, j + 1); return p + (q - p) * u + (r - p) * v + (p - q - r + s) * u * v; }
+const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1 + 5, y * 2.1) * .3 + noise(x * 4.3, y * 4.3 + 9) * .15;
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const dome = (d, r) => { const q = 1 - Math.min(1, Math.max(0, d) / r); return Math.sqrt(1 - q * q); };
+const FOOD = {
+  slice: { size: 72, make: (s) => (x, y) => {
+    const a = Math.atan2(y, x), r = Math.hypot(x, y), R = 31 + fbm(Math.cos(a) * 1.5 + s * 9, Math.sin(a) * 1.5) * 5 - 2, d = R - r; if (d < 0) return null;
+    const br = ss(.36, .66, fbm(x * .075 + s * 5, y * .075)), t = r / R; let c = mix([226, 186, 112], [150, 86, 34], br * .85); c = mix(c, [92, 46, 18], ss(.62, .85, fbm(x * .16 + s, y * .16 + 4)) * .8);
+    const seed = noise(a * 7 + s * 3, r * .32); if (t > .3 && t < .78) c = mix(c, [120, 72, 30], ss(.68, .8, seed) * .75); c = mix(c, [236, 204, 138], ss(.72, .9, t) * .35);
+    const skin = ss(4.2, 2.4, d); c = mix(c, [44, 16, 40], skin);
+    return [9 * dome(d, 3.5) - 2.2 * ss(1, .2, t) - fbm(x * .2 + s, y * .2) * 1.6 - ss(.68, .8, seed) * .2 * (t > .3 && t < .78 ? 1 : 0), ...c, ss(0, .7, d), .35 + br * .4 + skin * .3]; } },
+  onion: { size: 58, make: (s) => (x, y) => {
+    const R = 24 + s * 5, a = Math.atan2(y + R * .55, x), r = Math.hypot(x, y + R * .55), w = 2.7 - Math.abs(a - 1.57) * .9, d = w - Math.abs(r - R + Math.sin(a * 3 + s * 9) * 1.6); if (d < 0 || a < .25 || a > 2.9) return null;
+    const c = mix([240, 219, 164], [205, 143, 66], ss(.4, .8, fbm(x * .12 + s * 7, y * .12)) * .8); return [5 * dome(d, 2.4) + noise(a * 4, s) * 2.5, ...c, ss(0, .6, d) * .93, .8]; } },
+  garlic: { size: 20, make: (s) => (x, y) => { const d = 7 - Math.hypot(x * .72, y * (1 + x * .03)) - noise(x * .3 + s * 9, y * .3); if (d < 0) return null; return [3 * dome(d, 1.5), ...mix([245, 228, 178], [190, 124, 50], ss(3.5, 0, d) * .8), ss(0, .5, d), .6]; } },
+  chunk: { size: 44, make: (s) => (x, y) => { const a = Math.atan2(y, x), r = Math.hypot(x, y * 1.25), d = 13 + fbm(Math.cos(a) * 1.6 + s * 11, Math.sin(a) * 1.6 + s) * 9 - r; if (d < 0) return null; const n = fbm(x * .14 + s * 4, y * .14); return [7 * dome(d, 8) + n * 2.2, ...mix([176, 34, 14], [214, 74, 28], n), ss(0, 2.5, d), .84]; } },
+  bean: { size: 34, make: (s) => (x, y) => {
+    y += x * x * .02 - 1.5; const e = Math.hypot(x / 13.5, y / 8), d = (1 - e) * 8; if (d < 0) return null; const n = fbm(x * .1 + s * 9, y * .1);
+    let c = mix([242, 216, 168], [222, 176, 116], n); c = mix(c, [214, 128, 70], ss(2.2, 0, d) * .55); return [9 * dome(d, 8), ...c, ss(0, .6, d), .75]; } },
+  egg: { size: 118, make: (s) => (x, y) => {
+    const a = Math.atan2(y, x), r = Math.hypot(x, y), R = 39 + (fbm(Math.cos(a) * 1.3 + s * 17, Math.sin(a) * 1.3 + s * 5) - .5) * 26 + Math.sin(a * 5 + s * 20) * 1.6, d = R - r; if (d < 0) return null;
+    const ox = x - 2 + s * 4, oy = y + 2 - s * 3, ry = Math.hypot(ox, oy), dy = 16.5 - ry, n = fbm(x * .07 + s * 6, y * .07); let h = 2.6 * dome(d, 6) + n * 2.4 + 3.4 * ss(26, 15, ry), c = mix([250, 246, 234], [240, 232, 208], n), g = .85;
+    c = mix(c, [240, 178, 120], ss(7, 0, d) * .5); if (dy > -1) { const t = ss(-.8, .8, dy); h = h * (1 - t) + (5.5 + 9.5 * dome(dy, 14)) * t; c = mix(c, mix([250, 158, 8], [255, 186, 26], ss(4, 14, dy)), t); g = 1; }
+    return [h, ...c, ss(0, 5, d) * .96, g]; } },
+  feta: { size: 30, make: (s) => (x, y) => {
+    let d = 99; for (let i = 0; i < 6; i++) { const a = i * 1.047 + hash(i, s * 90) * .7; d = Math.min(d, 6 + hash(i + 9, s * 70) * 5 - x * Math.cos(a) - y * Math.sin(a)); } if (d < 0) return null;
+    const n = noise(x * .8 + s * 40, y * .8), m = fbm(x * .22 + s * 9, y * .22); return [Math.min(8, d * 1.7 + 1.5) + n * .8 + m * 3.5 + (x * Math.cos(s * 30) + y * Math.sin(s * 30)) * .28 - 2, ...mix([252, 249, 240], [232, 224, 204], m * .7), ss(0, .6, d), .12]; } },
+  parsley: { size: 34, make: (s) => (x, y) => {
+    const a = Math.atan2(y, x), r = Math.hypot(x, y), lobe = Math.abs(Math.cos(a * 1.5)), R = 2.5 + 11 * Math.pow(lobe, 1.5) + (Math.abs((a * 3.3 + 9) % 1 - .5) * 7 - 1.5) * lobe, stem = x < 0 && Math.abs(y - Math.sin(x * .2) * 1.2) < .7 && x > -15, d = stem ? .7 : R - r; if (d < 0) return null;
+    const vein = Math.abs(Math.sin(a * 1.5)) * r; return [2.2 + Math.sin(a * 3 + s * 6) * 1.4 + r * .16 - ss(1, 0, vein) * .5, ...mix([66, 128, 38], [36, 88, 26], ss(2, 10, r) * .6 + (vein < .8 ? -.5 : 0) + s * .3), ss(0, .5, d), .45]; } },
+  flake: { size: 8, make: (s) => (x, y) => { const d = 1.4 + s - Math.abs(x) * .8 - Math.abs(y + x * s * .4); return d < 0 ? null : [1.2, ...(s > .5 ? [150, 22, 12] : [36, 26, 22]), ss(0, .4, d), .4]; } },
+  bread: { size: 178, res: 3, make: (s) => (x, y) => {
+    const a = Math.atan2(y, x), r = Math.hypot(x, y * 1.12), R = 76 + (fbm(Math.cos(a) * 1.4 + 3, Math.sin(a) * 1.4) - .5) * 16, d = R - r; if (d < 0) return null; const n = fbm(x * .035 + 8, y * .035), b = ss(.56, .74, fbm(x * .06 + 2, y * .06 + 7)), f = noise(x * .9, y * .9);
+    let c = mix([246, 226, 178], [226, 184, 116], n); c = mix(c, [150, 88, 40], b * .7); c = mix(c, [50, 26, 16], ss(.62, .8, fbm(x * .11 + 1, y * .11)) * .7); c = mix(c, [250, 232, 190], f * .18); return [5 * dome(d, 7) + n * 4 + b * 1.6 + f * .2, ...c, ss(0, .7, d), .12]; } },
+};
+function bake(kind, s) {
+  const f = FOOD[kind], res = f.res || (f.size > 60 ? 4 : 6), n = Math.ceil(f.size * res), at = f.make(s), col = new Uint8Array(n * n * 4), geo = new Float32Array(n * n * 4), h = new Float32Array(n * n), gl = new Float32Array(n * n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = at((x + .5) / res - f.size / 2, (y + .5) / res - f.size / 2), i = y * n + x; if (!v) { h[i] = -1; continue; } h[i] = Math.max(0, v[0]); for (let k = 0; k < 3; k++) col[i * 4 + k] = Math.max(0, Math.min(255, v[k + 1])); col[i * 4 + 3] = v[4] * 255; gl[i] = v[5]; }
+  const g = (a, b) => h[a] < 0 || h[b] < 0 ? 0 : (h[b] - h[a]) * res / 2;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, j = i * 4; geo[j] = -g(i - (x > 0), i + (x < n - 1)); geo[j + 1] = -g(y ? i - n : i, y < n - 1 ? i + n : i); geo[j + 2] = Math.max(0, h[i]); geo[j + 3] = gl[i]; if (h[i] < 0) for (const q of [i - 1, i + 1, i - n, i + n]) if (h[q] >= 0) { for (let k = 0; k < 3; k++) { col[j + k] = col[q * 4 + k]; geo[j + k] = geo[q * 4 + k]; } } }
+  return { n, col, geo, size: f.size };
+}
+
+/* ---------- what lies where, and from which step to which ---------- */
+let seedN = 1; const rnd = () => { seedN = (seedN * 16807) % 2147483647; return seedN / 2147483647; };
+const items = [];
+function lay() {
+  seedN = 77; const old = new Map(items.map((i) => [i.key, i])); items.length = 0;
+  const put = (kind, v, x, y, z, turn, from, to, delay, scale = 1) => { const key = kind + items.length + (kind === "egg" ? serves : "") + "-" + from, o = old.get(key); items.push({ key, kind, v, x, y, z, turn, from, to, delay, scale, t: o ? o.t : -1, x0: o?.x, y0: o?.y }); };
+  /* eggs first: everything else keeps clear of the yolks */
+  const eggs = serves === 1 ? [[0, 0]] : Array.from({ length: serves }, (_, i) => { if (serves > 5 && !i) return [0, 0]; const n = serves > 5 ? 5 : serves, a = (i - .3) / n * Math.PI * 2 - 1.9; const r = [0, 0, 46, 54, 60, 66, 72][serves]; return [Math.cos(a) * r + rnd() * 4, Math.sin(a) * r + rnd() * 4]; });
+  const es = [0, 1.12, 1.08, 1, .9, .8, .76][serves], clear = (x, y, r) => eggs.every(([a, b]) => Math.hypot(x - a, y - b) > r * es);
+  put("bread", .5, 112, 152, 12, .5, 6, 9, 0, .82);
+  for (let i = 0; i < 8; i++) { const a = i / 7 * Math.PI * 2 + .2; put("slice", (i % 4) / 4, i < 7 ? Math.cos(a) * 80 : 0, i < 7 ? Math.sin(a) * 80 : 0, 5, i * 1.7, 1, 1, i * .07, 1.08); }
+  for (let i = 0; i < 30; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 98; put("onion", (i % 4) / 4, Math.cos(a) * r, Math.sin(a) * r, 4 + (i % 4) * 1.6, rnd() * 7, 2, 9, i * .02); }
+  for (let i = 0; i < 12; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 96; put("garlic", (i % 2) / 2, Math.cos(a) * r, Math.sin(a) * r, 8 + (i % 3) * 2, rnd() * 7, 2, 9, .3 + i * .03); }
+  for (let i = 0; i < 26; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 106; put("chunk", (i % 4) / 4, Math.cos(a) * r, Math.sin(a) * r, 3 + rnd() * 4, rnd() * 7, 3, 9, i * .02, .8 + rnd() * .4); }
+  const spots = eggs.map(([x, y]) => Math.atan2(y, x)), n = 7; for (let i = 0; i < n; i++) { const a = serves > 1 && serves < 6 ? spots[i % serves] + Math.PI / serves + (Math.floor(i / serves) ? (Math.floor(i / serves) % 2 ? .42 : -.42) : 0) : i / n * Math.PI * 2, r = 86 + (i % 3) * 5; put("slice", (i % 4) / 4, Math.cos(a) * r, Math.sin(a) * r, 5.5 + (i % 3) * 1.5, i * 2.3, 4, 9, .35 + i * .06); }
+  for (let i = 0, k = 0; k < 30 && i < 600; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 112, x = Math.cos(a) * r, y = Math.sin(a) * r; if (!clear(x, y, 27) || items.some((q) => q.kind === "bean" && Math.hypot(q.x - x, q.y - y) < 17)) continue; put("bean", (k % 3) / 3, x, y, 5.5 + rnd() * 3.5, rnd() * 7, 4, 9, k * .02); k++; }
+  eggs.forEach(([x, y], i) => put("egg", (i % 4) / 4, x, y, 13.4, i * 2.1, 5, 9, i * .16, es));
+  for (let i = 0, k = 0; k < 40 && i < 900; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 104, x = Math.cos(a) * r, y = Math.sin(a) * r; if (!clear(x, y, 23)) continue; put("feta", (k % 5) / 5, x, y, clear(x, y, 38) ? 12 : 17, rnd() * 7, 6, 9, .1 + k * .015, k % 3 ? .3 + rnd() * .4 : .8 + rnd() * .35); k++; }
+  for (let i = 0, k = 0; k < 38 && i < 900; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 106, x = Math.cos(a) * r, y = Math.sin(a) * r; if (!clear(x, y, 15)) continue; put("parsley", (k % 3) / 3, x, y, (clear(x, y, 36) ? 16 : 18.5) + rnd() * 2, rnd() * 7, 6, 9, .5 + k * .015, .34 + rnd() * .42); k++; }
+  for (let i = 0; i < 46; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 104, x = Math.cos(a) * r, y = Math.sin(a) * r; put("flake", (i % 4) / 4, x, y, clear(x, y, 34) ? 12.5 : clear(x, y, 15) ? 17.5 : 27, rnd() * 7, 6, 9, .8 + i * .008, .5 + rnd() * .5); }
+}
+
+/* ---------- the shaders ---------- */
+const NOISE = `float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
+float fb(vec2 p) { return vn(p) * .55 + vn(p * 2.1 + 3.) * .3 + vn(p * 4.3 + 7.) * .15; }`;
+const FULL = `#version 300 es
+in vec2 q; void main() { gl_Position = vec4(q, 0., 1.); }`;
+/* the pan, the oil, the sauce and the napkin */
+const BASE = `#version 300 es
+precision highp float; uniform vec2 res, org; uniform float s, sauce, oil, time, hot; uniform vec3 page;
+layout(location = 0) out vec4 a; layout(location = 1) out vec4 b; ${NOISE}
+const vec2 HD = vec2(-.7547, -.6561);
+float bub(vec2 p, float t) { float h = 0.; for (int i = 0; i < 9; i++) { float k = float(i), c = t * (.35 + h2(vec2(k, 3.)) * .3) + k * .37, n = floor(c), f = fract(c); vec2 o = vec2(h2(vec2(n, k)), h2(vec2(k, n + 5.))) * 2. - 1.; o *= 92.; float r = 3.5 + 5.5 * f, d = length(p - o); h += (f < .86 ? 3.4 * f * sqrt(max(0., 1. - d * d / (r * r))) : 0.) - (f >= .86 ? 1.2 * exp(-pow((d - r * (f - .4) * 2.) / 1.6, 2.)) : 0.); } return h; }
+float soup(vec2 p) { float w = time * .05 * hot; return 4. + 7.5 * sauce + (vn(p * .055 + vec2(w, -w * .6)) - .5) * 4.5 + (vn(p * .12 - w) - .5) * 2. + (vn(p * .26) - .5) * .6 + bub(p, time) * hot; }
+float pan(vec2 p, out float part) { float r = length(p), an = atan(p.y, p.x); vec2 side = vec2(-HD.y, HD.x); float sp = max(dot(p / max(r, 1.), side), -dot(p / max(r, 1.), side)); r -= 7. * smoothstep(.975, 1., sp) * smoothstep(120., 145., r); part = 1.;
+  float z = 4.; if (r < 147.) { z = 4. + 40. * smoothstep(118., 141., r); z -= 2.5 * smoothstep(144., 147., r) + 1.5 * (1. - smoothstep(139., 142., r)) * smoothstep(130., 139., r); return z; }
+  vec2 h = vec2(dot(p, HD), dot(p, side)); float w = 15. + 5. * smoothstep(170., 270., h.x) - 3. * smoothstep(150., 180., h.x) * (1. - smoothstep(180., 220., h.x)); vec2 e = vec2(abs(h.x - 235.) - 115., abs(h.y) - w); float d = -(length(max(e + 13., 0.)) + min(max(e.x, e.y) + 13., 0.) - 13.);
+  float hole = length(vec2(max(abs(h.x - 318.) - 10., 0.), h.y)) - 7.; d = min(d, hole); if (d > 0.) { float q = 1. - min(1., d / 6.); return 34. - 5. * (1. - sqrt(1. - q * q)) - 3.5 * smoothstep(5., 10., d) * step(h.x, 235.); }
+  part = 0.; return -1.; }
+float cloth(vec2 p, out vec2 c) { c = mat2(.88, .475, -.475, .88) * (p - vec2(38., 146.)); vec2 e = vec2(98., 80.) - abs(c) + vec2((fb(c.yx * .02) - .5) * 9., (fb(c * .02 + 4.) - .5) * 9.); float d = min(e.x, e.y); if (d < 0.) return -1.; float f = fb(c * vec2(.018, .03) + 2.); return 2. * min(1., d) + 3.5 * smoothstep(0., 9., d) + abs(f - .5) * -26. + 13. + sin(c.x * 2.7) * .1 + sin(c.y * 2.7) * .1; }
+void main() { vec2 p = (vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) - org) / s; float part, x1, x2, z = pan(p, part), g = .3; vec3 c, n = vec3(0, 0, 1); const float E = .35;
+  if (part > .5) { float zx = pan(p + vec2(E, 0), x1), zy = pan(p + vec2(0, E), x2), it = fb(p * .9) * .3 + fb(p * .12) * .4; if (x1 * x2 > .5) n = normalize(vec3((z - zx) / E, (z - zy) / E, 1.)); n.xy += (vec2(vn(p * 1.7), vn(p * 1.7 + 40.)) - .5) * .16; c = vec3(.05, .046, .052) * (.75 + it); g = .32; float r = length(p);
+    if (r < 146.) { float film = oil * (1. - smoothstep(112., 122., r)); float m = smoothstep(.36, .5, fb(p * .024 + 2.)); c = mix(c, vec3(.16, .11, .035), film * m * .7); g = mix(g, 1., film * m); n.xy = mix(n.xy, (vec2(fb(p * .05 + time * .06), fb(p * .05 + 30. - time * .06)) - .5) * .34, film * m);
+      float so = soup(p), cov = smoothstep(-.6, .8, so - z) * smoothstep(.02, .15, sauce); float sp = smoothstep(.6, .72, fb(p * .09 + 9.)) * smoothstep(134., 126., r) * smoothstep(110., 126., r) * smoothstep(.4, 1., sauce); c = mix(c, vec3(.30, .035, .01), sp * .85); g = mix(g, .7, sp);
+      vec3 sn = normalize(vec3((so - soup(p + vec2(E, 0))) / E, (so - soup(p + vec2(0, E))) / E, 1.)); float t = fb(p * .05 + 4.), u = fb(p * .22 + 1.); vec3 sc = mix(vec3(.46, .038, .008), vec3(.70, .115, .02), t); sc = mix(sc, vec3(.80, .25, .035), smoothstep(.56, .75, fb(p * .09 + 21.)) * .6); sc *= .8 + .4 * u; sc = mix(sc, vec3(.27, .02, .006), smoothstep(6., 0., so - z) * .6);
+      c = mix(c, sc, cov); n = normalize(mix(n, sn, cov)); g = mix(g, .68, cov); z = mix(z, max(z, so), cov); } }
+  else { vec2 k, kk; float h = cloth(p, k); if (h > 0.) { float hx = cloth(p + vec2(E, 0), kk), hy = cloth(p + vec2(0, E), kk); if (hx > 0. && hy > 0.) n = normalize(vec3((h - hx) / E, (h - hy) / E, 1.)); z = max(.5, h - 6.); c = vec3(.97, .68, .13); vec2 st = min(abs(abs(k) - vec2(80., 62.)), abs(abs(k) - vec2(72., 54.))); c = mix(c, vec3(.05, .012, .04), .88 * smoothstep(2.2, 1.6, min(st.x, st.y))); c *= .86 + .14 * (sin(k.x * 2.7) * .5 + sin(k.y * 2.7) * .5) + .1 * vn(k * 2.); g = .02; }
+    else { z = 0.; c = page; g = 0.; } }
+  a = vec4(sqrt(c), 1.); b = vec4(n.xy * .5 + .5, z / 128., g); gl_FragDepth = 1. - z / 128.; }`;
+const ITEM_V = `#version 300 es
+in vec2 q; uniform vec2 at, turn, res, org; uniform float s, half_, lift; out vec2 uv, pos;
+void main() { uv = q * .5 + .5; vec2 l = q * half_ * (1. + lift * .004); pos = at + vec2(l.x * turn.x - l.y * turn.y, l.x * turn.y + l.y * turn.x); vec2 c = (org + pos * s) / res * 2. - 1.; gl_Position = vec4(c.x, -c.y, 0., 1.); }`;
+const ITEM_F = `#version 300 es
+precision highp float; in vec2 uv, pos; uniform sampler2D C, G; uniform vec2 turn; uniform float z, lift, sauce, fade, raw; layout(location = 0) out vec4 a; layout(location = 1) out vec4 b; ${NOISE}
+void main() { vec4 t = texture(C, uv), g = texture(G, uv); float k = t.a * fade; if (k < .03) discard; float h = z + g.z, wet = 0.;
+  if (sauce > .05 && lift < 8. && length(pos) < 135.) { float top = 4. + 7.5 * sauce + (vn(pos * .055) - .5) * 4.5; float over_ = h - top; k *= smoothstep(-.9, .7, over_); wet = 1. - smoothstep(.2, 2.4, over_); if (k < .03) discard; }
+  vec3 c = t.rgb * t.rgb; float yolk = smoothstep(.25, .5, t.r - t.b); if (raw > 0.) { k *= mix(1., mix(.3, 1., yolk), raw); } c = mix(c, c * vec3(.95, .34, .14), wet * .6); vec2 m = vec2(g.x * turn.x - g.y * turn.y, g.x * turn.y + g.y * turn.x); m /= sqrt(1. + dot(m, m));
+  a = vec4(sqrt(c), k); b = vec4(m * .5 + .5, min(1., (h + lift) / 128.), k); gl_FragDepth = 1. - min(1., (h + lift) / 128.); }`;
+const LIGHT = `#version 300 es
+precision highp float; out vec4 o; uniform sampler2D C, G; uniform vec2 res, org; uniform float s, time, hot; uniform vec3 page; ${NOISE}
+float H(vec2 q) { return texture(G, vec2(org.x + q.x * s, res.y - org.y - q.y * s) / res).z * 128.; }
+void main() { vec2 uv = gl_FragCoord.xy / res, p = (vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) - org) / s; vec4 t = texture(C, uv), g = texture(G, uv); vec3 c = t.rgb * t.rgb; float z = g.z * 128., gl = g.a; vec2 m = g.xy * 2. - 1.; vec3 n = vec3(m, sqrt(max(.02, 1. - dot(m, m))));
+  float j = .15 + .7 * fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))); vec3 L = normalize(vec3(-.52, -.58, .70)); float b = 0., ao = 0.;
+  for (int i = 0; i < 30; i++) { float k = (float(i) + j) / 30., d = 96. * k * k + .6; float h = H(p + L.xy * d) - z - L.z * d - .3; b = max(b, smoothstep(0., .9 + d * .1, h)); }
+  for (int i = 0; i < 12; i++) { float a = (float(i) + j) * 2.39996, r = 1.6 + 1.7 * float(i); ao += clamp((H(p + vec2(cos(a), sin(a)) * r) - z - .4) / r, 0., 1.) * (1. - float(i) * .05); }
+  ao = 1. / (1. + ao * .3); float dl = max(0., dot(n, L)) * (1. - b);
+  vec3 x = c * (vec3(1., .95, .86) * 1.02 * dl / L.z * .8 + vec3(.36, .33, .36) * ao * (.7 + .3 * n.z));
+  if (gl > .01) { vec3 R = vec3(2. * n.z * n.xy, 2. * n.z * n.z - 1.); vec2 w = R.xy / (1.001 + R.z) - vec2(-.17, -.20); float e = .02 + (1. - gl) * .24; vec2 q = smoothstep(vec2(.13, .17) + e, vec2(.13, .17) - e, abs(w)); float pane = q.x * q.y * (1. - .7 * smoothstep(.014 + e * .4, .004, abs(w.x))); float rim = pow(1. - n.z, 2.5); x += (1. - b * .75) * gl * gl * pane * vec3(1., .97, .9) * .62 * mix(.35, 1., gl) + gl * rim * vec3(.30, .28, .30) * ao * .6; vec2 w2 = R.xy / (1.001 + R.z) - vec2(.42, .30); x += gl * gl * ao * .09 * smoothstep(.34, .05, length(w2)) * vec3(1., .8, .7); }
+  if (z < .3) x = c * mix(vec3(1.), vec3(.42, .30, .34), clamp(b * .8 + (1. - ao) * .9, 0., 1.));
+  float st = fb(vec2(p.x * .012 + fb(p * .011 + time * .05) * 1.1, p.y * .009 + time * .13)); st = smoothstep(.5, .85, st) * smoothstep(150., 40., length(p + vec2(0., 20.))) * hot; x = mix(x, vec3(1., .96, .92), st * .13);
+  x = z < .3 ? x : x * (1. + x * .1) / (1. + x * .22); o = vec4(pow(x, vec3(1. / 2.2)) + (h2(gl_FragCoord.xy + 1.) - .5) * .008, 1.); if (z < .3 && b < .004 && ao > .996) o.rgb = pow(page, vec3(1. / 2.2)); }`;
+
+/* ---------- drawing ---------- */
+const view = $("view"), still = matchMedia("(prefers-reduced-motion: reduce)");
+let shown = 6, sauce = 1, oil = 1, hot = .4, page = [187, 37, 18], slow = 0, lost = null;
+const PLUM = [43, 16, 39], RED = [187, 37, 18], lin = (c) => c.map((v) => (v / 255) ** 2.2);
+const back = (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
+function makeGL() {
+  const gl = view.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true });
+  if (!gl) return null;
+  const fine = !!gl.getExtension("EXT_color_buffer_float"); /* half-float maps keep the highlights smooth; plain bytes do otherwise */
+  const build = (v, f) => { const p = gl.createProgram(); for (const [t, src] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); } gl.bindAttribLocation(p, 0, "q"); gl.linkProgram(p); const u = {}; return { p, u: (n) => u[n] ??= gl.getUniformLocation(p, n) }; };
+  const base = build(FULL, BASE), item = build(ITEM_V, ITEM_F), light = build(FULL, LIGHT);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const tex = (w, h, data, float) => { const t = gl.createTexture(), mip = data && (!float || fine); gl.bindTexture(gl.TEXTURE_2D, t); float ? gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data) : gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data); const min = mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR; if (mip) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  const maps = {}, map = (i) => maps[i.kind + i.v] ??= (() => { const b = bake(i.kind, i.v); return { size: b.size, t: [tex(b.n, b.n, b.col), tex(b.n, b.n, b.geo, true)] }; })();
+  const fbo = gl.createFramebuffer(), depth = gl.createRenderbuffer(); let buf = [], S, org;
+  const bind = (list, prog) => list.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(prog.u(["C", "G"][i]), i); });
+  const use = (p) => { gl.useProgram(p.p); gl.uniform2f(p.u("res"), view.width, view.height); gl.uniform2f(p.u("org"), ...org); gl.uniform1f(p.u("s"), S); gl.uniform1f(p.u("sauce"), sauce); gl.uniform1f(p.u("hot"), hot); gl.uniform3fv(p.u("page"), lin(page)); };
+  return {
+    size() { const w = view.width, h = view.height; S = Math.min(w / 352, h / 372); org = [w * .5, h * .5]; buf.forEach((t) => gl.deleteTexture(t)); buf = [tex(w, h, null), tex(w, h, null, fine)]; gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); buf.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); },
+    draw(time) {
+      gl.viewport(0, 0, view.width, view.height); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.disable(gl.BLEND); use(base); gl.uniform1f(base.u("oil"), oil); gl.uniform1f(base.u("time"), time); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); use(item);
+      for (const i of items) if (i.t > 0) { const m = map(i), e = Math.min(1, i.t), lift = i.leaving ? (1 - e) * 70 : (1 - back(e)) * 90; bind(m.t, item); gl.uniform2f(item.u("at"), i.x, i.y); gl.uniform2f(item.u("turn"), Math.cos(i.turn), Math.sin(i.turn)); gl.uniform1f(item.u("half_"), m.size / 2 * i.scale); gl.uniform1f(item.u("z"), i.z); gl.uniform1f(item.u("lift"), Math.max(0, lift)); gl.uniform1f(item.u("fade"), Math.min(1, e * 3)); gl.uniform1f(item.u("raw"), i.kind === "egg" ? Math.max(0, 1 - Math.max(0, i.t - 1) / 1.6) : 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+      gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); use(light); bind(buf, light); gl.uniform1f(light.u("time"), time); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    },
+  };
+}
+/* without WebGL: the same food as flat pictures with soft shadows */
+function makeFlat() {
+  const g = view.getContext("2d"), pics = {}, pic = (i) => pics[i.kind + i.v] ??= (() => { const b = bake(i.kind, i.v), c = document.createElement("canvas"), d = new ImageData(b.n, b.n); for (let k = 0; k < b.col.length; k += 4) { const l = Math.hypot(b.geo[k], b.geo[k + 1], 1), sh = .55 + .62 * Math.max(0, (b.geo[k] * -.52 + b.geo[k + 1] * -.58 + .7) / l); for (let q = 0; q < 3; q++) d.data[k + q] = b.col[k + q] * sh; d.data[k + 3] = b.col[k + 3]; } c.width = c.height = b.n; c.getContext("2d").putImageData(d, 0, 0); c.mm = b.size; return c; })();
+  return { size() {}, draw() {
+    const w = view.width, h = view.height, S = Math.min(w / 352, h / 372), disc = (r, c) => { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = c; g.fill(); };
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = `rgb(${page})`; g.fillRect(0, 0, w, h); g.translate(w / 2, h / 2); g.scale(S, S);
+    g.save(); g.shadowColor = "#0007"; g.shadowBlur = 40; g.shadowOffsetX = g.shadowOffsetY = 18; g.save(); g.rotate(-2.43); g.fillStyle = "#2a282b"; g.beginPath(); g.roundRect(130, -17, 170, 34, 14); g.fill(); g.restore(); disc(147, "#38363a"); g.restore(); disc(140, "#1c1a1d"); disc(122, "#262427"); if (sauce > .05) { const r = g.createRadialGradient(-20, -30, 10, 0, 0, 126); r.addColorStop(0, `rgba(214,66,24,${sauce})`); r.addColorStop(1, `rgba(160,30,10,${sauce})`); disc(124, r); }
+    for (const i of items) if (i.t > 0 && !(sauce > .5 && i.kind === "onion")) { const p = pic(i); g.save(); g.globalAlpha = Math.min(1, i.t * 2); g.translate(i.x, i.y); g.shadowColor = "#0008"; g.shadowBlur = 8; g.shadowOffsetX = g.shadowOffsetY = 4; g.rotate(i.turn); const d = p.mm * i.scale; g.drawImage(p, -d / 2, -d / 2, d, d); g.restore(); }
+  } };
+}
+const painter = makeGL() || makeFlat();
+let queued = 0, last = 0, clock = 3;
+const wants = (i) => shown >= i.from && shown <= i.to;
+function frame(now) {
+  queued = 0; const dt = Math.min(.05, (now - last) / 1000); last = now; let busy = false;
+  const ease = (v, to, k) => still.matches || Math.abs(to - v) < .004 ? to : v + (to - v) * Math.min(1, dt * k);
+  const wantHot = [0, .15, .1, 1, .8, .5, .3][shown], wantSauce = shown > 2 ? 1 : 0, wantOil = shown > 0 ? 1 : 0;
+  busy ||= sauce !== wantSauce || oil !== wantOil; sauce = ease(sauce, wantSauce, 2.6); oil = ease(oil, wantOil, 4); hot = ease(hot, wantHot, 2);
+  for (const i of items) { const want = wants(i); if (still.matches) { i.t = want ? 3 : -1; continue; } if (want) { i.leaving = false; if (i.t < 0) i.t = Math.min(-.001, Math.max(i.t, -i.delay)); if (i.t < 3) { i.t += dt * (i.t < 1 ? 1.9 : 1); if (i.t > -.001 && i.t <= 0) i.t = .001; busy = true; } } else if (i.t > 0) { i.leaving = true; i.t = Math.min(1, i.t) - dt * 3.6; busy = true; if (i.t <= 0) i.t = -i.delay - .01; } else i.t = -i.delay - .01; }
+  if (!still.matches) clock += dt; painter.draw(clock);
+  if (busy && !still.matches) return ask(); if (still.matches || document.hidden || slow > 5 || view.getBoundingClientRect().bottom < 0) return;
+  const t = performance.now(); setTimeout(() => { slow = performance.now() - t > 90 || dt >= .05 ? slow + 1 : 0; ask(); }, 20);
+}
+const ask = () => { if (!queued) queued = requestAnimationFrame(frame); };
+function fit() { const r = view.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (!r.width) return; view.width = Math.round(r.width * d); view.height = Math.round(r.height * d); painter.size(); ask(); }
+function show(n) { if (n === shown) return; shown = n; slow = 0; $("look").textContent = n ? STEPS[n - 1].look : ""; ask(); }
+
+/* ---------- words and amounts ---------- */
+const got = new Set();
+function write() {
+  $("count").textContent = serves; $("less").disabled = serves < 2; $("more").disabled = serves > 5; $("metric").setAttribute("aria-pressed", !us); $("us").setAttribute("aria-pressed", us);
+  document.querySelector("[data-total]").textContent = totalTime() + " minutes";
+  for (const li of $("list").children) { const [q, what] = LIST[li.dataset.k](serves); li.querySelector("b").textContent = q; li.querySelector("span").textContent = what; li.classList.toggle("got", got.has(li.dataset.k)); }
+  $("ready").textContent = got.size === $("list").children.length ? "All ready" : `${got.size} of ${$("list").children.length} ready`;
+  STEPS.forEach((s, i) => { const el = $("steps").children[i]; el.querySelector("h3").textContent = titleOf(s); el.querySelector("p").innerHTML = s.text(); fillTimers(el.querySelector(".row"), i); });
+  if ($("mode").open) writeMode();
+}
+for (const k of Object.keys(LIST)) { const li = document.createElement("li"); li.dataset.k = k; li.innerHTML = `<label><input type="checkbox"><b></b><span></span></label>`; li.querySelector("input").addEventListener("change", (e) => { e.target.checked ? got.add(k) : got.delete(k); write(); }); $("list").append(li); }
+STEPS.forEach((s, i) => { const el = document.createElement("section"); el.className = "step"; el.innerHTML = `<div class="num" aria-hidden="true">${i + 1}</div><h3></h3><p></p><div class="row"></div>`; $("steps").append(el); });
+const setServes = (n) => { serves = n; lay(); write(); slow = 0; ask(); };
+$("less").addEventListener("click", () => setServes(serves - 1)); $("more").addEventListener("click", () => setServes(serves + 1));
+$("metric").addEventListener("click", () => { us = false; write(); }); $("us").addEventListener("click", () => { us = true; write(); });
+
+/* the pan follows the step nearest the middle of the window */
+function follow() {
+  if ($("mode").open) return; const mid = innerHeight * (innerWidth <= 760 ? .66 : .56); let n = 0;
+  [...$("steps").children].forEach((el, i) => { const r = el.getBoundingClientRect(), on = r.top < mid && (r.bottom >= mid || i === STEPS.length - 1); el.classList.toggle("on", on); if (on) n = i + 1; });
+  show(n || 6);
+}
+addEventListener("scroll", follow, { passive: true });
+
+/* ---------- timers: any number at once ---------- */
+const clocks = []; let ticking = 0, audio = null;
+const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+function fillTimers(row, i) {
+  const list = STEPS[i].timers(), had = row.contains(document.activeElement) ? [...row.children].indexOf(document.activeElement) : -1; row.textContent = "";
+  for (const [name, min] of list) { const b = document.createElement("button"), run = clocks.find((c) => c.id === i + name); b.className = "time" + (run ? " going" : ""); b.innerHTML = `<svg class="ic" viewBox="0 0 20 20"><circle cx="10" cy="11.5" r="6.5"/><path d="M10 8v3.5l2 1.5M8 2h4"/></svg>`; b.append(run ? `${name}: running` : `${name}, ${min} min`); b.addEventListener("click", () => run ? run.el.querySelector("button").focus() : startClock(i + name, name, min)); row.append(b); }
+  if (had >= 0) row.children[had]?.focus({ preventScroll: true });
+}
+function beep() { try { audio ??= new AudioContext(); for (let i = 0; i < 3; i++) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .32; o.frequency.value = 880; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.18, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .26); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .28); } } catch { /* no sound here */ } }
+function startClock(id, name, min) {
+  try { audio ??= new AudioContext(); } catch { /* no sound here */ }
+  const c = { id, name, ends: Date.now() + min * 6e4, left: 0, paused: false, done: false, el: document.createElement("div") };
+  c.el.className = "clock"; c.el.innerHTML = `<span>${name}<b></b></span><button data-a="hold">Pause</button><button data-a="plus" aria-label="${name}: one minute more">+1</button><button data-a="stop" aria-label="Stop the ${name} timer"><svg class="ic" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg></button>`;
+  c.el.addEventListener("click", (e) => { const a = e.target.closest("button")?.dataset.a; if (a === "hold") { c.paused ? c.ends = Date.now() + c.left : c.left = c.ends - Date.now(); c.paused = !c.paused; } if (a === "plus") { if (c.paused) c.left += 6e4; else c.ends = Math.max(Date.now(), c.ends) + 6e4; c.done = false; } if (a === "stop") { clocks.splice(clocks.indexOf(c), 1); c.el.remove(); write(); } tick(); });
+  clocks.push(c); $("clocks").append(c.el); $("tell").textContent = `${name} timer started, ${min} minutes`; write(); tick();
+}
+function tick() {
+  clearTimeout(ticking);
+  for (const c of clocks) { const left = c.paused ? c.left : c.ends - Date.now(); if (left <= 0 && !c.done) { c.done = true; beep(); $("tell").textContent = `${c.name}: time is up`; } c.el.classList.toggle("done", c.done); c.el.querySelector("b").textContent = c.done ? "Time’s up" : mmss(left); const h = c.el.querySelector('[data-a="hold"]'); h.textContent = c.paused ? "Go" : "Pause"; h.hidden = c.done; h.style.display = c.done ? "none" : ""; h.style.minWidth = "58px"; }
+  const up = clocks.find((c) => c.done); document.title = up ? `${up.name}: time’s up` : "Skillet eggs with aubergine and butter beans"; if (clocks.length) ticking = setTimeout(tick, 250);
+}
+
+/* ---------- cook mode ---------- */
+let step = 0;
+function writeMode() { const s = STEPS[step]; $("where").textContent = `Step ${step + 1} of ${STEPS.length}, serves ${serves}`; $("mode-t").textContent = titleOf(s); $("say").innerHTML = s.text(); fillTimers($("mode-time"), step); $("prev").disabled = !step; $("next").textContent = step === STEPS.length - 1 ? "Done, eat" : "Next: " + titleOf(STEPS[step + 1]).toLowerCase(); $("bar").style.transform = `scaleX(${(step + 1) / STEPS.length})`; show(step + 1); }
+function goTo(n) { step = n; writeMode(); $("mode-t").focus({ preventScroll: true }); $("mode").scrollTop = 0; }
+$("open").addEventListener("click", () => { const on = [...$("steps").children].findIndex((e) => e.classList.contains("on")); $("mode").showModal(); $("slot").append(view); $("mode").append($("clocks")); document.body.classList.add("cooking"); document.body.style.overflow = "hidden"; page = PLUM; shown = -1; fit(); goTo(Math.max(0, on)); });
+$("close").addEventListener("click", () => $("mode").close());
+$("mode").addEventListener("close", () => { $("pan").prepend(view); document.body.append($("clocks")); document.body.classList.remove("cooking"); document.body.style.overflow = ""; page = RED; fit(); follow(); $("open").focus({ preventScroll: true }); });
+$("prev").addEventListener("click", () => goTo(step - 1)); $("next").addEventListener("click", () => step < STEPS.length - 1 ? goTo(step + 1) : $("mode").close());
+$("mode").addEventListener("keydown", (e) => { if (e.key === "ArrowRight" && step < STEPS.length - 1) goTo(step + 1); if (e.key === "ArrowLeft" && step) goTo(step - 1); });
+
+lay(); for (const i of items) i.t = wants(i) ? 3 : -1;
+write(); $("look").textContent = STEPS[5].look; new ResizeObserver(fit).observe($("pan")); addEventListener("resize", fit); follow(); fit();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { last = performance.now(); ask(); } });
+still.addEventListener("change", ask);
+</script>
+</body>
+</html>

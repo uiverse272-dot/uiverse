@@ -1,0 +1,297 @@
+<!doctype html>
+<!-- Museum wall you walk along, Arabic — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Eight painted works on one long wall, in CSS 3D. Drag, scroll, use the arrow keys or the floor plan to walk;
+     choose a work to step closer and read its label. Right to left: the walk starts at the right.
+     To hang your own pictures, draw them in PAINT or put an <img> inside the frame. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Museum wall you walk along, Arabic</title>
+<style>
+body { margin: 0; min-height: 100vh; display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); background: #3a0d14; -webkit-font-smoothing: antialiased; }
+.uv-walk { --wall: var(--uv-surface, #6b1a24); --ink: var(--uv-ink, #fff3e4); --oak: #d8bb8e; container-type: inline-size; position: relative; height: clamp(600px, 100vh, 860px); overflow: hidden; background: var(--wall); color: var(--ink); font: 18px/1.8 "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", Tahoma, serif; user-select: none; -webkit-user-select: none; }
+.uv-walk, .uv-walk :where(*) { box-sizing: border-box; }
+.uv-walk :where(*) { margin: 0; padding: 0; }
+.uv-walk :where(button) { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.uv-walk-view { position: absolute; inset: 0; perspective: 1200px; perspective-origin: 50% 40%; touch-action: pan-y; cursor: grab; }
+.uv-walk-view:active { cursor: grabbing; }
+/* the room: 0,0 is eye level where the walk begins. Everything is placed by its distance to the left */
+.uv-walk-room { position: absolute; left: 50%; top: 40%; transform-style: preserve-3d; will-change: transform; }
+.uv-walk-room > * { position: absolute; }
+.uv-walk-wall { top: -1000px; height: 1262px; background: linear-gradient(rgb(20 2 6 / .62) 560px, rgb(20 2 6 / .2) 860px, transparent 1060px, rgb(20 2 6 / .22)), var(--wall); }
+.uv-walk-skirt { top: 236px; height: 28px; background: linear-gradient(#a9434c 0 1.5px, #571019 3px 22px, #2c060c); }
+.uv-walk-floor { top: 262px; height: 2600px; transform-origin: 50% 0; transform: rotateX(-90deg) scaleY(-1); }
+.uv-walk-pool { top: -430px; height: 740px; pointer-events: none; background: radial-gradient(50% 47% at 50% 56%, rgb(255 186 140 / .5), rgb(255 150 120 / .17) 55%, transparent); }
+.uv-walk-beam { top: -300px; pointer-events: none; height: 330px; background: linear-gradient(rgb(255 226 190 / .22), rgb(255 226 190 / .03)); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); }
+.uv-walk-rail { top: -306px; height: 9px; background: linear-gradient(#4b4a4d, #111); transform: translateZ(70px); }
+.uv-walk-lamp { top: -299px; width: 24px; height: 44px; margin-left: -12px; transform: translateZ(70px); }
+
+.uv-walk-shade { height: 170px; background: radial-gradient(50% 50%, rgb(20 0 4 / .75), rgb(20 0 4 / .3) 55%, transparent); transform: translateZ(3px); }
+.uv-walk-work { padding: calc(var(--bar) + var(--mat)) !important; background: linear-gradient(#f5efe4, #f5efe4) content-box, var(--frame) !important; transform: translateZ(9px); transition: opacity .4s; }
+.uv-walk-work canvas { display: block; width: 100%; height: 100%; box-shadow: 0 0 0 var(--mat) #f5efe4; }
+/* bevels: the top edge catches the lamp, and the frame throws a thin shade on the picture */
+.uv-walk-work::before { content: ""; position: absolute; inset: 0; border: var(--bar) solid; border-color: rgb(255 255 255 / .38) rgb(0 0 0 / .12) rgb(0 0 0 / .38) rgb(255 255 255 / .1); }
+.uv-walk-work::after { content: ""; position: absolute; inset: var(--bar); box-shadow: inset 0 7px 6px -2px rgb(0 0 0 / .45), inset 3px 0 3px -1px rgb(0 0 0 / .22); }
+.uv-walk-work:focus-visible { outline: 3px solid #ffd9a0; outline-offset: 8px; }
+.is-near .uv-walk-work:not(.is-now) { opacity: .4; }
+.uv-walk-title { width: 430px; margin-left: -215px; transform: translateY(-50%) translateZ(1px); }
+.uv-walk h2 { font-size: 62px; font-weight: 700; line-height: 1.35; }
+.uv-walk-title p { margin-top: 10px; font-size: 21px; }
+
+.uv-walk-bench { transform-style: preserve-3d; transition: opacity .4s; }
+.uv-walk-bench i { position: absolute; }
+.uv-walk-guest { transition: opacity .4s; transform-origin: 50% 100%; }
+.uv-walk-guest svg { display: block; width: 100%; overflow: visible; }
+.uv-walk-guest .is-head { transform-box: fill-box; transform-origin: 50% 90%; animation: uv-walk-look 7s ease-in-out infinite; }
+.uv-walk-guest .is-child { transform-box: fill-box; transform-origin: 50% 100%; animation: uv-walk-fidget 3.4s ease-in-out infinite; }
+.is-near .uv-walk-bench, .is-near .uv-walk-guest { opacity: 0; }
+@keyframes uv-walk-look { 0%, 30%, 100% { transform: rotate(-3deg); } 45%, 80% { transform: rotate(5deg) translateX(1px); } }
+@keyframes uv-walk-fidget { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+
+/* the label, a card on the wall */
+.uv-walk-card { position: absolute; z-index: 2; inset-inline-end: max(5cqi, 24px); top: 44%; width: 330px; padding: 24px 26px 26px; background: #fffaf1; color: #2b0b10; box-shadow: 0 1px 0 #fff inset, 0 24px 34px -10px rgb(20 0 4 / .7); transform: translateY(-50%); transition: opacity .35s .2s, visibility .35s .2s, transform .5s .2s; }
+.uv-walk-card[hidden] { display: block; visibility: hidden; opacity: 0; transform: translateY(-46%); transition-delay: 0s; }
+.uv-walk-card h3 { font-size: 27px; font-weight: 700; line-height: 1.45; }
+.uv-walk-card p { margin-top: 6px; font-size: 17px; }
+.uv-walk-card p + p { margin-top: 10px; padding-top: 10px; border-top: 1px solid #d8c8b4; }
+
+/* underfoot: buttons and the plan */
+.uv-walk-bar { position: absolute; z-index: 3; inset-inline: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 18px 40px 24px; pointer-events: none; }
+.uv-walk-bar > * { pointer-events: auto; }
+.uv-walk-go { display: flex; gap: 8px; }
+.uv-walk-go button { min-width: 50px; height: 50px; padding: 0 20px; border-radius: 4px; background: #2b0b10; color: #fff3e4; font-weight: 700; line-height: 1; white-space: nowrap; transition: background-color .15s; }
+.uv-walk-go button:hover { background: #8d2430; }
+.uv-walk-go button:disabled { background: #8f7a60; color: #2b0b10; cursor: default; }
+.uv-walk-go .is-arrow { display: grid; place-items: center; padding: 0; }
+.uv-walk-go svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.uv-walk-bar :focus-visible, .uv-walk-plan button:focus-visible { outline: 3px solid #2b0b10; outline-offset: 3px; }
+.uv-walk-plan { position: relative; width: min(430px, 44cqi); height: 62px; padding: 0; border: 3px solid #2b0b10; border-top-width: 6px; background: rgb(255 250 241 / .82); }
+.uv-walk-plan button { position: absolute; top: -8px; height: 40px; min-width: 0; }
+.uv-walk-plan button::before { content: ""; position: absolute; inset: 4px 2px auto; height: 9px; background: #8d2430; transition: height .2s; }
+.uv-walk-plan button:hover::before, .uv-walk-plan button[aria-current="true"]::before { height: 15px; background: #d3452f; }
+.uv-walk-plan i { position: absolute; top: 31px; height: 9px; border: 2px solid #8b6f4a; }
+.uv-walk-you { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.uv-walk-you::before { content: ""; position: absolute; left: -26px; top: -30px; width: 52px; height: 32px; background: linear-gradient(transparent, rgb(141 36 48 / .5)); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.uv-walk-you::after { content: ""; position: absolute; left: -7px; top: -5px; width: 14px; height: 14px; border: 3px solid #fff; border-radius: 50%; background: #2b0b10; box-shadow: 0 1px 4px rgb(0 0 0 / .5); }
+.uv-walk small { color: #2b0b10; font-size: 14px; }
+@container (max-width: 900px) {
+  .uv-walk-card { inset-inline: 16px; top: auto; bottom: 104px; width: auto; max-width: 560px; margin: 0 auto; padding: 14px 18px 16px; transform: none; }
+  .uv-walk-card[hidden] { transform: translateY(16px); }
+  .uv-walk-card h3 { font-size: 22px; } .uv-walk-card p { font-size: 16px; line-height: 1.65; }
+}
+@container (max-width: 760px) {
+  .uv-walk-card { bottom: 164px; }
+  .uv-walk-bar { flex-direction: column-reverse; align-items: stretch; padding: 12px 16px 16px; }
+  .uv-walk-plan { width: 100%; height: 54px; }
+  .uv-walk-go button:not(.is-arrow) { flex: 1; }
+  .uv-walk small { order: -1; text-align: center; line-height: 1.2; }
+  .uv-walk-bar { gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .uv-walk * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<section class="uv-walk" lang="ar" dir="rtl" aria-labelledby="uv-walk-h">
+  <div class="uv-walk-view"><div class="uv-walk-room"></div></div>
+  <div class="uv-walk-card" hidden aria-live="polite"><h3></h3><p></p><p></p></div>
+  <div class="uv-walk-bar">
+    <div class="uv-walk-go">
+      <button class="is-arrow" type="button" aria-label="العمل السابق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button type="button">اقترب من العمل</button>
+      <button class="is-arrow" type="button" aria-label="العمل التالي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    </div>
+    <small>الأعمال والأسماء أمثلة من خيالنا.</small>
+    <div class="uv-walk-plan" role="group" aria-label="مخطط القاعة"></div>
+  </div>
+</section>
+<script>
+(() => {
+/* at: how far along the wall, in pixels, from the start. w, h: size of the picture. bar, mat: frame and mount */
+const WORKS = [
+  { id: "dunes", at: 540, w: 430, h: 290, bar: 14, mat: 0, frame: "#c69a4e", title: "كثبان قبل المغيب", by: "سلمى الدرعي، ٢٠١٩. ألوان زيتية على قماش", text: "رسمتها في جلسة واحدة قبل أن يغيب الضوء. الجهة البنفسجية من الكثبان هي ما كان في الظل حين بدأت." },
+  { id: "star", at: 1010, w: 270, h: 270, bar: 10, mat: 26, frame: "#1b1213", title: "نجمة الحوش", by: "ورشة آل منصف، ٢٠٠٨. حبر وألوان مائية على ورق", text: "النقش كله من شكلين: نجمة بثمانية رؤوس وصليب يملأ ما بينها. عدّ النجوم الكاملة، ستجدها تسعًا." },
+  { id: "doors", at: 1410, w: 250, h: 350, bar: 8, mat: 0, frame: "#e9dcc6", title: "ثلاثة أبواب", by: "يونس العربي، ٢٠١٤. أكريليك على خشب", text: "كل باب أصغر من الذي قبله. قف أمامها قليلًا، ويبدو الأخير كأنه يبتعد." },
+  { id: "harbour", at: 1900, w: 480, h: 300, bar: 16, mat: 0, frame: "#2a1a14", title: "الميناء قبل الفجر", by: "هدى باسل، ٢٠٢١. ألوان زيتية على قماش", text: "ثلاثة مصابيح على الرصيف، وكل واحد منها يصل إلى الماء بطوله. القارب الأيسر لم يعد في تلك الليلة إلا صباحًا." },
+  { id: "arcs", at: 2380, w: 290, h: 290, bar: 7, mat: 0, frame: "#f3ead9", title: "ماء البئر", by: "رامي الشهاب، ٢٠١٧. طباعة بالشاشة الحريرية", text: "ست عشرة قطعة متشابهة، يدور كل منها ربع دورة. من بعيد تصير دوائر على سطح الماء." },
+  { id: "still", at: 2790, w: 270, h: 340, bar: 15, mat: 0, frame: "#a8803f", title: "إبريق وثلاث رمّانات", by: "سلمى الدرعي، ٢٠٢٢. ألوان زيتية على قماش", text: "الإبريق من بيت جدّتها. تقول إن الرمّانة المفتوحة أُكلت قبل أن تجف اللوحة." },
+  { id: "strings", at: 3230, w: 330, h: 250, bar: 9, mat: 24, frame: "#1b1213", title: "مئتا خيط", by: "نهى قاسم، ٢٠١١. حبر أبيض على ورق أزرق", text: "لا يوجد فيها خط واحد منحنٍ. ما تراه من انحناء يصنعه تقاطع الخطوط المستقيمة." },
+  { id: "valley", at: 3840, w: 620, h: 340, bar: 18, mat: 0, frame: "#c69a4e", title: "غيم فوق الوادي", by: "يونس العربي وهدى باسل، ٢٠٢٤. ألوان زيتية على قماش", text: "بدأها أحدهما من اليمين والآخر من اليسار، والتقيا عند النهر. لم يتفقا قط على لون الغيم." },
+];
+const BENCHES = [1660, 3520], END = 5100, PLAN = 4400, START = -900;
+
+/* ---------- the pictures ---------- */
+const TAU = Math.PI * 2, dice = (s) => () => (s = s * 16807 % 2147483647) / 2147483647;
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t))), css = (c, a = 1) => `rgb(${c.map(Math.round).join(" ")} / ${a})`;
+const wave = (x, y) => Math.sin(x * 2.1 + y * 1.3) * .5 + Math.sin(x * 4.7 - y * 3.1 + 2) * .3 + Math.sin(x * 9.3 + y * 7.7 + 4) * .2;
+/* oil paint: thousands of short strokes that take their colour and direction from two functions of 0..1 */
+function oil(g, w, h, colour, lean, seed) {
+  const r = dice(seed);
+  for (let x = 0; x < w; x += 12) for (let y = 0; y < h; y += 12) { g.fillStyle = css(colour((x + 6) / w, (y + 6) / h)); g.fillRect(x, y, 13, 13); }
+  for (const [n, len, fat] of [[1500, 58, 17], [4200, 30, 8], [6500, 17, 3.6]]) for (let i = 0; i < n; i++) {
+    const x = r() * 1.04 - .02, y = r() * 1.04 - .02, a = lean(x, y) + (r() - .5) * .5, l = len * (.5 + r()), k = (r() - .5) * 26, c = colour(x, y).map((v) => v + k + (r() - .5) * 9);
+    const X = x * w, Y = y * h, dx = Math.cos(a) * l / 2, dy = Math.sin(a) * l / 2; g.lineCap = "round";
+    g.strokeStyle = css(c, .9); g.lineWidth = fat * (.6 + r() * .7); g.beginPath(); g.moveTo(X - dx, Y - dy); g.quadraticCurveTo(X + dy * .2, Y - dx * .2, X + dx, Y + dy); g.stroke();
+    if (fat < 9) { g.strokeStyle = css(c.map((v) => v + 34), .35); g.lineWidth = .9; g.beginPath(); g.moveTo(X - dx, Y - dy - fat * .3); g.lineTo(X + dx, Y + dy - fat * .3); g.stroke(); }
+  }
+}
+const poly = (g, pts, f) => { g.fillStyle = f; g.beginPath(); pts.forEach((p) => g.lineTo(...p)); g.fill(); };
+const PAINT = {
+  dunes(g, w, h) {
+    const D = [[.5, .035, 3.2, .4, .3], [.57, .07, 2.6, 2.3, .68], [.7, .1, 2.2, 4.4, .36], [.88, .09, 2.9, .9, .74]], ridge = ([y, a, f, p], x) => y - a * Math.sin(x * f + p) - a * .3 * Math.sin(x * f * 2.3 + p);
+    const at = (x) => (y) => { let n = -1; D.forEach((d, i) => { if (y > ridge(d, x)) n = i; }); return n; };
+    oil(g, w, h, (x, y) => {
+      const n = at(x)(y);
+      if (n < 0) { const s = Math.hypot((x - .27) * 1.5, y - .33); return s < .062 ? [255, 238, 176] : mix(mix([252, 178, 92], [128, 74, 122], (.5 - y) * 2.1), [255, 214, 130], .75 - s * 2.6); }
+      const d = D[n], deep = y - ridge(d, x), crest = d[4] + Math.sin(deep * 9 + n) * .1 + deep * .55, lit = x < crest, near = n / 3;
+      return lit ? mix(mix([246, 170, 98], [224, 116, 52], near), [176, 74, 44], deep * 2.6 + .06 * wave(x * 6, y * 40)) : mix(mix([150, 92, 118], [92, 42, 70], near), [58, 26, 52], deep * 2.4);
+    }, (x, y) => { const n = at(x)(y); return n < 0 ? .04 : -(D[n][1] * D[n][2] * Math.cos(x * D[n][2] + D[n][3])) * .9 + (x > D[n][4] ? .5 : -.1); }, 11);
+  },
+  star(g, w) {
+    const s = w / 3, r = dice(5); g.fillStyle = "#f7efe0"; g.fillRect(0, 0, w, w); g.lineJoin = "round";
+    const tone = (c) => css(c.map((v) => v + (r() - .5) * 30));
+    for (let j = -1; j < 4; j++) for (let i = -1; i < 4; i++) {
+      const cx = (i + .5) * s, cy = (j + .5) * s, star = (R, q) => Array.from({ length: 16 }, (_, k) => { const a = k * TAU / 16, d = k % 2 ? R * q : R; return [cx + Math.sin(a) * d, cy - Math.cos(a) * d]; });
+      const R = s * .5, k = R * .414;
+      /* the cross between four stars, in four kite tiles */
+      const X = cx + s / 2, Y = cy + s / 2; for (let t = 0; t < 4; t++) { g.save(); g.translate(X, Y); g.rotate(t * TAU / 4); poly(g, [[0, 0], [R - k, -k * .0 - (R - k) * .0], [R * .586, 0], [R * .5, -R * .5], [0, -R * .586]], tone([198, 62, 40])); poly(g, [[0, 0], [R * .3, 0], [R * .22, -R * .22], [0, -R * .3]], tone([242, 180, 62])); g.restore(); }
+      poly(g, star(R, .765), tone([24, 74, 110])); poly(g, star(R * .8, .765), "#f7efe0");
+      const inner = star(R * .74, .765); for (let t = 0; t < 8; t++) poly(g, [[cx, cy], inner[(t * 2 + 15) % 16], inner[t * 2], inner[t * 2 + 1]], tone(t % 2 ? [34, 128, 122] : [24, 98, 104]));
+      poly(g, star(R * .4, .6), tone([242, 180, 62])); poly(g, star(R * .17, .7), "#c63e28");
+      g.strokeStyle = "#2a1a1c"; g.lineWidth = w / 260; for (const p of [star(R, .765), star(R * .4, .6)]) { g.beginPath(); p.forEach((q) => g.lineTo(...q)); g.closePath(); g.stroke(); }
+    }
+    for (let i = 0; i < 2600; i++) { g.fillStyle = `rgb(${r() > .5 ? "255 255 255" : "60 30 20"} / ${r() * .1})`; g.fillRect(r() * w, r() * w, 1 + r() * 5, 1 + r() * 2); }
+  },
+  doors(g, w, h) {
+    const r = dice(9), dry = (d, c, n, x0, y0, ww, hh) => { g.save(); g.clip(new Path2D(d)); g.fillStyle = css(c); g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const x = x0 + r() * ww, y = y0 + r() * hh, k = (r() - .5) * 38; g.strokeStyle = css(c.map((v) => v + k), .34); g.lineWidth = 2 + r() * 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 9, y + 30 + r() * 120); g.stroke(); } g.restore(); };
+    const arch = (x, y, ww) => `M${x} ${h * .93}V${y + ww / 2}A${ww / 2} ${ww / 2} 0 0 1 ${x + ww} ${y + ww / 2}V${h * .93}z`;
+    dry(`M0 0H${w}V${h}H0z`, [238, 196, 150], 900, 0, -60, w, h); dry(`M0 ${h * .93}H${w}V${h}H0z`, [120, 40, 38], 200, 0, h * .8, w, h * .2);
+    [[.07, .1, .42, [24, 92, 98]], [.45, .3, .31, [216, 84, 48]], [.72, .47, .21, [38, 34, 66]]].forEach(([x, y, k, c]) => { const d = arch(x * w, y * h, k * w); g.save(); g.shadowColor = "rgb(80 20 20 / .5)"; g.shadowOffsetX = w * .03; g.shadowBlur = 8; g.fillStyle = "#000"; g.fill(new Path2D(d)); g.restore(); dry(d, c, 420, x * w, y * h - 60, k * w, h); const q = k * w * .16, e = arch(x * w + q, y * h + q, k * w - 2 * q); dry(e, mix(c, [255, 214, 150], .2), 300, x * w, y * h - 60, k * w, h); g.beginPath(); g.arc(x * w + k * w * .74, h * (.93 + y) / 2 + k * 60, w * .013, 0, TAU); g.fillStyle = "#ffd88c"; g.fill(); });
+  },
+  harbour(g, w, h) {
+    const hz = .47, lamps = [.2, .42, .61], moon = [.83, .17];
+    oil(g, w, h, (x, y) => {
+      if (y < hz) { const m = Math.hypot((x - moon[0]) * 1.6, y - moon[1]); if (m < .046) return [250, 240, 206]; let c = mix([20, 34, 70], [96, 128, 146], (y / hz) ** 2.4); c = mix(c, [206, 214, 200], .62 - m * 3.4); if (y > hz - .075 - .03 * Math.abs(Math.sin(x * 21)) && x < .72) c = [16, 20, 38]; return c; }
+      const d = (y - hz) / (1 - hz), rip = Math.sin(y * 150 + wave(x * 5, y * 9) * 5); let c = mix([58, 88, 112], [10, 22, 50], d * 1.5);
+      lamps.forEach((l) => { const near = Math.abs(x - l + rip * .008) / (.012 + d * .024); if (near < 1 && d < .86) c = mix(c, [255, 176, 74], (1 - near) * 1.5 * (rip > -.3 ? 1 : .35)); });
+      const m = Math.abs(x - moon[0] + rip * .014) / (.02 + d * .06); if (m < 1) c = mix(c, [226, 226, 196], (1 - m) * (rip > 0 ? 1.2 : .25)); return c;
+    }, (x, y) => y < hz ? .05 : (Math.sin(x * 40) * .12), 23);
+    lamps.forEach((l) => { const f = g.createRadialGradient(l * w, h * .38, 0, l * w, h * .38, w * .09); f.addColorStop(0, "rgb(255 210 130 / .85)"); f.addColorStop(1, "rgb(255 170 80 / 0)"); g.fillStyle = f; g.fillRect(l * w - w * .1, h * .2, w * .2, h * .36); g.fillStyle = "#1a1420"; g.fillRect(l * w - 1.5, h * .385, 3, h * .1); g.fillStyle = "#fff0c4"; g.beginPath(); g.arc(l * w, h * .38, w * .008, 0, TAU); g.fill(); });
+    for (const [x, y, k] of [[.3, .72, 1], [.7, .62, .62]]) { g.save(); g.translate(x * w, y * h); g.scale(k * w / 800, k * w / 800); g.fillStyle = "#0c1024"; g.fill(new Path2D("M-104-14C-60 2 50 4 116-26C104 14 70 26 0 26S-86 14-104-14z")); g.fill(new Path2D("M-4 0L2-170L8 0z")); g.fillStyle = "#c9b48e"; g.fill(new Path2D("M10-176C70-120 98-70 104-34C60-22 20-16-62-18C-20-60 0-110 10-176z")); g.fillStyle = "rgb(60 50 80 / .55)"; g.fill(new Path2D("M10-176C70-120 98-70 104-34C80-28 60-24 30-20C40-80 30-130 10-176z")); g.strokeStyle = "#e0703a"; g.lineWidth = 5; g.stroke(new Path2D("M-98-8C-50 8 60 8 112-20")); g.fillStyle = "rgb(8 12 32 / .5)"; g.fill(new Path2D("M-90 28C-40 40 60 40 100 26C60 70 30 100 10 130C-10 90-60 60-90 28z")); g.restore(); }
+  },
+  arcs(g, w) {
+    const s = w / 4, r = dice(31), C = ["#123c5a", "#f2ead8", "#e2562f", "#f2ead8", "#1f8a86", "#f2ead8", "#f0b13c"], spin = [0, 1, 0, 1, 3, 2, 3, 2, 0, 1, 0, 1, 3, 2, 3, 2];
+    for (let i = 0; i < 16; i++) { g.save(); g.beginPath(); g.rect(i % 4 * s, (i >> 2) * s, s + 1, s + 1); g.clip(); g.translate((i % 4 + .5) * s, ((i >> 2) + .5) * s); g.rotate((spin[i] + (i === 6 || i === 9 ? 1 : 0)) * TAU / 4); g.fillStyle = C[1]; g.fillRect(-s, -s, 2 * s, 2 * s); C.forEach((c, k) => { g.fillStyle = c; g.beginPath(); g.arc(s / 2, s / 2, s * (1 - k / 7), 0, TAU); g.fill(); }); g.restore(); }
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgb(255 250 235 / ${r() * .34})`; g.fillRect(r() * w, r() * w, 1.2, 1.2); }
+  },
+  still(g, w, h) {
+    const fruit = [[.25, .775, .115], [.76, .8, .125], [.5, .855, .105]], neck = (y) => y < .2 ? 0 : y < .3 ? .085 + (.3 - y) * .45 : y < .42 ? .085 + (y - .3) * .9 : .193 + .035 * Math.sin((y - .42) / .32 * Math.PI) - Math.max(0, y - .66) * .75, k = h / w;
+    const what = (x, y) => { for (let i = 2; i >= 0; i--) { const [a, b, r] = fruit[i], dx = (x - a) / r, dy = (y - b) * k / r; if (dx * dx + dy * dy < 1) return ["f", dx, dy, i]; } const n = (x - .52) / (neck(y) || 1e-6); if (y > .17 && y < .77 && Math.abs(n) < 1) return ["j", n, y]; const e = Math.hypot((x - .73) / .13, (y - .42) / .1); if (x > .6 && e < 1 && e > .66) return ["j", .55 + (e - .8), y]; return [y > .7 ? "t" : "w"]; };
+    oil(g, w, h, (x, y) => {
+      const [t, a, b, i] = what(x, y);
+      if (t === "f") { const z = Math.sqrt(1 - a * a - b * b), l = -.55 * a - .5 * b + .62 * z; return a * a + b * b < .3 && i === 2 && a > -.35 ? mix([140, 12, 34], [240, 70, 80], .5 + .5 * Math.sin(a * 30) * Math.sin(b * 28)) : mix(mix([66, 10, 26], [206, 48, 40], l * 1.25), [255, 190, 150], (l - .9) * 5); }
+      if (t === "j") { const l = Math.sqrt(1 - a * a) * .62 - a * .5; let c = mix([14, 44, 70], [66, 140, 170], l * 1.2); if (Math.abs(b - .47) < .022 || Math.abs(b - .6) < .016) c = mix(c, [246, 226, 180], .8 * l + .2); return mix(c, [240, 250, 250], (l - .74) * 6); }
+      if (t === "t") { let s = 0; for (const [p, q, r] of [...fruit, [.55, .77, .2]]) { const d = Math.hypot((x - p - r * .75) / (r * 1.5), (y - q - r * .62 / k) / (r * .5)); s = Math.max(s, 1.1 - d); } return mix(mix([222, 180, 120], [178, 122, 72], (y - .7) * 3 + x * .3), [70, 34, 34], s); }
+      return mix(mix([196, 150, 84], [92, 70, 58], x * .95 + .12 * wave(x * 4, y * 4)), [60, 44, 46], (y - .5) * 1.2);
+    }, (x, y) => { const [t, a, b] = what(x, y); return t === "f" ? Math.atan2(a, -b) : t === "j" ? 1.5 - a * .3 : t === "t" ? .06 : .8 + wave(x * 3, y * 3); }, 47);
+    fruit.forEach(([x, y, r]) => { g.fillStyle = "#7a2420"; g.beginPath(); const X = x * w, Y = y * h - r * w * .92; for (const [a, b] of [[-9, 6], [-13, -12], [-5, -4], [0, -15], [5, -4], [13, -12], [9, 6]]) g.lineTo(X + a * w / 430, Y + b * w / 430); g.fill(); });
+  },
+  strings(g, w, h) {
+    g.fillStyle = "#1d3f78"; g.fillRect(0, 0, w, h); const n = 50, P = [[.06, .08], [.94, .08], [.94, .92], [.06, .92]].map(([x, y]) => [x * w, y * h]), on = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], mid = [w / 2, h / 2];
+    for (let c = 0; c < 4; c++) for (let i = 0; i <= n; i++) { const t = i / n, a = on(P[c], P[(c + 1) % 4], t), b = on(P[(c + 1) % 4], P[(c + 2) % 4], t); g.strokeStyle = c % 2 ? "rgb(255 255 255 / .7)" : "rgb(255 214 150 / .75)"; g.lineWidth = w / 640; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); const e = on(P[c], mid, t), f = on(mid, P[(c + 1) % 4], t); g.strokeStyle = "rgb(255 255 255 / .3)"; g.beginPath(); g.moveTo(...e); g.lineTo(...f); g.stroke(); }
+  },
+  valley(g, w, h) {
+    const L = [[.4, .1, 2.6, .6], [.5, .09, 3.7, 2.2], [.6, .08, 3.1, 4.3], [.74, .07, 2.3, 1.1]], C = [[[150, 172, 190], [118, 142, 170]], [[104, 138, 146], [70, 104, 126]], [[104, 142, 92], [44, 88, 86]], [[150, 158, 66], [52, 86, 44]]];
+    const ridge = ([y, a, f, p], x) => y - a * Math.sin(x * f + p) - a * .5 * Math.abs(Math.sin(x * f * 2.7 + p * 2)) + .012 * wave(x * 12, p), river = (y) => .47 + .16 * Math.sin((y - .55) * 8.5) * (1 - (y - .55) * .6);
+    const n = (x, y) => { let k = -1; L.forEach((l, i) => { if (y > ridge(l, x)) k = i; }); return k; };
+    oil(g, w, h, (x, y) => {
+      const k = n(x, y);
+      if (k < 0) { const c = wave(x * 2.4 + 1, y * 7) + .45 * wave(x * 6, y * 15); const sky = mix([92, 140, 184], [226, 214, 190], y * 2.1); return c > .02 ? mix(sky, c > .34 ? [255, 246, 228] : [216, 200, 204], .55 + c) : sky; }
+      const d = y - ridge(L[k], x), lit = Math.sin(x * L[k][2] * 5.4 + d * 16 + k) > -.1, R = Math.abs(x - river(y)) / (.008 + Math.max(0, y - .56) * .13);
+      if (k > 1 && y > .6 && R < 1) return mix([238, 232, 212], [96, 146, 176], R * .9 + (y - .6));
+      let c = mix(C[k][lit ? 0 : 1], C[k][1], d * 2.2); if (k === 3 && wave(x * 14, y * 20) > .42) c = [216, 176, 58]; return mix(c, [196, 206, 210], (.16 - d) * (3 - k) * .5);
+    }, (x, y) => { const k = n(x, y); return k < 0 ? .1 * wave(x * 3, y * 4) : (Math.sin(x * 8 + k) * .5 + .2); }, 77);
+    for (const [x, y, s] of [[.1, .86, 1.2], [.15, .9, 1], [.86, .84, 1.3], [.9, .9, 1], [.8, .9, .8], [.23, .83, .7]]) { const X = x * w, Y = y * h, r = dice(s * 100 + 3); for (let i = 0; i < 70; i++) { const t = r(), a = (r() - .5) * 24 * s * (1 - t * .85) * w / 900; g.strokeStyle = css(mix([24, 54, 40], [96, 128, 58], a < 0 ? r() : r() * .3)); g.lineWidth = 3.4 * w / 900; g.beginPath(); g.moveTo(X + a, Y - t * 110 * s * w / 900); g.lineTo(X + a * .8, Y - t * 110 * s * w / 900 + 11 * w / 900); g.stroke(); } }
+  },
+};
+
+/* ---------- build the room ---------- */
+const root = document.querySelector(".uv-walk"), $ = (q) => root.querySelector(q), room = $(".uv-walk-room"), view = $(".uv-walk-view"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const span = `left:${-END}px;width:${END - START}px`;
+const lamp = `<svg viewBox="0 0 24 44" aria-hidden="true"><path d="M10 0h4v14h-4z" fill="#222"/><path d="M5 12h14l2 22H3z" fill="#19191b"/><path d="M6 13h3l-1 20H5z" fill="#5a5a60"/><ellipse cx="12" cy="35" rx="9" ry="4" fill="#fff1d2"/></svg>`;
+room.innerHTML = `<div class="uv-walk-wall" style="${span}"></div><canvas class="uv-walk-floor" style="${span}" width="3000" height="1300"></canvas><div class="uv-walk-skirt" style="${span}"></div>`
+  + `<div class="uv-walk-title" style="left:-40px"><h2 id="uv-walk-h">جدار واحد وثمانية أعمال</h2><p>امشِ على مهلك من اليمين إلى اليسار، واقترب مما يعجبك.</p></div>`
+  + WORKS.map((k, i) => { const wide = Math.max(k.w * 1.75, 520); return `<div class="uv-walk-pool" style="left:${-k.at - wide / 2}px;width:${wide}px"></div><div class="uv-walk-beam" style="left:${-k.at - k.w * .65}px;width:${k.w * 1.3}px"></div><div class="uv-walk-shade" style="left:${-k.at - k.w / 2 - 50}px;top:${k.h / 2 - 60}px;width:${k.w + 100}px"></div><button class="uv-walk-work" type="button" data-i="${i}" aria-label="${k.title}" style="left:${-k.at - k.w / 2 - k.bar - k.mat}px;top:${-k.h / 2 - k.bar - k.mat}px;width:${k.w + 2 * (k.bar + k.mat)}px;height:${k.h + 2 * (k.bar + k.mat)}px;--bar:${k.bar}px;--mat:${k.mat}px;--frame:${k.frame}"><canvas width="${k.w * 1.7}" height="${k.h * 1.7}"></canvas></button><div class="uv-walk-lamp" style="left:${-k.at}px">${lamp}</div>`; }).join("")
+  + `<div class="uv-walk-rail" style="${span}"></div>`
+  + BENCHES.map((x) => `<div class="uv-walk-bench" style="left:${-x - 150}px;top:176px;transform:translateZ(270px)"><i style="top:66px;left:-30px;width:380px;height:190px;background:radial-gradient(closest-side,rgb(60 26 10 / .62),transparent);transform:translateY(20px) rotateX(90deg);transform-origin:50% 0"></i>${[14, 268].map((l) => `<i style="left:${l}px;top:20px;width:18px;height:66px;background:linear-gradient(90deg,#b8905a,#7a5730);transform:translateZ(6px)"></i><i style="left:${l + 2}px;top:20px;width:14px;height:58px;background:#5c3f22;transform:translateZ(-84px)"></i>`).join("")}<i style="left:0;width:300px;height:96px;background:repeating-linear-gradient(90deg,transparent 0 73px,rgb(0 0 0 / .4) 73px 75px),linear-gradient(#8a4a2a,#c27a48);border-radius:5px;transform-origin:50% 100%;top:-96px;transform:rotateX(90deg)"></i><i style="left:0;width:300px;height:24px;background:repeating-linear-gradient(90deg,transparent 0 73px,rgb(0 0 0 / .45) 73px 75px),linear-gradient(#a55f35,#5a2c16);border-radius:4px"></i></div>`).join("")
+  + `<div class="uv-walk-guest" style="left:-1345px;top:-92px;width:200px;transform:translateZ(170px)"><svg viewBox="0 0 200 356" aria-hidden="true"><ellipse cx="96" cy="350" rx="92" ry="9" fill="#3b1a08" opacity=".5"/>
+    <g><path d="M62 340q-2-30 6-44h40q10 18 6 46z" fill="#2a1f2a"/><path d="M58 340h22v9H54zM94 340h22l5 9H94z" fill="#17110f"/><path d="M84 62C58 64 48 84 44 122C38 190 30 260 26 312C60 326 116 326 148 312C144 250 136 180 128 120C122 82 108 62 84 62z" fill="#d9962a"/><path d="M84 62C58 64 48 84 44 122C38 190 30 260 26 312C46 320 60 322 70 322C62 240 66 140 84 62z" fill="#fff" opacity=".12"/><path d="M100 64C122 80 128 120 132 150C140 210 146 270 148 312C136 317 124 320 112 321C122 240 118 140 100 64z" fill="#5a2a08" opacity=".34"/><path d="M84 130C82 200 78 260 74 320M60 150C54 210 48 270 46 318M112 140C118 210 120 270 122 319" stroke="#7a4a0c" stroke-width="2.4" fill="none" opacity=".6"/><path d="M122 104C142 130 146 160 146 190L134 194C130 170 120 150 110 138z" fill="#b87a1c"/></g>
+    <g class="is-head"><path d="M84 8C58 8 54 36 58 58C48 76 50 92 60 104C78 112 100 110 114 100C120 84 118 70 110 58C114 34 110 8 84 8z" fill="#f1e2cf"/><path d="M100 12C112 24 113 44 110 58C118 70 120 84 114 100C108 105 100 107 94 108C106 80 108 40 100 12z" fill="#8a5a44" opacity=".34"/><path d="M62 60C74 72 94 72 108 60M60 80C76 96 98 94 114 82" stroke="#b79a80" stroke-width="2.4" fill="none"/></g>
+    <g class="is-child"><path d="M140 338h14v9h-16zM160 338h14l4 9h-18z" fill="#f4f0ea"/><path d="M143 296h13v44h-13zM160 296h13v44h-13z" fill="#27406e"/><path d="M158 214C142 214 138 232 137 256L136 302C150 308 168 308 180 302L178 252C177 230 172 214 158 214z" fill="#2f8f86"/><path d="M164 215C176 222 177 236 178 252L180 302C176 304 172 305 167 306C172 270 172 236 164 215z" fill="#0b3230" opacity=".4"/><path d="M142 232L136 196L146 192L154 224z" fill="#2f8f86"/><circle cx="141" cy="191" r="6.4" fill="#a86a44"/><path d="M152 206h12v14h-12z" fill="#8c5636"/><circle cx="158" cy="190" r="19" fill="#2a1712"/><circle cx="158" cy="172" r="9" fill="#2a1712"/><path d="M150 176q8-5 16 0" stroke="#e8443a" stroke-width="4" fill="none"/></g></svg></div>`
+  + `<div class="uv-walk-guest" style="left:-3056px;top:-108px;width:132px;transform:translateZ(200px)"><svg viewBox="0 0 132 372" aria-hidden="true"><ellipse cx="68" cy="366" rx="66" ry="8" fill="#3b1a08" opacity=".5"/><path d="M38 354h24v10H32zM76 354h24l6 10H76z" fill="#e9e2d6"/><path d="M36 190L38 356H64L68 230L74 356H100L98 190z" fill="#33415c"/><path d="M84 190L80 356H100L98 190z" fill="#0f1830" opacity=".45"/><path d="M66 60C38 60 26 74 24 104C22 140 28 180 32 206H102C108 176 112 140 108 104C106 74 94 60 66 60z" fill="#7f8f86"/><path d="M84 62C100 70 106 84 108 104C112 140 108 176 102 206H84C94 160 96 110 84 62z" fill="#1d2a26" opacity=".4"/><path d="M26 92C12 124 12 156 30 178L50 172C42 160 38 146 40 126zM106 92C120 124 120 156 102 178L82 172C90 160 94 146 92 126z" fill="#6d7d74"/><path d="M36 168h60v14H36z" fill="#5f6e66"/><path d="M52 172q14 8 30 0l-4 14H56z" fill="#c58a62"/><path d="M42 72h48v70q-24 12-48 0z" fill="#b5442c"/><path d="M76 72h14v70q-7 4-14 5z" fill="#4a120a" opacity=".4"/><path d="M50 102h32v24H50z" fill="#8f3220"/><g class="is-head"><path d="M56 44h20v20H56z" fill="#b57a54"/><path d="M66 4C44 4 40 22 42 38C44 50 54 56 66 56S88 50 90 38C92 22 88 4 66 4z" fill="#22191a"/><path d="M42 34q-5 0-3 8t7 6zM90 34q5 0 3 8t-7 6z" fill="#b57a54"/></g></svg></div>`;
+root.querySelectorAll(".uv-walk-work canvas").forEach((c, i) => PAINT[WORKS[i].id](c.getContext("2d"), c.width, c.height));
+/* pale oak boards, running away from the wall, with the lamps' light lying on them */
+{
+  const c = $(".uv-walk-floor"), g = c.getContext("2d"), r = dice(3), W = c.width, H = c.height, k = W / (END - START);
+  for (let x = 0; x < W; x += 40) for (let y = -r() * 200; y < H;) { const l = 130 + r() * 170, v = (r() - .5) * 26; g.fillStyle = css([214 + v, 182 + v, 136 + v]); g.fillRect(x, y, 40, l); for (let i = 0; i < 16; i++) { g.strokeStyle = `rgb(120 74 34 / ${r() * .2})`; g.lineWidth = .6 + r(); const q = x + 2 + r() * 36; g.beginPath(); g.moveTo(q, y); g.quadraticCurveTo(q + (r() - .5) * 8, y + l / 2, q, y + l); g.stroke(); } g.fillStyle = "rgb(70 34 14 / .6)"; g.fillRect(x, y, 40, 1.3); y += l; }
+  g.fillStyle = "rgb(70 34 14 / .5)"; for (let x = 0; x < W; x += 40) g.fillRect(x, 0, 1.2, H);
+  const f = g.createLinearGradient(0, 0, 0, H); f.addColorStop(0, "rgb(60 8 14 / .82)"); f.addColorStop(.02, "rgb(96 24 26 / .42)"); f.addColorStop(.1, "rgb(110 50 30 / .12)"); f.addColorStop(.33, "rgb(50 20 10 / .42)"); g.fillStyle = f; g.fillRect(0, 0, W, H);
+  for (const n of WORKS) { g.save(); g.translate((END - n.at) * k, 74); g.scale(1, .42); const R = n.w * .5; const p = g.createRadialGradient(0, 0, 0, 0, 0, R); p.addColorStop(0, "rgb(255 238 206 / .62)"); p.addColorStop(1, "rgb(255 230 190 / 0)"); g.fillStyle = p; g.fillRect(-R, -R, R * 2, R * 2); g.restore(); }
+}
+
+/* ---------- walking. d: distance along the wall, z: how close, up: a small lift when a card sits below ---------- */
+const plan = $(".uv-walk-plan"), card = $(".uv-walk-card"), [before, closer, after] = root.querySelectorAll(".uv-walk-go button"), works = [...root.querySelectorAll(".uv-walk-work")];
+const part = (d) => 97 - (d + 150) / (PLAN) * 94;                     /* distance to per cent across the plan */
+plan.innerHTML = WORKS.map((k, i) => `<button type="button" data-i="${i}" aria-label="امشِ إلى ${k.title}" style="left:${part(k.at + k.w / 2)}%;width:${k.w / (PLAN) * 94}%"></button>`).join("") + BENCHES.map((x) => `<i style="left:${part(x + 150)}%;width:6%"></i>`).join("") + `<span class="uv-walk-you"></span>`;
+const marks = [...plan.querySelectorAll("button")], you = $(".uv-walk-you");
+let cam = null, aim = { d: 0, z: 0, up: 0 }, frame = 0, now = -1, near = false, first = 0, back = 0;
+const LAST = WORKS.at(-1).at, zoomTo = (s) => 1200 * (1 - 1 / s);
+function measure() {
+  const w = root.clientWidth, h = root.clientHeight; back = zoomTo(Math.min(1.04, Math.max(.7, w / 640), h / 700));
+  first = w > 900 ? Math.min(360, w * .28) : 20; aim.d = Math.max(first, aim.d); near ? stand(now) : (aim.z = back); go();
+}
+function stand(i) {                                                      /* close to work i, with room left for its card */
+  const k = WORKS[i], w = root.clientWidth, h = root.clientHeight, wide = w > 900, edge = 2 * (k.bar + k.mat);
+  const s = Math.min((wide ? w * .56 : w * .86) / (k.w + edge), h * (wide ? .62 : .4) / (k.h + edge), 2.4);
+  aim = { d: k.at + (wide ? Math.min(w * .17, 200) / s : 0), z: zoomTo(s), up: (wide ? .02 : .13) * h / s };
+}
+function place() {
+  room.style.transform = `translate3d(${cam.d}px, ${-cam.up}px, ${cam.z}px)`;
+  you.style.transform = `translate(${part(Math.min(cam.d, LAST + 60)) / 100 * plan.clientWidth}px, ${38 - 15 * Math.max(0, (cam.z - back) / 700)}px)`;
+  let i = 0; WORKS.forEach((k, n) => { if (Math.abs(k.at - cam.d) < Math.abs(WORKS[i].at - cam.d)) i = n; });
+  if (!near && i !== now) { now = i; label(); }
+}
+function label() { marks.forEach((m, n) => { m.setAttribute("aria-current", n === now); works[n].classList.toggle("is-now", n === now); }); before.disabled = now === 0; after.disabled = now === WORKS.length - 1; }
+function step() {
+  const t = .11; let far = 0; for (const k of ["d", "z", "up"]) { const v = aim[k] - cam[k]; cam[k] += v * t; far = Math.max(far, Math.abs(v)); }
+  if (far < .3) cam = { ...aim }; place(); frame = far < .3 ? 0 : requestAnimationFrame(step);
+}
+function go() { if (!cam || still) { cam = { ...aim }; place(); } else frame ||= requestAnimationFrame(step); }
+const clamp = (d) => Math.max(first, Math.min(LAST, d));
+function walk(d) { if (near) away(); aim.d = clamp(d); go(); }
+function visit(i) { i = Math.max(0, Math.min(WORKS.length - 1, i)); if (near) approach(i); else { aim.d = clamp(WORKS[i].at); if (i !== now) { now = i; label(); } go(); } }
+function approach(i) {
+  near = true; now = i; const k = WORKS[i]; label(); stand(i); root.classList.add("is-near"); go();
+  card.querySelector("h3").textContent = k.title; const [by, text] = card.querySelectorAll("p"); by.textContent = k.by; text.textContent = k.text; card.hidden = false; closer.textContent = "ارجع خطوة";
+}
+function away() { near = false; root.classList.remove("is-near"); card.hidden = true; closer.textContent = "اقترب من العمل"; aim = { d: clamp(WORKS[now].at), z: back, up: 0 }; go(); }
+
+before.addEventListener("click", () => { visit(now - 1); if (before.disabled) after.focus(); }); after.addEventListener("click", () => { visit(now + 1); if (after.disabled) before.focus(); });
+closer.addEventListener("click", () => near ? away() : approach(now));
+plan.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) return visit(+b.dataset.i); const r = plan.getBoundingClientRect(); walk((97 - (e.clientX - r.left) / r.width * 100) / 94 * (PLAN) - 150); });
+works.forEach((b, i) => { b.addEventListener("click", () => { if (!dragged) near && i === now ? away() : approach(i); }); b.addEventListener("focus", () => { view.scrollLeft = root.scrollLeft = 0; if (b.matches(":focus-visible") && i !== now) visit(i); }); });
+root.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); visit(now + (e.key === "ArrowLeft" ? 1 : -1)); if (works.includes(document.activeElement)) works[now].focus({ preventScroll: true }); }
+  if (e.key === "Escape" && near) { away(); closer.focus(); }
+});
+/* the wheel walks; at either end it goes back to scrolling the page */
+view.addEventListener("wheel", (e) => { const by = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : e.deltaY, to = clamp((near ? WORKS[now].at : aim.d) + by); if (to === aim.d && !near) return; e.preventDefault(); walk(to); }, { passive: false });
+let from = null, dragged = false;
+view.addEventListener("pointerdown", (e) => { if (e.button) return; from = { x: e.clientX, d: aim.d, t: e.timeStamp, last: e.clientX, v: 0 }; dragged = false; });
+addEventListener("pointermove", (e) => { if (!from) return; const x = e.clientX - from.x; if (!dragged && Math.abs(x) < 6) return; if (!dragged) { dragged = true; from.d = near ? WORKS[now].at : aim.d; } from.v = e.clientX - from.last; from.last = e.clientX; walk(from.d + x * 1.15); });
+for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => { if (from && dragged) walk(aim.d + from.v * 9); from = null; setTimeout(() => dragged = false); });
+measure(); new ResizeObserver(measure).observe(root);
+})();
+</script>
+</body>
+</html>

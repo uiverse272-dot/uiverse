@@ -35,6 +35,10 @@ export type Item = {
   device: "desktop" | "tablet" | "mobile" | "watch";
   tech: string[];
   componentType?: string;
+  /** the visual idea it's built on (taxonomy LOOKS). Only originals are filed under one */
+  look?: string;
+  /** what it's for in someone's day (taxonomy LIFESTYLE). Only originals are filed under one */
+  life?: string;
   parentSlug?: string;
   crop?: { y: number; h: number };
   blocks: Block[];

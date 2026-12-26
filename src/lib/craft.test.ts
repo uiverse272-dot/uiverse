@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ITEMS, bySlug } from "./data";
 import { CRAFT_RECORDS } from "./craft";
 import { applyFilters, SCOPES } from "./query";
-import { CATEGORIES, COMPONENT_TYPES, INDUSTRIES, STYLES } from "./taxonomy";
+import { CATEGORIES, COMPONENT_TYPES, INDUSTRIES, LIFESTYLE, LOOKS, SECTIONS, STYLES } from "./taxonomy";
 
 const pub = (src: string) => path.join(process.cwd(), "public", src);
 const originals = ITEMS.filter((i) => i.live);
@@ -66,6 +66,35 @@ describe("Uiverse Originals", () => {
     const threeD = new Set(applyFilters(ITEMS, { threed: "true" }));
     expect(CRAFT_RECORDS.some((r) => r.has3d)).toBe(true);
     for (const r of CRAFT_RECORDS) expect(threeD.has(bySlug(`o-${r.slug}`)!), r.slug).toBe(!!r.has3d);
+  });
+
+  it("file looks the Looks page knows, with enough designs in each to compare", () => {
+    for (const r of CRAFT_RECORDS) if (r.look) expect(LOOKS.some((l) => l.slug === r.look), `${r.slug}: ${r.look}`).toBe(true);
+    for (const l of LOOKS) {
+      const items = applyFilters(ITEMS, { look: l.slug });
+      expect(items.length, l.slug).toBeGreaterThanOrEqual(3);
+      /* what the filter returns is what was filed */
+      expect(items.every((i) => i.look === l.slug), l.slug).toBe(true);
+      expect(arabic.test(l.ar) && arabic.test(l.aboutAr), l.slug).toBe(true);
+    }
+    expect(applyFilters(ITEMS, { look: "any" }).length).toBe(CRAFT_RECORDS.filter((r) => r.look).length);
+  });
+
+  it("file lifestyle topics the Lifestyle page knows, with enough designs in each to compare", () => {
+    for (const r of CRAFT_RECORDS) if (r.life) expect(LIFESTYLE.some((l) => l.slug === r.life), `${r.slug}: ${r.life}`).toBe(true);
+    for (const l of LIFESTYLE) {
+      const items = applyFilters(ITEMS, { life: l.slug });
+      expect(items.length, l.slug).toBeGreaterThanOrEqual(3);
+      expect(items.every((i) => i.life === l.slug), l.slug).toBe(true);
+      expect(arabic.test(l.ar) && arabic.test(l.aboutAr), l.slug).toBe(true);
+    }
+    expect(applyFilters(ITEMS, { life: "any" }).length).toBe(CRAFT_RECORDS.filter((r) => r.life).length);
+  });
+
+  it("have an original for every tile on the Sections page, and nothing there that isn't a section", () => {
+    const all = applyFilters(ITEMS, { kind: "component", section: "true" });
+    for (const s of SECTIONS) expect(all.some((i) => i.live && i.componentType === s.slug), s.slug).toBe(true);
+    expect(all.every((i) => SECTIONS.some((s) => s.slug === i.componentType))).toBe(true);
   });
 
   it("list whole websites on the Complete websites page: web pages that move between pages of their own", () => {

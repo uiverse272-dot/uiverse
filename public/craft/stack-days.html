@@ -1,0 +1,435 @@
+<!doctype html>
+<!-- Day by day, a calendar in a pile — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Today shows the real date very large, two world clocks you can change, and the day's tasks as overlapping colour cards;
+     Reminders tick off and tuck to the back. Calendar gives every day of the month its own card with hour columns: press a plus
+     to add at that hour, drag an event along the hours or onto another day, tap it to edit, delete or recolour it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Day by day</title>
+<style>
+  :root { --stone: #e5e4dd; --ink: #1c1c1a; --soft: #62615a; --sans: "Helvetica Neue", "Inter", Helvetica, Arial, system-ui, sans-serif; --bounce: cubic-bezier(.3, 1.5, .5, 1); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--stone); color: var(--ink); font: 400 15px/20px var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button, textarea { font: inherit; color: inherit; border: 0; background: none; }
+  button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  svg { display: block; }
+  :focus-visible { outline: 2.5px solid currentColor; outline-offset: 2px; }
+  .i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  .phone { position: relative; height: 100%; max-width: 430px; margin: 0 auto; overflow: hidden; overflow: clip; background: var(--stone); user-select: none; -webkit-user-select: none; touch-action: none; }
+  .status { position: absolute; inset: 0 0 auto; z-index: 90; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0 30px; font-size: 15px; font-weight: 600; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .status span { display: flex; gap: 6px; align-items: center; }
+  .status svg { fill: currentColor; }
+  .tabs { position: absolute; z-index: 30; inset: 62px 20px auto; display: flex; gap: 8px; }
+  .tab { height: 46px; padding: 0 24px; border-radius: 23px; box-shadow: inset 0 0 0 1px rgba(28, 28, 26, .28); font-size: 15px; font-weight: 500; transition: background .25s, color .25s, transform .25s var(--bounce); }
+  .tab[aria-selected="true"] { background: var(--ink); color: #fff; box-shadow: none; }
+  .circ { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(28, 28, 26, .1); transition: transform .25s var(--bounce); }
+  .tabs .circ { margin-left: auto; }
+  .tab:active, .circ:active { transform: scale(.94); }
+  .view { position: absolute; inset: 0; transform-origin: 50% 20%; will-change: transform; }
+  #calendar { z-index: 5; }
+
+  /* today */
+  .date { position: absolute; inset: 122px 20px auto; display: flex; justify-content: space-between; transform-origin: 0 0; }
+  .date p { font-size: 17px; line-height: 22px; }
+  h1 { font-size: 78px; line-height: 74px; font-weight: 400; letter-spacing: -.045em; margin: 8px 0 0 -4px; color: #2e2e2b; font-variant-numeric: proportional-nums; }
+  h1 span { display: block; }
+  .clocks { position: relative; align-self: flex-end; margin-bottom: 8px; padding-left: 14px; width: 132px; display: grid; gap: 12px; }
+  .clocks::before, .clocks i { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 1.5px; background: rgba(28, 28, 26, .22); }
+  .clocks i { background: var(--ink); transform-origin: 50% 0; transition: transform 1s linear; }
+  .clock { text-align: left; border-radius: 10px; min-height: 52px; font-size: 14px; line-height: 18px; color: var(--soft); white-space: nowrap; }
+  .clock b { display: block; font-size: 23px; line-height: 28px; font-weight: 400; letter-spacing: -.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .board { position: absolute; inset: 0; border-radius: 36px 36px 0 0; background: #fff; will-change: transform; }
+  .board header { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 0 24px; }
+  h2 { font-size: 18px; line-height: 22px; font-weight: 500; letter-spacing: -.01em; }
+  h2 + small { font-size: 14px; line-height: 18px; color: var(--soft); }
+  .flip { height: 46px; padding: 0 20px; border-radius: 23px; background: #f1f0ec; font-weight: 500; font-size: 15px; transition: background .2s, color .2s; }
+  .flip[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+  .pile { position: absolute; inset: 0; pointer-events: none; }
+  .card { position: absolute; left: 6px; right: 6px; top: 0; border-radius: 30px; background: var(--bg); color: var(--fg); pointer-events: auto; transform-origin: 50% 0; will-change: transform; overflow: hidden; overflow: clip; box-shadow: 0 -1px 0 .5px rgba(255, 255, 255, .3); }
+  .c0 { --bg: #efb064; --fg: #4d2503; --mid: #6d3b0c; } .c1 { --bg: #acbdc9; --fg: #172c3b; --mid: #2f4757; } .c2 { --bg: #bdb0dc; --fg: #2f1f57; --mid: #4a3a75; } .c3 { --bg: #dc9a94; --fg: #4f1112; --mid: #682624; }
+  .c4 { --bg: #92cdc4; --fg: #053f3a; --mid: #14544d; } .c5 { --bg: #c5cf86; --fg: #333c08; --mid: #4a541a; } .c6 { --bg: #eacb5f; --fg: #423004; --mid: #5d4710; }
+  .task { width: 100%; height: 190px; text-align: left; border-radius: 30px; display: block; position: relative; }
+  .card :focus-visible { outline-offset: -5px; }
+  .task strong { position: absolute; left: 22px; top: 20px; right: 110px; font-size: 27px; line-height: 32px; font-weight: 500; letter-spacing: -.03em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pals { position: absolute; right: 18px; top: 18px; display: flex; }
+  .pals svg { width: 44px; height: 44px; border-radius: 50%; margin-left: -10px; box-shadow: 0 0 0 2px var(--bg); }
+  .span { position: absolute; inset: 114px 22px auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; font-size: 14px; line-height: 18px; color: var(--mid); }
+  .span b { display: block; font-size: 23px; line-height: 28px; font-weight: 400; letter-spacing: -.03em; color: var(--fg); white-space: nowrap; }
+  .span > :last-child { justify-self: end; }
+  .long { position: relative; overflow: hidden; min-width: 78px; height: 38px; padding: 0 16px; border-radius: 19px; background: var(--fg); color: var(--bg); font-size: 14px; line-height: 38px; text-align: center; font-weight: 500; }
+  .long i { position: absolute; inset: 0; background: var(--mid); transform-origin: 0 50%; } .long em { position: relative; font-style: normal; }
+  .rem { display: flex; align-items: center; gap: 14px; width: 100%; height: 88px; padding: 0 22px 0 16px; text-align: left; border-radius: 30px; font-size: 21px; line-height: 26px; letter-spacing: -.02em; }
+  .rem span:nth-child(2) { flex: 1; } .rem small { font-size: 14px; color: var(--mid); white-space: nowrap; letter-spacing: 0; }
+  .tick { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--fg); }
+  .tick .i { stroke-width: 2.4; stroke-dasharray: 22; stroke-dashoffset: 22; transition: stroke-dashoffset .3s .05s; }
+  [aria-checked="true"] .tick { background: var(--fg); color: var(--bg); } [aria-checked="true"] .tick .i { stroke-dashoffset: 0; } [aria-checked="true"] span:nth-child(2) { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+
+  /* calendar */
+  .months { position: absolute; z-index: 2; inset: 76px 6px auto; height: 62px; border-radius: 30px 30px 0 0; background: #f3f2ee; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; font-size: 27px; letter-spacing: -.03em; }
+  .months button { height: 46px; border-radius: 16px; padding: 0 10px; }
+  .months .far { color: #7a7970; font-size: 25px; }
+  .months div { display: flex; align-items: center; } .months div button { width: 42px; padding: 0; display: grid; place-items: center; }
+  .months h2 { font-size: 27px; line-height: 34px; font-weight: 400; letter-spacing: -.03em; min-width: 66px; text-align: center; }
+  .day { height: 232px; } .day:last-child { height: 844px; }
+  .num { position: absolute; left: 14px; top: 10px; width: 138px; padding: 6px 8px; text-align: left; border-radius: 20px; font-size: 17px; line-height: 22px; white-space: nowrap; }
+  .num b { display: block; font-size: 57px; line-height: 55px; font-weight: 400; letter-spacing: -.055em; margin: 4px 0 0 -2px; } .num b + b { margin-top: 0; }
+  .now .num span { display: inline-block; background: var(--fg); color: var(--bg); border-radius: 13px; padding: 2px 10px; margin: -2px 0 -2px -3px; font-weight: 500; font-size: 15px; }
+  .hours { position: absolute; left: 152px; right: 0; top: 14px; height: 156px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; overscroll-behavior-x: contain; cursor: grab; }
+  .hours::-webkit-scrollbar { display: none; }
+  .lane { position: relative; height: 156px; }
+  .hr { position: absolute; top: 2px; bottom: 0; width: 1px; background: var(--fg); opacity: 1; }
+  .hr span { position: absolute; left: 7px; top: -1px; font-size: 13px; line-height: 16px; white-space: nowrap; }
+  .hr button { position: absolute; left: -3px; bottom: -8px; width: 42px; height: 42px; display: grid; place-items: center; }
+  .hr button svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; transition: transform .25s var(--bounce); } .hr button:hover svg { transform: scale(1.15); }
+  .line { position: absolute; top: 20px; bottom: 42px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--fg); } .line::before { content: ""; position: absolute; left: -4px; bottom: -4px; width: 11px; height: 11px; border-radius: 50%; background: inherit; animation: beat 2s infinite; }
+  .chip { position: absolute; height: 40px; border-radius: 13px; background: var(--fg); color: var(--bg); padding: 0 12px; font-size: 14px; font-weight: 500; white-space: nowrap; touch-action: none; cursor: grab; text-align: left; box-shadow: 0 0 0 1.5px var(--bg); }
+  .chip.held { opacity: .25; } .chip.pop { animation: pop .5s var(--bounce); }
+  .chip:focus-visible { outline: 2.5px solid var(--fg); outline-offset: 2px !important; }
+  .float { line-height: 40px; position: absolute; z-index: 60; left: 0; top: 0; pointer-events: none; cursor: grabbing; background: var(--fg); color: var(--bg); box-shadow: 0 12px 24px -8px rgba(0, 0, 0, .45); transition: background .2s, color .2s; }
+
+  /* the editor is a card that has come all the way forward */
+  .shade { position: absolute; inset: 0; z-index: 48; background: var(--stone); opacity: 0; visibility: hidden; }
+  .sheet { position: absolute; z-index: 50; left: 4px; right: 4px; top: 0; height: calc(100% - 46px); border-radius: 32px 32px 0 0; background: var(--bg); color: var(--fg); padding: 10px 14px 34px; display: flex; flex-direction: column; visibility: hidden; will-change: transform; transition: background .25s, color .25s; }
+  .sheet .circ, .city.circ { background: color-mix(in srgb, var(--fg) 14%, var(--bg)); }
+  .sheet .row { display: flex; align-items: center; justify-content: space-between; min-height: 46px; }
+  .sheet h2 { padding-left: 8px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; height: 46px; padding: 3px; border-radius: 23px; background: color-mix(in srgb, var(--fg) 14%, var(--bg)); margin-top: 8px; }
+  .seg button { border-radius: 20px; font-weight: 500; } .seg [aria-pressed="true"], .lens [aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .title { width: 100%; padding: 6px 8px; border-radius: 16px; font-size: 38px; line-height: 46px; font-weight: 400; letter-spacing: -.045em; margin: auto 0; resize: none; overflow: hidden; user-select: text; -webkit-user-select: text; } .title::placeholder { color: var(--mid); opacity: 1; }
+  .when b { font-size: 24px; font-weight: 400; letter-spacing: -.03em; } .when div { text-align: center; }
+  .spanrow { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 8px 8px; font-size: 27px; line-height: 34px; letter-spacing: -.04em; } .spanrow small { font-size: 15px; letter-spacing: 0; color: var(--mid); }
+  .ruler { position: relative; height: 74px; border-radius: 22px; background: color-mix(in srgb, var(--fg) 14%, var(--bg)); overflow: hidden; touch-action: none; }
+  .ruler i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--fg); opacity: .3; } .ruler span { position: absolute; bottom: 5px; font-size: 13px; line-height: 16px; transform: translateX(5px); }
+  .knob { position: absolute; top: 7px; height: 42px; border-radius: 12px; background: var(--fg); cursor: grab; } .knob::after { content: ""; position: absolute; inset: -7px -10px; } .knob:focus-visible { outline: 2.5px solid var(--fg); }
+  .lens { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 8px 0; } .lens button { height: 42px; border-radius: 21px; font-size: 14px; font-weight: 500; }
+  .pick { width: 46px; height: 46px; padding: 4px; border-radius: 50%; transition: transform .25s var(--bounce), opacity .2s; } .pick svg { width: 38px; height: 38px; border-radius: 50%; } .pick[aria-pressed="false"] { opacity: .4; transform: scale(.84); filter: grayscale(1); }
+  .dye { width: 42px; height: 42px; padding: 6px; border-radius: 50%; } .dye i { display: block; width: 30px; height: 30px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 1.5px var(--fg); transition: transform .25s var(--bounce); } .dye[aria-checked="true"] i { background: var(--fg); transform: scale(1.12); }
+  .foot { display: flex; gap: 8px; margin-top: 10px; } .foot .circ { width: 56px; height: 56px; } .save { flex: 1; height: 56px; border-radius: 28px; background: var(--fg); color: var(--bg); font-size: 17px; font-weight: 500; transition: transform .2s var(--bounce); } .save:active { transform: scale(.97); }
+  .cities { display: grid; align-content: start; flex: 1; overflow-y: auto; touch-action: pan-y; margin-top: 8px; scrollbar-width: none; }
+  .city { display: flex; justify-content: space-between; align-items: baseline; min-height: 56px; padding: 12px 10px; font-size: 25px; line-height: 32px; letter-spacing: -.03em; border-top: 1px solid color-mix(in srgb, var(--fg) 30%, var(--bg)); text-align: left; border-radius: 0; } .city small { font-size: 17px; letter-spacing: 0; font-variant-numeric: tabular-nums; } .city[aria-pressed="true"] { font-weight: 700; }
+  .toast { position: absolute; z-index: 95; inset: auto 16px 34px; min-height: 52px; border-radius: 26px; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 20px; transform: translateY(110px); visibility: hidden; transition: transform .45s var(--bounce), visibility 0s .45s; }
+  .toast.on { transform: none; visibility: visible; transition-delay: 0s; } .toast button { height: 42px; padding: 0 16px; border-radius: 21px; background: #fff; color: var(--ink); font-weight: 500; }
+  .home-bar { position: absolute; z-index: 96; left: 50%; bottom: 9px; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); pointer-events: none; }
+  .none { position: absolute; inset: 440px 30px auto; text-align: center; color: var(--soft); font-size: 17px; line-height: 24px; }
+  [hidden] { display: none !important; }
+  @keyframes beat { 50% { transform: scale(1.5); } }
+  @keyframes pop { from { transform: scale(.7); } }
+  @media (max-height: 700px) { .tabs { top: 52px; } .date { top: 106px; } h1 { font-size: 66px; line-height: 62px; margin-top: 4px; } .clocks { gap: 6px; } .title { font-size: 30px; line-height: 36px; } .sheet { height: calc(100% - 40px); padding-bottom: 24px; } .seg { margin-top: 2px; } .months { top: 64px; height: 56px; } .ruler { height: 66px; } .knob { height: 36px; } .foot { margin-top: 4px; } .lens { margin: 4px 0; } .foot .circ, .save { height: 50px; } }
+  @media (max-width: 350px) { h1 { font-size: 58px; line-height: 58px; } .clocks { width: 118px; } .clock b { font-size: 21px; } .tab { padding: 0 18px; } .num { width: 118px; } .num b { font-size: 48px; line-height: 50px; } .hours { left: 128px; } .task strong { font-size: 24px; line-height: 29px; } .span b { font-size: 21px; } .dye { width: 40px; } .pick { width: 42px; height: 42px; } .pick svg { width: 34px; height: 34px; } .months .far { font-size: 22px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="status" aria-hidden="true"><span id="clock">9:41</span><span><svg width="18" height="12" viewBox="0 0 18 12"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" width="3" height="12" rx="1"/></svg><svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 9.2l2 2a2.8 2.8 0 0 0-4 0zM8.5 5.6c1.7 0 3.2.7 4.4 1.7l1.4-1.5a8.3 8.3 0 0 0-11.6 0l1.4 1.5c1.2-1 2.7-1.7 4.4-1.7zM8.5 2c2.7 0 5 1 6.8 2.7L16.7 3.2A11.9 11.9 0 0 0 .3 3.2l1.4 1.5A9.9 9.9 0 0 1 8.5 2z"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect width="23" height="12" rx="3.5"/><rect x="24.5" y="4" width="1.5" height="4" rx=".7"/></svg></span></div>
+  <div class="tabs" id="tabs"><div role="tablist" aria-label="Screens" style="display:flex;gap:8px"><button type="button" class="tab" role="tab" id="t-today" aria-controls="today" aria-selected="true">Today</button><button type="button" class="tab" role="tab" id="t-calendar" tabindex="-1" aria-controls="calendar" aria-selected="false">Calendar</button></div><button type="button" class="circ" id="add" aria-label="Add"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+
+  <main class="view" id="today" role="tabpanel" aria-labelledby="t-today">
+    <div class="date" id="date"><div><p id="d-month"></p><h1><span id="d-num"></span><span id="d-name"></span></h1></div>
+      <div class="clocks"><i id="secs" aria-hidden="true"></i><button type="button" class="clock" data-n="0"></button><button type="button" class="clock" data-n="1"></button></div></div>
+    <section class="board" id="board"><header><div><h2 id="b-title">Today’s tasks</h2><small id="b-next"></small></div><button type="button" class="flip" id="flip" aria-pressed="false">Reminders</button></header></section>
+    <div class="pile" id="tasks"></div>
+  </main>
+
+  <main class="view" id="calendar" role="tabpanel" aria-labelledby="t-calendar" inert>
+    <section class="board" style="top:46px"><div class="months"><button type="button" class="far" id="m-prev"></button><div><button type="button" id="m-left" aria-label="Month before"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><h2 id="m-name" aria-live="polite"></h2><button type="button" id="m-right" aria-label="Month after"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div><button type="button" class="far" id="m-next"></button></div></section>
+    <div class="pile" id="days"></div>
+  </main>
+
+  <div class="shade" id="shade"></div>
+  <form class="sheet c0" id="sheet" role="dialog" aria-modal="true" aria-labelledby="s-h" novalidate inert></form>
+  <div class="toast" id="toast" role="status"><span></span><button type="button">Undo</button></div>
+  <div class="home-bar" aria-hidden="true"></div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const { min, max, abs, exp, round, floor, sqrt, sin } = Math;
+  const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+  const safe = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const phone = $("phone"), small = () => phone.clientHeight <= 700;
+
+  /* ---------- people, drawn ---------- */
+  const HAIR = {
+    fringe: ['<path d="M11 33C8 17 13 6 24 6s16 11 13 27z"/>', '<path d="M14 23c-1-10 3-14 10-14s11 4 10 14c-.5-3-1.2-4.6-2-5.5H16c-.8.9-1.5 2.5-2 5.5z"/>'],
+    crop: ["", '<path d="M13.5 21C12 11 17 6 25 6c7 0 11 5 9.5 15-.8-3-1.9-5-3-6-5 1-10 .6-14-1.2-2 1.7-3.2 4-4 7.2z"/>'],
+    puff: ['<circle cx="14" cy="10" r="6.5"/><circle cx="34" cy="10" r="6.5"/>', '<path d="M13.8 21C13 12 17 8.5 24 8.5S35 12 34.2 21c-1.7-5-5-7.5-10.2-7.5S15.5 16 13.8 21z"/>'],
+    grey: ["", '<path d="M13.8 22c-1.3-9 2-15 10.5-15s11.5 6 9.9 15c-.8-4-1.7-6.5-3.2-8-2.5-1-10.5-1-13.5 0-1.7 1.5-2.9 4-3.7 8z"/>']
+  };
+  const drawFace = (p) => `<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${p.back}"/><g fill="${p.hair}">${HAIR[p.cut][0]}</g><path d="M4 50c2-9 10-13 20-13s18 4 20 13z" fill="${p.top}"/><path d="M19.5 29h9v8.5c-2.5 3.2-6.5 3.2-9 0z" fill="${p.shade}"/><ellipse cx="24" cy="22" rx="9.8" ry="11.5" fill="${p.skin}"/><path d="M24 10.5c5.4 0 9.8 5.2 9.8 11.5S29.4 33.5 24 33.5c4.5-3 6-7 6-11.5s-2-9-6-11.5z" fill="${p.shade}" opacity=".5"/><g fill="${p.hair}">${HAIR[p.cut][1]}</g><g fill="#241a1a"><ellipse cx="20" cy="22" rx="1.1" ry="1.4"/><ellipse cx="28" cy="22" rx="1.1" ry="1.4"/></g>${p.specs ? '<g fill="none" stroke="#241a1a" stroke-width="1.1"><circle cx="19.8" cy="22" r="3.4"/><circle cx="28.2" cy="22" r="3.4"/><path d="M23.2 21.6h1.6"/></g>' : ""}<path d="M24 23.5l-.8 2.6h1.5" stroke="#241a1a" stroke-opacity=".6" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M20.8 28.8c1.9 1.7 4.5 1.7 6.4 0" stroke="#7d332f" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>`;
+  const PALS = {
+    mara: { name: "Mara", cut: "fringe", skin: "#f1c7a6", shade: "#d49c78", hair: "#3a2018", top: "#c2432f", back: "#fbe3c8" },
+    otis: { name: "Otis", cut: "crop", skin: "#7b4a31", shade: "#5e3521", hair: "#17100f", top: "#f0c23a", back: "#cfe0ea" },
+    juno: { name: "Juno", cut: "puff", skin: "#c98d62", shade: "#a86f47", hair: "#241519", top: "#5a49b8", back: "#f6cfd6" },
+    pell: { name: "Pell", cut: "grey", specs: 1, skin: "#f5d3ba", shade: "#dcae90", hair: "#a9a7a5", top: "#1f6a5d", back: "#dfe6c4" }
+  };
+  for (const k in PALS) PALS[k].svg = drawFace(PALS[k]);
+
+  /* ---------- the calendar itself: real dates, invented plans ---------- */
+  const DAYNAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const key = (d) => d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(), unkey = (k) => new Date(floor(k / 10000), floor(k / 100) % 100, k % 100);
+  const shift = (k, n) => { const d = unkey(k); d.setDate(d.getDate() + n); return key(d); };
+  let today = key(new Date()), uid = 0, events = [], filled = new Set();
+  const make = (day, start, long, title, who, tone) => ({ id: ++uid, day, start, long, title, who: who ? who.split(" ") : [], tone });
+  const clock = (m) => { const h = floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+  const hour = (h) => `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`, lasts = (n) => n < 60 ? n + " min" : n % 60 ? `${floor(n / 60)} h ${n % 60}` : n / 60 + " h";
+  const minutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  events.push(make(today, 570, 45, "Review the harbour map", "mara otis", 0), make(today, 690, 30, "Call the print shop", "juno", 1), make(today, 810, 60, "Lunch on the pier", "otis pell", 3), make(today, 960, 90, "Type drawing, room two", "mara juno", 4), make(today, 1110, 60, "Swim before dinner", "pell", 2));
+  const POOL = ["Map review", "Site walk", "Invoices", "Dentist", "Print proof", "Workshop", "Choir", "Read-through", "Ferry to Vik", "Team lunch", "Portfolio", "Bike service", "Studio visit", "Budget"], WHO = Object.keys(PALS);
+  const luck = (n) => { const s = sin(n * 91.7 + 3.1) * 43758.5; return s - floor(s); };
+  function fill(year, month) { // sample plans for a month, the same every time you visit it
+    const tag = year * 12 + month; if (filled.has(tag)) return; filled.add(tag);
+    for (let d = 1; d <= new Date(year, month + 1, 0).getDate(); d++) {
+      const date = new Date(year, month, d), k = key(date), w = date.getDay(), n = k === today ? 0 : w % 6 ? 1 + floor(luck(k) * 2.4) : floor(luck(k) * 1.8);
+      for (let i = 0; i < n; i++) events.push(make(k, 540 + floor(luck(k + i * 7) * 3) * 30 + i * 120, [30, 60, 60, 90][floor(luck(k + i * 3) * 4)], POOL[floor(luck(k * 3 + i * 11) * POOL.length)], WHO[floor(luck(k + i) * 4)], (d + i) % 7));
+    }
+  }
+  const on = (k) => events.filter((e) => e.day === k).sort((a, b) => a.start - b.start || a.id - b.id);
+  let reminders = [["Water the lemon tree", "8:00 AM", 5], ["Send Juno the fonts", "10:30 AM", 2], ["Renew the library card", "Noon", 6], ["Buy stamps", "3:00 PM", 3], ["Book the Saturday ferry", "6:00 PM", 1]].map(([title, when, tone]) => ({ id: ++uid, title, when, tone, done: false }));
+
+  /* ---------- springs, and a pile that rolls ---------- */
+  const spring = (x, k = 230, c = 25) => ({ x, v: 0, to: x, k, c });
+  const aim = (s, to) => { s.to = to; if (still.matches) { s.x = to; s.v = 0; } wake(); };
+  const step = (s, dt) => { for (let n = 4, h = dt / n; n--;) { s.v += (s.k * (s.to - s.x) - s.c * s.v) * h; s.x += s.v * h; } if (abs(s.v) < .02 && abs(s.to - s.x) < .02) { s.x = s.to; s.v = 0; return false; } return true; };
+  let H = 844, screen = "today", held = null, moved = false;
+  const view = spring(0, 190, 24), T = { el: $("tasks"), cards: [], roll: spring(0, 190, 27), old: [], head: 388, stick: 196, strip: 182 }, D = { el: $("days"), cards: [], roll: spring(0, 190, 27), old: [], head: 186, stick: 186, strip: 184 };
+  const list = () => (screen === "today" ? T : D), reach = (L) => max(0, L.head + L.cards.length * L.strip - (H - (L === T ? 50 : 30)));
+  const PEEK = 38, rest = (n) => clamp(n * D.strip - PEEK, 0, reach(D)); // a day at rest leaves a strip of the day before showing
+  const soft = (y, s, r) => { const b = y - s; return s + (b >= r ? b : r * exp((b - r) / r)); };
+  function place(L, dt, dy) {
+    let busy = step(L.roll, dt);
+    L.cards.forEach((c, n) => {
+      const base = L.head + n * L.strip - L.roll.x, r = L === D ? PEEK : 60; c.y.to = L === D && !n ? max(L.stick, base) : soft(base, L.stick, r);
+      const far = held ? abs(n - held.n) : 0; c.y.k = held ? max(170, 850 - far * 170) : 260 - min(abs(n - L.roll.x / L.strip), 5) * 18; c.y.c = 2 * sqrt(c.y.k) * .78;
+      if (still.matches) { c.y.x = c.y.to; c.y.v = 0; } if (step(c.y, dt)) busy = true;
+      const tuck = clamp((L.stick + (n && r) - base) / (r * 2)) * (n < L.cards.length - 1);
+      c.el.style.transform = `translate3d(0,${(c.y.x + dy).toFixed(2)}px,0) scale(${(1 - tuck * .04).toFixed(4)})`; c.el.style.zIndex = n + 1;
+    });
+    for (let i = L.old.length; i--;) { const c = L.old[i]; step(c.y, dt); step(c.x, dt); if (still.matches || c.y.x > H || abs(c.x.x) > 420) { c.el.remove(); L.old.splice(i, 1); } else { busy = true; c.el.style.transform = `translate3d(${c.x.x}px,${c.y.x + dy}px,0) rotate(${c.x.x / 28}deg)`; } }
+    return busy;
+  }
+  function away(L, dir) { for (const c of L.cards) { c.y.to = dir ? c.y.x : H + 90; c.x = spring(0, 150, 22); c.x.to = dir * 440; c.y.k = 150; c.el.inert = true; L.old.push(c); } L.cards = []; }
+
+  /* ---------- today ---------- */
+  let remind = false;
+  function taskCard(e) {
+    const el = document.createElement("article"); el.className = "card c" + e.tone; el.style.height = "250px"; el.dataset.id = e.id;
+    if (remind) {
+      el.style.height = "150px"; el.innerHTML = `<button type="button" class="rem" role="checkbox" aria-checked="${e.done}"><span class="tick"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.5 4.5 9-10"/></svg></span><span>${safe(e.title)}</span><small>${e.when}</small></button>`;
+      el.firstChild.addEventListener("click", () => { if (moved) return; e.done = !e.done; el.firstChild.setAttribute("aria-checked", e.done); words(); clearTimeout(e.wait); e.wait = setTimeout(sortReminders, still.matches ? 0 : 420); });
+    } else {
+      el.innerHTML = `<button type="button" class="task" aria-label="Edit ${safe(e.title)}, ${clock(e.start)} to ${clock(e.start + e.long)}"><strong>${safe(e.title)}</strong><span class="pals">${e.who.map((p) => PALS[p].svg).join("")}</span><span class="span"><span><b>${clock(e.start)}</b>Start</span><span class="long"><i></i><em>${lasts(e.long)}</em></span><span><b>${clock(e.start + e.long)}</b>End</span></span></button>`;
+      el.firstChild.addEventListener("click", () => { if (!moved) edit(e, c.y.x); });
+    }
+    const c = { el, e, y: spring(0), x: spring(0) };
+    el.firstChild.addEventListener("focus", (ev) => { if (ev.target.matches(":focus-visible")) reveal(T, T.cards.indexOf(c)); });
+    return c;
+  }
+  function sortReminders() { if (!remind) return; const f = document.activeElement; T.cards.sort((a, b) => a.e.done - b.e.done || a.e.id - b.e.id); reminders = T.cards.map((c) => c.e); for (const c of T.cards) T.el.append(c.el); f.focus({ preventScroll: true }); wake(); }
+  function buildTasks(rise = true) { // rise: the cards come up from below instead of appearing in place
+    const from = T.cards.length ? new Map(T.cards.map((c) => [c.e.id, c.y])) : new Map(), items = remind ? reminders : on(today);
+    if (rise) away(T, 0); else T.cards.forEach((c) => c.el.remove());
+    T.strip = remind ? 90 : 182; T.cards = items.map(taskCard); T.el.querySelector(".none")?.remove();
+    T.cards.forEach((c, n) => { c.y = !rise && from.get(c.e.id) || spring(rise ? H + 40 + n * 90 : T.head + n * T.strip); T.el.append(c.el); });
+    if (!items.length) { const p = document.createElement("p"); p.className = "none"; p.textContent = remind ? "No reminders. The plus adds one" : "Nothing planned today. The plus adds a task"; T.el.append(p); }
+    if (T.cards.length) T.cards[T.cards.length - 1].el.style.height = "700px";
+    aim(T.roll, clamp(T.roll.to, 0, reach(T))); words();
+  }
+  function words() {
+    const m = minutes(), plan = on(today), now = plan.find((e) => m >= e.start && m < e.start + e.long), next = plan.find((e) => e.start > m);
+    $("b-title").textContent = remind ? "Reminders" : "Today’s tasks"; $("flip").textContent = remind ? "Tasks" : "Reminders"; $("flip").setAttribute("aria-label", remind ? "Show tasks" : "Show reminders");
+    $("b-next").textContent = remind ? `${reminders.filter((r) => !r.done).length} still to do` : now ? `${lasts(now.start + now.long - m)} left of this one` : next ? `Next in ${lasts(next.start - m)}` : `${plan.length} today, all behind you`;
+    for (const c of T.cards) { const bar = c.el.querySelector(".long i"); if (bar) bar.style.transform = `scaleX(${clamp((m - c.e.start) / c.e.long)})`; }
+  }
+  $("flip").addEventListener("click", () => { remind = !remind; T.roll.to = 0; buildTasks(); });
+
+  const CITIES = [["New York", "America/New_York"], ["London", "Europe/London"], ["Lisbon", "Europe/Lisbon"], ["Cairo", "Africa/Cairo"], ["Nairobi", "Africa/Nairobi"], ["Mumbai", "Asia/Kolkata"], ["Singapore", "Asia/Singapore"], ["Tokyo", "Asia/Tokyo"], ["Sydney", "Australia/Sydney"], ["São Paulo", "America/Sao_Paulo"], ["Los Angeles", "America/Los_Angeles"]];
+  const there = [0, 1], timeIn = (n) => new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: CITIES[n][1] });
+  let lastMinute = "";
+  function tick() {
+    const d = new Date(), s = d.getSeconds(), stamp = `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`; $("secs").style.transform = `scaleY(${still.matches ? 1 : (s + 1) / 60})`;
+    if (key(d) !== today) { today = key(d); showDate(); buildTasks(); if (month) buildDays(0); }
+    if (stamp === lastMinute) return; lastMinute = stamp; $("clock").textContent = stamp;
+    document.querySelectorAll(".clock").forEach((b, i) => { const n = there[i]; b.innerHTML = `<b>${timeIn(n)}</b>${CITIES[n][0]}`; b.setAttribute("aria-label", `${CITIES[n][0]}, ${timeIn(n)}. Change city`); });
+    words(); document.querySelectorAll(".line").forEach((l) => { l.style.left = clamp((minutes() - 420) / 60, 0, 15) * COL + "px"; });
+  }
+  function showDate() { const d = unkey(today), jan = new Date(d.getFullYear(), 0, 4), th = new Date(d); th.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7); const week = 1 + round(((th - new Date(th.getFullYear(), 0, 4)) / 864e5 - 3 + (new Date(th.getFullYear(), 0, 4).getDay() + 6) % 7) / 7); $("d-month").textContent = `${MONTH[d.getMonth()]}, week ${week}`; $("d-num").textContent = `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, "0")}`; $("d-name").textContent = DAYNAME[d.getDay()].slice(0, 3); }
+
+  /* ---------- calendar: a card for every day, with its hours ---------- */
+  const COL = 68, FIRST = 7, LAST = 22; let month = null;
+  function lane(c) { // the hours of one day, events stacked in rows where they would collide
+    const list = on(c.day), rows = []; let h = "";
+    for (let t = FIRST; t < LAST; t++) h += `<div class="hr" style="left:${(t - FIRST) * COL}px"><span>${hour(t)}</span><button type="button" tabindex="-1" data-h="${t}" aria-label="Add at ${hour(t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M12 8.5v7M8.5 12h7"/></svg></button></div>`;
+    if (c.day === today) h += `<div class="line" style="left:${clamp((minutes() - 420) / 60, 0, 15) * COL}px"></div>`;
+    for (const e of list) {
+      const x = (e.start / 60 - FIRST) * COL + 5, w = max(e.long / 60 * COL - 8, e.title.length * 7.3 + 26); let r = rows.findIndex((end) => end <= x); if (r < 0) r = rows.length; rows[r] = x + w + 3;
+      h += `<button type="button" class="chip" data-id="${e.id}" style="left:${x}px;width:${w}px;top:${23 + min(r, 2) * (rows.length > 2 ? 22 : 44)}px" aria-label="${safe(e.title)}, ${clock(e.start)}, ${lasts(e.long)}. Arrow keys move it, Enter edits">${safe(e.title)}</button>`;
+    }
+    c.lane.innerHTML = h;
+  }
+  function buildDays(dir) {
+    if (dir !== undefined) away(D, -dir);
+    const [y, m] = month; fill(y, m); const n = new Date(y, m + 1, 0).getDate();
+    $("m-name").textContent = MON[m]; $("m-name").setAttribute("aria-label", `${MONTH[m]} ${y}`); const p = MON[(m + 11) % 12], q = MON[(m + 1) % 12]; $("m-prev").textContent = p; $("m-next").textContent = q; $("m-prev").setAttribute("aria-label", "Go to " + MONTH[(m + 11) % 12]); $("m-next").setAttribute("aria-label", "Go to " + MONTH[(m + 1) % 12]);
+    D.cards = Array.from({ length: n }, (_, i) => {
+      const d = new Date(y, m, i + 1), k = key(d), el = document.createElement("article"); el.className = `card day c${[2, 3, 4, 5, 0, 1, 6][i % 7]}${k === today ? " now" : ""}`; el.dataset.day = k; el.setAttribute("aria-label", `${DAYNAME[d.getDay()]} ${i + 1} ${MONTH[m]}`);
+      el.innerHTML = `<button type="button" class="num" aria-label="Add on ${DAYNAME[d.getDay()]} ${i + 1} ${MONTH[m]}"><span>${k === today ? "Today" : DAYNAME[d.getDay()]}</span><b>${i + 1}</b><b>${MON[m]}</b></button><div class="hours" tabindex="-1"><div class="lane" style="width:${(LAST - FIRST) * COL + 12}px"></div></div>`;
+      const c = { el, day: k, y: spring(0), x: spring(0), hours: el.children[1], lane: el.children[1].firstChild }; lane(c);
+      el.firstChild.addEventListener("click", () => { if (!moved) edit(null, H, { day: k, start: 600 }); });
+      el.addEventListener("focusin", (ev) => { if (ev.target.matches(":focus-visible")) reveal(D, i); }); return c;
+    });
+    const home = month[0] * 100 + m === floor(today / 100) ? today % 100 - 1 : 0; D.roll.x = D.roll.to = rest(home); D.roll.v = 0;
+    D.cards.forEach((c, i) => { const y = soft(D.head + i * D.strip - D.roll.x, D.stick, PEEK); c.y.x = dir === undefined ? y : y + (i >= home ? H * .8 + (i - home) * 60 : 0); D.el.append(c.el); const l = on(c.day), f = c.day === today ? l.find((e) => e.start + e.long > minutes()) || l[l.length - 1] : l[0]; c.hours.scrollLeft = f ? (floor(f.start / 60) - FIRST) * COL - 2 : 2 * COL - 2; });
+    wake();
+  }
+  function go(dir) { const d = new Date(month[0], month[1] + dir, 1); month = [d.getFullYear(), d.getMonth()]; buildDays(dir); }
+  for (const [id, n] of [["m-prev", -1], ["m-left", -1], ["m-next", 1], ["m-right", 1]]) $(id).addEventListener("click", () => go(n));
+  function show(id) {
+    if (screen === id) { if (id === "calendar") { const d = unkey(today); if (month[1] !== d.getMonth() || month[0] !== d.getFullYear()) { month = [d.getFullYear(), d.getMonth()]; buildDays(1); } else aim(D.roll, rest(d.getDate() - 1)); } else aim(T.roll, 0); return; }
+    screen = id; for (const s of ["today", "calendar"]) { $("t-" + s).setAttribute("aria-selected", s === id); $("t-" + s).tabIndex = s === id ? 0 : -1; $(s).inert = s !== id; }
+    if (id === "calendar" && !month) { const d = unkey(today); month = [d.getFullYear(), d.getMonth()]; buildDays(); D.cards.forEach((c, i) => { if (c.y.x > D.stick) c.y.x += 120 * (i - unkey(today).getDate() + 2); }); }
+    if (id === "today") buildTasks(false); aim(view, id === "calendar" ? 1 : 0);
+  }
+  $("tabs").addEventListener("click", (e) => { const t = e.target.closest(".tab"); if (t) show(t.id.slice(2)); });
+  $("tabs").addEventListener("keydown", (e) => { if (e.target.matches(".tab") && /Arrow(Left|Right)/.test(e.key)) { show(screen === "today" ? "calendar" : "today"); $("t-" + screen).focus(); } });
+
+  /* ---------- dragging an event along the hours, or onto another day ---------- */
+  let drag = null; const fx = spring(0, 620, 38), fy = spring(0, 620, 38);
+  const box = () => phone.getBoundingClientRect(), cardOf = (id) => D.cards.find((c) => c.lane.querySelector(`[data-id="${id}"]`));
+  D.el.addEventListener("pointerdown", (e) => {
+    const chip = e.target.closest(".chip"); if (!chip || e.button) return; const r = chip.getBoundingClientRect(), b = box();
+    drag = { id: e.pointerId, chip, ev: events.find((q) => q.id === +chip.dataset.id), gx: e.clientX - r.left, gy: e.clientY - r.top, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, live: false, w: r.width, card: cardOf(chip.dataset.id) }; moved = false;
+    fx.x = fx.to = r.left - b.left; fy.x = fy.to = r.top - b.top; fx.v = fy.v = 0;
+  });
+  function hover() { // which day and half hour is the event over?
+    const g = drag, b = box(), x = g.x - b.left, y = g.y - b.top; fx.to = x - g.gx; fy.to = y - g.gy - 6; if (still.matches) { fx.x = fx.to; fy.x = fy.to; }
+    const mid = y - g.gy + 20; let c = D.cards[0]; for (const q of D.cards) if (q.y.x <= mid) c = q; g.card = c;
+    const left = c.hours.getBoundingClientRect().left - b.left; g.start = clamp(round(((x - g.gx - left + c.hours.scrollLeft - 5) / COL + FIRST) * 2) * 30, FIRST * 60, LAST * 60 - 30);
+    const tone = c.el.className.match(/c\d/)[0]; g.el.className = "chip float " + tone; g.el.textContent = clock(g.start);
+  }
+  addEventListener("pointermove", (e) => {
+    const g = drag; if (!g || g.id !== e.pointerId) return; g.x = e.clientX; g.y = e.clientY; if (!g.live && Math.hypot(g.x - g.sx, g.y - g.sy) < 6) return;
+    if (!g.live) { g.live = moved = true; g.chip.classList.add("held"); g.el = document.createElement("div"); g.el.style.width = max(96, g.w) + "px"; phone.append(g.el); held = null; phone.setPointerCapture(e.pointerId); }
+    hover(); wake();
+  });
+  const letGo = (e) => {
+    const g = drag; if (!g || g.id !== e.pointerId) return; drag = null; if (!g.live) return; g.el.remove(); setTimeout(() => { moved = false; }, 0);
+    if (e.type === "pointercancel") { g.chip.classList.remove("held"); return; }
+    move(g.ev, g.card.day, g.start);
+  };
+  addEventListener("pointerup", letGo); addEventListener("pointercancel", letGo);
+  function move(ev, day, start, quiet) {
+    const was = { day: ev.day, start: ev.start }; ev.day = day; ev.start = start; for (const c of D.cards) if (c.day === was.day || c.day === day) lane(c);
+    const chip = D.el.querySelector(`.card:not([inert]) [data-id="${ev.id}"]`); if (chip) { chip.classList.add("pop"); seeChip(chip); chip.focus({ preventScroll: true }); }
+    if (!quiet && (was.day !== day || was.start !== start)) toast(`${ev.title}, ${day === was.day ? "" : DAYNAME[unkey(day).getDay()] + " "}${clock(start)}`, () => move(ev, was.day, was.start, true));
+  }
+  function seeChip(chip) { const h = chip.closest(".hours"), x = chip.offsetLeft; if (x < h.scrollLeft || x + min(chip.offsetWidth, h.clientWidth - 20) > h.scrollLeft + h.clientWidth) h.scrollTo({ left: x - 6, behavior: still.matches ? "auto" : "smooth" }); }
+  D.el.addEventListener("click", (e) => {
+    if (moved) return; const chip = e.target.closest(".chip"), plus = e.target.closest("[data-h]");
+    if (chip) { const ev = events.find((q) => q.id === +chip.dataset.id), c = cardOf(ev.id); edit(ev, c.y.x); } else if (plus) { const c = D.cards.find((q) => q.el.contains(plus)); edit(null, c.y.x, { day: c.day, start: plus.dataset.h * 60 }); }
+  });
+  D.el.addEventListener("keydown", (e) => { const chip = e.target.closest(".chip"); if (chip && /Arrow(Left|Right)/.test(e.key)) { e.preventDefault(); const ev = events.find((q) => q.id === +chip.dataset.id); move(ev, ev.day, clamp(ev.start + (e.key === "ArrowRight" ? 30 : -30), FIRST * 60, LAST * 60 - 30), true); } });
+
+  /* ---------- the editor ---------- */
+  const lift = spring(1, 200, 24), sheet = $("sheet"), X = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'; let from = 844, draft = null, back = null, isOpen = false;
+  function rise(y) { from = y; back = document.activeElement; isOpen = true; for (const s of ["today", "calendar", "tabs"]) $(s).inert = true; sheet.inert = false; sheet.style.visibility = "visible"; $("toast").classList.remove("on"); lift.x = 1; lift.v = 0; aim(lift, 0); }
+  function sink(y = from) { if (!isOpen) return; from = y; isOpen = false; sheet.inert = true; $("tabs").inert = false; $(screen).inert = false; aim(lift, 1); if (back?.isConnected) back.focus({ preventScroll: true }); else $("add").focus({ preventScroll: true }); }
+  const fresh = () => { const used = (remind ? reminders : on(today)).map((e) => e.tone), n = (t) => used.filter((u) => u === t).length + (used[0] === t || used[used.length - 1] === t ? 1 : 0); return [6, 5, 2, 0, 4, 3, 1].reduce((a, t) => (n(t) < n(a) ? t : a)); }; // the colour least seen on the pile
+  function edit(ev, y, seed) {
+    draft = ev ? { ...ev, who: [...ev.who], ev, kind: "event" } : { title: "", day: today, start: clamp((floor(minutes() / 30) + 1) * 30, 480, 1260), long: 30, who: [], tone: fresh(), kind: remind && screen === "today" ? "reminder" : "event", ...seed };
+    sheet.innerHTML = `<div class="row"><h2 id="s-h">${ev ? "Edit" : "New"}</h2><button type="button" class="circ" data-close aria-label="Close">${X}</button></div>
+      ${ev ? "" : '<div class="seg" role="group" aria-label="Kind"><button type="button" data-kind="event">Event</button><button type="button" data-kind="reminder">Reminder</button></div>'}
+      <textarea class="title" id="s-title" rows="2" maxlength="40" placeholder="What is it?" aria-label="Title">${safe(draft.title)}</textarea>
+      <div class="row when" data-only="event"><button type="button" class="circ" data-day="-1" aria-label="Day before"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><div aria-live="polite"><b id="s-day"></b></div><button type="button" class="circ" data-day="1" aria-label="Day after"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>
+      <div class="spanrow"><span id="s-from"></span><small data-only="event">to</small><span id="s-to" data-only="event"></span></div>
+      <div class="ruler" id="s-ruler">${[8, 10, 12, 14, 16, 18, 20].map((h) => `<i style="left:${(h - 7) / 15 * 100}%"></i><span style="left:${(h - 7) / 15 * 100}%">${h % 12 || 12}</span>`).join("")}<div class="knob" id="s-knob" role="slider" tabindex="0" aria-label="Start time" aria-valuemin="420" aria-valuemax="1305"></div></div>
+      <div class="lens" data-only="event" role="group" aria-label="Length">${[[15, "15"], [30, "30"], [45, "45"], [60, "1 h"], [90, "1 h 30"], [120, "2 h"]].map(([n, t]) => `<button type="button" data-long="${n}" aria-label="${lasts(n)}">${t}</button>`).join("")}</div>
+      <div class="row" data-only="event"><span style="padding-left:8px">With</span><div style="display:flex">${WHO.map((p) => `<button type="button" class="pick" data-p="${p}" aria-label="${PALS[p].name}">${PALS[p].svg}</button>`).join("")}</div></div>
+      <div class="row" role="radiogroup" aria-label="Colour">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="dye c${n}" role="radio" data-tone="${n}" aria-label="${["Amber", "Slate", "Lilac", "Clay", "Lagoon", "Moss", "Straw"][n]}"><i></i></button>`).join("")}</div>
+      <div class="foot">${ev ? '<button type="button" class="circ" data-bin aria-label="Delete"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg></button>' : ""}<button type="submit" class="save">${ev ? "Save" : "Add to the pile"}</button></div>`;
+    sheet.setAttribute("aria-labelledby", "s-h"); paint(); rise(y); $("s-title").focus({ preventScroll: true });
+  }
+  function paint() {
+    const d = draft, D8 = unkey(d.day); sheet.className = "sheet c" + d.tone;
+    $("s-day").textContent = d.day === today ? "Today" : `${DAYNAME[D8.getDay()].slice(0, 3)} ${D8.getDate()} ${MONTH[D8.getMonth()].slice(0, 3)}`; $("s-from").textContent = clock(d.start); $("s-to").textContent = clock(d.start + d.long);
+    const k = $("s-knob"); k.style.left = (d.start / 60 - 7) / 15 * 100 + "%"; k.style.width = d.kind === "event" ? max(2.6, d.long / 9) + "%" : "4%"; k.setAttribute("aria-valuenow", d.start); k.setAttribute("aria-valuetext", clock(d.start));
+    sheet.querySelectorAll("[data-only]").forEach((e) => { e.hidden = d.kind !== "event"; });
+    sheet.querySelectorAll("[data-kind]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.kind === d.kind)); sheet.querySelectorAll("[data-long]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.long === d.long));
+    sheet.querySelectorAll("[data-p]").forEach((b) => b.setAttribute("aria-pressed", d.who.includes(b.dataset.p))); sheet.querySelectorAll("[data-tone]").forEach((b) => b.setAttribute("aria-checked", +b.dataset.tone === d.tone));
+  }
+  sheet.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return; const s = b.dataset;
+    if ("close" in s) return sink(); if (s.city) { there[draft.slot] = +s.city; lastMinute = ""; tick(); return sink(); }
+    if ("bin" in s) { const gone = draft.ev; events = events.filter((q) => q !== gone); refresh(gone.day); back = null; sink(H); return toast(`${gone.title} deleted`, () => { events.push(gone); refresh(gone.day); }); }
+    if (s.kind) draft.kind = s.kind; else if (s.day) draft.day = shift(draft.day, +s.day); else if (s.long) draft.long = +s.long; else if (s.tone) draft.tone = +s.tone; else if (s.p) draft.who = draft.who.includes(s.p) ? draft.who.filter((p) => p !== s.p) : [...draft.who, s.p].slice(-2); else return; paint();
+  });
+  let slide = null; const setStart = (v) => { draft.start = clamp(round(v / 15) * 15, 420, 1305); paint(); };
+  sheet.addEventListener("pointerdown", (e) => { const r = e.target.closest(".ruler"); if (!r) return; const w = r.getBoundingClientRect(), at = 420 + (e.clientX - w.left) / w.width * 900, on = e.target.closest(".knob"); slide = { w, off: on ? at - draft.start : draft.long / 2 }; r.setPointerCapture(e.pointerId); setStart(at - slide.off); });
+  sheet.addEventListener("pointermove", (e) => { if (slide) setStart(420 + (e.clientX - slide.w.left) / slide.w.width * 900 - slide.off); });
+  for (const t of ["pointerup", "pointercancel"]) sheet.addEventListener(t, () => { slide = null; });
+  sheet.addEventListener("keydown", (e) => { if (e.target.id === "s-title" && e.key === "Enter") { e.preventDefault(); sheet.requestSubmit(); } else if (e.target.id === "s-knob" && /Arrow/.test(e.key)) { e.preventDefault(); setStart(draft.start + (/Right|Up/.test(e.key) ? 15 : -15)); } });
+  function refresh(...days) { for (const c of D.cards) if (days.includes(c.day)) lane(c); if (!remind) buildTasks(false); else words(); wake(); }
+  sheet.addEventListener("submit", (e) => {
+    e.preventDefault(); const d = draft; d.title = $("s-title").value.replace(/\s+/g, " ").trim();
+    if (!d.title) { $("s-title").focus(); if (!still.matches) $("s-title").animate([{ transform: "translateX(-8px)" }, { transform: "translateX(8px)" }, { transform: "none" }], { duration: 260 }); return toast("Give it a name first"); }
+    if (d.kind === "reminder") { reminders.unshift({ id: ++uid, title: d.title, when: clock(d.start), tone: d.tone, done: false }); if (screen !== "today") show("today"); remind = true; T.roll.x = T.roll.to = 0; buildTasks(false); return land(T.cards[0], `${d.title} added`); }
+    let ev = d.ev; const was = ev?.day; if (!ev) { fill(unkey(d.day).getFullYear(), unkey(d.day).getMonth()); events.push(ev = make(d.day, d.start, d.long, d.title, "", d.tone)); }
+    Object.assign(ev, { title: d.title, day: d.day, start: d.start, long: d.long, who: d.who, tone: d.tone }); if (remind && screen === "today") remind = false; refresh(was, d.day);
+    if (screen === "today" && d.day === today) return land(T.cards.find((c) => c.e === ev), d.ev ? "Saved" : `${d.title} is on the pile`);
+    if (screen === "calendar") { const at = unkey(d.day); if (at.getMonth() !== month[1] || at.getFullYear() !== month[0]) { month = [at.getFullYear(), at.getMonth()]; buildDays(1); } reveal(D, at.getDate() - 1); const chip = D.el.querySelector(`.card:not([inert]) [data-id="${ev.id}"]`); if (chip) { chip.classList.add("pop"); seeChip(chip); back = chip; } sink(H); toast(d.ev ? "Saved" : `${d.title}, ${clock(d.start)}`); }
+    else { sink(H); toast(`${d.title}, ${DAYNAME[unkey(d.day).getDay()]} ${unkey(d.day).getDate()} ${MONTH[unkey(d.day).getMonth()]}`); }
+  });
+  function land(c, text) { // the sheet becomes the card and falls into its place
+    isOpen = false; lift.x = lift.to = 1; lift.v = 0; sheet.inert = true; $("tabs").inert = false; $(screen).inert = false; c.y.x = 46; c.y.v = 0; reveal(T, T.cards.indexOf(c)); c.el.firstChild.focus({ preventScroll: true }); toast(text); wake();
+  }
+  $("add").addEventListener("click", () => edit(null, H, screen === "calendar" ? { day: D.cards[clamp(round((D.roll.to + PEEK) / D.strip), 0, D.cards.length - 1)].day, start: 600 } : null));
+  $("shade").addEventListener("click", () => sink());
+  $("date").addEventListener("click", (e) => { const b = e.target.closest(".clock"); if (!b || moved) return; draft = { slot: +b.dataset.n }; sheet.className = "sheet c" + (draft.slot ? 1 : 6); sheet.innerHTML = `<div class="row"><h2 id="s-h">${draft.slot ? "Second" : "First"} clock</h2><button type="button" class="circ" data-close aria-label="Close">${X}</button></div><div class="cities">${CITIES.map((c, n) => `<button type="button" class="city" data-city="${n}" aria-pressed="${there[draft.slot] === n}">${c[0]}<small>${timeIn(n)}</small></button>`).join("")}</div>`; rise(H); sheet.querySelector("[data-close]").focus({ preventScroll: true }); });
+  let timer = 0, undo = null; function toast(text, can) { const t = $("toast"); undo = can || null; t.firstChild.textContent = text; t.lastChild.hidden = !can; t.classList.add("on"); clearTimeout(timer); timer = setTimeout(() => t.classList.remove("on"), can ? 4500 : 2400); }
+  $("toast").lastChild.addEventListener("click", () => { if (undo) undo(); undo = null; $("toast").classList.remove("on"); });
+
+  /* ---------- one loop, asleep when nothing moves ---------- */
+  let raf = 0, before = 0; function wake() { if (!raf && !document.hidden) raf = requestAnimationFrame(frame); }
+  function frame(ms) {
+    raf = 0; const dt = before ? min(.034, (ms - before) / 1000) : .016; before = ms; let busy = step(view, dt); if (step(lift, dt)) busy = true;
+    const v = view.x, r = T.roll.x, top = max(T.stick - 72, T.head - 72 - r); if (place(T, dt, 0)) busy = true; if (month && place(D, dt, 0)) busy = true;
+    $("board").style.transform = `translate3d(0,${top.toFixed(1)}px,0)`; const gone = clamp((T.head - 72 - top) / (T.head - T.stick)); $("date").style.opacity = 1 - gone * 1.3; $("date").style.transform = `translateY(${-gone * 12}px) scale(${1 - gone * .06})`; $("date").style.visibility = gone > .8 ? "hidden" : "";
+    $("today").style.transform = `scale(${(1 - clamp(v) * .06).toFixed(4)})`; $("today").style.opacity = 1 - clamp(v) * .35; $("today").style.visibility = v > .995 ? "hidden" : ""; $("calendar").style.transform = `translate3d(0,${((1 - v) * (H + 30)).toFixed(1)}px,0)`; $("calendar").style.visibility = v < .005 ? "hidden" : "";
+    const floorY = small() ? 40 : 46; sheet.style.transform = `translate3d(0,${mix(floorY, from, lift.x).toFixed(1)}px,0)`; sheet.style.visibility = $("shade").style.visibility = isOpen || lift.x < .99 ? "visible" : "hidden"; $("shade").style.opacity = clamp(1 - lift.x) * .85;
+    if (drag?.live) { const g = drag, h = g.card.hours, b = h.getBoundingClientRect(); if (g.x > b.right - 34) h.scrollLeft += 5; else if (g.x < b.left + 12 && g.x > b.left - 60) h.scrollLeft -= 5; const y = g.y - box().top; if (y > H - 70) aim(D.roll, min(reach(D), D.roll.to + 5)); else if (y < D.stick + 14) aim(D.roll, max(0, D.roll.to - 5)); hover(); step(fx, dt); step(fy, dt); g.el.style.transform = `translate3d(${fx.x}px,${fy.x}px,0) rotate(${clamp(fx.v / 260, -7, 7)}deg) scale(1.06)`; busy = true; }
+    if (busy || held) wake(); else before = 0;
+  }
+  document.addEventListener("visibilitychange", () => { before = 0; if (!document.hidden) { tick(); wake(); } });
+
+  /* ---------- rolling the pile: drag, wheel, keys ---------- */
+  function reveal(L, n) { if (L === T) { const y = L.head + n * L.strip - L.roll.to; if (y < L.stick + 40 || y > H - L.strip - 20) aim(L.roll, clamp(L.head + n * L.strip - (H - L.strip) * .6, 0, reach(L))); } else { const y = n * D.strip - D.roll.to; if (y < PEEK - 4 && n || y > H - D.head - D.strip) aim(D.roll, rest(y > PEEK ? n - 1 : n)); } }
+  phone.addEventListener("pointerdown", (e) => { if (isOpen || e.button || e.target.closest(".chip, .tabs, .months, .toast")) return; moved = false; const L = list(), y = e.clientY - box().top; held = { id: e.pointerId, L, x: e.clientX, y: e.clientY, from: L.roll.x, l: e.clientY, t: e.timeStamp, v: 0, n: L.cards.filter((c) => c.y.x <= y).length - 1, hours: e.pointerType === "mouse" && e.target.closest(".hours") }; if (held.hours) held.left = held.hours.scrollLeft; });
+  addEventListener("pointermove", (e) => {
+    const h = held; if (!h || h.id !== e.pointerId) return; const dy = e.clientY - h.y, dx = e.clientX - h.x; if (!moved && max(abs(dy), abs(dx)) < 7) return;
+    if (!moved) { moved = true; h.side = !!h.hours && abs(dx) > abs(dy); phone.setPointerCapture(e.pointerId); } if (h.side) { h.hours.scrollLeft = h.left - dx; return; }
+    h.v = mix(h.v, (e.clientY - h.l) / max(1, e.timeStamp - h.t), .5); h.l = e.clientY; h.t = e.timeStamp; let to = h.from - dy; const top = reach(h.L); if (to < 0) to *= .35; if (to > top) to = top + (to - top) * .35; h.L.roll.x = h.L.roll.to = to; h.L.roll.v = 0; wake();
+  });
+  const drop = (e) => { const h = held; if (!h || h.id !== e.pointerId) return; held = null; if (moved) { if (!h.side) { const v = -h.v * 1000, R = h.L.roll; R.v = still.matches ? 0 : v; const to = R.x + v * .25; aim(R, h.L === D ? rest(round((to + PEEK) / D.strip)) : clamp(to, 0, reach(T))); } setTimeout(() => { moved = false; }, 0); } };
+  addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
+  phone.addEventListener("wheel", (e) => { if (isOpen || abs(e.deltaX) > abs(e.deltaY)) return; e.preventDefault(); const L = list(); aim(L.roll, clamp(L.roll.to + e.deltaY, 0, reach(L))); }, { passive: false });
+  addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { if (isOpen) sink(); else if (remind && screen === "today") $("flip").click(); return; }
+    if (isOpen) { if (e.key === "Tab") { const f = [...sheet.querySelectorAll("button, textarea, [tabindex='0']")].filter((n) => n.offsetParent), a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } return; }
+    if (/Arrow(Up|Down)/.test(e.key)) { e.preventDefault(); const L = list(), i = L.cards.findIndex((c) => c.el.contains(document.activeElement)), n = i < 0 ? (L === D ? round((D.roll.to + PEEK) / D.strip) : 0) : clamp(i + (e.key === "ArrowDown" ? 1 : -1), 0, L.cards.length - 1); L.cards[n]?.el.querySelector("button").focus({ preventScroll: true }); }
+  });
+
+  function size() { H = phone.clientHeight; const s = small(); T.head = s ? 326 : 384; T.stick = s ? 178 : 192; D.head = D.stick = s ? 168 : 186; if (month) D.roll.to = clamp(D.roll.to, 0, reach(D)); T.roll.to = clamp(T.roll.to, 0, reach(T)); wake(); }
+  addEventListener("resize", size); showDate(); size(); buildTasks(); tick(); T.cards.forEach((c, n) => { c.y.x = T.head + n * T.strip + 60 + n * 50; }); setInterval(() => { if (!document.hidden) tick(); }, 1000);
+})();
+</script>
+</body>
+</html>

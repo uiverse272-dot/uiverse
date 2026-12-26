@@ -14,12 +14,15 @@ import { PageHeader, Shell, StickyBar } from "./Section";
 export async function FeedPage({
   title,
   sub,
+  intro,
   base,
   defs,
   params,
 }: {
   title: string;
   sub?: string;
+  /** what sits between the title and the filters */
+  intro?: React.ReactNode;
   base: Filters;
   defs: FilterDef[];
   params: Record<string, string | string[] | undefined>;
@@ -57,6 +60,7 @@ export async function FeedPage({
           sub={sub}
           right={<span className="text-[13px] text-text-3 tabular-nums">{plural(t.common.results, items.length, lang)}</span>}
         />
+        {intro}
       </Shell>
       <div className="h-3" />
       <StickyBar>

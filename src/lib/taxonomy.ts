@@ -45,6 +45,89 @@ export const STYLES = [
   { slug: "retro", name: "Retro", ar: "كلاسيكي" },
 ] as const;
 
+/** Visual ideas that several designs share, whatever they're for. Each says what makes it work. */
+export const LOOKS = [
+  {
+    slug: "isometric", name: "Isometric worlds", ar: "عوالم مجسّمة",
+    about: "A small world modelled in 3D and cut open, with the numbers pinned to the things they belong to. You press the room, not a row in a table.",
+    aboutAr: "عالم صغير مجسّم ومفتوح من جوانبه، وكل رقم معلّق بالشيء الذي يخصّه. تضغط على الغرفة نفسها، لا على صف في جدول.",
+  },
+  {
+    slug: "giant-type", name: "Giant type", ar: "حروف عملاقة",
+    about: "One word set as wide as the screen, plenty of empty page around it, and everything else kept small so nothing competes.",
+    aboutAr: "كلمة واحدة بعرض الشاشة وفراغ واسع حولها، وكل ما عداها صغير حتى لا ينافسها شيء.",
+  },
+  {
+    slug: "cut-out", name: "Cut-out cards", ar: "بطاقات مقصوصة",
+    about: "Cards with a bite taken out of a corner, and a button or a picture sitting in the gap. The cut joins the action to what it acts on.",
+    aboutAr: "بطاقات قُصّ من أطرافها جزء ليستقر فيه زر أو صورة، فيتصل الإجراء بما يخصّه.",
+  },
+  {
+    slug: "stacked", name: "Stacked colour cards", ar: "بطاقات ملونة متراكبة",
+    about: "Big blocks of flat colour that overlap like a deck. Each one shows just enough to be picked, then opens to the whole screen.",
+    aboutAr: "مساحات كبيرة من اللون تتراكب كأوراق اللعب. تُظهر كل بطاقة ما يكفي لاختيارها، ثم تنفتح على الشاشة كلها.",
+  },
+  {
+    slug: "space-grain", name: "Grainy space", ar: "فضاء بملمس محبّب",
+    about: "A planet lit from one side, film grain over deep black, and quiet type along the edges, like a poster for a mission.",
+    aboutAr: "كوكب مضاء من جهة واحدة، وحبيبات تصوير فوق سواد عميق، وكتابة هادئة على الأطراف، كأنه ملصق رحلة فضائية.",
+  },
+  {
+    slug: "neo-brutalist", name: "Neo-brutalist", ar: "بروتالية جديدة",
+    about: "Thick black outlines, hard shadows with no blur and flat, loud colour. Every part looks like something you can press.",
+    aboutAr: "حدود سوداء سميكة وظلال حادة بلا تمويه وألوان صريحة، فيبدو كل جزء قابلًا للضغط.",
+  },
+  {
+    slug: "cinematic", name: "Cinematic", ar: "سينمائي",
+    about: "A full-screen scene with weather and light in it, letterbox framing, and small type that behaves like film credits.",
+    aboutAr: "مشهد يملأ الشاشة بضوئه وطقسه، وإطار عريض كشاشة السينما، وكتابة صغيرة كأسماء نهاية الفيلم.",
+  },
+] as const;
+
+/** What a design is for in someone's day. Anything from a page to a phone app can be filed under one. */
+export const LIFESTYLE = [
+  {
+    slug: "home", name: "Home & garden", ar: "المنزل والحديقة",
+    about: "Rooms, plants and the things that run a house: planners, smart homes, garden shops.",
+    aboutAr: "الغرف والنباتات وكل ما يدير المنزل: مخططات الأثاث والمنازل الذكية ومتاجر الحدائق.",
+  },
+  {
+    slug: "food", name: "Food & cooking", ar: "الطعام والطبخ",
+    about: "Recipes, cafés, restaurants and groceries, from the kitchen counter to the table.",
+    aboutAr: "وصفات ومقاهٍ ومطاعم وبقالة، من المطبخ إلى المائدة.",
+  },
+  {
+    slug: "self-care", name: "Beauty & self-care", ar: "الجمال والعناية بالنفس",
+    about: "Skincare, scent, sleep and quiet: products that look after someone.",
+    aboutAr: "العناية بالبشرة والعطور والنوم والهدوء: منتجات تعتني بمن يستخدمها.",
+  },
+  {
+    slug: "sport", name: "Sport & outdoors", ar: "الرياضة والهواء الطلق",
+    about: "Training, water, walls and trails, with the numbers people check halfway through.",
+    aboutAr: "تمارين وبحر وتسلق ومسارات، مع الأرقام التي يراجعها الناس في منتصف الطريق.",
+  },
+  {
+    slug: "travel", name: "Travel & weekends", ar: "السفر والعطلات",
+    about: "Trips from a weekend to a long journey: guides, stays, tickets and maps.",
+    aboutAr: "رحلات من عطلة قصيرة إلى سفر طويل: أدلة وإقامات وتذاكر وخرائط.",
+  },
+  {
+    slug: "style", name: "Fashion & style", ar: "الأزياء والأناقة",
+    about: "Clothes to look at, choose and wear: lookbooks, shops and wardrobes.",
+    aboutAr: "ملابس تُشاهد وتُختار وتُلبس: كتب مواسم ومتاجر وخزائن ملابس.",
+  },
+  {
+    slug: "family", name: "Family & pets", ar: "العائلة والحيوانات الأليفة",
+    about: "The people and animals at home: weeks to plan, children to teach, days to celebrate.",
+    aboutAr: "أهل البيت وحيواناته: أسابيع تُخطَّط وأطفال يتعلمون وأيام يُحتفل بها.",
+  },
+  {
+    slug: "hobbies", name: "Hobbies & culture", ar: "الهوايات والثقافة",
+    about: "Records, books, stars, festivals and wool: what people do because they love it.",
+    aboutAr: "أسطوانات وكتب ونجوم ومهرجانات وصوف: ما يفعله الناس لأنهم يحبونه.",
+  },
+] as const;
+
 export const TECHNOLOGIES = [
   { slug: "react", name: "React" },
   { slug: "nextjs", name: "Next.js" },
@@ -76,6 +159,14 @@ export const COMPONENT_TYPES = [
   { slug: "cta", name: "CTA", ar: "دعوة لاتخاذ إجراء", group: "Marketing" },
   { slug: "faq", name: "FAQ", ar: "الأسئلة الشائعة", group: "Marketing" },
   { slug: "footer", name: "Footer", ar: "التذييل", group: "Marketing" },
+  { slug: "features", name: "Features", ar: "المزايا", group: "Marketing" },
+  { slug: "steps", name: "How it works", ar: "كيف تعمل الخدمة", group: "Marketing" },
+  { slug: "team", name: "Team", ar: "الفريق", group: "Marketing" },
+  { slug: "gallery", name: "Gallery", ar: "معرض الصور", group: "Marketing" },
+  { slug: "timeline", name: "Timeline", ar: "الخط الزمني", group: "Marketing" },
+  { slug: "contact", name: "Contact", ar: "التواصل", group: "Marketing" },
+  { slug: "newsletter", name: "Newsletter", ar: "النشرة البريدية", group: "Marketing" },
+  { slug: "banner", name: "Announcement bar", ar: "شريط الإعلانات", group: "Marketing" },
   { slug: "login", name: "Login", ar: "تسجيل الدخول", group: "Forms" },
   { slug: "signup", name: "Signup", ar: "إنشاء حساب", group: "Forms" },
   { slug: "checkout", name: "Checkout", ar: "إتمام الشراء", group: "Forms" },
@@ -92,6 +183,12 @@ export const COMPONENT_TYPES = [
   { slug: "animation", name: "Animation", ar: "الحركة", group: "Motion" },
   { slug: "background", name: "Background", ar: "الخلفيات التوليدية", group: "Motion" },
 ] as const;
+
+/** The parts a website's page is built from, in the order they usually come: the Sections page's tiles */
+export const SECTIONS = ([
+  "banner", "hero", "logo-cloud", "features", "steps", "gallery", "stats", "testimonials",
+  "team", "timeline", "pricing", "faq", "cta", "newsletter", "contact", "footer",
+] as const).map((slug) => COMPONENT_TYPES.find((c) => c.slug === slug)!);
 
 export const PLATFORMS = [
   { slug: "web", name: "Web", ar: "الويب" },

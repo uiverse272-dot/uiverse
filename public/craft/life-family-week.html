@@ -1,0 +1,332 @@
+<!doctype html>
+<!-- Family week app — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A mint fridge door that runs the family. See who picks up whom, move an event to another person or day, and
+     get a warning when one adult is due in two places. Plan the meals and the shopping list writes itself. Children
+     stick a star on for each chore and spend them on treats. The letter magnets can be pushed around. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Family week</title>
+<style>
+  :root {
+    --mint: #a9dcc8; --mint-d: #6fb59c; --paper: #fffdf5; --ink: #1d2b3c; --soft: #4d5b6b; --line: #bcd3e6;
+    --red: #d92b26; --yellow: #ffc926; --blue: #1c5fd0; --green: #1f8a4c; --sticky: #ffe46a;
+    --font: "SF Pro Rounded", ui-rounded, "Arial Rounded MT Bold", Nunito, "Varela Round", Quicksand, system-ui, sans-serif;
+    --hand: "Bradley Hand", "Segoe Print", "Noteworthy", "Chalkboard SE", "Comic Sans MS", cursive;
+    --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.5, .5, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: #7fbfa8; color: var(--ink); font: 500 15px/20px var(--font); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; border: 0; background: none; }
+  button { cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: inherit; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+  .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.400; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* the fridge: enamel, a window reflected in it, and a freezer drawer that holds the tabs */
+  .app { position: relative; height: 100%; max-width: 430px; margin: 0 auto; overflow: hidden; display: flex; flex-direction: column;
+    background: radial-gradient(120% 60% at 20% 0, #d3f2e5, rgba(211,242,229,0) 70%), linear-gradient(90deg, #8ecab3 0, #b2e3d0 7%, #a9dcc8 60%, #93cfb8 94%, #6fb098 100%); }
+  .app::before { content: ""; position: absolute; inset: 0; background: linear-gradient(104deg, rgba(255,255,255,0) 8%, rgba(255,255,255,.42) 8.600%, rgba(255,255,255,.16) 26%, rgba(255,255,255,0) 26.600% 29.500%, rgba(255,255,255,.26) 30%, rgba(255,255,255,.08) 41%, rgba(255,255,255,0) 41.500%); filter: blur(2px); }
+  .status { position: relative; z-index: 2; height: 38px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 6px 26px 0; font-weight: 700; }
+  .status svg { fill: currentColor; }
+  .view { position: relative; flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; padding: 0 14px 26px; }
+  .view::-webkit-scrollbar { display: none; }
+  .view[hidden] { display: none; }
+  .drawer { position: relative; z-index: 4; flex: none; padding: 16px 8px calc(8px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, 1fr); background: linear-gradient(180deg, #c6ecdd 0, #a5d9c4 24%, #8ecab3); border-top: 5px solid #37705c; box-shadow: 0 -1px 0 #6fb098, 0 -7px 12px -4px rgba(20,60,45,.35); }
+  .drawer::before { content: ""; position: absolute; left: 50%; top: 5px; width: 150px; height: 8px; margin-left: -75px; border-radius: 4px; background: linear-gradient(180deg, #7b878c, #fff 35%, #c9d3d6 55%, #59666b); box-shadow: 0 4px 5px rgba(10,50,35,.45); }
+  .drawer button { height: 54px; display: grid; place-items: center; font-size: 13px; line-height: 14px; gap: 2px; font-weight: 700; }
+  .drawer i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.85), rgba(255,255,255,0) 34%), radial-gradient(circle at 50% 50%, var(--c) 58%, color-mix(in srgb, var(--c), #000 40%)); box-shadow: 0 3px 4px rgba(10,50,35,.45); opacity: .82; transition: transform .3s var(--spring); }
+  .drawer i svg { width: 16px; height: 16px; }
+  .drawer button[aria-current="page"] i { transform: scale(1.14) translateY(-2px); opacity: 1; box-shadow: 0 7px 7px rgba(10,50,35,.4), 0 0 0 3px #fff; }
+
+  /* letter magnets */
+  .word { position: relative; z-index: 3; display: flex; justify-content: center; height: 62px; margin: 0 -8px; }
+  .word svg { height: 62px; overflow: visible; touch-action: none; cursor: grab; margin: 0 -1px; }
+  .word svg:active { cursor: grabbing; }
+  .word text { font: 800 54px/1 "Arial Rounded MT Bold", "SF Pro Rounded", ui-rounded, Nunito, "Arial Black", sans-serif; }
+
+  /* paper and magnets */
+  .paper { --bg: var(--paper); position: relative; display: block; transform: rotate(var(--r, 0deg)); }
+  .paper::before, .paper::after { content: ""; position: absolute; z-index: -1; } /* the shadow of the lifted lower edge, then the sheet over it */
+  .paper::before { left: 3%; right: 3%; bottom: 13px; height: 30px; border-radius: 50% / 100% 100% 0 0; box-shadow: -10px 17px 9px rgba(12,48,36,.5), 10px 17px 9px rgba(12,48,36,.5); }
+  .paper::after { inset: 0; background: linear-gradient(180deg, rgba(60,50,20,0) 78%, rgba(60,50,20,.09) 96%, rgba(255,255,255,.35)), var(--bg); box-shadow: 0 1px 2px rgba(12,48,36,.4), 1px 3px 6px rgba(12,48,36,.22); }
+  .hold { isolation: isolate; }
+  .strip, .art, .tally, .tonight { transform-origin: 50% 0; animation: flutter 5s ease-in-out infinite alternate; } .art { animation-duration: 6.500s; } .tonight { animation-duration: 4.200s; }
+  @keyframes flutter { from { rotate: -.7deg; } to { rotate: .9deg; } }
+  .mag { position: absolute; z-index: 2; left: 50%; top: -13px; width: 28px; height: 28px; margin-left: -14px; border-radius: 50%; background: radial-gradient(circle at 33% 26%, #fff 0 5%, rgba(255,255,255,.55) 14%, rgba(255,255,255,0) 32%), radial-gradient(circle at 46% 42%, var(--c) 45%, color-mix(in srgb, var(--c), #000 42%) 100%); box-shadow: 1px 2px 2px rgba(0,0,0,.4), 5px 9px 8px rgba(0,0,0,.28); }
+  .hand { font-family: var(--hand); font-weight: 700; }
+
+  /* door */
+  .board { display: grid; grid-template-columns: 67% 28.500%; justify-content: space-between; align-items: start; }
+  .pickups { padding: 20px 8px 12px 34px; --r: -1.400deg; --bg: linear-gradient(90deg, rgba(217,43,38,0) 27px, rgba(217,43,38,.55) 27px 28px, rgba(217,43,38,0) 28px), repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 25px, #a9c8e2 25px 26px) 0 13px, linear-gradient(170deg, #fffef6, #f7f2df); }
+  .pickups h2 { font-family: var(--hand); font-size: 23px; line-height: 26px; }
+  .pickups button { display: block; width: 100%; min-height: 52px; font: 700 18px/26px var(--hand); }
+  .pickups button span { display: block; color: #1c4fa8; }
+  .pickups button.bad { color: #b81d18; }
+  .strip { padding: 6px 6px 16px; --bg: #fbfaf6; --r: 3deg; }
+  .strip svg { display: block; width: 100%; margin-bottom: 5px; }
+  .clash { margin-top: 20px; padding: 18px 14px 12px; --r: 1.600deg; --bg: linear-gradient(175deg, #ffef94, var(--sticky) 60%, #fbd84c); }
+  .clash p { font: 700 19px/23px var(--hand); }
+  .clash .btn { margin-top: 10px; width: 100%; background: var(--red); }
+  .clash.fine .btn { background: var(--ink); }
+  .art { --r: -2deg; padding: 6px; }
+  .art svg { display: block; width: 100%; }
+  .low { display: grid; grid-template-columns: 60% 34%; justify-content: space-between; margin-top: 22px; align-items: start; }
+  .tonight { width: 100%; margin-top: 26px; padding: 20px 10px 12px; --r: 1.800deg; --bg: linear-gradient(180deg, rgba(0,0,0,0) 42px, #e58f8b 42px 43px, rgba(0,0,0,0) 43px), #fffdf5; min-height: 96px; }
+  .tonight small { display: block; font: 700 17px/20px var(--hand); color: #b0231f; } .tonight b { display: block; margin-top: 7px; font: 700 20px/23px var(--hand); }
+  .tally { width: 100%; margin-top: 10px; padding: 18px 12px 10px; --r: -2deg; } .tally span { display: flex; justify-content: space-between; align-items: center; font-size: 16px; min-height: 26px; } .tally svg { width: 20px; height: 20px; vertical-align: -4px; margin-left: 3px; }
+
+  .btn { min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--blue); color: #fff; font-weight: 700; text-align: center; box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+  .btn:active { transform: translateY(2px); box-shadow: none; } .btn.pale { background: #e6edf4; color: var(--ink); } .btn:disabled { background: #e3e6e6; color: #59636b; box-shadow: none; cursor: default; }
+
+  /* week */
+  .sheet { padding: 22px 0 8px; margin-top: 12px; }
+  .grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .grid th { font-weight: 700; padding: 0 0 6px; font-size: 15px; } .grid th:first-child { width: 44px; }
+  .grid td, .grid tbody th { border-top: 1.500px solid var(--line); vertical-align: top; padding: 4px 3px; height: 50px; } .grid td { border-left: 1.500px solid var(--line); }
+  .grid tbody th { font-size: 14px; line-height: 17px; padding-top: 8px; text-align: center; } .grid tbody th b { display: block; font-size: 19px; line-height: 21px; }
+  .grid tr.now { background: #fff3b8; }
+  .ev { position: relative; display: block; width: 100%; min-height: 42px; margin-bottom: 4px; padding: 4px 6px; border-radius: 7px; font-size: 13px; line-height: 16px; background: #e9edf1; color: var(--ink); box-shadow: 0 1.500px 2px rgba(20,40,60,.35), inset 0 1px 0 rgba(255,255,255,.5); overflow: hidden; text-overflow: ellipsis; }
+  .ev b { display: block; } .ev.ivy { background: var(--yellow); } .ev.sol { background: var(--blue); color: #fff; } .ev.both { background: linear-gradient(120deg, var(--yellow) 50%, #a9c6f5 50.500%); }
+  .ev.bad { box-shadow: 0 0 0 3px var(--red); } .ev.bad::after { content: "!"; position: absolute; right: 3px; top: 3px; width: 17px; height: 17px; border-radius: 50%; background: var(--red); color: #fff; text-align: center; font-weight: 700; line-height: 17px; }
+  .ev.pop { animation: pop .5s var(--spring); } @keyframes pop { 0% { transform: scale(.5); } }
+  .legend { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 10px 4px; font-size: 13px; } .legend span { display: flex; align-items: center; gap: 5px; } .legend i { width: 14px; height: 14px; border-radius: 4px; }
+  .warns { margin-top: 18px; display: grid; gap: 14px; } .warns .clash { width: 94%; margin: 0 auto; --r: -.6deg; } .warns .clash:nth-child(2) { --r: .8deg; }
+
+  /* meals */
+  .menu { padding: 20px 14px 8px; --r: -.5deg; margin-top: 12px; }
+  .menu button { width: 100%; display: grid; grid-template-columns: 44px 1fr 20px; align-items: center; min-height: 44px; border-bottom: 1.500px dashed var(--line); font-size: 15px; } .menu button b { font: 700 20px/22px var(--hand); } .menu button.past { color: #5c6875; } .menu button.now { color: #b0231f; }
+  .menu button:last-child { border: 0; }
+  .roll { width: 90%; margin: 26px auto 0; padding: 24px 16px 26px; --r: .7deg; --bg: linear-gradient(90deg, #f1ecdc, #fffef8 12%, #fffef8 85%, #eee8d6); clip-path: none; }
+  .roll h2 { font: 700 25px/28px var(--hand); display: flex; justify-content: space-between; align-items: baseline; } .roll h2 small { font: 700 14px/18px var(--font); color: var(--soft); }
+  .roll ul { list-style: none; margin-top: 6px; } .roll label { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; min-height: 40px; border-bottom: 1px solid #ddd6c2; cursor: pointer; font: 700 19px/22px var(--hand); }
+  .roll label span:last-child { font: 700 14px/18px var(--font); } .roll label small { font: 500 12px/14px var(--font); color: #5c6470; margin-left: 6px; }
+  .roll input[type="checkbox"] { appearance: none; width: 20px; height: 20px; border: 2px solid var(--ink); border-radius: 5px; display: grid; place-items: center; background: #fff; } .roll input:checked { background: var(--green); border-color: var(--green); } .roll input:checked::after { content: ""; width: 10px; height: 5px; border: solid #fff; border-width: 0 0 2.500px 2.500px; transform: rotate(-45deg) translate(1px, -1px); }
+  .roll label:has(:checked) span { text-decoration: line-through; color: #69717c; }
+  .add { display: flex; gap: 8px; margin-top: 12px; } .add input { flex: 1; min-width: 0; }
+  .field { width: 100%; height: 46px; padding: 0 12px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1.500px #8697a6; font-size: 16px; } .field[aria-invalid="true"] { box-shadow: inset 0 0 0 2.500px var(--red); } .err { color: #b0231f; font-size: 14px; min-height: 18px; margin-top: 3px; }
+
+  /* stars */
+  .kids { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; } .kids button { display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 4px 10px; background: rgba(255,255,255,.5); border-radius: 14px; font-size: 18px; font-weight: 700; } .kids button svg { width: 48px; height: 48px; border-radius: 50%; } .kids button[aria-pressed="true"] { background: var(--paper); box-shadow: 0 5px 9px -2px rgba(15,50,38,.45); }
+  .chart { padding: 22px 10px 12px; margin-top: 22px; --r: -.6deg; } .chart table { width: 100%; border-collapse: collapse; table-layout: fixed; } .chart th { font-size: 13px; padding-bottom: 4px; } .chart tbody th { text-align: left; font: 700 17px/19px var(--hand); padding: 0 2px; } .chart th:first-child { width: 28%; }
+  .chart td { padding: 1.500px; } .chart td button { width: 100%; height: 42px; display: grid; place-items: center; border-radius: 8px; background: #edf3f8; } .chart td button:disabled { background: repeating-linear-gradient(135deg, #f3f3ee 0 4px, #fbfaf4 4px 8px); cursor: default; } .chart td svg { width: 32px; height: 32px; overflow: visible; } .chart .stuck { animation: pop .45s var(--spring); }
+  .bank { display: grid; grid-template-columns: 38% 1fr; gap: 14px; margin-top: 24px; align-items: end; } .bank .jar { width: 100%; overflow: visible; filter: drop-shadow(3px 9px 7px rgba(15,50,38,.4)); }
+  .treats { padding: 20px 12px 8px; --r: 1deg; } .treats h2 { font: 700 22px/26px var(--hand); } .treats button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; border-top: 1.500px dashed var(--line); font-size: 15px; font-weight: 700; } .treats button span { display: flex; align-items: center; } .treats svg { width: 20px; height: 20px; } .treats button:disabled { color: #59636b; cursor: default; }
+  .tiny { font-size: 13px; line-height: 17px; margin-top: 16px; text-align: center; }
+
+  dialog { position: fixed; inset: auto 0 0; width: calc(100% - 16px); max-width: 414px; max-height: 94%; margin: 0 auto; padding: 22px 16px 18px; border: 0; background: var(--paper); color: var(--ink); overflow: hidden auto; scrollbar-width: none; box-shadow: 0 -10px 40px rgba(10,40,30,.5); }
+  dialog[open] { animation: rise .4s var(--ease); } @keyframes rise { from { transform: translateY(40%) rotate(2deg); opacity: 0; } } dialog::backdrop { background: rgba(14,50,38,.55); }
+  dialog h2 { font: 700 27px/30px var(--hand); padding-right: 40px; } dialog .shut { position: absolute; right: 6px; top: 8px; width: 44px; height: 44px; display: grid; place-items: center; }
+  fieldset { border: 0; margin-top: 14px; min-width: 0; } legend, .lab { display: block; font-weight: 700; margin-bottom: 6px; }
+  .opts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; } .opts label { position: relative; min-height: 46px; padding: 3px; border-radius: 10px; display: grid; place-items: center; align-content: center; text-align: center; background: #e6edf4; font-size: 14px; line-height: 16px; font-weight: 700; cursor: pointer; } .opts small { font-size: 12px; line-height: 14px; font-weight: 500; } .opts input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } .opts label:has(:checked) { background: var(--blue); color: #fff; } .opts label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 1px; } .opts .busy small { color: #b0231f; } .opts .busy:has(:checked) small { color: #fff; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; } .foot { display: flex; gap: 8px; margin-top: 14px; } .foot .btn { flex: 1; }
+  .dishes { display: grid; margin-top: 8px; } .dishes button { min-height: 46px; border-top: 1.500px dashed var(--line); } .dishes b { font: 700 20px/23px var(--hand); display: block; } .dishes small { font-size: 13px; color: var(--soft); } .dishes [aria-pressed="true"] b { color: #1c4fa8; text-decoration: underline; text-underline-offset: 3px; }
+  .say { position: absolute; z-index: 9; left: 50%; bottom: 98px; translate: -50% 14px; padding: 10px 16px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14px; line-height: 18px; opacity: 0; pointer-events: none; transition: .3s; width: max-content; max-width: 86%; text-align: center; } .say.on { opacity: 1; translate: -50% 0; }
+  @media (max-width: 350px) { .view { padding-inline: 10px; } .word svg { height: 52px; } .pickups button { font-size: 16px; } .pickups { padding-left: 32px; } .clash p { font-size: 17px; line-height: 21px; } .tonight b { font-size: 18px; line-height: 21px; } .ev { font-size: 12px; padding: 4px; } .grid th:first-child { width: 36px; } .chart th:first-child { width: 25%; } .chart tbody th { font-size: 15px; } .chart td svg { width: 26px; } .treats button { font-size: 14px; } .legend { font-size: 12px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="plastic" x="-20%" y="-20%" width="150%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.200" result="b"/><feSpecularLighting in="b" surfaceScale="4" specularConstant=".95" specularExponent="22" lighting-color="#fff" result="s"><feDistantLight azimuth="235" elevation="48"/></feSpecularLighting><feComposite in="s" in2="SourceAlpha" operator="in" result="s"/><feDiffuseLighting in="b" surfaceScale="3" diffuseConstant="1.050" lighting-color="#fff" result="d"><feDistantLight azimuth="235" elevation="62"/></feDiffuseLighting><feComposite in="SourceGraphic" in2="d" operator="arithmetic" k1="1.050" k2=".08" result="m"/><feComposite in="m" in2="SourceAlpha" operator="in" result="m"/><feOffset in="SourceAlpha" dx="2.500" dy="4.500"/><feGaussianBlur stdDeviation="2.200"/><feColorMatrix values="0 0 0 0 .04  0 0 0 0 .2  0 0 0 0 .14  0 0 0 .55 0" result="sh"/><feMerge><feMergeNode in="sh"/><feMergeNode in="m"/><feMergeNode in="s"/></feMerge></filter>
+  <filter id="crayon" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="5" result="g"/><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -5 3.250"/><feComposite in="g" operator="in"/></filter>
+  <filter id="blur2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2"/></filter>
+  <linearGradient id="foil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffc926"/><stop offset=".55" stop-color="#fff0a0"/><stop offset=".7" stop-color="#f2a900"/><stop offset="1" stop-color="#c87d00"/></linearGradient>
+  <linearGradient id="curtain"><stop offset="0" stop-color="#b5342c"/><stop offset=".5" stop-color="#df5a48"/><stop offset="1" stop-color="#a02821"/></linearGradient>
+  <pattern id="folds" width="14" height="80" patternUnits="userSpaceOnUse"><rect width="14" height="80" fill="url(#curtain)"/></pattern>
+  <linearGradient id="glass"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".18" stop-color="#fff" stop-opacity=".22"/><stop offset=".8" stop-color="#d6f0e6" stop-opacity=".25"/><stop offset="1" stop-color="#4f8f7a" stop-opacity=".55"/></linearGradient>
+  <linearGradient id="lid" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff6b60"/><stop offset=".3" stop-color="#d92b26"/><stop offset="1" stop-color="#8f1511"/></linearGradient>
+  <symbol id="star" viewBox="0 0 32 32"><path d="M16 1.800 20.300 11 30.300 12.300 23 19.300 24.800 29.300 16 24.500 7.200 29.300 9 19.300 1.700 12.300 11.700 11Z" fill="url(#foil)" stroke="#a86a00" stroke-width="1" stroke-linejoin="round"/><path d="M16 5V22L9.500 26 11 19 4.500 13 12.500 12Z" fill="#fff" opacity=".35"/></symbol>
+</defs></svg>
+
+<div class="app" id="app">
+  <div class="status"><span>07:35</span><svg width="66" height="14" viewBox="0 0 66 14" aria-hidden="true"><path d="M0 9h3v4H0zM5 7h3v6H5zM10 4h3v9h-3zM15 1h3v12h-3z"/><path d="M31 3c3 0 5.600 1.100 7.500 3l-1.400 1.500A8.700 8.700 0 0 0 31 5a8.700 8.700 0 0 0-6.100 2.500L23.500 6A10.700 10.700 0 0 1 31 3zm0 4.500c1.700 0 3.200.7 4.300 1.800L31 13.500l-4.300-4.200A6 6 0 0 1 31 7.500z"/><path d="M45 3.500A2.500 2.500 0 0 1 47.500 1h13A2.500 2.500 0 0 1 63 3.500v7a2.500 2.500 0 0 1-2.500 2.500h-13a2.500 2.500 0 0 1-2.500-2.500zm1.500.5v6a1.500 1.500 0 0 0 1.500 1.500h12a1.500 1.500 0 0 0 1.500-1.500V4A1.500 1.500 0 0 0 60 2.500H48A1.500 1.500 0 0 0 46.500 4zM64 5.200c1 .3 1.600 1 1.600 1.800S65 8.500 64 8.800z"/><rect x="48" y="4" width="10" height="6" rx="1"/></svg></div>
+  <main class="view" id="doorView"></main>
+  <main class="view" id="weekView" hidden></main>
+  <main class="view" id="mealsView" hidden></main>
+  <main class="view" id="starsView" hidden></main>
+  <nav class="drawer" id="tabs" aria-label="Main">
+    <button data-v="door" aria-current="page"><i style="--c:#d92b26"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="2.500" width="14" height="19" rx="2.500"/><path d="M5 9.500h14M9 5v2M9 12.500v3.500"/></svg></i>Door</button>
+    <button data-v="week"><i style="--c:#1c5fd0"><svg class="ic" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="15.500" rx="2"/><path d="M3.500 10h17M8 3v4M16 3v4"/></svg></i>Week</button>
+    <button data-v="meals"><i style="--c:#1f8a4c"><svg class="ic" viewBox="0 0 24 24"><path d="M7 3v7a2.500 2.500 0 0 1-5 0V3M4.500 13v8M16 21V3c4 1 5 5 5 10h-5"/></svg></i>Meals</button>
+    <button data-v="stars"><i style="--c:#c98a00"><svg class="ic" viewBox="0 0 24 24"><path d="m12 3 2.700 5.800 6.300.8-4.600 4.400 1.200 6.300L12 17.200l-5.600 3.100L7.600 14 3 9.600l6.300-.8z"/></svg></i>Stars</button>
+  </nav>
+  <div class="say" id="say" role="status"></div>
+  <dialog id="sheet" aria-labelledby="sheetT"></dialog>
+</div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const TODAY = 1, DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], dateOf = (d) => new Date(2026, 5, 8 + d); // Monday 8 June 2026; today is the Tuesday
+const long = (d) => dateOf(d).toLocaleDateString("en-GB", { weekday: "long" }), hm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`, min = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
+const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const GROWN = { nadia: "Nadia", tom: "Tom", gran: "Gran" }, KIDS = { ivy: "Ivy", sol: "Sol", both: "Ivy and Sol" };
+
+/* ---------- the family's week. kid is ivy, sol, both, or empty when it is the adult's own plan ---------- */
+let events = [
+  ["both", "School", 0, "15:10", 40, "gran"], ["ivy", "Choir", 0, "17:00", 60, "nadia"], ["", "Gym", 0, "19:00", 60, "tom"],
+  ["both", "School", 1, "15:10", 40, "nadia"], ["ivy", "Swimming", 1, "16:30", 60, "tom"], ["sol", "Dentist", 1, "17:00", 40, "tom"], ["", "Work call", 1, "16:45", 75, "nadia"],
+  ["both", "School", 2, "15:10", 40, "gran"], ["", "Late shift", 2, "17:00", 240, "tom"],
+  ["both", "School", 3, "15:10", 40, "tom"], ["sol", "Football", 3, "16:30", 60, "nadia"], ["ivy", "Piano", 3, "16:45", 30, "nadia"],
+  ["both", "School", 4, "15:10", 40, "nadia"], ["ivy", "Sleepover", 4, "18:00", 30, "tom"],
+  ["ivy", "Match", 5, "10:00", 90, "nadia"], ["sol", "Party", 5, "11:00", 120, "tom"], ["both", "Lunch", 6, "12:30", 150, "gran"],
+].map(([kid, what, day, at, len, by], id) => ({ id, kid, what, day, at: min(at), len, by }));
+const over = (a, b) => a.day === b.day && a.at < b.at + b.len && b.at < a.at + a.len;
+const busy = (by, e) => events.find((x) => x.id !== e.id && x.by === by && over(x, e));
+const isBad = (e) => !!busy(e.by, e);
+function clashes() { // each pair, with who could take one of them
+  const out = [];
+  events.forEach((a, i) => events.slice(i + 1).forEach((b) => { if (a.by !== b.by || !over(a, b)) return;
+    const fix = [b, a].flatMap((e) => e.kid ? Object.keys(GROWN).filter((g) => g !== e.by && !busy(g, e)).map((g) => ({ e, g })) : [])[0]; out.push({ a, b, fix }); }));
+  return out.sort((x, y) => x.a.day - y.a.day);
+}
+const lower = (s) => s.toLowerCase(), task = (e) => e.kid ? `${KIDS[e.kid]}'s ${lower(e.what)}`.replace("Ivy and Sol's school", "the school run") : lower(e.what);
+
+/* ---------- meals: amounts add up into the shopping list ---------- */
+const DISHES = {
+  pasta: ["Tomato pasta", { Pasta: [500, "g"], "Tinned tomatoes": [2, "tins"], Onions: [1, ""], Parmesan: [60, "g"] }],
+  wraps: ["Chicken wraps", { Chicken: [600, "g"], Wraps: [8, ""], Peppers: [2, ""], Yoghurt: [200, "g"] }],
+  soup: ["Lentil soup", { Lentils: [300, "g"], Carrots: [4, ""], Onions: [2, ""], Bread: [1, "loaf"] }],
+  fish: ["Fish pie", { "White fish": [500, "g"], Potatoes: [900, "g"], Peas: [300, "g"], Milk: [300, "ml"] }],
+  curry: ["Chickpea curry", { Chickpeas: [2, "tins"], "Coconut milk": [1, "tin"], Onions: [1, ""], Rice: [300, "g"], Spinach: [200, "g"] }],
+  pizza: ["Pizza night", { "Pizza dough": [2, "balls"], Mozzarella: [250, "g"], "Tinned tomatoes": [1, "tin"], Peppers: [1, ""] }],
+  roast: ["Roast chicken", { Chicken: [1600, "g"], Potatoes: [1200, "g"], Carrots: [6, ""], Peas: [200, "g"] }],
+  left: ["Leftovers", {}],
+};
+let menu = ["soup", "wraps", "pasta", "curry", "pizza", "fish", "roast"]; const got = new Set(["Rice", "Milk"]), extra = [];
+function shopping() {
+  const list = {}; menu.forEach((m, d) => { if (d >= TODAY && m) for (const [k, [n, u]] of Object.entries(DISHES[m][1])) { const x = list[k] ||= { n: 0, u, days: [] }; x.n += n; x.days.push(DAYS[d]); if (n + x.n > 1 && u === "tin") x.u = "tins"; } });
+  return [...Object.entries(list).map(([name, x]) => ({ name, days: x.days, amount: x.u === "g" && x.n >= 1000 ? x.n / 1000 + " kg" : `${x.n} ${x.n > 1 && x.u === "tin" ? "tins" : x.n === 1 && x.u === "tins" ? "tin" : x.u}`.trim() })), ...extra.map((name) => ({ name, days: [], amount: "" }))];
+}
+
+/* ---------- chores and stars ---------- */
+const CHORES = { ivy: ["Feed the cat", "Lay the table", "Homework"], sol: ["Make bed", "Tidy toys", "Water plants"] };
+const done = { ivy: ["0-0", "0-1", "0-2", "1-0"], sol: ["0-0", "0-1"] }, saved = { ivy: 9, sol: 5 }, spent = { ivy: 0, sol: 0 }, bought = [];
+const TREATS = [["Pick the film", 4], ["Ice cream", 7], ["Stay up late", 10], ["Friend to stay", 16]], stars = (k) => saved[k] + done[k].length - spent[k];
+let kid = "ivy", view = "door";
+
+/* ---------- drawings ---------- */
+const COL = ["#e2302a", "#ffc317", "#1f66dc", "#22985a"];
+const word = (s) => `<h1 class="word" aria-label="${s.toLowerCase()}">${[...s].map((c, i) => `<svg data-l viewBox="0 0 ${{ I: 24, M: 54, W: 60, J: 32, S: 42, E: 40, L: 38, F: 38 }[c] || 45} 62" aria-hidden="true" style="transform:translateY(${[2, -3, 4, -1, 3, -4, 1][i % 7]}px) rotate(${[-5, 4, -2, 6, -4, 3, 7][i % 7]}deg)"><text x="50%" y="50" text-anchor="middle" fill="${COL[(i * 3 + s.length) % 4]}" filter="url(#plastic)">${c}</text></svg>`).join("")}</h1>`;
+const mag = (c, x = "50%", y = "-13px") => `<i class="mag" style="--c:${c};left:${x};top:${y}"></i>`;
+/* one child's head and shoulders in a 100 x 86 frame */
+function face(k, mood, tx = 0, ty = 0, turn = 0, s = 1) {
+  const n = "f" + ++face.n, ivy = k === "ivy", skin = ivy ? ["#ffd3ab", "#e9a878", "#b9713f"] : ["#d99a68", "#b87243", "#7d4522"], hair = ivy ? ["#8a4a22", "#5b2c10"] : ["#3a241b", "#1a0f0a"], shirt = ivy ? ["#ffd24a", "#d99a00"] : ["#3c7ce8", "#143f94"];
+  const eye = mood === "shut" ? `<path d="M37 41q4 -4 8 0M55 41q4 -4 8 0" stroke="#2a1710" stroke-width="2" fill="none" stroke-linecap="round"/>` : [[41, 0], [59, 1]].map(([x, r]) => mood === "wink" && r ? `<path d="M${x - 4.500} 41q4.500 3 9 -.5" stroke="#2a1710" stroke-width="2" fill="none" stroke-linecap="round"/>` : `<ellipse cx="${x}" cy="40.500" rx="4.300" ry="4.700" fill="#fff"/><circle cx="${x + .5}" cy="41" r="2.900" fill="${ivy ? "#4b7a4d" : "#40220f"}"/><circle cx="${x + .5}" cy="41" r="1.500" fill="#120a06"/><circle cx="${x - .5}" cy="39.600" r=".9" fill="#fff"/><path d="M${x - 4.800} 39q4.800 -5 9.600 0" stroke="#2a1710" stroke-width="1.300" fill="none"/>`).join("");
+  const mouth = mood === "tongue" ? `<path d="M42 54Q50 58 58 54 57 62 50 62T42 54Z" fill="#6e1d1d"/><path d="M46.500 58Q50 56.500 53.500 58 54.500 66 50 66.500 45.500 66 46.500 58Z" fill="#ef7d86"/><path d="M50 59v5" stroke="#c9505c" stroke-width=".8"/>` : mood === "shut" || mood === "grin" ? `<path d="M39.500 52.500Q50 57 60.500 52.500 59 63.500 50 63.500T39.500 52.500Z" fill="#7a2020"/><path d="M41 53.200Q50 57 59 53.200L58 56.500Q50 59.500 42 56.500Z" fill="#fff"/>${ivy ? "" : '<path d="M49 55.600h3.200v2.400h-3.200z" fill="#5a1414"/>'}<path d="M45 61.500Q50 59 55 61.500" stroke="#e8707a" stroke-width="2.200" fill="none" stroke-linecap="round"/>` : `<path d="M42 55Q50 61 58 54.500" stroke="#7a2c22" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  return `<g transform="translate(${tx} ${ty}) rotate(${turn} 50 60) translate(${50 - 50 * s} ${50 - 50 * s}) scale(${s})"><defs><radialGradient id="${n}s" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="${skin[0]}"/><stop offset=".6" stop-color="${skin[1]}"/><stop offset="1" stop-color="${skin[2]}"/></radialGradient><linearGradient id="${n}h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hair[0]}"/><stop offset="1" stop-color="${hair[1]}"/></linearGradient><linearGradient id="${n}t" x1="0" x2="1"><stop offset="0" stop-color="${shirt[0]}"/><stop offset="1" stop-color="${shirt[1]}"/></linearGradient></defs>
+  ${ivy ? `<path d="M29 34C24 50 24 62 20 74 26 80 34 78 36 70L64 70C66 78 74 80 80 74 76 62 76 50 71 34Z" fill="url(#${n}h)"/><path d="M27 52Q26 64 24 74M73 52Q74 64 76 73" stroke="#b87345" stroke-opacity=".6" stroke-width="1.300" fill="none"/>` : ""}
+  <path d="M43 62H57V76Q50 82 43 76Z" fill="${skin[2]}"/><path d="M14 100C15 82 26 78 42 74Q50 81 58 74C74 78 85 82 86 100Z" fill="url(#${n}t)"/>${ivy ? "" : '<path d="M20 88Q50 98 80 88M17 95Q50 105 83 95" stroke="#fff" stroke-opacity=".75" stroke-width="3" fill="none"/>'}<path d="M42 74Q50 81 58 74L60 77Q50 86 40 77Z" fill="#fff" opacity=".55"/>
+  <ellipse cx="28.500" cy="45" rx="4.500" ry="6" fill="${skin[1]}"/><ellipse cx="71.500" cy="45" rx="4.500" ry="6" fill="${skin[2]}"/><path d="M29 40C29 22 38 16 50 16S71 22 71 40C71 56 62 69 50 69S29 56 29 40Z" fill="url(#${n}s)"/>
+  <ellipse cx="37" cy="51" rx="5.500" ry="3.600" fill="#f0645a" opacity=".38" filter="url(#blur2)"/><ellipse cx="63" cy="51" rx="5.500" ry="3.600" fill="#d9483f" opacity=".34" filter="url(#blur2)"/>${ivy ? '<path d="M35 48h.1M38 49.500h.1M41 48h.1M59 48h.1M62 49.500h.1M65 48h.1" stroke="#b5683a" stroke-width="1.300" stroke-linecap="round"/>' : ""}
+  ${eye}<path d="M36 33.500q5 -3.500 9.500 -.8M54.500 32.700q5 -2.700 9.500 .8" stroke="${hair[1]}" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M50 43C49 47 47.500 48.500 48.500 49.800Q50 51 52 49.800" stroke="${skin[2]}" stroke-width="1.500" fill="none" stroke-linecap="round"/>${mouth}
+  ${ivy ? `<path d="M28 42C25 22 36 10 52 11S75 24 72 42C70 32 66 26 60 24 50 33 36 31 31 32 29 35 29 38 28 42Z" fill="url(#${n}h)"/><path d="M34 26Q44 28 58 20M32 21Q42 14 54 14.500" stroke="#c98a57" stroke-opacity=".75" stroke-width="1.500" fill="none" stroke-linecap="round"/><path d="M62 15l7 5 -1 -8zM69 20l8 -1 -5 6z" fill="#d92b26"/><circle cx="69" cy="19.500" r="2.200" fill="#8f1511"/>` : `<g fill="url(#${n}h)"><circle cx="33" cy="27" r="8"/><circle cx="40" cy="19" r="9"/><circle cx="51" cy="15.500" r="9.500"/><circle cx="62" cy="19.500" r="9"/><circle cx="68" cy="28" r="8"/><circle cx="46" cy="23" r="8"/><circle cx="57" cy="23" r="8"/><circle cx="30" cy="35" r="5"/><circle cx="70.500" cy="36" r="4.500"/></g><path d="M34 22q3 -5 7 -4M46 13q4 -4 9 -1M38 27q3 -4 6 -2M58 16q4 -2 7 2M52 21q3 -3 6 0" stroke="#7d5a47" stroke-width="1.500" fill="none" stroke-linecap="round"/>`}</g>`;
+}
+face.n = 0;
+const photo = (inside) => `<svg viewBox="0 0 100 86" aria-hidden="true"><rect width="100" height="86" fill="url(#folds)"/><rect width="100" height="86" fill="#2a0806" opacity=".18"/>${inside}<path d="M0 0H100V86H0Z" fill="#ffe9c9" opacity=".08"/><path d="M0 0H40L10 86H0Z" fill="#fff" opacity=".09"/></svg>`;
+const strip = () => photo(face("sol", "grin", 21, 10, 7, .84) + face("ivy", "grin", -19, 4, -6, .88)) + photo(face("ivy", "wink", 20, 6, 9, .88) + face("sol", "tongue", -20, 11, -8, .84)) + photo(face("sol", "shut", 17, 15, 15, .84) + face("ivy", "shut", -17, 7, 6, .88));
+const crayon = (d, c, w = 4) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const scribble = (x, y, w, h, n) => { let d = `M${x} ${y}`; for (let i = 0; i <= n; i++) d += `L${(x + w * i / n + (i % 2 ? 2 : 0)).toFixed(1)} ${i % 2 ? y : y + h}`; return d; };
+const person = (x, y, s, c, hair, long) => crayon(`M${x - 7 * s} ${y - 8 * s}C${x - 9 * s} ${y - 21 * s} ${x + 9 * s} ${y - 22 * s} ${x + 7 * s} ${y - 8 * s}S${x - 6 * s} ${y + 1 * s} ${x - 7 * s} ${y - 9 * s}`, "#d9793f", 3) + `<path d="M${x - 3 * s} ${y - 12 * s}v2M${x + 3 * s} ${y - 12.500 * s}v2" stroke="#1c2230" stroke-width="3" stroke-linecap="round"/>` + crayon(`M${x - 4 * s} ${y - 6 * s}Q${x} ${y - 2 * s} ${x + 4.500 * s} ${y - 7 * s}`, "#d92b26", 2.500) + crayon(long ? `M${x - 8 * s} ${y + 2}C${x - 13 * s} ${y - 20 * s} ${x} ${y - 28 * s} ${x + 5 * s} ${y - 20 * s}S${x + 10 * s} ${y - 6 * s} ${x + 9 * s} ${y + 2}` : `M${x - 8 * s} ${y - 15 * s}l3 -6 3 5 3 -7 3 6 4 -5 1 6`, hair, 4) + `${crayon(scribble(x - 7 * s, y + 3 * s, 14 * s, 17 * s, 7), c, 4)}` + crayon(`M${x - 7 * s} ${y + 6 * s}L${x - 15 * s} ${y + 13 * s}M${x + 7 * s} ${y + 6 * s}L${x + 15 * s} ${y + 12 * s}M${x - 3 * s} ${y + 20 * s}L${x - 5 * s} ${y + 32 * s}l-4 1M${x + 3 * s} ${y + 20 * s}L${x + 4 * s} ${y + 32 * s}l5 0`, "#1c2230", 3);
+const kidArt = () => `<svg viewBox="0 0 210 168" role="img" aria-label="A crayon drawing by Sol: the family, the house, the cat and a big sun"><rect width="210" height="168" fill="#fdfbf2"/><g filter="url(#crayon)">
+  ${crayon(scribble(0, 10, 210, 11, 38), "#7fc4f2", 7)}${crayon("M-6 142C40 58 128 52 176 140", "#e2302a", 5)}${crayon("M2 144C44 66 124 60 169 142", "#ffb514", 5)}${crayon("M10 146C50 74 120 68 162 144", "#2c9c55", 5)}
+  ${crayon("M172 34C172 20 196 19 197 33S173 49 172 34M176 32C184 24 192 40 193 30M178 38l12 -10", "#ffc317", 6)}${crayon("M184 12V6M162 33H154M168 18l-7 -6M168 48l-6 6M184 54v8M201 48l5 5M201 19l5 -6", "#ffc317", 4)}
+  ${crayon(scribble(22, 88, 46, 42, 13), "#f2a27c", 5)}${crayon("M20 86V132H70V86L45 58Z", "#a33a1c", 4)}${crayon("M20 86H70", "#a33a1c", 4)}${crayon("M40 132V110H52V132", "#1f4fae", 4)}${crayon("M27 94h9v9h-9zM56 94h9v9h-9z", "#1f4fae", 3)}${crayon("M58 66V52h7V74", "#a33a1c", 4)}${crayon("M62 46q-4 -6 2 -8t0 -9", "#8d97a3", 3)}
+  ${crayon(scribble(0, 134, 210, 30, 44), "#46a84a", 6)}${person(92, 106, 1.050, "#1f66dc", "#4a2a17", true)}${person(121, 103, 1.150, "#d92b26", "#1c2230")}${person(148, 117, .8, "#ffb514", "#8a4a22", true)}${person(171, 121, .7, "#7c49c9", "#1c2230")}
+  ${crayon("M190 142C186 132 204 130 204 141S194 152 190 142M191 133l-1 -6 5 4M202 132l3 -5 0 7M205 144q8 0 4 -10", "#e07b1f", 3.500)}${crayon("M12 150q4 -7 0 -8t0 8q-7 -4 -7 0t7 0", "#e85f9c", 3)}</g>
+  <text x="12" y="48" font-family="Chalkboard SE, Comic Sans MS, cursive" font-size="17" font-weight="700" fill="#d92b26" transform="rotate(-6 12 48)" filter="url(#crayon)">SOL</text></svg>`;
+const star = '<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#star"/></svg>';
+function jar(n) { // the stars in the jar are the ones left to spend
+  const shown = Math.min(n, 28), put = Array.from({ length: shown }, (_, i) => { const row = Math.floor(i / 4), x = 23 + (i % 4) * 17 + (row % 2 ? 7 : 0) + ((i * 37) % 5) - 2, y = 112 - row * 14 - ((i * 53) % 5); return `<use href="#star" x="${x - 12}" y="${y - 12}" width="25" height="25" transform="rotate(${(i * 67) % 70 - 35} ${x} ${y})"/>`; }).join("");
+  return `<svg class="jar" viewBox="0 0 110 140" role="img" aria-label="${n} stars in the jar"><path d="M17 38C8 44 6 50 6 60V122Q6 134 18 134H92Q104 134 104 122V60C104 50 102 44 93 38Z" fill="#e9f8f2" opacity=".55"/>${put}<path d="M17 38C8 44 6 50 6 60V122Q6 134 18 134H92Q104 134 104 122V60C104 50 102 44 93 38Z" fill="url(#glass)" stroke="#3f7f6a" stroke-opacity=".6" stroke-width="1.200"/><path d="M14 56V114" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"/><path d="M14 121v3" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".7"/><path d="M97 60V118" stroke="#fff" stroke-width="2" opacity=".6"/><path d="M12 22Q12 16 18 16H92Q98 16 98 22V36Q98 40 93 40H17Q12 40 12 36Z" fill="url(#lid)"/><path d="M20 19v18M29 19v18M38 19v18M47 19v18M56 19v18M65 19v18M74 19v18M83 19v18M91 19v18" stroke="#6e0d0a" stroke-opacity=".45" stroke-width="1.500"/><path d="M16 21H60" stroke="#fff" stroke-opacity=".7" stroke-width="2.500" stroke-linecap="round"/></svg>`;
+}
+
+/* ---------- the four sides of the door ---------- */
+function clashNote(c, more) {
+  const { a, b, fix } = c, who = GROWN[a.by];
+  return `<section class="hold clash paper">${mag("#1c5fd0", "50%")}<p>${who} is in two places on ${long(a.day)}: ${esc(task(a))} at ${hm(a.at)}, ${esc(task(b))} at ${hm(b.at)}.</p><button class="btn" data-fix="${fix ? `${fix.e.id},${fix.g}` : ""}" data-open="${b.id}">${fix ? `Give ${lower(fix.e.what)} to ${GROWN[fix.g]}` : "Move one of them"}</button>${more ? `<button style="min-height:40px;width:100%;margin-top:2px;text-align:center;font-weight:700" data-go="week">${more} more this week</button>` : ""}</section>`;
+}
+const pages = {
+  door() {
+    const list = events.filter((e) => e.day === TODAY && e.kid).sort((a, b) => a.at - b.at), c = clashes().filter((x) => x.a.day >= TODAY), m = menu[TODAY];
+    return `${word(long(TODAY).toUpperCase())}<div class="board"><div><section class="hold pickups paper">${mag("#d92b26")}<h2>Who gets whom</h2>${list.map((e) => `<button data-open="${e.id}" class="${isBad(e) ? "bad" : ""}">${hm(e.at)} ${e.what === "School" ? "School run" : `${KIDS[e.kid]}, ${esc(lower(e.what))}`}<span>${GROWN[e.by]}${isBad(e) ? ", twice!" : ""}</span></button>`).join("") || '<p class="hand">Nobody to fetch.</p>'}</section>
+      ${c.length ? clashNote(c[0], c.length - 1) : `<section class="hold clash fine paper">${mag("#1f8a4c")}<p>Nobody is in two places this week.</p><button class="btn" data-go="week">See the week</button></section>`}</div>
+      <div><figure class="hold strip paper" role="img" aria-label="A photo booth strip of Ivy and Sol pulling faces">${mag("#ffc926", "46%", "-12px")}${strip()}</figure><button class="hold tonight paper" data-go="meals">${mag("#1f8a4c")}<small>Tonight</small><b>${m ? DISHES[m][0] : "Nothing yet"}</b></button></div></div>
+      <div class="low"><figure class="hold art paper">${mag("#ffc926", "20%", "-10px")}${mag("#d92b26", "78%", "-10px")}${kidArt()}</figure><button class="hold tally paper" data-go="stars">${mag("#1c5fd0")}${["ivy", "sol"].map((k) => `<span>${KIDS[k]}<span>${stars(k)}${star}</span></span>`).join("")}</button></div><p class="tiny">A sample family and a sample week.</p>`;
+  },
+  week() {
+    const c = clashes().filter((x) => x.a.day >= TODAY);
+    return `${word("WEEK")}<section class="hold sheet paper">${mag("#d92b26", "12%")}${mag("#ffc926", "88%")}<table class="grid"><thead><tr><th><span style="font-size:12px">June</span></th>${Object.values(GROWN).map((n) => `<th scope="col">${n}</th>`).join("")}</tr></thead><tbody>${DAYS.map((d, i) => `<tr class="${i === TODAY ? "now" : ""}"><th scope="row">${d}<b>${dateOf(i).getDate()}</b></th>${Object.keys(GROWN).map((g) => `<td>${events.filter((e) => e.day === i && e.by === g).sort((a, b) => a.at - b.at).map((e) => `<button class="ev ${e.kid} ${isBad(e) ? "bad" : ""}" data-open="${e.id}" aria-label="${long(i)} ${hm(e.at)}, ${KIDS[e.kid] || GROWN[g]}, ${e.what}, with ${GROWN[g]}${isBad(e) ? ", clash" : ""}"><b>${hm(e.at)}</b>${esc(e.what)}</button>`).join("")}</td>`).join("")}</tr>`).join("")}</tbody></table>
+      <div class="legend"><span><i style="background:var(--yellow)"></i>Ivy</span><span><i style="background:var(--blue)"></i>Sol</span><span><i style="background:#cfd7de"></i>Own plans</span><button class="btn" data-new>Add</button></div></section><div class="warns">${c.map((x) => clashNote(x)).join("")}</div>`;
+  },
+  meals() {
+    const list = shopping(), left = list.filter((x) => !got.has(x.name)).length;
+    return `${word("MEALS")}<section class="hold menu paper">${mag("#1f8a4c")}${menu.map((m, d) => `<button data-dish="${d}" class="${d < TODAY ? "past" : d === TODAY ? "now" : ""}" aria-label="${long(d)}: ${m ? DISHES[m][0] : "no meal"}. Change">${DAYS[d]}<b>${m ? DISHES[m][0] : "Choose"}</b><svg class="ic" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>`).join("")}</section>
+      <section class="hold roll paper">${mag("#d92b26")}<h2>Shopping<small id="left">${left ? `${left} to get` : "All done"}</small></h2><ul>${list.map((x) => `<li><label><input type="checkbox" data-got="${esc(x.name)}" ${got.has(x.name) ? "checked" : ""}><span>${esc(x.name)}<small>${x.days.join(", ")}</small></span><span>${x.amount}</span></label></li>`).join("")}</ul><form class="add"><input class="field" id="item" maxlength="30" aria-label="Something else" placeholder="Something else"><button class="btn">Add</button></form><p class="err" id="itemE" role="alert"></p></section><p class="tiny">Counts today to Sunday. Change a meal and the list follows.</p>`;
+  },
+  stars() {
+    const n = stars(kid);
+    return `${word("STARS")}<div class="kids" role="group" aria-label="Child">${["ivy", "sol"].map((k) => `<button data-kid="${k}" aria-pressed="${kid === k}"><svg viewBox="14 4 72 72" style="background:${k === "ivy" ? "#ffe9a6" : "#bcd4fa"}" aria-hidden="true">${face(k, "smile")}</svg>${KIDS[k]}</button>`).join("")}</div>
+      <section class="hold chart paper">${mag("#1c5fd0", "10%")}${mag("#d92b26", "90%")}<table><thead><tr><th></th>${DAYS.map((d, i) => `<th scope="col" ${i === TODAY ? 'style="color:#b0231f"' : ""}>${d}</th>`).join("")}</tr></thead><tbody>${CHORES[kid].map((c, r) => `<tr><th scope="row">${c}</th>${DAYS.map((d, i) => { const id = `${i}-${r}`, on = done[kid].includes(id); return `<td><button data-star="${id}" aria-pressed="${on}" ${i > TODAY ? "disabled" : ""} aria-label="${c}, ${long(i)}">${on ? star : ""}</button></td>`; }).join("")}</tr>`).join("")}</tbody></table></section>
+      <div class="bank"><div>${jar(n)}<p style="text-align:center;font-size:16px;font-weight:700;margin-top:8px"><span id="count" style="font-size:24px">${n}</span> to spend</p></div><section class="hold treats paper">${mag("#ffc926")}<h2>Treats</h2>${TREATS.map(([t, cost], i) => `<button data-treat="${i}" ${n < cost ? "disabled" : ""} aria-label="${t}, ${cost} stars${n < cost ? `, ${cost - n} more needed` : ""}">${t}<span>${cost}${star}</span></button>`).join("")}</section></div>
+      ${bought.length ? `<p class="tiny">${bought.slice(-3).map((b) => `${KIDS[b[0]]} chose ${lower(TREATS[b[1]][0])}`).join(". ")}. <button data-back style="font-weight:700;text-decoration:underline;min-height:40px">Take back the last one</button></p>` : `<p class="tiny">Tap a square when the job is done.</p>`}`;
+  },
+};
+function draw(focus) { const el = $(`#${view}View`), y = el.scrollTop; el.innerHTML = pages[view](); el.scrollTop = y; if (focus) $(focus, el)?.focus({ preventScroll: true }); }
+function go(v) { view = v; for (const k in pages) { $(`#${k}View`).hidden = k !== v; if (k !== v) $(`#${k}View`).innerHTML = ""; const b = $(`#tabs [data-v="${k}"]`); if (k === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); } draw(); $(`#${v}View`).scrollTop = 0; }
+let sayT; const say = (t) => { $("#say").textContent = t; $("#say").classList.add("on"); clearTimeout(sayT); sayT = setTimeout(() => $("#say").classList.remove("on"), 2400); };
+
+/* ---------- what the buttons do ---------- */
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) go(b.dataset.v); });
+$("#app").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b || b.closest("dialog, #tabs")) return; const d = b.dataset;
+  if (d.go) { go(d.go); $(`#tabs [data-v="${d.go}"]`).focus(); }
+  else if (d.fix) { const [id, g] = d.fix.split(","), ev = events.find((x) => x.id === +id); ev.by = g; draw(".clash .btn, [data-new], .pickups button"); say(`${GROWN[g]} now has ${task(ev)} on ${long(ev.day)}.`); }
+  else if (d.open) openEvent(+d.open);
+  else if ("new" in d) openEvent();
+  else if (d.dish) openDish(+d.dish);
+  else if (d.kid) { kid = d.kid; draw(`[data-kid="${kid}"]`); }
+  else if (d.star) { const at = done[kid].indexOf(d.star); if (at < 0) done[kid].push(d.star); else if (!stars(kid)) return say("That star is already spent."); else done[kid].splice(at, 1); draw(`[data-star="${d.star}"]`); if (at < 0) $(`[data-star="${d.star}"] svg`).classList.add("stuck"); }
+  else if (d.treat) { const [t, cost] = TREATS[d.treat]; spent[kid] += cost; bought.push([kid, +d.treat]); draw("[data-back]"); say(`${KIDS[kid]} gets: ${lower(t)}. ${stars(kid)} stars left.`); }
+  else if ("back" in d) { const [k, i] = bought.pop(); spent[k] -= TREATS[i][1]; draw(`[data-kid="${kid}"]`); say(`${TREATS[i][1]} stars back to ${KIDS[k]}.`); }
+});
+$("#app").addEventListener("change", (e) => { const n = e.target.dataset.got; if (!n) return; got.has(n) ? got.delete(n) : got.add(n); const left = shopping().filter((x) => !got.has(x.name)).length; $("#left").textContent = left ? `${left} to get` : "All done"; });
+$("#app").addEventListener("submit", (e) => { if (!e.target.matches(".add")) return; e.preventDefault(); const v = $("#item").value.trim().replace(/^./, (c) => c.toUpperCase()), dup = shopping().some((x) => x.name.toLowerCase() === v.toLowerCase()); if (!v || dup) { $("#itemE").textContent = v ? `${v} is already on the list.` : "Write what to buy first."; $("#item").setAttribute("aria-invalid", true); return $("#item").focus(); } extra.push(v); draw("#item"); });
+
+/* the event sheet: move it to another person or day, or add a new one */
+const sheet = $("#sheet"), X = '<button class="shut" type="button" aria-label="Close"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'; let editing;
+const radios = (name, map, on) => Object.entries(map).map(([v, t]) => `<label data-v="${v}"><input type="radio" name="${name}" value="${v}" ${String(on) === v ? "checked" : ""}>${t}</label>`).join("");
+function openEvent(id) {
+  const old = events.find((x) => x.id === id); editing = old ? { ...old } : { id: -1, kid: "ivy", what: "", day: TODAY, at: 1020, len: 60, by: "nadia" };
+  const e = editing, own = old && !old.kid;
+  sheet.innerHTML = `<form novalidate><h2 id="sheetT">${old ? (own ? `${GROWN[e.by]}: ${esc(lower(e.what))}` : `${KIDS[e.kid]}, ${esc(lower(e.what))}`) : "Something new"}</h2>${X}${old ? "" : `<label class="lab" for="what" style="margin-top:10px">What is it?</label><input class="field" id="what" maxlength="12" placeholder="Judo"><p class="err" id="whatE" role="alert"></p><fieldset style="margin-top:4px"><legend>For</legend><div class="opts">${radios("kid", { ivy: "Ivy", sol: "Sol", both: "Both" }, e.kid)}</div></fieldset>`}
+    <fieldset><legend>Day</legend><div class="opts">${radios("day", Object.fromEntries(DAYS.map((d, i) => [i, d])), e.day)}</div></fieldset>
+    <div class="two"><div><label class="lab" for="at">Starts</label><input class="field" id="at" type="time" step="300" value="${hm(e.at)}"></div><div><label class="lab" for="len">Takes</label><select class="field" id="len">${[...new Set([30, 40, 60, 75, 90, 120, 150, 240, e.len])].sort((a, b) => a - b).map((n) => `<option value="${n}" ${n === e.len ? "selected" : ""}>${n < 60 ? n + " min" : n % 60 ? `${Math.floor(n / 60)} h ${n % 60} min` : n / 60 + " h"}</option>`).join("")}</select></div></div>
+    ${own ? "" : `<fieldset><legend>Who takes ${e.kid === "both" ? "them" : KIDS[e.kid] && old ? KIDS[e.kid] : "them"}</legend><div class="opts" id="who"></div></fieldset>`}<p class="err" id="evE" role="alert" style="margin-top:8px"></p><div class="foot">${old ? '<button class="btn pale" type="button" data-del>Take it off</button>' : ""}<button class="btn">${old ? "Save" : "Stick it on"}</button></div></form>`;
+  who(); sheet.showModal();
+}
+function who() { const el = $("#who"), e = editing; if (el) el.innerHTML = Object.entries(GROWN).map(([g, n]) => { const x = busy(g, e); return `<label class="${x ? "busy" : ""}"><input type="radio" name="by" value="${g}" ${e.by === g ? "checked" : ""}>${n}<small>${x ? `${hm(x.at)} ${esc(lower(x.what))}` : "free"}</small></label>`; }).join(""); const x = busy(e.by, e); $("#evE").textContent = x ? `${GROWN[e.by]} already has ${esc(task(x))} at ${hm(x.at)} on ${long(e.day)}.` : ""; }
+sheet.addEventListener("input", (ev) => { const f = ev.target; if (f.name === "day") editing.day = +f.value; if (f.name === "by") editing.by = f.value; if (f.name === "kid") editing.kid = f.value; if (f.id === "at" && f.value) editing.at = min(f.value); if (f.id === "len") editing.len = +f.value; if (f.id === "what") editing.what = f.value.trim(); if (f.name === "day" || f.name === "by" || f.id === "at" || f.id === "len") { who(); if (f.name === "by") $(`[name=by][value=${editing.by}]`).focus(); } });
+sheet.addEventListener("submit", (ev) => {
+  ev.preventDefault(); const isNew = editing.id < 0; if (isNew && !editing.what) { $("#whatE").textContent = "Give it a name, such as judo."; $("#what").setAttribute("aria-invalid", true); return $("#what").focus(); }
+  if (!$("#at").value) { $("#evE").textContent = "Add a start time."; return $("#at").focus(); }
+  if (isNew) { editing.id = Math.max(...events.map((x) => x.id)) + 1; editing.what = editing.what.replace(/^./, (c) => c.toUpperCase()); events.push(editing); } else events = events.map((x) => x.id === editing.id ? editing : x);
+  const e = editing; sheet.close(); draw(`[data-open="${e.id}"]`); $(`.ev[data-open="${e.id}"]`)?.classList.add("pop"); say(isBad(e) ? `Saved, but ${GROWN[e.by]} is now in two places.` : `${long(e.day)} ${hm(e.at)}, ${GROWN[e.by]}.`);
+});
+sheet.addEventListener("click", (e) => {
+  if (e.target.closest(".shut") || (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top)) return sheet.close();
+  if (e.target.closest("[data-del]")) { events = events.filter((x) => x.id !== editing.id); sheet.close(); draw(); say(`${editing.what} is off the door.`); }
+  const m = e.target.closest("[data-set]"); if (m) { const d = +sheet.dataset.day; menu[d] = m.dataset.set; sheet.close(); draw(`[data-dish="${d}"]`); say(`${long(d)}: ${lower(DISHES[menu[d]][0])}. Shopping list updated.`); }
+});
+function openDish(d) { sheet.dataset.day = d; sheet.innerHTML = `<h2 id="sheetT">${long(d)}'s dinner</h2>${X}<div class="dishes">${Object.entries(DISHES).map(([k, [n, i]]) => `<button data-set="${k}" aria-pressed="${menu[d] === k}"><b>${n}</b><small>${Object.keys(i).join(", ") || "Uses up what is there"}</small></button>`).join("")}</div>`; sheet.showModal(); }
+
+/* letter magnets can be pushed around */
+let held;
+$("#app").addEventListener("pointerdown", (e) => { const l = e.target.closest("[data-l]"); if (!l) return; l.setPointerCapture(e.pointerId); held = { l, x: e.clientX, y: e.clientY, dx: +l.dataset.x || 0, dy: +l.dataset.y || 0, base: l.dataset.base ||= l.style.transform }; });
+$("#app").addEventListener("pointermove", (e) => { if (!held) return; const x = held.dx + e.clientX - held.x, y = held.dy + e.clientY - held.y; held.l.dataset.x = x; held.l.dataset.y = y; held.l.style.transform = `translate(${x}px, ${y}px) ${held.base}`; });
+addEventListener("pointerup", () => held = null); addEventListener("pointercancel", () => held = null);
+draw();
+</script>
+</body>
+</html>

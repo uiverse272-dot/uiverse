@@ -3,6 +3,7 @@ import { dirOf, ITEMS, type Item } from "./data";
 import { paramFilter, SCOPES, type Filters, type Scope } from "./filters";
 import { arNorm, parseTerms, type Present } from "./parse";
 import { lookDistance } from "./look";
+import { LIFESTYLE, LOOKS, name, SECTIONS } from "./taxonomy";
 
 export * from "./filters";
 export * from "./parse";
@@ -32,7 +33,7 @@ const textOf = (i: Item) =>
       : []),
     /* originals: findable by what they do, and as the live, copyable kind */
     ...(i.live
-      ? [i.live.about, i.live.titleAr, "original live interactive animated code copy uiverse", i.live.dir === "rtl" ? "rtl right-to-left arabic عربي عربيه" : ""]
+      ? [i.live.about, i.live.titleAr, ...(i.look ? [name(LOOKS, i.look), name(LOOKS, i.look, "ar")] : []), ...(i.life ? [name(LIFESTYLE, i.life), name(LIFESTYLE, i.life, "ar"), "lifestyle"] : []), "original live interactive animated code copy uiverse", i.live.dir === "rtl" ? "rtl right-to-left arabic عربي عربيه" : ""]
       : []),
   ]
     .join(" ")
@@ -43,6 +44,8 @@ const textOf = (i: Item) =>
 const TEXT = new Map(ITEMS.map((i) => [i, arNorm(textOf(i))]));
 const searchText = (i: Item) => TEXT.get(i) ?? arNorm(textOf(i));
 
+const SECTION_TYPES = new Set<string>(SECTIONS.map((s) => s.slug));
+
 export function applyFilters(items: Item[], f: Filters): Item[] {
   let out = items;
   if (f.kind) out = out.filter((i) => i.kind === f.kind);
@@ -50,6 +53,9 @@ export function applyFilters(items: Item[], f: Filters): Item[] {
   if (f.componentType) out = out.filter((i) => i.componentType === f.componentType);
   if (f.industry) out = out.filter((i) => i.industry === f.industry);
   if (f.style) out = out.filter((i) => i.style === f.style);
+  if (f.look) out = out.filter((i) => (f.look === "any" ? !!i.look : i.look === f.look));
+  if (f.life) out = out.filter((i) => (f.life === "any" ? !!i.life : i.life === f.life));
+  if (f.section === "true") out = out.filter((i) => SECTION_TYPES.has(i.componentType ?? ""));
   if (f.tech) out = out.filter((i) => i.tech.includes(f.tech!));
   if (f.platform) out = out.filter((i) => i.platform === f.platform);
   if (f.device) out = out.filter((i) => i.device === f.device);
@@ -146,6 +152,8 @@ export function similarTo(item: Item, n = 8) {
       let score = 0;
       if (i.industry === item.industry) score += 3;
       if (i.style === item.style) score += 3;
+      if (i.look && i.look === item.look) score += 4;
+      if (i.life && i.life === item.life) score += 3;
       if (i.category === item.category) score += 2;
       if (i.componentType && i.componentType === item.componentType) score += 2;
       if (i.device === item.device) score += 2;

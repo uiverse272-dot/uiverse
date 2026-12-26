@@ -1,0 +1,384 @@
+<!doctype html>
+<!-- Film contact sheet gallery — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Four rolls of a coat shoot on a light table, every frame drawn on canvas with its own light and grain.
+     Move the loupe with the pointer or the arrow keys, click a frame to ring it in red pencil, open it large.
+     To use photographs, replace paint() with drawImage(yourPicture, 0, 0, FW, FH). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Film contact sheet gallery</title>
+<style>
+body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); background: #f1f4f5; -webkit-font-smoothing: antialiased; }
+.uv-cont { --table: var(--uv-surface, #f1f4f5); --ink: var(--uv-ink, #15171a); --red: var(--uv-accent, #d3212c); --film: #0b0b0c; --soft: #555c62; container-type: inline-size; position: relative; overflow: hidden; background: var(--table); color: var(--ink); font: 16px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.uv-cont, .uv-cont :where(*) { box-sizing: border-box; }
+.uv-cont :where(*) { margin: 0; padding: 0; }
+.uv-cont :where(button) { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+/* the lamp under the glass */
+.uv-cont::before { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 55% at 50% 52%, #fff, rgb(255 255 255 / 0) 100%); }
+.uv-cont-in { position: relative; max-width: 1280px; margin: 0 auto; padding: 40px 44px 44px; }
+.uv-cont-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 32px; margin-bottom: 22px; }
+.uv-cont h2 { font-size: clamp(32px, 4.2cqi, 54px); font-weight: 700; line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
+.uv-cont-head p { max-width: 46ch; margin-top: 10px; color: var(--soft); }
+.uv-cont-do { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.uv-cont-btn { min-height: 44px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 3px; font-weight: 600; transition: background-color .15s, color .15s; }
+.uv-cont-btn:hover { background: var(--ink); color: #fff; }
+.uv-cont-btn:disabled { border-color: #c4cbcf; color: #687076; background: none; cursor: default; }
+.uv-cont-btn[aria-pressed="true"] { border-color: var(--red); background: var(--red); color: #fff; }
+.uv-cont :focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+
+.uv-cont-sheet { position: relative; touch-action: pan-y; cursor: none; }
+.uv-cont-sheet > canvas { display: block; width: 100%; filter: drop-shadow(0 2px 2px rgb(20 30 40 / .35)); }
+.uv-cont-frames { position: absolute; inset: 0; list-style: none; }
+.uv-cont-frames button { position: absolute; cursor: none; }
+.uv-cont-frames button:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+.uv-cont-pencil { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.uv-cont-pencil path { fill: none; stroke: var(--red); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.uv-cont-pencil .is-new { stroke-dasharray: 1; animation: uv-cont-draw .5s ease-out; }
+@keyframes uv-cont-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* the loupe: a glass barrel with a black ring */
+.uv-cont-loupe { position: absolute; left: 0; top: 0; width: 236px; height: 236px; margin: -118px 0 0 -118px; border-radius: 50%; pointer-events: none; background: #000; box-shadow: 0 0 0 9px #17181a, 0 0 0 11px #4b5055, 0 0 0 14px #101113, 0 26px 34px 6px rgb(15 22 30 / .5); }
+.uv-cont-loupe canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.uv-cont-loupe::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(70% 46% at 34% 12%, rgb(255 255 255 / .34), transparent 70%), radial-gradient(circle, transparent 62%, rgb(0 0 0 / .5) 72%); }
+
+.uv-cont-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; margin-top: 16px; font-size: 15px; color: var(--soft); }
+.uv-cont-foot [role="status"] { color: var(--ink); font-weight: 600; }
+
+/* one frame, large */
+.uv-cont dialog { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; border: 0; background: #0b0b0c; color: #f4f5f5; }
+.uv-cont dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.uv-cont dialog > div:first-child { position: relative; display: grid; place-items: center; min-height: 0; container-type: size; }
+.uv-cont dialog canvas { width: min(calc(100cqi - 32px), calc((100cqb - 32px) * 1.5)); }
+.uv-cont-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 24px 22px; }
+.uv-cont-bar p { flex: 1 1 200px; }
+.uv-cont-bar p span { display: block; color: #aeb5ba; font-size: 15px; }
+.uv-cont-bar .uv-cont-btn { border-color: #f4f5f5; }
+.uv-cont-bar .uv-cont-btn:hover { background: #f4f5f5; color: #0b0b0c; }
+.uv-cont-bar .uv-cont-btn[aria-pressed="true"] { border-color: var(--red); background: var(--red); color: #fff; }
+.uv-cont-bar :focus-visible { outline-color: #fff; }
+@container (max-width: 700px) { .uv-cont-in { padding: 28px 16px 32px; } .uv-cont-loupe { width: 168px; height: 168px; margin: -84px 0 0 -84px; } .uv-cont-pencil path { stroke-width: 9; } }
+@media (prefers-reduced-motion: reduce) { .uv-cont * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<section class="uv-cont" aria-labelledby="uv-cont-h">
+  <div class="uv-cont-in">
+    <div class="uv-cont-head">
+      <div>
+        <h2 id="uv-cont-h">The coat, two days, four rolls</h2>
+        <p>Help us choose. Click a frame to ring it in red.</p>
+      </div>
+      <div class="uv-cont-do">
+        <button class="uv-cont-btn" type="button" data-open>Open frame 15</button>
+        <button class="uv-cont-btn" type="button" data-clear>Rub out all</button>
+      </div>
+    </div>
+    <div class="uv-cont-sheet">
+      <canvas aria-hidden="true"></canvas>
+      <ul class="uv-cont-frames"></ul>
+      <svg class="uv-cont-pencil" aria-hidden="true"></svg>
+      <div class="uv-cont-loupe" aria-hidden="true"><canvas width="472" height="472"></canvas></div>
+    </div>
+    <div class="uv-cont-foot">
+      <span role="status"></span>
+      <span>Arrows move the loupe, space rings a frame, enter opens it.</span>
+    </div>
+  </div>
+  <dialog aria-label="Frame, large">
+    <div><canvas width="1440" height="960"></canvas></div>
+    <div class="uv-cont-bar">
+      <p></p>
+      <button class="uv-cont-btn" type="button" data-pick>Ring it</button>
+      <button class="uv-cont-btn" type="button" data-by="-1">Previous</button>
+      <button class="uv-cont-btn" type="button" data-by="1">Next</button>
+      <button class="uv-cont-btn" type="button" data-close>Close</button>
+    </div>
+  </dialog>
+</section>
+<script>
+(() => {
+/* ---------- drawing helpers. Everything is in frame units: 480 by 320 ---------- */
+const FW = 480, FH = 320, TAU = Math.PI * 2;
+const grey = (v, a = 1) => `rgb(${v} ${v} ${v} / ${a})`;
+const dice = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const canvas = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+function fade(g, x0, y0, x1, y1, ...stops) {
+  const f = g.createLinearGradient(x0, y0, x1, y1);
+  stops.forEach(([v, a = 1], i) => f.addColorStop(i / (stops.length - 1), grey(v, a)));
+  return f;
+}
+function glow(g, x, y, r, v, a, squash = 1) {
+  g.save(); g.translate(x, y); g.scale(1, squash);
+  const f = g.createRadialGradient(0, 0, 0, 0, 0, r);
+  f.addColorStop(0, grey(v, a)); f.addColorStop(.4, grey(v, a * .45)); f.addColorStop(1, grey(v, 0));
+  g.fillStyle = f; g.fillRect(-r, -r, r * 2, r * 2); g.restore();
+}
+const fill = (g, d, style) => { g.fillStyle = style; g.fill(new Path2D(d)); };
+const line = (g, d, style, w) => { g.strokeStyle = style; g.lineWidth = w; g.stroke(new Path2D(d)); };
+/* out of focus: draw small, enlarge */
+function soft(g, k, draw) {
+  const c = canvas(FW / k, FH / k), s = c.getContext("2d");
+  s.scale(1 / k, 1 / k); draw(s);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, FW, FH);
+}
+
+/* The model, 100 units tall, feet at 0,0. Light comes from the left.
+   wind: how far the coat blows; step: stride; back: seen from behind; key/dark: how bright the light and shade are */
+function model(g, x, y, size, { wind = 0, step = 2, back = 0, key = 215, dark = 28, skin = 205, rim = 0, hat = 0, look = 0, arm = 0, flat = 0 }) {
+  g.save(); g.translate(x, y); g.scale(size / 100, size / 100); g.lineCap = g.lineJoin = "round";
+  const w = wind, coat = `M-3.4-84C-6.4-83.6-9.4-82.8-10.6-79C-11.4-72-10.2-65-9-58.5C-10.6-48-${13 - w * .5}-35 ${-14.5 + w * .7}-19.5C${-9 + w}-17.4 ${-3 + w}-18.6 ${1 + w}-17.6C${6 + w * 1.4}-16.6 ${11 + w * 1.5}-18.6 ${15 + w * 1.7}-20.6C${13 + w * .8}-36 10.8-48 9.4-58.5C10.2-65 11.4-72 10.6-79C9.4-82.8 6.4-83.6 3.4-84z`;
+  if (flat) {                                                   /* only its shadow */
+    g.fillStyle = grey(0, flat); g.beginPath(); g.ellipse(0, -91.5, 5, 7, 0, 0, TAU); g.fill();
+    g.fill(new Path2D(coat)); line(g, `M-3.6-22L${-4 - step}-2M3.8-22L${4 + step}-2`, grey(0, flat), 6); g.restore(); return;
+  }
+  /* trousers and boots */
+  const leg = (a, b, shade) => { fill(g, `M${a - 4}-24L${a + 4.2}-24L${b + 3.1}-4L${b - 3.1}-4z`, fade(g, b - 4, 0, b + 4, 0, [dark + shade + 34], [dark * .5]));
+    fill(g, `M${b - 3}-5.5h6.1c.3 2 1.4 3 3.2 3.8q1.4.7 1.2 2.2h-10.2q-.9-3 -.3-6z`, fade(g, b - 3, 0, b + 7, 0, [dark + 50], [dark * .3], [dark * .6])); };
+  leg(3.6, 4 + step, 0); leg(-3.4, -4 - step, 14);
+  /* neck, face, hair */
+  g.save(); g.translate(0, -84); g.scale(1.14, 1.12); g.translate(0, 84);
+  fill(g, "M-2.6-88h5.4l.8 6h-7z", fade(g, -3, 0, 3, 0, [skin * .8], [skin * .34]));
+  if (!back) {
+    fill(g, "M-4.7-93.5C-4.9-98 4.9-98 4.7-93.5C4.8-89.4 2.4-85.6 0-85.6C-2.4-85.6-4.8-89.4-4.7-93.5z", fade(g, -4 + look, 0, 5 + look, 0, [skin * 1.08], [skin * .92], [skin * .34]));
+    const e = look * .45;
+    const eyes = `M${-3.3 + e}-93q1.1-1.5 2.4 0q-1.2 1-2.4 0M${1 + e}-93.1q1.1-1.4 2.3.1q-1.1.9-2.3-.1`; fill(g, eyes, grey(skin));
+    g.save(); g.clip(new Path2D(eyes)); g.fillStyle = grey(14); for (const ex of [-2.1, 2.2]) { g.beginPath(); g.arc(ex + e + look * .35, -93.2, .68, 0, TAU); g.fill(); } g.restore();
+    line(g, `M${-3.5 + e}-93.1q1.2-1.5 2.6-.2M${.8 + e}-93.3q1.2-1.3 2.5.1`, grey(8), .34);
+    line(g, `M${-3.5 + e}-95q1.2-1 2.6-.3M${.9 + e}-95.3q1.3-.6 2.4.2`, grey(34, .85), .42);
+    fill(g, `M${.1 + e}-94l.9 3.2-1.5.2q.8-1.6.6-3.4`, grey(50, .42)); fill(g, `M${-1.6 + e}-88.6q.9-.7 1.5-.4q.7-.3 1.6.3q-1.4 1.3-3.1.1`, grey(26, .92));
+    fill(g, "M-5-90C-6.4-100 6.4-100.4 5.6-89.6C5.4-88.4 4.6-88.6 4.4-90C4.2-94.4 2.6-96.4 .4-96.6C-2.4-96.4-4-94.6-4.2-90.4C-4.3-88.6-4.9-88.6-5-90z", fade(g, -5, 0, 5, 0, [dark + 46], [10]));
+  } else fill(g, "M-5.2-88.4C-6.6-100.6 6.6-100.6 5.2-88.4C3-86.8-3-86.8-5.2-88.4z", fade(g, -5, -98, 5, -90, [dark + 60], [dark + 22], [8]));
+  if (w) fill(g, `M2-97.6C${5 + w * .3}-97.4 ${5 + w * .4}-94.4 ${5 + w * .75}-95.6C${4 + w * .6}-92.4 ${5 + w * .4}-92.8 ${6 + w * .5}-91C${5 + w * .3}-90.6 5-90 3.6-89.4z`, fade(g, 2, 0, 6 + w * .7, 0, [10], [dark + 40]));
+  if (hat) { fill(g, "M-5.6-96C-5.2-101.6 5.2-101.6 5.6-96z", fade(g, -5, 0, 6, 0, [key * .8], [dark])); fill(g, "M-10.6-94.6C-6-98 6-98 10.6-94.8C6-94.6-6-94.4-10.6-94.6z", fade(g, -10, 0, 10, 0, [key], [dark * 1.4])); }
+  g.restore();
+  /* the coat, then everything on it is clipped to its shape */
+  g.save(); const body = new Path2D(coat);
+  g.fillStyle = fade(g, -14, 0, 14 + w, 0, [key], [key * .86], [key * .5], [dark * 1.25]); g.fill(body); g.clip(body);
+  for (const [a, b, d] of [[-7, -11, .5], [-4, -6, .34], [2, 1, .5], [5, 6, .6], [7.6, 11, .6]]) {
+    line(g, `M${a}-57C${a}-46 ${b + w * .5}-34 ${b + w * 1.1}-16`, grey(dark, d * .45), 3); line(g, `M${a}-57C${a}-46 ${b + w * .5}-34 ${b + w * 1.1}-16`, grey(dark, d), .8);
+    line(g, `M${a - 1.7}-54C${a - 1.7}-46 ${b - 2 + w * .5}-34 ${b - 2.4 + w * 1.1}-16`, grey(255, d * .22), 1);
+  }
+  line(g, "M-7-59.4C-7.4-63-8.4-66-9.4-68M-4.6-59C-5-62-5.6-64-6.6-65.6M6.6-59.4C6.8-63 7.8-66 9-68M4.4-59C4.8-61.6 5.4-63 6.2-64.6", grey(dark, .42), .9);
+  if (!back) {
+    line(g, `M1.2-68C1.4-50 ${1.6 + w * .4}-34 ${2.6 + w}-16`, grey(8, .8), .7);
+    fill(g, "M-3.6-85L.9-67L-7.6-73.6L-6.2-76L-8.4-77.4z", fade(g, -8, 0, 1, 0, [Math.min(255, key * 1.12)], [key * .84]));
+    fill(g, "M3.6-85L.9-67L8-74.4L6.6-76.4L8.6-78z", fade(g, 1, 0, 9, 0, [key * .66], [dark * 1.3]));
+    line(g, "M-3.6-85L.9-67M3.6-85L.9-67M-7.6-73.6L.9-67L8-74.4", grey(10, .6), .4);
+    fill(g, "M-2.6-85.4L.9-69L2.8-85.4z", grey(dark * .6)); line(g, "M-2.2-84.6q2.4 1.8 4.6 0M-1.8-82.4q2 1.6 3.8.2", grey(key * .8, .7), .7);
+    for (const by of [-63.5, -52, -45]) for (const bx of [-3, 4.4]) { g.beginPath(); g.arc(bx, by, .85, 0, TAU); g.fillStyle = grey(14); g.fill(); g.beginPath(); g.arc(bx - .25, by - .3, .32, 0, TAU); g.fillStyle = grey(210, .8); g.fill(); }
+  } else line(g, `M0-84C.6-70 0-62 0-58M0-52C.4-40 ${w}-28 ${w * 1.1}-16`, grey(8, .55), .6);
+  fill(g, "M-12-59.6Q0-56.6 12-59.6V-55.8Q0-52.8-12-55.8z", fade(g, -10, 0, 10, 0, [key * .8], [key * .5], [dark * .6]));
+  line(g, "M-12-59.6Q0-56.6 12-59.6M-12-55.8Q0-52.8 12-55.8", grey(6, .75), .45);
+  if (!back) { g.strokeStyle = grey(235); g.lineWidth = .8; g.strokeRect(-2.6, -58.7, 4.2, 4.4); fill(g, "M-1-54.6l3.6 9.6-2.6.6-3-9.4z", grey(key * .6)); }
+  g.restore();
+  /* sleeves: hand in the pocket, held to the collar (arm 1), or hanging (arm 2). The right one is the left one mirrored */
+  const sleeve = (kind, side) => {
+    g.save(); g.scale(side, 1); const lit = side > 0;
+    const d = ["M-8.6-82.6C-12.6-81.8-13.8-78-14.5-72.6C-15.3-67.4-17-62.4-16.2-59C-15.2-55.6-12-52.8-8.4-50.2L-6.4-54.4C-9.4-57-11.2-59-11-61C-10.4-65-9-70-8.2-76z",
+      "M-8.6-82.6C-12.8-81.6-14.6-76-16-70C-17.4-64.6-17.2-61.6-15-61.4C-12.4-61.2-8.4-69-3.6-79.6L-7.4-83.4C-9-80-10-77-11.2-75z",
+      "M-8.6-82.6C-12.8-81.6-14-76-14.8-69C-15.6-62-16.2-56-16.4-50.4L-11.6-49.6C-11-56-10-66-8.2-76z"][kind];
+    if (kind) { g.beginPath(); g.ellipse(...(kind === 1 ? [-4.6, -82.4, 1.7, 2.5, .7] : [-14.2, -47.6, 1.7, 2.8, .1]), 0, TAU); g.fillStyle = grey(skin * (lit ? 1 : .5)); g.fill(); }
+    fill(g, d, lit ? fade(g, -16, 0, -8, 0, [Math.min(255, key * 1.06)], [key * .93], [key * .5]) : fade(g, -16.5, 0, -7, 0, [dark * .7], [dark * 1.3], [key * .44]));
+    g.save(); g.clip(new Path2D(d));
+    line(g, kind === 1 ? "M-11.2-75C-12.4-71-13.4-68-14.2-65.4M-16.4-64.6q2.2.4 3.6-1.2" : kind === 2 ? "M-12.4-78C-12.4-70-13.6-60-14-52M-15-66q2 .4 3.6-.6" : "M-11.4-77C-11.6-70-13.4-64-13.8-60M-16.6-62q3 .8 5-.8M-16-58.6q3-.4 4.4-2M-13-54.6q2-.6 3-2.4", grey(dark * .6, .5), .8);
+    line(g, kind === 2 ? "M-16.6-53.6l5.4.8" : kind === 1 ? "M-8.6-81.6l3.6 3.6" : "M-11.4-52.4l2.4-4", grey(8, .6), .5); g.restore();
+    line(g, d.slice(d.indexOf("L")).replace("L", "M").replace("z", ""), grey(dark * .4, lit ? .55 : .8), .6); g.restore();
+  };
+  sleeve(arm, 1); sleeve(arm === 1 ? 0 : arm, -1);
+  if (rim) { g.shadowColor = grey(255); g.shadowBlur = 5; line(g, (hat ? "M-12-95.9C-9-98.2-7-98.6-6.2-98C-5.4-103 0-103.8 3-102.6" : "M-5.8-91C-6.6-100.6 0-102.4 4-100.4") + "M-4-84C-7-83.4-12.6-82.6-14-76C-14.8-70-16.8-64-16.4-59.4M-11-46C-12.4-36-13.6-28-14.5-20M9-82.6C13-81.6 14-76 14.8-70C15.6-66 16.8-62 16.2-59M11-48C12.8-36 14-30 15-21", grey(255, rim), .5); }
+  g.restore();
+}
+
+/* Head and shoulders from the side, facing right, about 150 units tall, collar turned up */
+function profile(g, x, y, size, { light = 1, key = 225, dark = 18 }) {
+  g.save(); g.translate(x, y); g.scale(size * light, size);
+  const face = "M10-52C26-52 35-38 35.6-20C35.6-15 33.6-12 34-8C37.6-1 43.4 6 45.6 11.4C46.4 15 41.6 16.6 38 17.4C37.6 20 41.6 23 41.4 26C41 28 38 28.6 37.6 29.6C40.4 31.4 40.4 35 37 37C35.6 39.4 37.6 42.4 37 46C35.6 53 27 55.6 20 53.4C12 51 6 47 2 43L-2 84H-40L-30 10z";
+  fill(g, face, fade(g, 48, -10, -22, 14, [key * 1.12], [key * .92], [key * .5], [dark]));
+  g.save(); g.clip(new Path2D(face));
+  glow(g, 12, 26, 22, 0, .34); glow(g, 26, -10, 9, 0, .5); glow(g, 28, 14, 7, 255, .3); glow(g, 20, 60, 24, 0, .8, .5);
+  line(g, "M37.4 29.6C33 30 30 30.6 27.4 32", grey(10, .85), 1.3); fill(g, "M41 24C36 24.6 31 27.4 27.4 31.6C32 30.8 36 30 38 29.4zM38 30C34 30.6 31 31.4 28 32.4C31 36 35 37.6 37.4 36.6z", grey(60, .55));
+  g.restore();
+  fill(g, "M40 15.4q-3.6-2.4-5 .4q2 1.6 5-.4z", grey(12, .7));
+  line(g, "M31.4-7C28-10.4 23.4-9 21-5.6", grey(6, .95), 1.7); line(g, "M31-7.4L34.6-9.4M29.4-8.6L32.6-11.6", grey(6, .9), .8); fill(g, "M31-6.6C28-9 24-8 22-5C25-3 29-3.4 31-6.6z", grey(20, .9)); line(g, "M34.4-18C29.6-22.6 24-22 18.4-17.4", grey(16, .9), 2.2);
+  const hair = "M12-50C22-52 27-46 27-41C18-36 13-24 12-8C10 6 6 20 4 30C-6 36-26 36-38 26C-50 6-52-32-32-52C-18-66 4-64 16-54C22-50 26-46 27-41z";
+  fill(g, hair, fade(g, 24, -56, -46, 10, [dark + 74], [dark + 16], [4])); g.save(); g.clip(new Path2D(hair)); g.lineCap = "round";
+  for (let i = 0; i < 15; i++) line(g, `M${20 - i * 3.4} ${-54 + i * .5}C${4 - i * 4.4}-46 ${4 - i * 3.2}-8 ${3 - i * 2.8} 36`, grey(i % 3 ? 230 : 0, .1 + .16 * (i < 6)), .9); g.restore();
+  const collar = "M34 62C24 60 14 58 6 46C-10 40-34 42-44 56C-70 74-140 92-190 118V190H96C94 140 80 110 58 92C46 84 40 74 34 62z";
+  fill(g, collar, fade(g, 70, 70, -80, 130, [key * .92], [key * .6], [dark + 12], [dark])); g.save(); g.clip(new Path2D(collar));
+  line(g, "M34 62C26 84 24 110 34 190M6 46C-4 74 0 96 14 120L30 104", grey(4, .85), 1.8); line(g, "M8 50C-2 76 2 96 15 116", grey(255, .22), 1);
+  for (let i = 0; i < 6; i++) line(g, `M${-84 + i * 13} ${92 + i}C${-70 + i * 9} 120 ${-66 + i * 9} 150 ${-74 + i * 10} 190`, grey(i % 2 ? 0 : 200, i % 2 ? .4 : .08), 5); g.restore();
+  g.restore();
+}
+
+/* ---------- four places, one per roll ---------- */
+const PLACES = [
+  ["the studio", (g, v) => {
+    g.fillStyle = fade(g, 0, 0, FW, 60, [236], [212], [168]); g.fillRect(-200, -200, 900, 800);
+    soft(g, 6, (s) => { s.fillStyle = fade(s, 0, 180, 0, 320, [190, 0], [150, .5], [238, .7]); s.fillRect(0, 170, FW, 150); });
+    if (v.wide) { fill(g, "M0 0H64L52 250L0 270zM430 0h50v320h-22z", fade(g, 0, 0, 480, 0, [34], [20], [58])); line(g, "M24 320L52 120M84 320L56 120M54 330V60", grey(12), 4); fill(g, "M20 20L104 44L104 116L20 128z", grey(20)); fill(g, "M100 48l10-2v72l-10-2z", grey(255)); glow(g, 112, 82, 130, 255, .8); }
+    if (v.face) { soft(g, 5, (s) => { s.fillStyle = fade(s, 480, 0, 0, 200, [205], [120], [60]); s.fillRect(0, 0, FW, FH); }); profile(g, ...v.face, {}); return; }
+    soft(g, 4, (s) => { s.transform(1, 0, -.42, 1, .42 * v.y + 14, 0); model(s, v.x + 16, v.y, v.s, { ...v, flat: .4 }); });
+    glow(g, v.x + 8, v.y, v.s * .22, 0, .6, .16); model(g, v.x, v.y, v.s, { key: 236, dark: 34, skin: 225, ...v });
+  }],
+  ["the stairs", (g, v) => {
+    if (v.zoom) { g.translate(240, 160); g.scale(v.zoom, v.zoom); g.translate(-v.at[0], -v.at[1]); }
+    g.fillStyle = fade(g, 0, 0, 480, 200, [74], [44], [26]); g.fillRect(-300, -300, 1100, 900);
+    fill(g, "M-40-20H210L480 240V420H-40z", fade(g, 0, 0, 380, 260, [232], [204], [176]));      /* the slab of sun on the wall */
+    for (let i = 0; i < 9; i++) line(g, `M${-60 + i * 52}-20L${230 + i * 52} 260`, grey(30, .28), 5);
+    for (let i = -1; i < 11; i++) { const x = 470 - i * 48, y = 92 + i * 24; fill(g, `M${x} ${y}h-600v24h600z`, fade(g, x - 300, 0, x, 0, [120], [84], [52])); fill(g, `M${x} ${y}h-600v5h600z`, fade(g, x - 260, 0, x, 0, [250], [226], [150])); fill(g, `M${x} ${y}h14v600h-14z`, grey(20)); }
+    fill(g, "M484 92L-44 356V640H700V92z", fade(g, 200, 120, 420, 330, [58], [30], [14])); line(g, "M500 10L-40 280M500 18L-40 288", grey(12), 5); for (let i = 0; i < 11; i++) line(g, `M${470 - i * 48} ${26 + i * 24}v70`, grey(14), 3);
+    const i = v.stair, x = 420 - i * 48, y = 93 + i * 24;
+    soft(g, 3, (s) => { if (v.zoom) return; s.transform(1, 0, .5, 1, -.5 * y, 0); model(s, x + 20, y, 172, { ...v, flat: .5 }); });
+    g.save(); g.beginPath(); g.rect(-300, -300, 1100, 300 + y + 2); g.clip(); model(g, x, y + 1, 172, { key: 244, dark: 20, skin: 226, step: 4, ...v }); g.restore();
+  }],
+  ["the beach", (g, v) => {
+    const hz = v.hz ?? 176, rand = dice(v.seed ?? 7);
+    g.fillStyle = fade(g, 0, 0, 0, hz, [92], [150], [226]); g.fillRect(0, 0, FW, hz);
+    soft(g, 8, (s) => { for (let i = 0; i < 34; i++) glow(s, rand() * 520 - 20, rand() * hz * .8, 40 + rand() * 70, rand() > .5 ? 236 : 70, .3, .3); });
+    g.fillStyle = fade(g, 0, hz, 0, FH, [96], [140], [196], [120]); g.fillRect(0, hz, FW, FH);
+    for (let i = 0; i < 260; i++) { const t = rand() ** 2, y = hz + 1 + t * 58; line(g, `M${rand() * 520 - 20} ${y}h${4 + t * 46}`, grey(rand() > .42 ? 238 : 46, .2 + rand() * .4), .5 + t * 1.6); }
+    for (const [y, a] of [[56, .95], [66, .6], [84, .4]]) line(g, `M-10 ${hz + y}C80 ${hz + y - 8} 150 ${hz + y + 7} 240 ${hz + y - 1}S400 ${hz + y + 6} 500 ${hz + y - 5}`, grey(250, a), y / 16);
+    if (v.posts) for (let i = 0; i < 9; i++) { const k = i / 8, x = v.posts + i * (30 - 13 * k), h = 62 * (1 - k * .82); fill(g, `M${x} ${hz + 66 - k * 62}v${-h}h${8 - 6 * k}v${h}z`, fade(g, x, 0, x + 9, 0, [120], [14])); }
+    if (v.face) { profile(g, ...v.face, { key: 206, dark: 26 }); return; }
+    g.save(); g.globalAlpha = .34; soft(g, 3, (s) => { s.translate(0, v.y * 2); s.scale(1, -1); model(s, v.x, v.y, v.s * .8, { ...v, key: 60, dark: 10, skin: 90 }); }); g.restore();
+    glow(g, v.x, v.y, v.s * .2, 0, .5, .14); model(g, v.x, v.y, v.s, { key: 208, dark: 24, skin: 200, ...v });
+  }],
+  ["the last bus", (g, v) => {
+    const rand = dice(v.seed ?? 11), hz = 196; g.fillStyle = fade(g, 0, 0, 0, FH, [12], [22], [8]); g.fillRect(0, 0, FW, FH);
+    fill(g, "M0 0H150L196 150V200H0zM480 0H352L300 140V200H480z", fade(g, 0, 0, 480, 0, [30], [10], [34]));
+    soft(g, 2, (s) => { for (let i = 0; i < 26; i++) { const left = i % 2, k = rand(), x = left ? k * 176 : 480 - k * 164; s.fillStyle = grey(190 + rand() * 60, .2 + rand() * .5); s.fillRect(x, 20 + rand() * 140, 9 - k * 5, 13 - k * 6); } });
+    for (let i = 0; i < 22; i++) { const r = 5 + rand() * 13; g.beginPath(); g.arc(rand() * FW, 90 + rand() * 100, r, 0, TAU); g.fillStyle = grey(240, .1 + rand() * .22); g.fill(); }
+    const cx = v.bus ?? 250; glow(g, cx, hz - 16, 210, 230, .55, .8);
+    fill(g, `M${cx - 52} ${hz - 96}q0-9 9-9h86q9 0 9 9v96h-104z`, fade(g, 0, hz - 100, 0, hz, [70], [34], [12])); fill(g, `M${cx - 45} ${hz - 78}h90v36h-90z`, fade(g, 0, hz - 78, 0, hz - 40, [250], [200])); fill(g, `M${cx - 32} ${hz - 98}h64v13h-64z`, grey(236)); line(g, `M${cx} ${hz - 78}v36`, grey(20), 3);
+    soft(g, 3, (s) => { for (let y = hz + 4; y < FH; y += 4) for (const x of [cx - 36, cx + 36, cx]) { const w = (x === cx ? 60 : 20) + rand() * 26; s.fillStyle = grey(255, (x === cx ? .2 : .62) * (1 - (y - hz) / 150)); s.fillRect(x - w / 2 + rand() * 12 - 6, y, w, 2.4); } for (let i = 0; i < 60; i++) { s.fillStyle = grey(230, .24 * rand()); s.fillRect(rand() * FW, hz + 8 + rand() * 120, 14 + rand() * 40, 1.8); } });
+    for (const x of [cx - 36, cx + 36]) { glow(g, x, hz - 14, 74, 255, .95); g.beginPath(); g.arc(x, hz - 14, 8, 0, TAU); g.fillStyle = "#fff"; g.fill(); line(g, `M${x - 90} ${hz - 14}h180`, grey(255, .25), 1); }
+    if (v.face) { profile(g, ...v.face, { key: 238, dark: 6 }); }
+    else { soft(g, 3, (s) => { s.translate(0, v.y * 2); s.scale(1, -1); model(s, v.x, v.y, v.s * .9, { ...v, flat: .8 }); }); model(g, v.x, v.y, v.s, { key: 66, dark: 8, skin: 96, rim: .95, ...v }); }
+    for (let i = 0; i < 90; i++) { const x = rand() * 520, y = rand() * FH; line(g, `M${x} ${y}l-3 ${10 + rand() * 14}`, grey(255, .08 + rand() * .2), .7); }
+  }],
+];
+const SHOTS = [
+  { x: 262, y: 300, s: 250, wide: 1, step: 1 }, { x: 236, y: 304, s: 270, arm: 2, look: -1 }, { x: 246, y: 304, s: 274, hat: 1, step: 5, look: 1 }, { x: 244, y: 522, s: 488, arm: 1, look: -1 }, { x: 236, y: 660, s: 760, hat: 1 }, { face: [214, 116, 1.62] },
+  { stair: 3, look: -1 }, { stair: 4, wind: 4, step: 6 }, { stair: 5, wind: 7, step: 7, hat: 1, look: -1 }, { stair: 5, back: 1, zoom: 1.7, at: [196, 150], wind: 3 }, { stair: 6, wind: 9, step: 8, back: 1 }, { stair: 4, zoom: 2.4, at: [228, 82], arm: 1, look: -1 },
+  { x: 300, y: 292, s: 226, wind: 14, posts: 20, seed: 7 }, { x: 180, y: 268, s: 150, wind: 16, back: 1, hz: 190, seed: 9 }, { x: 246, y: 304, s: 262, wind: 18, step: 5, look: -1, seed: 5, hz: 200 }, { face: [184, 128, 1.5], posts: 300, seed: 21 }, { x: 356, y: 290, s: 214, wind: 20, step: 7, hat: 1, posts: 10, seed: 31 }, { x: 236, y: 508, s: 474, wind: 12, look: 1, arm: 1, seed: 17, hz: 220 },
+  { x: 250, y: 300, s: 226, bus: 250, step: 3 }, { x: 160, y: 300, s: 240, bus: 300, wind: 6, step: 6, seed: 5 }, { face: [120, 128, 1.56], bus: 380, seed: 3 }, { x: 330, y: 302, s: 236, bus: 190, back: 1, step: 5, seed: 23 }, { x: 236, y: 306, s: 262, bus: 236, hat: 1, wind: 5, step: 4, seed: 29 }, { x: 226, y: 534, s: 496, bus: 344, hat: 1, look: 1, seed: 41 },
+];
+const place = (i) => PLACES[Math.floor(i / 6)][0];
+
+/* one frame, developed: drawn, then given contrast, a dark edge and grain */
+function paint(i, scale) {
+  const c = canvas(FW * scale, FH * scale), g = c.getContext("2d", { willReadFrequently: true });
+  g.scale(scale, scale); g.fillStyle = "#777"; g.fillRect(0, 0, FW, FH); g.save(); PLACES[Math.floor(i / 6)][1](g, SHOTS[i]); g.restore();
+  const img = g.getImageData(0, 0, c.width, c.height), p = img.data, w = c.width, h = c.height, rand = dice(i * 977 + 13); let last = 0;
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
+    let v = p[o] / 255; const dx = x / w - .5, dy = y / h - .5;
+    v = v * v * (3 - 2 * v) * .55 + v * .45; v *= 1.03 - (dx * dx + dy * dy) * .85;
+    last = last * .45 + (rand() - .5) * .55; v += last * (.1 + .3 * v * (1 - v));
+    p[o] = p[o + 1] = p[o + 2] = 10 + v * 240;
+  }
+  g.putImageData(img, 0, 0); return c;
+}
+
+/* ---------- the sheet ---------- */
+const root = document.querySelector(".uv-cont"), $ = (q) => root.querySelector(q), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const sheet = $(".uv-cont-sheet"), table = sheet.querySelector("canvas"), list = $(".uv-cont-frames"), pencil = $(".uv-cont-pencil"), loupe = $(".uv-cont-loupe"), eye = loupe.firstChild.getContext("2d");
+const frames = SHOTS.map((_, i) => paint(i, 1)), picks = new Set([8, 16]), buttons = [], sharp = [];
+let current = 14, spots = [], cols = 0;
+SHOTS.forEach((_, i) => { const li = document.createElement("li"), b = document.createElement("button"); b.type = "button"; b.dataset.i = i; li.append(b); list.append(li); buttons.push(b); });
+
+const STRIP = 444, GAP = 26, EDGE = 62, STEP = FW + 16;
+function lay() {
+  const n = root.clientWidth > 900 ? 6 : root.clientWidth > 560 ? 4 : 3; if (n === cols) return; cols = n;
+  const rows = SHOTS.length / cols, w = cols * STEP + 60, h = rows * (STRIP + GAP) - GAP + 10, g = table.getContext("2d"), rand = dice(5);
+  table.width = w; table.height = h; spots = []; pencil.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  for (let r = 0; r < rows; r++) {
+    const tilt = (rand() - .5) * .0045, ox = 22 + (rand() - .5) * 26, oy = r * (STRIP + GAP) + 5;
+    g.save(); g.translate(ox, oy); g.rotate(tilt);
+    g.beginPath(); g.fillStyle = "#0b0b0c"; g.rect(-6, 0, cols * STEP + 20, STRIP);
+    for (let x = 8; x < cols * STEP; x += 41.33) for (const y of [16, STRIP - 43]) g.roundRect(x, y, 20, 28, 5);
+    g.fill("evenodd");
+    g.fillStyle = "rgb(255 255 255 / .09)"; g.fillRect(-6, 0, cols * STEP + 20, 1.5);
+    for (let k = 0; k < cols; k++) {
+      const i = r * cols + k, x = 8 + k * STEP; g.drawImage(frames[i], x, EDGE);
+      g.fillStyle = "#e8e2d2"; g.font = "700 14px Helvetica, Arial, sans-serif"; g.fillText(i + 1, x + 34, 12); g.fillText("▸ " + (i + 1) + "A", x + 268, STRIP - 3); if (k % 2 === 0) g.fillText("SAMPLE PAN 400", x + 90, 12);
+      spots.push([ox + x - tilt * (oy ? EDGE : 0), oy + EDGE + tilt * x]);
+    }
+    g.restore();
+  }
+  /* what the picture editor already scrawled: a cross on two frames, a tighter crop on another */
+  g.strokeStyle = "#d3212c"; g.lineWidth = 11; g.lineCap = "round"; g.globalAlpha = .9;
+  for (const i of [1, 13]) { const [x, y] = spots[i]; g.stroke(new Path2D(`M${x + 90} ${y + 40}C${x + 190} ${y + 120} ${x + 290} ${y + 190} ${x + 390} ${y + 286}M${x + 398} ${y + 32}C${x + 300} ${y + 130} ${x + 180} ${y + 210} ${x + 84} ${y + 280}`)); }
+  { const [x, y] = spots[4]; g.lineWidth = 8; g.stroke(new Path2D(`M${x + 66} ${y + 22}L${x + 62} ${y + 300}M${x + 412} ${y + 18}L${x + 418} ${y + 304}M${x + 44} ${y + 34}L${x + 440} ${y + 30}M${x + 46} ${y + 290}L${x + 438} ${y + 286}`)); }
+  g.globalAlpha = 1;
+  buttons.forEach((b, i) => { const [x, y] = spots[i]; b.style.cssText = `left:${x / w * 100}%;top:${y / h * 100}%;width:${FW / w * 100}%;height:${FH / h * 100}%`; });
+  rings(); point(...middle(current), true);
+}
+const middle = (i) => [spots[i][0] + FW / 2, spots[i][1] + FH / 2];
+
+/* a ring drawn by hand: a bit more than one turn, never quite round */
+function ring(i) {
+  const rand = dice(i * 313 + 71), [cx, cy] = middle(i), from = -2 + rand() * .5, turn = TAU + .5 + rand() * .7, bend = rand() * TAU; let d = "";
+  for (let k = 0; k <= 44; k++) { const t = k / 44, a = from + turn * t, r = 1 + .035 * Math.sin(a * 2 + bend) + .05 * (t - .5) + (rand() - .5) * .008; d += `${k ? "L" : "M"}${(cx + Math.cos(a) * 246 * r).toFixed(1)} ${(cy + Math.sin(a) * 172 * r).toFixed(1)}`; }
+  return d;
+}
+function rings(fresh = -1) {
+  pencil.innerHTML = [...picks].map((i) => `<path d="${ring(i)}" pathLength="1" style="stroke-width:13" opacity=".9" class="${i === fresh ? "is-new" : ""}"/>`).join("");
+  const n = [...picks].sort((a, b) => a - b).map((i) => i + 1);
+  $("[role=status]").textContent = n.length ? `${n.length} ${n.length > 1 ? "frames" : "frame"} ringed: ${n.join(", ")}` : "Nothing ringed yet";
+  $("[data-clear]").disabled = !n.length;
+  buttons.forEach((b, i) => { b.setAttribute("aria-label", `Frame ${i + 1}, ${place(i)}`); b.setAttribute("aria-pressed", picks.has(i)); });
+  look();
+}
+function pick(i) { const on = !picks.has(i); on ? picks.add(i) : picks.delete(i); rings(on ? i : -1); if (big.open) show(i); }
+
+/* ---------- the loupe: at and to are places on the sheet, in sheet pixels ---------- */
+let at = [0, 0], to = [0, 0], moving = 0;
+function look() {
+  const k = table.width / table.clientWidth || 2.5, r = loupe.clientWidth / 2 / 2.15 * k, z = 236 / r;
+  loupe.style.transform = `translate(${at[0] / k}px, ${at[1] / k}px)`;
+  eye.setTransform(1, 0, 0, 1, 0, 0); eye.fillStyle = "#fbfcfd"; eye.fillRect(0, 0, 472, 472);
+  eye.setTransform(z, 0, 0, z, 236 - at[0] * z, 236 - at[1] * z); eye.imageSmoothingQuality = "high"; eye.drawImage(table, 0, 0);
+  { sharp[current] ??= paint(current, 2); eye.drawImage(sharp[current], ...spots[current], FW, FH); }
+  eye.strokeStyle = "#d3212c"; eye.lineWidth = 13; eye.lineCap = eye.lineJoin = "round"; for (const i of picks) eye.stroke(new Path2D(ring(i)));
+}
+function glide() { const dx = to[0] - at[0], dy = to[1] - at[1]; at = Math.abs(dx) + Math.abs(dy) < 1 ? [...to] : [at[0] + dx * .28, at[1] + dy * .28]; look(); moving = at[0] === to[0] && at[1] === to[1] ? 0 : requestAnimationFrame(glide); }
+function point(x, y, now) { to = [x, y]; if (now || still) { at = [x, y]; look(); } else moving ||= requestAnimationFrame(glide); }
+function choose(i, focus) {
+  current = i; $("[data-open]").textContent = `Open frame ${i + 1}`; buttons.forEach((b, k) => b.tabIndex = k === i ? 0 : -1);
+  if (focus) { buttons[i].focus({ preventScroll: true }); buttons[i].scrollIntoView({ block: "nearest" }); point(...middle(i)); }
+}
+function follow(e) { const b = table.getBoundingClientRect(), k = table.width / b.width; point((e.clientX - b.left) * k, (e.clientY - b.top) * k, e.pointerType === "mouse"); const f = document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.dataset?.i && list.contains(n)); if (f && +f.dataset.i !== current) choose(+f.dataset.i); }
+sheet.addEventListener("pointermove", follow); sheet.addEventListener("pointerdown", follow);
+list.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { choose(+b.dataset.i, e.detail === 0); pick(+b.dataset.i); } });
+list.addEventListener("keydown", (e) => {
+  const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
+  if (by) { e.preventDefault(); const n = current + by; if (n >= 0 && n < SHOTS.length) choose(n, true); }
+  if (e.key === "Enter") { e.preventDefault(); open(); }
+});
+
+/* ---------- one frame, large ---------- */
+const big = $("dialog"), print = big.querySelector("canvas").getContext("2d");
+function show(i) {
+  choose(i); print.drawImage(paint(i, 3), 0, 0);
+  big.querySelector("p").innerHTML = `<b>Frame ${i + 1} of ${SHOTS.length}</b><span>Roll ${Math.floor(i / 6) + 1}, ${place(i)}</span>`;
+  const b = $("[data-pick]"); b.setAttribute("aria-pressed", picks.has(i)); b.textContent = picks.has(i) ? "Ringed" : "Ring it";
+}
+function open() { show(current); big.showModal(); }
+const turn = (by) => show((current + by + SHOTS.length) % SHOTS.length);
+$("[data-open]").addEventListener("click", open);
+$("[data-clear]").addEventListener("click", () => { picks.clear(); rings(); buttons[current].focus({ preventScroll: true }); });
+$("[data-pick]").addEventListener("click", () => pick(current)); $("[data-close]").addEventListener("click", () => big.close());
+big.querySelectorAll("[data-by]").forEach((b) => b.addEventListener("click", () => turn(+b.dataset.by)));
+big.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") turn(1); if (e.key === "ArrowLeft") turn(-1); });
+big.addEventListener("close", () => { buttons[current].focus({ preventScroll: true }); point(...middle(current), true); });
+
+choose(current); lay(); new ResizeObserver(() => { lay(); look(); }).observe(root);
+
+/* until somebody takes the loupe, it wanders a little over its frame, as if held in a hand */
+let held = still; for (const e of ["pointermove", "pointerdown", "keydown", "focusin"]) root.addEventListener(e, () => held = true, { once: true });
+requestAnimationFrame(function sway(t) { if (held) return; if (!document.hidden) { const [x, y] = middle(current); at = to = [x + Math.sin(t / 1500) * 26, y - 6 + Math.sin(t / 1040) * 15]; look(); } requestAnimationFrame(sway); });
+})();
+</script>
+</body>
+</html>

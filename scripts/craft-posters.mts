@@ -53,7 +53,7 @@ for (const r of CRAFT_RECORDS) {
   if (hasTall(r)) {
     const [tw, th] = tallViewport(r);
     const long = !r.poster.tallAt && (await page.evaluate(() => document.documentElement.scrollHeight)) >= TALL_H;
-    if (!long) { await page.setViewportSize({ width: tw, height: th }); await page.waitForTimeout(600); }
+    if (!long) { await page.setViewportSize({ width: tw, height: th }); await page.waitForTimeout(Math.max(600, wait / 2)); /* a slow scene draws again */ }
     const shot = await page.screenshot(long ? { fullPage: true, clip: { x: 0, y: 0, width, height: TALL_H } } : {});
     await sharp(shot).resize({ width: 900 }).jpeg({ quality: 80, mozjpeg: true }).toFile(tall);
   }

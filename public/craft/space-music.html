@@ -1,0 +1,762 @@
+<!doctype html>
+<!-- Music release page — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Slow Bodies, an album by the invented Nadir Choir. Every track is a body on its own orbit: press the white ellipse and
+     the page plays it, synthesised live with WebAudio, and the sound drives the light. Drag the small planet along
+     its orbit to scrub, pick bodies in the system view, choose a pressing and put it in the basket. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Slow Bodies — Nadir Choir</title>
+<style>
+  :root {
+    --c0: #15131f; --c1: #2f2270; --c2: #ff6a9e; --c3: #7a2be0;
+    --ink: #f5f1f4; --soft: #b7b1c2; --line: rgba(240, 228, 250, .24); --faint: rgba(240, 228, 250, .12);
+    --sans: "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.2, .7, .2, 1); --pad: 40px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: #15131f; scroll-behavior: smooth; }
+  body { background: #15131f; color: var(--ink); font: 400 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; text-align: inherit; }
+  a { color: inherit; text-decoration: none; }
+  svg, canvas { display: block; }
+  ol, ul { list-style: none; }
+  :focus-visible { outline: 1px solid #fff; outline-offset: 4px; border-radius: 3px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .lt svg { height: 1.7em; width: auto; max-width: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  .wrap { max-width: 1520px; margin: 0 auto; padding-inline: var(--pad); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 46px; padding: 0 24px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 23px; font-size: 15px; white-space: nowrap; transition: background-color .2s, color .2s, border-color .2s; }
+  .btn:hover { background: #fff; color: #15131f; border-color: #fff; }
+  .btn.go { background: #f5f1f4; color: #15131f; border-color: #f5f1f4; }
+  .btn.go:hover { background: #fff; }
+  .ico { width: 18px; height: 18px; fill: currentColor; }
+
+  /* ── stage ── */
+  .first { position: relative; }
+  .stage { position: relative; height: 100vh; height: 100svh; min-height: 600px; overflow: hidden; }
+  .stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage.near { cursor: grab; } .stage.scrub { cursor: grabbing; }
+  .bar { position: absolute; z-index: 3; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 28px var(--pad); font-size: 15px; }
+  .bar .lt { font-size: 17px; }
+  .bar nav { display: flex; align-items: center; gap: 32px; }
+  .bar nav a:not(.btn) { padding: 8px 0; background: linear-gradient(currentColor, currentColor) 0 90% / 0 1px no-repeat; transition: background-size .3s var(--ease); }
+  .bar nav a:not(.btn):hover { background-size: 100% 1px; }
+  .album { position: absolute; left: var(--pad); top: 112px; }
+  .album .lt { font-size: 25px; }
+  .album p { margin-top: 10px; font-size: 14px; color: var(--soft); }
+  .stage .name { position: absolute; z-index: 2; left: var(--pad); top: 35%; pointer-events: none; font-weight: 400; }
+  .stage #under { color: #15131f; will-change: clip-path; }
+  .stage .name svg { height: 132px; width: auto; max-width: min(66vw, 1000px); fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  .stage .name path { stroke-dasharray: 1; }
+  .stage .name.in path { animation: trace 1.1s var(--ease) both; }
+  @keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  #play { position: absolute; z-index: 1; left: 0; top: 0; border-radius: 50%; background: #fff; color: #15131f; display: grid; place-items: center; transform-origin: 50% 50%; will-change: transform; }
+  #play:focus-visible { outline: 2px solid #fff; outline-offset: 5px; border-radius: 50%; }
+  #play svg { width: 34px; height: 34px; fill: currentColor; transform: rotate(var(--back, 0deg)); transition: scale .25s var(--ease); }
+  #play:hover svg { scale: 1.25; }
+  #tip { position: absolute; z-index: 2; left: 0; top: 0; font-size: 14px; font-variant-numeric: tabular-nums; pointer-events: none; will-change: transform; }
+
+  .deck { position: absolute; z-index: 3; left: var(--pad); right: var(--pad); bottom: 28px; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto 128px; gap: 24px; align-items: center; font-size: 14px; }
+  .deck .keys { display: flex; gap: 4px; margin-left: -12px; }
+  .deck .keys button, #mute { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; transition: background-color .2s; }
+  .deck .keys button:hover, #mute:hover { background: rgba(255, 255, 255, .14); }
+  .deck .t { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .deck .vol { display: flex; align-items: center; gap: 4px; }
+  input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; height: 40px; cursor: pointer; background: linear-gradient(#fff, #fff) left center / calc(var(--v, 0) * 100%) 1px no-repeat, linear-gradient(rgba(255, 255, 255, .34), rgba(255, 255, 255, .34)) center / 100% 1px no-repeat; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); }
+  input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #fff; }
+  input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.3); }
+
+  .list { position: absolute; z-index: 3; right: var(--pad); top: 50%; width: 336px; transform: translateY(-50%); }
+  .list button { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; height: 58px; border-top: 1px solid var(--line); font-size: 14px; color: var(--soft); transition: color .2s, padding .35s var(--ease); }
+  .list li:last-child button { border-bottom: 1px solid var(--line); }
+  .list .lt { font-size: 15px; }
+  .list button:hover { color: #fff; padding-left: 8px; }
+  .list [aria-current=true] { color: #fff; padding-left: 8px; }
+  .list i { width: 7px; height: 7px; border: 1px solid currentColor; border-radius: 50%; }
+  .list [aria-current=true] i { background: #fff; width: 11px; height: 11px; margin-left: -2px; }
+  .list span:last-child { font-variant-numeric: tabular-nums; }
+
+  /* ── the system ── */
+  .system { padding-top: 120px; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
+  h3.lt { font-size: 48px; line-height: 1; font-weight: 400; margin-left: -2px; }
+  .head p { color: var(--soft); max-width: 27em; text-wrap: pretty; }
+  .orrery { position: relative; margin-top: 24px; aspect-ratio: 1360 / 760; }
+  .orrery > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .orrery button { position: absolute; left: 0; top: 0; display: grid; justify-items: center; will-change: transform; }
+  .orrery button canvas { width: 100%; height: 100%; border-radius: 50%; transition: scale .35s var(--ease); }
+  .orrery button:hover canvas { scale: 1.12; }
+  .orrery button::before { content: ""; position: absolute; inset: -9px; border: 1px solid #fff; border-radius: 50%; opacity: 0; scale: .85; transition: opacity .25s, scale .4s var(--ease); }
+  .orrery button:is(:hover, [aria-current=true])::before { opacity: .9; scale: 1; }
+  .orrery button span { position: absolute; top: calc(100% + 16px); font-size: 14px; white-space: nowrap; color: var(--soft); transition: color .2s; }
+  .orrery button:is(:hover, [aria-current=true]) span { color: #fff; }
+
+  /* ── notes ── */
+  .notes { padding-top: 120px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px 40px; margin-top: 56px; }
+  .grid li { border-top: 1px solid var(--line); padding-top: 20px; display: flex; flex-direction: column; }
+  .grid .lt { font-size: 22px; }
+  .grid p { margin-top: 12px; color: var(--ink); text-wrap: pretty; max-width: 27em; }
+  .grid small { display: block; font-size: 14px; color: var(--soft); margin-top: 10px; }
+  .grid button { align-self: flex-start; margin-top: 10px; padding: 8px 0; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+  .grid button:hover { text-decoration-thickness: 2px; }
+
+  /* ── the record ── */
+  .record { padding-block: 140px 120px; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 96px; align-items: center; }
+  .sleeve { position: relative; aspect-ratio: 1.42; container-type: size; }
+  .sleeve .cover { position: absolute; left: 0; top: 0; height: 100%; aspect-ratio: 1; }
+  .sleeve .cover canvas { width: 100%; height: 100%; }
+  .sleeve .disc { position: absolute; right: 0; top: 3%; height: 94%; aspect-ratio: 1; border-radius: 50%; transition: translate .6s var(--ease); }
+  .sleeve .disc canvas { width: 100%; height: 100%; border-radius: 50%; will-change: transform; }
+  .sleeve.shut .disc { translate: -44cqw 0; }
+  .buy > p { color: var(--soft); margin-top: 18px; text-wrap: pretty; }
+  fieldset { border: 0; margin-top: 26px; }
+  legend { font-size: 14px; color: var(--soft); margin-bottom: 8px; }
+  .opts { display: flex; border: 1px solid var(--line); border-radius: 4px; }
+  .opts label { position: relative; flex: 1; display: grid; place-items: center; height: 46px; font-size: 14px; cursor: pointer; transition: background-color .2s, color .2s; }
+  .opts label + label { border-left: 1px solid var(--faint); }
+  .opts input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .opts label:hover { background: rgba(255, 255, 255, .08); }
+  .opts label:has(:checked) { background: #f5f1f4; color: #15131f; }
+  .opts label:has(:focus-visible) { outline: 1px solid #fff; outline-offset: 3px; }
+  #cols[hidden] { display: none; }
+  .sum { display: flex; justify-content: space-between; align-items: baseline; margin: 28px 0 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .sum b { font-weight: 400; font-size: 25px; font-variant-numeric: tabular-nums; }
+  .buy > .btn { width: 100%; }
+
+  dialog { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(440px, 100%); height: 100%; max-height: none; max-width: none; background: #1b1828; color: var(--ink); border: 0; border-left: 1px solid var(--line); padding: 32px; }
+  dialog[open] { display: flex; flex-direction: column; animation: slide .4s var(--ease); }
+  dialog::backdrop { background: rgba(10, 8, 18, .7); }
+  @keyframes slide { from { transform: translateX(40px); opacity: 0; } }
+  dialog header { display: flex; justify-content: space-between; align-items: center; }
+  dialog header .lt { font-size: 26px; font-weight: 400; }
+  dialog header button { width: 44px; height: 44px; margin-right: -12px; display: grid; place-items: center; }
+  dialog header button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+  #lines { margin-top: 28px; flex: 1; overflow: auto; }
+  #lines li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 16px 0; border-top: 1px solid var(--faint); }
+  #lines small { color: var(--soft); font-size: 14px; }
+  .qty { display: flex; align-items: center; gap: 4px; }
+  .qty button { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; font-size: 18px; line-height: 1; }
+  .qty button:hover { border-color: #fff; }
+  .qty output { min-width: 28px; text-align: center; }
+  #done { color: var(--soft); min-height: 3em; }
+
+  footer { border-top: 1px solid var(--line); padding: 32px 0 40px; font-size: 14px; color: var(--soft); }
+  footer .wrap { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; }
+  footer p { max-width: 36em; }
+  footer a { color: var(--ink); white-space: nowrap; padding: 10px 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+
+  @media (max-width: 1180px) {
+    .list { width: 270px; } .bar nav { gap: 22px; }
+    .stage .name svg { height: 104px; max-width: 58vw; }
+    .record { grid-template-columns: minmax(0, 1fr) 340px; gap: 56px; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 860px) {
+    :root { --pad: 24px; }
+    .bar { padding-block: 20px; }
+    .bar nav a:not(.btn) { display: none; }
+    .bar .btn { height: 42px; padding: 0 18px; }
+    .album { top: 84px; } .album .lt { font-size: 19px; } .album p { margin-top: 6px; }
+    .stage .name { top: auto; bottom: 138px; }
+    .stage .name svg { max-width: calc(100vw - 48px); }
+    .deck { grid-template-columns: 1fr auto; gap: 0 16px; bottom: 16px; }
+    .deck .seek { grid-column: 1 / -1; grid-row: 1; }
+    .deck .keys { grid-row: 2; } .deck .t { grid-row: 2; justify-self: end; } .deck .vol { display: none; }
+    .list { position: static; transform: none; width: auto; padding: 24px var(--pad) 0; }
+    .system, .notes { padding-top: 88px; }
+    .head { flex-direction: column; align-items: flex-start; gap: 18px; }
+    h3.lt { font-size: 38px; }
+    .orrery { aspect-ratio: 1 / 1.24; margin-inline: calc(var(--pad) * -1); }
+    .orrery button span { font-size: 13px; top: calc(100% + 10px); }
+    .record { grid-template-columns: minmax(0, 1fr); gap: 48px; padding-block: 96px 88px; }
+    dialog { padding: 24px; }
+  }
+  @media (max-width: 620px) { .grid { grid-template-columns: 1fr; gap: 36px; margin-top: 40px; } footer .wrap { flex-direction: column; align-items: flex-start; } }
+  @media (max-height: 700px) and (min-width: 861px) { .list button { height: 48px; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<h1 class="sr">Slow Bodies, an album by Nadir Choir</h1>
+<div class="first" id="top">
+  <section class="stage" id="stage" aria-label="Player">
+    <canvas id="view" aria-hidden="true"></canvas>
+    <div class="bar"><a href="#top" class="lt" data-t="Nadir Choir" data-w=".85"></a>
+      <nav aria-label="Main"><a href="#system">System</a><a href="#notes">Notes</a><a href="#record">Record</a><button class="btn go" id="basket">Basket, 0</button></nav></div>
+    <div class="album"><div class="lt" data-t="Slow Bodies" data-w=".7"></div><p>Six tracks, six orbits<br>Out 29 January 2027</p></div>
+    <button id="play" aria-label="Play"></button>
+    <h2 class="name" id="name" aria-live="polite"></h2><div class="name" id="under" aria-hidden="true"></div>
+    <span id="tip" aria-hidden="true"></span>
+    <div class="deck">
+      <div class="keys"><button id="prev" aria-label="Previous track"><svg class="ico" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h1.600v12H3zM15 3v12L6 9z"/></svg></button><button id="pp" aria-label="Play"></button><button id="next" aria-label="Next track"><svg class="ico" viewBox="0 0 18 18" aria-hidden="true"><path d="M13.400 3H15v12h-1.600zM3 3v12l9-6z"/></svg></button></div>
+      <span class="t" id="time">0:00</span>
+      <input class="seek" type="range" id="seek" min="0" max="1000" value="0" aria-label="Position in the track">
+      <span></span>
+      <div class="vol"><button id="mute" aria-label="Mute" aria-pressed="false"></button><input type="range" id="vol" min="0" max="100" value="70" aria-label="Volume"></div>
+    </div>
+  </section>
+  <ol class="list" id="list" aria-label="Tracks"></ol>
+</div>
+
+<main>
+<section class="system wrap" id="system">
+  <div class="head"><h3 class="lt" data-t="The system" data-w=".6"></h3><p>Each track lasts exactly one turn of its body. Leave a track halfway and its planet stops where you left it.</p></div>
+  <div class="orrery" id="orrery"><canvas id="orbits" aria-hidden="true"></canvas></div>
+</section>
+<section class="notes wrap" id="notes">
+  <div class="head"><h3 class="lt" data-t="How it is played" data-w=".6"></h3><p>There are no recordings on this page. Your browser plays the notes as you listen, from these six short scores.</p></div>
+  <ol class="grid" id="grid"></ol>
+</section>
+<section class="record wrap" id="record">
+  <div class="sleeve" id="sleeve"><div class="disc"><canvas id="vinyl" width="900" height="900" aria-hidden="true"></canvas></div><div class="cover"><canvas id="cover" role="img" aria-label="The sleeve of Slow Bodies"></canvas></div></div>
+  <div class="buy">
+    <h3 class="lt" data-t="The record" data-w=".6"></h3>
+    <p id="about"></p>
+    <fieldset><legend>Format</legend><div class="opts" id="fmt"></div></fieldset>
+    <fieldset id="cols"><legend>Pressing</legend><div class="opts" id="col"></div></fieldset>
+    <p class="sum"><span id="ship"></span><b id="price"></b></p>
+    <button class="btn go" id="add">Add to basket</button>
+  </div>
+</section>
+</main>
+<footer><div class="wrap"><p>Nadir Choir is an invented group and this shop is a demonstration, so nothing here can be bought. The music is real: it is made in your browser while you listen.</p><a href="#top">Back to the player</a></div></footer>
+
+<dialog id="cart" aria-labelledby="cart-t">
+  <header><h2 class="lt" id="cart-t" data-t="Basket" data-w=".75"></h2><button id="shut" aria-label="Close the basket"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg></button></header>
+  <ul id="lines"></ul>
+  <p class="sum"><span>Total</span><b id="total"></b></p>
+  <p id="done" aria-live="polite"></p>
+  <button class="btn go" id="pay">Check out</button>
+</dialog>
+
+<script id="scene" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 size;                  // canvas in px
+uniform float S, cell, t, seed, grain;
+uniform vec3 a, b;                  // two things at most: centre x, y and radius, in units of S from the middle, y up
+uniform vec2 kind;                  // what they are
+uniform float mixb;                 // how much of the second one shows
+uniform vec4 beam;                  // the streak behind: angle, offset, width, strength
+uniform vec2 light;                 // the pointer
+uniform vec4 sky;                   // moon phase 0…1; latitude and sidereal angle (radians); daylight 0…1
+uniform vec3 c0, c1, c2, c3, c4;    // night, haze, glow, heat, core
+
+float sq(float x) { return x * x; }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y);
+}
+float fbm(vec2 p) { float v = 0., k = .5; for (int i = 0; i < 4; i++) { v += k * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; k *= .5; } return v; }
+/* the whole picture is one "temperature"; this turns it into ink, like a thermal print */
+vec3 ink(float v) {
+  vec3 c = mix(c0, c1, smoothstep(.02, .34, v));
+  c = mix(c, c2, smoothstep(.3, .58, v));
+  c = mix(c, c3, smoothstep(.62, .82, v));
+  return mix(c, c4, smoothstep(.82, 1.06, v));
+}
+float edge(float r, float R) { return smoothstep(1., 1. - 3. / (S * R), r); }
+
+/* a streak of light through the middle of the picture */
+float streak(vec2 p, vec4 k) {
+  vec2 d = vec2(cos(k.x), sin(k.x));
+  float s = dot(p, d), n = dot(p, vec2(-d.y, d.x)) - k.y - light.y * .03;
+  n += .14 * s * s;
+  float far = smoothstep(.4, -1.2, s), w = (.05 + .17 * far * far) * k.z;
+  float v = exp(-sq(n / w)) * mix(.62, 1.02, smoothstep(.2, -.5, s)) * smoothstep(1.7, .5, s);
+  float h = .3 * exp(-sq(n / (.24 + .4 * far))) * smoothstep(1.9, -.2, s);
+  return (v + h * (1. - v)) * k.w;
+}
+/* clear glass: the light wells up into a flame inside it */
+float glass(vec2 q, float ang, float under) {
+  float r = length(q); if (r > 1.05) return 0.; vec2 d = vec2(cos(ang), sin(ang));
+  float z = sqrt(max(0., 1. - r * r)), lens = 1. / (1. + .6 * z), al = dot(q, d), si = dot(q, vec2(d.y, -d.x));
+  float x = al * mix(1., lens * 1.35, .7) - light.y * .12, n = si * lens * 1.3 - .16 * al * al - .06 + light.x * .14;
+  float body = .57 * smoothstep(-.42, .4, .02 + .66 * exp(-sq((n + .08) / .34)) + .03 * sin(t * .4) - x);
+  float g = body + .56 * exp(-sq((x - .14) / .46) - sq((n + .03 + x * .16) / .2)) * smoothstep(-.2, .5, body * 2.);
+  g += .2 * smoothstep(.9, -.2, al) * (1. - body);
+  g *= mix(1., .3, smoothstep(.1, 1., al * .8 + si * .45 + .12));
+  return g + .13 * sq(1. - z) * smoothstep(.1, -1., si);
+}
+/* craters push the surface about; the light does the rest */
+vec2 dents(vec2 u, float n) {
+  vec2 i = floor(u * n), f = fract(u * n), s = vec2(0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(x, y), h = hash2(i + g + n * 7.3), d = f - g - .2 - .6 * h; float R = .1 + .34 * h.x * h.y + .05, l = length(d) / R;
+    s += d / (l * R + .001) * (smoothstep(.25, .85, l) * smoothstep(1.02, .85, l) * 1.1 - smoothstep(.95, 1.08, l) * smoothstep(1.7, 1.08, l) * .6) * step(.25, h.y);
+  }
+  return s;
+}
+float moon(vec2 q) {
+  float r2 = dot(q, q); if (r2 >= 1.) return 0.;
+  float z = sqrt(1. - r2), ph = sky.x * 6.28318;
+  vec2 u = q / (1. + z);
+  float sea = smoothstep(.42, .66, fbm(u * 3.1 + 4.7));
+  vec3 n = normalize(vec3(q + (dents(u, 3.) * .3 + dents(u + 3., 7.) * .26 + dents(u + 9., 15.) * .18) * (1. - .55 * sea), z));
+  vec3 L = normalize(vec3(sin(ph), .08, -cos(ph)));
+  float lit = max(0., dot(n, L)), soft = smoothstep(-.12, .5, dot(vec3(q, z), L));
+  return .07 + soft * (.1 + pow(lit, .75) * .56) * (1. - .42 * sea) + .05 * sq(1. - z);
+}
+/* a red world: dust on the move, lit from the lower left */
+float storm(vec2 q) {
+  float r = length(q); if (r >= 1.) return .3 * exp(-(r - 1.) * 7.) * smoothstep(.6, -.8, dot(q / r, vec2(.72, .69)));
+  float z = sqrt(1. - r * r); vec3 n = vec3(q, z);
+  vec2 u = vec2(atan(n.x, z) + t * .04, asin(q.y)); u = mat2(.94, .34, -.34, .94) * u;
+  vec2 w = vec2(fbm(u * 2. + 2.), fbm(u * 2. + 8.3 + t * .02));
+  float f = fbm(vec2(u.x * 1.4, u.y * 3.) + w * 1.5), d = dot(n, normalize(vec3(-.62, -.5, .6)));
+  float v = smoothstep(-.35, .8, d) * (.4 + .62 * smoothstep(.22, .72, f)) + .12 * smoothstep(.3, 1., d);
+  v *= 1. - .3 * smoothstep(.5, .7, fbm(u * vec2(3., 8.) + w)) * smoothstep(0., .4, d);
+  return max(v, .06) + .34 * pow(1. - z, 2.5) * smoothstep(.2, -.9, dot(q, vec2(.72, .69)));
+}
+/* rings: bands by radius, a real gap, and the planet's shadow across them */
+float rings(vec2 q) {
+  q = mat2(.93, -.36, .36, .93) * q;
+  float r = length(q), v = 0.;
+  if (r < 1.) {
+    float z = sqrt(1. - r * r), lat = q.y * .94 + z * .28, d = dot(vec3(q, z), normalize(vec3(-.7, .25, .55)));
+    float bands = .5 + .5 * sin(lat * 17. + 2.4 * noise(vec2(lat * 9., 3.)) + .5 * fbm(vec2(q.x * 3. + t * .06, lat * 14.)));
+    v = smoothstep(-.25, .85, d) * (.42 + .46 * bands * smoothstep(1., .2, abs(lat)));
+    v *= 1. - .7 * smoothstep(.05, 0., abs(q.y + .06 + .3 * sqrt(max(0., 1. - q.x * q.x)) * .55)) * smoothstep(-.2, .4, d);
+    v = max(v, .05) + .22 * pow(1. - z, 3.) * smoothstep(.3, -1., q.x);
+  }
+  vec2 k = vec2(q.x, q.y / .3); float R = length(k);
+  float band = smoothstep(1.28, 1.34, R) * smoothstep(2.42, 2.36, R);
+  float tone = .3 + .34 * noise(vec2(R * 34., 1.)) + .2 * noise(vec2(R * 90., 5.)) - .25 * smoothstep(1.62, 1.4, R);
+  tone *= 1. - .96 * smoothstep(.035, .02, abs(R - 2.03));
+  vec2 away = vec2(.74, .67);                                    // the sun's far side, in the plane of the rings
+  tone *= 1. - .9 * smoothstep(1.05, .85, abs(k.x * away.y - k.y * away.x)) * smoothstep(.0, .4, dot(k, away));
+  tone *= 1.1 - .3 * smoothstep(-2., 2.4, q.x);
+  if (q.y < 0. || r > 1.) v = mix(v, tone, band * (.9 + .1 * step(r, 1.)));
+  return v + .12 * exp(-sq(max(0., r - 1.) * 1.6));
+}
+/* ice coming apart in sunlight: a straight tail and a slow curved one */
+float comet(vec2 q) {
+  vec2 p = mat2(.77, -.64, .64, .77) * q;                       // the tail runs up and to the right
+  float s = max(p.x, 0.), r = length(p);
+  float n = p.y + .05 * s * s, w = .16 + .34 * s;
+  float grainy = fbm(vec2(s * 1.6 - t * .5, n / w * 3.4)), fine = noise(vec2(s * .9 - t * .8, n / w * 13.));
+  float dust = exp(-sq(n / w)) * exp(-s * .32) * (.42 + .6 * grainy + .16 * fine) * smoothstep(-.1, .5, p.x + .3 * exp(-n * n * 9.));
+  float ni = p.y - .16 * s, ion = .62 * exp(-sq(ni / (.03 + .045 * s))) * exp(-s * .22) * (.7 + .5 * noise(vec2(s * 5. - t * 2., 2.))) * step(0., p.x);
+  float head = 1.12 * exp(-sq(r / .24)) + .45 * exp(-r * 2.6);
+  return min(max(max(dust, ion), head), 1.05);
+}
+/* two arms, seen from the side of a hill */
+float spiral(vec2 q) {
+  q = mat2(.83, .56, -.56, .83) * q; q.y /= .4;
+  float r = length(q), th = atan(q.y, q.x), w = th * 2. - log(r + .03) * 5.4 + t * .05;
+  float cloud = fbm(q * 3.2 + vec2(cos(w), sin(w)) * .3), arm = pow(.5 + .5 * cos(w + cloud * 1.6), 1.5);
+  float v = exp(-r * .8) * (.2 + 1.05 * arm * (.4 + 1.1 * cloud)) * smoothstep(2.3, .8, r);
+  v *= 1. - .5 * pow(.5 + .5 * cos(w - 1.7 + cloud * 2.), 4.) * smoothstep(.12, .4, r);
+  return v * smoothstep(.0, .3, r) + .74 * exp(-sq(r / .3)) + .12 * exp(-r * 2.);
+}
+/* the sky overhead right now: the band is where the Milky Way really is */
+float dome(vec2 q) {
+  float r = length(q); if (r >= 1.) return 0.;
+  float alt = 1.5708 * (1. - r), az = atan(-q.x, q.y), la = sky.y;
+  float sd = sin(la) * sin(alt) + cos(la) * cos(alt) * cos(az), cd = sqrt(max(1e-4, 1. - sd * sd));
+  float ra = sky.z - atan(-sin(az) * cos(alt), (sin(alt) - sin(la) * sd) / cos(la));
+  float A = ra - 3.36603, sb = sd * .45598 + cd * .88999 * cos(A);
+  float l = 2.14557 - atan(cd * sin(A), sd * .88999 - cd * .45598 * cos(A)), B = asin(clamp(sb, -1., 1.));
+  float centre = .5 + .5 * cos(l), c = fbm(vec2(cos(l), sin(l)) * 3. + B * 6.) , f = fbm(vec2(cos(l), sin(l)) * 9. + B * 22. + 3.);
+  float v = exp(-sq(B / (.13 + .13 * centre))) * (.3 + .6 * centre) * (.5 + 1.05 * c);
+  v *= 1. - .6 * exp(-sq((B - .02 * sin(l * 5.)) / .035)) * smoothstep(.35, .6, f) * smoothstep(.2, .6, centre);
+  v += .2 * exp(-sq(B / .42)) + .1 * r * r;
+  return mix(v, .3 + .1 * r, sky.w);
+}
+/* the opening picture: a dark world's horizon, dawn breaking over it, and a streak going up through a glass moon */
+float rise(vec2 p, vec3 g) {
+  vec2 c = vec2(g.x - .62 + kind.y, g.y - 1.86), q = p - c; float R = 1.42, r = length(q);
+  vec2 sun = vec2(cos(1.02), sin(1.02)); float near = dot(q / r, sun);
+  float v = streak(p - g.xy, beam);
+  if (r < R) {
+    float dep = (R - r) / R, z = sqrt(max(0., 1. - r * r / (R * R)));
+    float lip = smoothstep(.55, 1., near);
+    v = v * .3 * exp(-dep * 16.) + .5 * exp(-dep * 90.) * lip + .26 * exp(-dep * 11.) * lip + .05 * fbm(q * 5.) * z;
+  } else {
+    float up = r - R;
+    v = max(v, .62 * exp(-up * 75.) * smoothstep(.5, .9, near) + .5 * exp(-sq(up / .05)) * smoothstep(.95, 1., near));
+    v += .3 * exp(-up * 4.) * smoothstep(.2, 1., near) * (1. - v);
+  }
+  vec2 m = (p - g.xy) / g.z; float mr = length(m);
+  v *= 1. - .7 * smoothstep(.98, 1., mr) * exp(-(mr - 1.) * 9.) * smoothstep(-.2, .7, dot(m, vec2(cos(beam.x), sin(beam.x))));
+  return mix(v, glass(m, beam.x, v), edge(mr, g.z));
+}
+float draw(float k, vec3 g, vec2 p, out float solid) {
+  vec2 q = (p - g.xy) / g.z; float r = length(q); solid = edge(r, g.z);
+  if (k < .5) { solid = 1.; return rise(p, g); }
+  if (k < 1.5) return moon(q);
+  if (k < 2.5) return storm(q);
+  if (k < 3.5) { return rings(q); }
+  if (k < 4.5) { solid = 0.; return comet(q); }
+  if (k < 5.5) { solid = 0.; return spiral(q); }
+  if (k < 6.5) return dome(q);
+  return glass(q, beam.x, 0.);
+}
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), p = vec2(px.x - size.x * .5, size.y * .5 - px.y) / S;
+  float so, v = kind.x > .5 && beam.w > 0. ? streak(p, beam) : 0.;
+  float k = draw(kind.x, a, p, so);
+  v = mix(max(v * (1. - .5 * so), k), k, so);
+  if (mixb > .001) { float o = draw(kind.y, b, p, so); v = mix(max(v, o * mixb), o, so * mixb); }
+
+  /* grain: it moves the temperature first, so tones break up into each other, then the ink itself */
+  float n1 = cell > 1.05 ? noise(px / cell + seed * 37.) : hash(px + seed * 37.), n2 = hash(floor(px / cell) + 91.7 + seed);
+  v += (n1 - .5) * grain * (.075 + .04 * smoothstep(.02, .3, v) - .05 * smoothstep(.5, .62, v));
+  gl_FragColor = vec4(ink(v) + (n2 - .5) * grain * .1, 1.);
+}
+</script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k;
+  const ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+
+  /* ── the lettering: every glyph is drawn here, as strokes on a grid ──
+     Cap height 10, lowercase from y 3, baseline y 10. "width | stroke; stroke", a stroke is x,y points;
+     its corners are rounded unless the point ends in "s" (sharp). "~" in front keeps corners tight. */
+  const GLYPHS = {
+    A: "9|0,10 0,0 9,0 9,10;0,6 9,6", B: "9|0,4.8 0,0s 8.2,0 8.2,4.8 0,4.8;0,4.8 9,4.8 9,10 0,10s 0,4.8", C: "8.6|8.6,0 0,0 0,10 8.6,10",
+    D: "9|0,5 0,0s 9,0 9,10 0,10s 0,5", E: "8.4|8.4,0 0,0 0,10 8.4,10;0,5 7,5", F: "8.4|8.4,0 0,0 0,10;0,5 7,5", G: "9|8.8,0 0,0 0,10 9,10 9,5.2s 5,5.2",
+    H: "9|0,0 0,10;9,0 9,10;0,5 9,5", I: "0|0,0 0,10", J: "7.6|7.6,0 7.6,10 0,10 0,7", K: "8.4|0,0 0,10;0,5 2.6,5;~8.2,0 2.6,5 8.4,10", L: "7.8|0,0 0,10 7.8,10",
+    M: "12|0,10 0,0 12,0 12,10;6,0 6,10", N: "9|~0,10 0,0 9,10 9,0", O: "9.4|4.7,0 9.4,0 9.4,10 0,10 0,0 4.7,0", P: "9|0,10 0,0s 9,0 9,6 0,6",
+    Q: "9.6|4.7,0 9.4,0 9.4,10 0,10 0,0 4.7,0;6.2,7 9.8,11.2", R: "9|0,10 0,0s 9,0 9,5.6 0,5.6;4,5.6 9,5.6 9,10", S: "9|8.8,0 0,0 0,5 9,5 9,10 .2,10",
+    T: "9.6|0,0 9.6,0;4.8,0 4.8,10", U: "9|0,0 0,10 9,10 9,0", V: "9.4|~0,0 4.7,10 9.4,0", W: "12|0,0 0,10 12,10 12,0;6,0 6,10", X: "8.8|0,0 8.8,10;8.8,0 0,10",
+    Y: "9|0,0 0,5.6 9,5.6 9,0;4.5,5.6 4.5,10", Z: "9|~0,0 9,0 0,10 9,10",
+    0: "8|4,0 8,0 8,10 0,10 0,0 4,0", 1: "2.4|~0,2 2.4,0 2.4,10", 2: "7.6|0,0 7.6,0 7.6,5 0,5 0,10 7.6,10", 3: "7.6|0,0 7.6,0 7.6,10 0,10;1.6,5 7.6,5",
+    4: "7.8|0,0 0,6.4 7.8,6.4;7.8,0 7.8,10", 5: "7.6|7.4,0 0,0s 0,4.6s 7.6,4.6 7.6,10 0,10", 6: "7.8|7.4,0 0,0 0,10 7.8,10 7.8,4.6 0,4.6", 7: "7.4|~0,0 7.4,0 2.8,10",
+    8: "8|4,0 7.6,0 7.6,4.8 .4,4.8 .4,0 4,0;4,4.8 8,4.8 8,10 0,10 0,4.8 4,4.8", 9: "7.8|7.8,5.4 0,5.4 0,0 7.8,0 7.8,10 .4,10",
+    a: "6.2|.4,3 6.2,3 6.2,10;6.2,6.2 0,6.2 0,10 6.2,10", b: "6.4|0,0 0,10s 6.4,10 6.4,3 0,3", c: "5.8|5.8,3 0,3 0,10 5.8,10", d: "6.4|6.4,0 6.4,10s 0,10 0,3 6.4,3",
+    e: "6.4|6,10 0,10 0,3 6.4,3 6.4,6.6 0,6.6", f: "3.8|3.8,0 1.4,0 1.4,10;0,3 3.8,3", g: "6.4|6.4,10 0,10 0,3 6.4,3s 6.4,13 .6,13", h: "6.2|0,0 0,10;0,3 6.2,3 6.2,10",
+    i: "0|0,3 0,10;0,.5 0,.6", j: "1.4|1.4,3 1.4,13 -.6,13;1.4,.5 1.4,.6", k: "5.8|0,0 0,10;0,6.4 1.8,6.4;~5.4,3 1.8,6.4 5.8,10", l: "1.4|0,0 0,10 1.4,10",
+    m: "9.8|0,10 0,3 9.8,3 9.8,10;4.9,3 4.9,10", n: "6.2|0,10 0,3s 6.2,3 6.2,10", o: "6.6|3.3,3 6.6,3 6.6,10 0,10 0,3 3.3,3", p: "6.4|0,13 0,3s 6.4,3 6.4,10 0,10",
+    q: "6.4|6.4,13 6.4,3s 0,3 0,10 6.4,10", r: "3.8|0,10 0,3 3.8,3", s: "5.8|5.6,3 0,3 0,6.5 5.8,6.5 5.8,10 .2,10", t: "4|1.4,.8 1.4,10 4,10;0,3 3.8,3",
+    u: "6.2|0,3 0,10 6.2,10;6.2,3 6.2,10", v: "6.4|~0,3 3.2,10 6.4,3", w: "9.8|0,3 0,10 9.8,10 9.8,3;4.9,3 4.9,10", x: "6|0,3 6,10;6,3 0,10",
+    y: "6.4|0,3 0,10 6.4,10;6.4,3 6.4,13 .6,13", z: "6|~0,3 6,3 0,10 6,10",
+    " ": "3|", ".": "0|0,9.9 0,10", ",": "0|0,9.8 0,11.6", ":": "0|0,4 0,4.1;0,9.9 0,10", "-": "4|0,5.6 4,5.6", "–": "7|0,5.6 7,5.6", "+": "5.6|0,5.6 5.6,5.6;2.8,2.8 2.8,8.4",
+    "/": "5|5,0 0,10", "'": "0|0,0 0,2", "&": "8.4|~8.4,10 1.4,3 1.4,0 6,0 6,3 0,6.4 0,10 5,10 8.4,6", "(": "1.8|1.8,-1 0,-1 0,11 1.8,11", ")": "1.8|0,-1 1.8,-1 1.8,11 0,11",
+    "!": "0|0,0 0,7;0,9.9 0,10", "?": "6.6|0,0 6.6,0 6.6,5 3,5 3,7.2;3,9.9 3,10", "°": "2.6|1.3,0 2.6,0 2.6,2.6 0,2.6 0,0 1.3,0", "%": "8|8,0 0,10;0,0 0,2;8,8 8,10", "·": "0|0,5.6 0,5.7", "#": "8|2.4,0 1.4,10;6.6,0 5.6,10;0,3.2 8,3.2;0,6.8 8,6.8",
+  };
+  const N = (n) => +n.toFixed(2);
+  /* one stroke → SVG path, with its corners rounded */
+  function stroke(s, r) {
+    if (s[0] === "~") { s = s.slice(1); r = .5; }
+    const pts = s.split(" ").map((q) => { const [x, y] = q.replace("s", "").split(",").map(Number); return { x, y, sharp: q.endsWith("s") }; });
+    let d = `M${pts[0].x} ${pts[0].y}`;
+    for (let i = 1; i < pts.length; i++) {
+      const b = pts[i], c = pts[i + 1], a = pts[i - 1];
+      if (!c || b.sharp) { d += `L${b.x} ${b.y}`; continue; }
+      const la = Math.hypot(a.x - b.x, a.y - b.y), lc = Math.hypot(c.x - b.x, c.y - b.y);
+      const k = Math.min(r, la * (i === 1 ? .96 : .5), lc * (i === pts.length - 2 ? .96 : .5));
+      const p = (o, l, m) => `${N(b.x + (o.x - b.x) / l * m)} ${N(b.y + (o.y - b.y) / l * m)}`;
+      d += `L${p(a, la, k)}C${p(a, la, k * .45)} ${p(c, lc, k * .45)} ${p(c, lc, k)}`;
+    }
+    return d;
+  }
+  /* a line of text → { d: path data, w: width }, in glyph units */
+  function letter(text, gap = 3, r = 2.8) {
+    let x = 0, d = "";
+    for (const ch of text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’‘]/g, "'").replace(/—/g, "–")) {
+      const g = GLYPHS[ch]; if (g === undefined) continue;
+      const [w, body] = g.split("|");
+      if (body) d += body.split(";").map((s) => shift(stroke(s, r), x)).join("");
+      x += +w + gap;
+    }
+    return { d, w: Math.max(0, x - gap) };
+  }
+  const shift = (d, dx) => { let odd = false; return d.replace(/-?[\d.]+/g, (n) => (odd = !odd) ? N(+n + dx) : n); };
+  const svgText = (t, w = .7, trace) => { const { d, w: len } = letter(t); return `<svg viewBox="-.5 -.5 ${N(len + 1)} ${/[a-z,]/.test(t) ? 14 : 11}" stroke-width="${w}" aria-hidden="true"><path d="${d}"${trace ? ' pathLength="1"' : ""}/></svg><span class="sr">${t}</span>`; };
+  document.querySelectorAll(".lt").forEach((e) => (e.innerHTML = svgText(e.dataset.t, e.dataset.w)));
+  function write(g, s, x, y, cap, weight = .8, align = 0) {
+    const L = letter(s), k = cap / 10;
+    g.save(); g.translate(x - L.w * k * align, y); g.scale(k, k); g.lineWidth = weight; g.lineCap = g.lineJoin = "round"; g.stroke(new Path2D(L.d)); g.restore();
+  }
+
+  /* ── WebGL ── */
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255), INK = (...c) => c.map(rgb);
+  function engine() {
+    const c = document.createElement("canvas"), gl = c.getContext("webgl", { antialias: false, alpha: false, preserveDrawingBuffer: true });
+    if (!gl) return null;
+    let pr, at; const make = () => {
+      pr = gl.createProgram(); at = {};
+      for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, $("scene").textContent.trim()]]) {
+        const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(s)); return false; }
+        gl.attachShader(pr, s);
+      }
+      gl.linkProgram(pr); gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const a = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0); return true;
+    };
+    if (!make()) return null;
+    c.addEventListener("webglcontextlost", (e) => e.preventDefault()); c.addEventListener("webglcontextrestored", make);
+    const base = { t: 6, seed: 1, grain: 1, a: [0, 0, .4], b: [0, 0, .1], kind: [0, 0], mixb: 0, beam: [.8, 0, 1, 0], light: [0, 0], sky: [.3, 0, 0, 0] };
+    /* draws into a 2D context; all the page's pictures share this one GL canvas */
+    return (g, w, h, ink, u) => {
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      gl.viewport(0, 0, w, h);
+      const all = { ...base, size: [w, h], S: Math.min(w, h), ...u, c0: ink[0], c1: ink[1], c2: ink[2], c3: ink[3], c4: ink[4] }; all.cell = all.cell || Math.max(1, all.S / 900);
+      for (const k in all) { const l = k in at ? at[k] : (at[k] = gl.getUniformLocation(pr, k)), v = all[k]; if (typeof v === "number") gl.uniform1f(l, v); else gl[`uniform${v.length}fv`](l, v); }
+      gl.drawArrays(gl.TRIANGLES, 0, 3); g.drawImage(c, 0, 0);
+    };
+  }
+  /* no WebGL: a lit ball and a band of light in plain gradients */
+  function plain(g, w, h, ink, u) {
+    const S = u.S || Math.min(w, h), c = (i, a = 1) => `rgba(${ink[i].map((v) => Math.round(v * 255))},${a})`, a = u.a || [0, 0, .4], x = w / 2 + a[0] * S, y = h / 2 - a[1] * S, R = a[2] * S;
+    g.fillStyle = c(0); g.fillRect(0, 0, w, h); const kind = u.kind ? u.kind[0] : 0;
+    if (kind === 6 || kind === 1) {                                     // the sky chart, or the moon at its phase
+      g.fillStyle = c(1); g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill(); if (kind === 6) return;
+      const p = (u.sky || [.3])[0], wax = p < .5, e = Math.cos(p * TAU) * R; g.fillStyle = c(2); g.beginPath(); g.arc(x, y, R, -Math.PI / 2, Math.PI / 2, !wax); g.ellipse(x, y, Math.abs(e), R, 0, Math.PI / 2, -Math.PI / 2, (e > 0) === wax); g.fill(); return;
+    }
+    g.save(); g.translate(x, y); g.rotate(-(u.beam ? u.beam[0] : .8)); g.globalAlpha = u.beam ? Math.min(1, u.beam[3]) : 1;
+    const l = g.createLinearGradient(0, -S * .3, 0, S * .3); [[0, c(1, 0)], [.35, c(1)], [.46, c(2)], [.5, c(3)], [.54, c(2)], [.65, c(1)], [1, c(1, 0)]].forEach((s) => l.addColorStop(...s)); g.fillStyle = l; g.fillRect(-3 * S, -S * .3, 6 * S, S * .6); g.globalAlpha = 1;
+    const o = g.createRadialGradient(-R * .4, 0, 0, -R * .2, 0, R * 1.2); [[0, c(3)], [.4, c(2)], [.8, c(1)], [1, c(0)]].forEach((s) => o.addColorStop(...s)); g.fillStyle = o; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill(); g.restore();
+  }
+  const live = engine() || plain, still = live === plain ? plain : engine() || live;
+  const fit = (cv, cap = 1.5) => { const r = cv.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, cap), w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return [cv.getContext("2d"), w, h, k]; };
+  const dot = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+
+  /* ── six tracks: a body, an orbit, and a score ──
+     k picks the shader; o is the orbit (width, height, tilt, where it starts); the rest is what the synth reads */
+  const TRACKS = [
+    { n: "Perihelion", k: 7, ink: INK("#15131f", "#2f2270", "#ff6a9e", "#7a2be0", "#130a38"), r: .25, beam: [.86, .8, 1], o: [.6, .37, -.42, 2.5], bpm: 74, bars: 44, root: 50, scale: [0, 2, 3, 5, 7, 9, 10], key: "D dorian", chords: [[0, 2, 4], [5, 0, 2], [3, 5, 0], [4, 6, 1]], wave: "triangle", cut: 1500, arp: .62, oct: 1, kick: 8, hat: .3, wind: .012,
+      note: "The closest pass. A slow pulse under a run of small notes that never lands in the same place twice.", made: "Triangle waves, a soft kick, one long echo" },
+    { n: "Salt Moon", k: 1, ink: INK("#12171b", "#17454f", "#7cc9bd", "#2a7f9c", "#0a2733"), r: .27, beam: [1.9, .7, .8], o: [.56, .4, .3, 2.45], bpm: 58, bars: 32, root: 45, scale: [0, 2, 4, 6, 7, 9, 11], key: "A lydian", chords: [[0, 2, 4], [1, 3, 5], [4, 6, 1], [0, 4, 6]], wave: "sine", cut: 2200, arp: .3, oct: 2, kick: 0, hat: 0, wind: .03,
+      note: "No beat, only tide. Glassy single notes with a great deal of room between them.", made: "Sines, soft pads and filtered air" },
+    { n: "Ringfall", k: 3, ink: INK("#17140f", "#4a3418", "#eda23f", "#c4491c", "#3a0f0a"), r: .16, beam: [.7, .6, .34], o: [.62, .3, -.5, 2.8], bpm: 96, bars: 52, root: 52, scale: [0, 2, 3, 5, 7, 8, 10], key: "E minor", chords: [[0, 2, 4], [0, 2, 5], [5, 0, 2], [6, 1, 3]], wave: "square", cut: 900, arp: .86, oct: 1, kick: 4, hat: .55, wind: .008,
+      note: "Thousands of pieces falling in step. The busiest score here, and the only one you could dance to.", made: "Hollow square waves, kick on every beat, brushed noise" },
+    { n: "Dust Season", k: 2, ink: INK("#1a1214", "#4f1b2c", "#f26a41", "#b8142e", "#2c0713"), r: .27, beam: [.4, .8, .4], o: [.58, .38, .22, 2.6], bpm: 66, bars: 36, root: 43, scale: [0, 1, 3, 5, 7, 8, 10], key: "G phrygian", chords: [[0, 2, 4], [1, 3, 5], [0, 3, 4], [6, 1, 3]], wave: "sawtooth", cut: 620, arp: .4, oct: 1, kick: 16, hat: .16, wind: .06,
+      note: "A storm that closes over everything and then stays. Low, grainy, and mostly made of wind.", made: "Dark saw waves behind a wall of noise" },
+    { n: "Long Period", k: 4, ink: INK("#11151d", "#193c69", "#78b9ee", "#2d50da", "#0a1040"), r: .3, beam: [.7, .5, 0], o: [.6, .27, -.72, 2.4], bpm: 82, bars: 44, root: 48, scale: [0, 2, 4, 5, 7, 9, 10], key: "C mixolydian", chords: [[0, 2, 4], [6, 1, 3], [3, 5, 0], [0, 4, 6]], wave: "triangle", cut: 2600, arp: .5, oct: 2, kick: 8, hat: .2, wind: .02,
+      note: "It is gone for seventy-six years at a time. Bright, quick phrases with a long tail after each one.", made: "High triangles into a very wide echo" },
+    { n: "Outer Arm", k: 5, ink: INK("#121815", "#134b39", "#93cc55", "#1f8f5a", "#062a22"), r: .36, beam: [.7, .5, 0], o: [.64, .34, .5, 2.2], bpm: 70, bars: 40, root: 47, scale: [0, 2, 3, 5, 7, 8, 11], key: "B harmonic minor", chords: [[0, 2, 4], [3, 5, 0], [4, 6, 1], [5, 0, 2]], wave: "sine", cut: 1700, arp: .55, oct: 1, kick: 0, hat: .1, wind: .025,
+      note: "The view from the edge, looking back in. Slow chords in a minor key, a very long way off.", made: "Sines, a choir of slow pads, no kick" },
+  ];
+  TRACKS.forEach((t) => { t.step = 60 / t.bpm / 4; t.len = t.bars * 16 * t.step; t.pos = 0; });
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const PLAY = '<svg class="ico" viewBox="0 0 18 18" aria-hidden="true"><path d="M4.500 2.500v13L15.500 9z"/></svg>', PAUSE = '<svg class="ico" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 3h3.200v12H4zM10.800 3H14v12h-3.200z"/></svg>';
+
+  /* ── the synth. Every note is worked out from its place in the track, so any moment can be scrubbed to ── */
+  const synth = (() => {
+    let ac = null, out, wet, echo, scope, wave, bins, bus = null, t0 = 0, step = 0, timer = 0, cur = null, on = false, clock = 0, vol = .7, noise;
+    const dice = (a, b) => { let x = Math.imul(a + 1, 374761393) + Math.imul(b + 7, 668265263); x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
+    const now = () => (ac ? ac.currentTime : performance.now() / 1000);
+    function wake() {
+      if (ac) return ac.resume();
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      try { ac = new AC(); } catch (e) { ac = null; return; }
+      out = ac.createGain(); out.gain.value = vol * vol * 1.9; const press = ac.createDynamicsCompressor(); press.threshold.value = -18; press.ratio.value = 5;
+      scope = ac.createAnalyser(); scope.fftSize = 2048; scope.smoothingTimeConstant = .82; wave = new Uint8Array(1024); bins = new Uint8Array(scope.frequencyBinCount);
+      press.connect(scope); press.connect(out); out.connect(ac.destination);
+      noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      /* a hall, made of fading noise */
+      const hall = ac.createBuffer(2, ac.sampleRate * 3.2, ac.sampleRate); for (const c of [0, 1]) { const h = hall.getChannelData(c); for (let i = 0; i < h.length; i++) h[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / h.length, 2.6); }
+      wet = ac.createConvolver(); wet.buffer = hall; const wg = ac.createGain(); wg.gain.value = .5; wet.connect(wg).connect(press);
+      echo = ac.createDelay(2); const fb = ac.createGain(), tone = ac.createBiquadFilter(); fb.gain.value = .42; tone.type = "lowpass"; tone.frequency.value = 2400; echo.connect(tone).connect(fb).connect(echo); tone.connect(press); tone.connect(wet);
+      synth.dry = press; return ac.resume();
+    }
+    const hz = (m) => 440 * Math.pow(2, (m - 69) / 12), pitch = (tr, deg, oct = 0) => { const n = tr.scale.length; return tr.root + tr.scale[((deg % n) + n) % n] + 12 * (Math.floor(deg / n) + oct); };
+    function tone(type, f, t, a, hold, r, g, cut, to = []) {
+      const o = ac.createOscillator(), v = ac.createGain(), l = ac.createBiquadFilter(); o.type = type; o.frequency.value = f; l.type = "lowpass"; l.frequency.setValueAtTime(cut, t); l.Q.value = .8;
+      v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + a); v.gain.setValueAtTime(g, t + a + hold); v.gain.exponentialRampToValueAtTime(.0001, t + a + hold + r);
+      o.connect(l).connect(v); for (const d of [bus.dry, ...to]) v.connect(d); o.start(t); o.stop(t + a + hold + r + .05); return o;
+    }
+    function hiss(t, r, g, f) { const s = ac.createBufferSource(), v = ac.createGain(), l = ac.createBiquadFilter(); s.buffer = noise; l.type = "highpass"; l.frequency.value = f; v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(.0001, t + r); s.connect(l).connect(v).connect(bus.dry); v.connect(bus.wet); s.start(t, dice(step, 3)); s.stop(t + r + .05); }
+    function notes(tr, i, t) {
+      const at = i % 16, bar = Math.floor(i / 16), ch = tr.chords[Math.floor(bar / 2) % tr.chords.length], p = i / (tr.bars * 16), full = ss(0, .16, p) * (1 - ss(.9, 1, p)) * (.72 + .28 * Math.cos(p * TAU * 2 + Math.PI)), s = tr.step, id = tr.root * 100;
+      if (at === 0 && bar % 2 === 0) ch.forEach((d, q) => { for (const de of [-1, 1]) { const o = tone(tr.wave === "sine" ? "triangle" : tr.wave, hz(pitch(tr, d, q === 0 ? 0 : 1)), t, s * 7, s * 16, s * 14, .03 * (tr.wave === "triangle" ? 1.6 : tr.wave === "sine" ? 1.8 : .8), tr.cut * (.5 + .6 * full), [bus.wet]); o.detune.value = de * 6; } });
+      if (at === 0 || (at === 10 && dice(bar, id) > .45)) tone("sine", hz(pitch(tr, ch[0], -1)), t, .03, s * 4, s * 6, .15 * (.4 + .6 * full), 700);
+      if (dice(i, id) < tr.arp * (.25 + .75 * full) * (at % 2 ? .55 : 1)) { const q = Math.floor(dice(i, id + 1) * 5), d = ch[q % 3] + (q > 2 ? tr.scale.length : 0); tone(tr.wave === "sawtooth" ? "triangle" : tr.wave, hz(pitch(tr, d, tr.oct)), t, .006, .02, .45 + dice(i, id + 2) * .9, (tr.wave === "square" ? .035 : .085) * (.5 + .5 * dice(i, id + 3)), tr.cut * 2.2, [bus.echo, bus.wet]); }
+      if (tr.kick && at % tr.kick === 0 && full > .3) { const o = tone("sine", 118, t, .003, .03, .3, .34 * full, 900); o.frequency.exponentialRampToValueAtTime(44, t + .13); }
+      if (tr.hat && at % 2 === 0 && dice(i, id + 5) < tr.hat * 1.4) hiss(t, .06 + .1 * dice(i, id + 6), .035 * tr.hat * (.4 + full), 6500);
+    }
+    function drop() { if (!bus) return; const b = bus; bus = null; for (const g of [b.dry, b.wet, b.echo]) g.gain.setTargetAtTime(0, ac.currentTime, .05); setTimeout(() => { b.air && b.air.stop(); for (const g of [b.dry, b.wet, b.echo]) g.disconnect(); }, 500); }
+    function raise(tr) {
+      bus = {}; for (const [k, to] of [["dry", synth.dry], ["wet", wet], ["echo", echo]]) { bus[k] = ac.createGain(); bus[k].gain.setValueAtTime(0, ac.currentTime); bus[k].gain.linearRampToValueAtTime(1, ac.currentTime + .08); bus[k].connect(to); }
+      echo.delayTime.setTargetAtTime(Math.min(1.9, tr.step * 3), ac.currentTime, .02);
+      const a = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(); a.buffer = noise; a.loop = true; f.type = "bandpass"; f.frequency.value = 520; f.Q.value = .7; g.gain.value = tr.wind; lfo.frequency.value = .07; lg.gain.value = 300;
+      lfo.connect(lg).connect(f.frequency); a.connect(f).connect(g); g.connect(bus.dry); g.connect(bus.wet); a.start(); lfo.start(); bus.air = { stop() { a.stop(); lfo.stop(); } };
+    }
+    function tick() { if (!on || !ac || !bus) return; const ahead = document.hidden ? 1.6 : .28; while (step < cur.bars * 16 && t0 + step * cur.step < ac.currentTime + ahead) { const t = t0 + step * cur.step; if (t > ac.currentTime - .02) notes(cur, step, Math.max(t, ac.currentTime + .005)); step++; } }
+    return {
+      dry: null,
+      async start(tr, pos) { await wake(); if (ac) drop(); cur = tr; on = true; t0 = now() + (ac ? .06 : 0) - pos; step = Math.ceil(pos / tr.step); if (ac) { raise(tr); clearInterval(timer); timer = setInterval(tick, 70); tick(); } },
+      stop() { on = false; clearInterval(timer); if (ac) drop(); },
+      get pos() { return clamp(now() - t0, 0, cur ? cur.len : 0); },
+      get on() { return on; }, get silent() { return !ac; },
+      set vol(v) { vol = v; if (ac) out.gain.setTargetAtTime(v * v * 1.9, ac.currentTime, .03); },
+      /* what the picture listens to */
+      hear() { if (!ac || !on) return null; scope.getByteTimeDomainData(wave); scope.getByteFrequencyData(bins); let r = 0, lo = 0, hi = 0; for (let i = 0; i < 1024; i += 4) r += (wave[i] - 128) ** 2; for (let i = 1; i < 8; i++) lo += bins[i]; for (let i = 24; i < 160; i++) hi += bins[i]; return { wave, rms: Math.sqrt(r / 256) / 128, low: lo / 7 / 255, high: hi / 136 / 255 }; },
+    };
+  })();
+
+  /* ── player ── */
+  let now = 0, from = null, swap = 1, playing = false, held = null, dirty = true, busy = 0;
+  const T = () => TRACKS[now];
+  $("list").innerHTML = TRACKS.map((t, i) => `<li><button data-i="${i}"><i></i><span class="lt">${svgText(t.n, .85)}</span><span>${mmss(t.len)}</span></button></li>`).join("");
+  function show(first) {
+    for (const id of ["name", "under"]) { const e = $(id); e.innerHTML = svgText(T().n.toUpperCase(), .5, true); if (id === "under") e.lastChild.remove(); e.classList.remove("in"); if (!first) { void e.offsetWidth; e.classList.add("in"); } }
+    document.querySelectorAll("[data-i]").forEach((b) => { const y = +b.dataset.i === now; if (b.closest("#grid")) return; b.setAttribute("aria-current", y); });
+    label();
+  }
+  function label() {
+    const w = playing ? "Pause" : "Play"; for (const id of ["play", "pp"]) { $(id).innerHTML = playing ? PAUSE : PLAY; $(id).setAttribute("aria-label", `${w} ${T().n}`); }
+    document.querySelectorAll("#grid button").forEach((b) => (b.textContent = playing && +b.dataset.i === now ? "Pause" : "Play this one"));
+    dirty = true;
+  }
+  async function play() { playing = true; label(); const mine = ++busy, t = T(); if (t.pos >= t.len - .1) t.pos = 0; await synth.start(t, t.pos); if (mine !== busy && !playing) synth.stop(); }
+  function pause() { if (synth.on) T().pos = synth.pos; busy++; playing = false; synth.stop(); label(); }
+  const toggle = () => (playing ? pause() : play());
+  function go(i, start = playing) {
+    i = (i + 6) % 6; if (i === now) { if (start && !playing) play(); return; }
+    if (playing && synth.on) T().pos = synth.pos; if (synth.on) synth.stop();
+    from = now; now = i; swap = calm.matches ? 1 : 0; if (calm.matches) from = null; show(); if (start) play(); else dirty = true;
+  }
+  function seek(f, done = true) { const t = T(); t.pos = clamp(f, 0, .9995) * t.len; if (done && playing) play(); dirty = true; }
+  $("play").addEventListener("click", toggle); $("pp").addEventListener("click", toggle);
+  $("prev").addEventListener("click", () => { const p = playing && synth.on ? synth.pos : T().pos; if (p > 4) seek(0); else go(now - 1); });
+  $("next").addEventListener("click", () => go(now + 1));
+  $("list").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) (+b.dataset.i === now ? toggle() : go(+b.dataset.i, true)); });
+  $("seek").addEventListener("input", (e) => { held = e.target.value / 1000; $("seek").style.setProperty("--v", held); dirty = true; });
+  $("seek").addEventListener("change", () => { if (held !== null) seek(held); held = null; });
+  const VOL = ['<svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7v4h2.500L8.500 14.500v-11L4.500 7zM11.500 6.500a3.500 3.500 0 0 1 0 5M13.800 4.300a6.600 6.600 0 0 1 0 9.400"/></svg>', '<svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7v4h2.500L8.500 14.500v-11L4.500 7zM12 7l4 4M16 7l-4 4"/></svg>'];
+  let mute = false; const volume = () => { const v = $("vol").value / 100; $("vol").style.setProperty("--v", v); synth.vol = mute ? 0 : v; $("mute").innerHTML = VOL[+(mute || !v)]; $("mute").setAttribute("aria-pressed", mute); };
+  $("vol").addEventListener("input", () => { mute = false; volume(); }); $("mute").addEventListener("click", () => { mute = !mute; volume(); });
+  addEventListener("keydown", (e) => {
+    if ($("cart").open || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === " " && !/BUTTON|INPUT|A/.test(e.target.tagName)) { e.preventDefault(); toggle(); }
+  });
+
+  /* ── the picture ── */
+  let pull = [0, 0], lean = [0, 0], low = 0, loud = 0, bright = 0, geo = null, hot = false, scrub = false;
+  function body(t, w, h, tall) { return tall ? [t.k === 4 ? -.1 : 0, .1, t.r * (t.k === 5 ? .8 : .82)] : [(t.k === 4 ? -.36 : -.2) - (w / h < 1.45 ? .08 : 0), .05, t.r]; }
+  function stage(time) {
+    const [g, w, h, k] = fit($("view"), 1.5), tall = w / h < .9, S = tall ? Math.min(h * .8, w * 1.28) : Math.min(h, w * .72), t = T(), ear = calm.matches ? null : synth.hear();
+    low += ((ear ? ear.low : 0) - low) * .2; loud += ((ear ? Math.min(1, ear.rms * 4) : 0) - loud) * .16; bright += ((ear ? ear.high : 0) - bright) * .12;
+    const e = ss(0, 1, swap), A = from === null ? t : TRACKS[from], ink = A.ink.map((c, i) => c.map((v, j) => mix(v, t.ink[i][j], e)));
+    const b = body(t, w, h, tall), o = body(A, w, h, tall), z = 1 - Math.pow(1 - swap, 3);
+    /* the old body goes past you, the new one comes in from far away */
+    const old = [o[0] - 1.9 * swap * swap, o[1] - .5 * swap * swap, o[2] * (1 + 5 * swap * swap * swap)], neu = [mix(.7, b[0], z), mix(.42, b[1], z), b[2] * mix(.04, 1, z) * (1 + low * .07)];
+    const main = from === null ? neu : old, angle = mix(A.beam[0], t.beam[0], e) + (ear ? .03 * Math.sin(time * .6) * loud : 0), c = from === null ? neu : [mix(o[0], b[0], e), mix(o[1], b[1], e)];
+    live(g, w, h, ink, { S, a: main, b: neu, kind: [A.k, t.k], mixb: from === null ? 0 : ss(0, .35, swap), t: time, light: [lean[0] + low * .5, lean[1] + bright * 1.4],
+      beam: [angle, c[1] * Math.cos(angle) - c[0] * Math.sin(angle), mix(A.beam[1], t.beam[1], e) * (1 + loud * .55), Math.min(1.12, mix(A.beam[2], t.beam[2], e) * (1 + loud * .22))], sky: [.32 + low * .06, 0, 0, 0], grain: 1 + loud * .5, seed: calm.matches ? 1 : Math.floor(time * 9) % 16 });
+
+    const x = w / 2 + neu[0] * S, y = h / 2 - neu[1] * S, R = neu[2] * S, r = b[2] * S * (t.k === 5 ? .72 : t.k === 4 ? .5 : t.k === 3 ? 1.5 : 1); g.strokeStyle = g.fillStyle = "#fff";
+    /* round the body: a ring that is also the waveform */
+    const R2 = r * 1.24; g.globalAlpha = .85 * e; g.lineWidth = Math.max(.9, k); g.beginPath();
+    for (let i = 0; i <= 512; i++) { const a = i / 512 * TAU - 1.9, f = Math.sin(i / 512 * Math.PI), v = ear ? (ear.wave[i * 1.99 | 0] - 128) / 128 : 0, q = R2 * (1 + v * .42 * f); g[i ? "lineTo" : "moveTo"](x + Math.cos(a) * q, y + Math.sin(a) * q); } g.stroke();
+    g.globalAlpha = .5 * e; g.beginPath(); g.arc(x - r * 1.05, y + r * 1.1, r * .55, 0, TAU); g.stroke();
+    /* the orbit is the length of the track */
+    const f = held !== null ? held : (playing && synth.on ? synth.pos : t.pos) / t.len, os = tall ? .6 : 1, rx = t.o[0] * S * os, ry = t.o[1] * S * (tall ? .92 : 1), rot = t.o[2] * (tall ? 1.3 : 1), a0 = t.o[3], cx = w / 2 + b[0] * S, cy = h / 2 - b[1] * S;
+    geo = { cx: cx / k, cy: cy / k, rx: rx / k, ry: ry / k, rot, a0 };
+    const at = (a) => { const u = Math.cos(a) * rx, v = Math.sin(a) * ry; return [cx + u * Math.cos(rot) - v * Math.sin(rot), cy + u * Math.sin(rot) + v * Math.cos(rot)]; };
+    g.globalAlpha = .5 * e; g.lineWidth = Math.max(.9, k * .9); g.beginPath(); g.ellipse(cx, cy, rx, ry, rot, 0, TAU); g.stroke();
+    g.globalAlpha = .6 * e; g.beginPath(); for (let i = 0; i < 48; i++) { const a = a0 + i / 48 * TAU, [ax, ay] = at(a), l = (i % 12 ? 4 : 9) * k, d = Math.hypot(ax - cx, ay - cy); g.moveTo(ax, ay); g.lineTo(ax + (ax - cx) / d * l, ay + (ay - cy) / d * l); } g.stroke();
+    g.globalAlpha = e; g.lineWidth = 2.4 * k; if (f > .001) { g.beginPath(); g.ellipse(cx, cy, rx, ry, rot, a0, a0 + f * TAU); g.stroke(); }
+    const [px, py] = at(a0 + f * TAU), pr = (hot || scrub ? 11 : 8.5) * k * (1 + low * .35); dot(g, px, py, pr); if (hot || scrub) { g.lineWidth = k; g.beginPath(); g.arc(px, py, pr + 7 * k, 0, TAU); g.stroke(); } g.globalAlpha = 1;
+
+    /* the white ellipse is the play button */
+    const bd = -t.beam[0], pw = Math.max(92, r / k * 1.2), ph = Math.max(48, pw * .5), s = Math.sin(t.beam[0]), q = Math.cos(t.beam[0]), btn = $("play");
+    btn.style.width = pw + "px"; btn.style.height = ph + "px"; btn.style.setProperty("--back", -bd + "rad"); btn.style.opacity = e;
+    const mx = (x + Math.abs(s) * r * .74) / k, my = (y + Math.abs(q) * r * .74) / k, big = 1 + low * .1;
+    btn.style.transform = `translate(${mx - pw / 2}px,${my - ph / 2}px) rotate(${bd}rad) scale(${big})`;
+    /* where the title crosses the white, it prints dark: a second copy, clipped to the ellipse */
+    const un = $("under"), ox = mx - un.offsetLeft, oy = my - un.offsetTop, pts = []; un.style.opacity = e;
+    for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, u = Math.cos(a) * pw / 2 * big, v = Math.sin(a) * ph / 2 * big; pts.push(`${N(ox + u * Math.cos(bd) - v * Math.sin(bd))}px ${N(oy + u * Math.sin(bd) + v * Math.cos(bd))}px`); } un.style.clipPath = `polygon(${pts})`;
+    const sec = f * t.len, tx = clamp(px / k + 16, 8, w / k - 50); $("tip").style.transform = `translate(${tx}px,${py / k - 30}px)`; $("tip").textContent = mmss(sec);
+    $("time").textContent = `${mmss(sec)} / ${mmss(t.len)}`; if (held === null) { $("seek").value = Math.round(f * 1000); $("seek").style.setProperty("--v", f); } $("seek").setAttribute("aria-valuetext", `${mmss(sec)} of ${mmss(t.len)}`);
+  }
+  /* scrubbing: the nearest point on the orbit to the pointer */
+  function onOrbit(e) {
+    const b = $("view").getBoundingClientRect(), x = e.clientX - b.left - geo.cx, y = e.clientY - b.top - geo.cy, u = x * Math.cos(geo.rot) + y * Math.sin(geo.rot), v = -x * Math.sin(geo.rot) + y * Math.cos(geo.rot), a = Math.atan2(v / geo.ry, u / geo.rx);
+    return { f: (((a - geo.a0) / TAU) % 1 + 1) % 1, d: Math.hypot(u - Math.cos(a) * geo.rx, v - Math.sin(a) * geo.ry) };
+  }
+  const st = $("stage"), free = (e) => !e.target.closest("button, a, input, .deck");
+  st.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse") pull = [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2]; if (!geo) return;
+    const o = onOrbit(e); if (scrub) { let d = o.f - held; if (d > .5) held = 0; else if (d < -.5) held = .999; else held = o.f; dirty = true; return; }
+    const n = free(e) && o.d < 20; if (n !== hot) { hot = n; dirty = true; st.classList.toggle("near", n); }
+  });
+  st.addEventListener("pointerdown", (e) => { if (e.button || !free(e) || !geo) return; const o = onOrbit(e); if (o.d < (e.pointerType === "mouse" ? 20 : 34)) { e.preventDefault(); scrub = true; held = o.f > .94 && T().pos < 9 ? 0 : o.f; st.setPointerCapture(e.pointerId); st.classList.add("scrub"); dirty = true; } });
+  const letgo = () => { if (!scrub) return; scrub = false; st.classList.remove("scrub"); seek(held); held = null; };
+  st.addEventListener("pointerup", letgo); st.addEventListener("pointercancel", letgo); st.addEventListener("touchmove", (e) => { if (scrub) e.preventDefault(); }, { passive: false });
+  st.addEventListener("pointerleave", () => { pull = [0, 0]; });
+
+  /* ── the system ── */
+  const ORB = [[.13, 46, 1.2], [.2, 62, 4.6], [.275, 84, 2.4], [.345, 58, .3], [.415, 72, 3.7], [.485, 92, 5.55]];
+  TRACKS.forEach((t, i) => { const b = document.createElement("button"); b.dataset.i = i; b.setAttribute("aria-label", `Play ${t.n}`); b.innerHTML = `<canvas width="220" height="220"></canvas><span>${t.n}</span>`; $("orrery").append(b); b.addEventListener("click", () => (i === now ? toggle() : go(i, true))); });
+  const pebbles = [...$("orrery").querySelectorAll("button")];
+  function pebbleArt() { TRACKS.forEach((t, i) => { const g = pebbles[i].firstChild.getContext("2d"), z = { 7: .4, 1: .5, 3: .2, 2: .44, 4: .3, 5: .3 }[t.k]; still(g, 220, 220, t.ink, { S: 220, a: [t.k === 4 ? -.18 : 0, t.k === 4 ? -.16 : 0, z], kind: [t.k, 0], beam: [t.beam[0], 0, .8, 0], cell: 1.2 }); }); }
+  function system() {
+    const [g, w, h, k] = fit($("orbits"), 2), tall = w < h, cx = w / 2, cy = h * (tall ? .5 : .49), m = tall ? h * .82 : w * .96; g.clearRect(0, 0, w, h); g.strokeStyle = g.fillStyle = "#fff"; g.lineWidth = k * .9;
+    const rot = tall ? 1.15 : -.12, sq = tall ? .74 : .5;
+    g.beginPath(); g.ellipse(cx, cy, m * .052, m * .026, -.7, 0, TAU); g.fill();
+    ORB.forEach(([r, size, a0], i) => {
+      const t = TRACKS[i], f = (i === now && playing && synth.on ? synth.pos : t.pos) / t.len, a = a0 + f * TAU, rx = r * m, ry = rx * sq, me = i === now;
+      g.globalAlpha = me ? .95 : .34; g.beginPath(); g.ellipse(cx, cy, rx, ry, rot, 0, TAU); g.stroke();
+      if (f > .001) { g.globalAlpha = 1; g.lineWidth = 2.2 * k; g.beginPath(); g.ellipse(cx, cy, rx, ry, rot, a0, a); g.stroke(); g.lineWidth = k * .9; }
+      const sx = Math.cos(a0) * rx, sy = Math.sin(a0) * ry; g.globalAlpha = .9; dot(g, cx + sx * Math.cos(rot) - sy * Math.sin(rot), cy + sx * Math.sin(rot) + sy * Math.cos(rot), 2.6 * k);
+      const u = Math.cos(a) * rx, v = Math.sin(a) * ry, x = clamp((cx + u * Math.cos(rot) - v * Math.sin(rot)) / k, 42, w / k - 42), y = (cy + u * Math.sin(rot) + v * Math.cos(rot)) / k, z = size * (tall ? .74 : clamp(w / k / 1360, .62, 1.1)) * (me ? 1 + low * .14 : 1);
+      const s = pebbles[i].style; s.width = s.height = z + "px"; s.transform = `translate(${x - z / 2}px,${y - z / 2}px)`;
+    }); g.globalAlpha = 1;
+  }
+
+  /* ── notes ── */
+  $("grid").innerHTML = TRACKS.map((t, i) => `<li><h4 class="lt" style="font-weight:400">${svgText(t.n, .75)}</h4><p>${t.note}</p><small>${t.key}, ${t.bpm} beats a minute<br>${t.made}</small><button data-i="${i}">Play this one</button></li>`).join("");
+  $("grid").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) (+b.dataset.i === now ? toggle() : go(+b.dataset.i, true)); });
+
+  /* ── the record ── */
+  const FMT = { Vinyl: ["One 180 gram record in a printed sleeve, with the six scores on the inside.", 28, "Posted in January"], Cassette: ["Sixty copies on chrome tape. Three bodies on each side, with the wind left in.", 14, "Posted in January"], Download: ["The six scores played once each and saved as WAV, plus the sleeve as a poster.", 9, "Sent on release day"] };
+  const COL = { Violet: 0, Amber: 2, Ice: 4 }; let fmt = "Vinyl", col = "Violet"; const cart = new Map();
+  const radio = (id, name, list, cur) => ($(id).innerHTML = list.map((v) => `<label><input type="radio" name="${name}" value="${v}"${v === cur ? " checked" : ""}>${v}</label>`).join(""));
+  radio("fmt", "fmt", Object.keys(FMT), fmt); radio("col", "col", Object.keys(COL), col);
+  function shop() { const [a, p, s] = FMT[fmt]; $("about").textContent = a; $("price").textContent = `€${p}`; $("ship").textContent = s; $("cols").hidden = fmt !== "Vinyl"; $("sleeve").classList.toggle("shut", fmt !== "Vinyl"); art(); }
+  $("fmt").addEventListener("change", (e) => { fmt = e.target.value; shop(); }); $("col").addEventListener("change", (e) => { col = e.target.value; shop(); });
+  function art() {
+    const t = TRACKS[COL[col]], v = $("vinyl").getContext("2d"), c = 450;
+    still(v, 900, 900, t.ink, { S: 900, a: [0, 0, .5], kind: [7, 0], beam: [.9, 0, 1, 0], cell: 1 });
+    v.strokeStyle = t.ink[0].map ? `rgba(${t.ink[4].map((q) => q * 255 | 0)},.5)` : "#000"; v.lineWidth = 1; for (let r = 170; r < 440; r += 4) { v.globalAlpha = r % 54 < 4 ? 1 : .42; v.lineWidth = r % 54 < 4 ? 5 : 1; v.beginPath(); v.arc(c, c, r, 0, TAU); v.stroke(); } v.globalAlpha = 1;
+    v.fillStyle = `rgb(${t.ink[0].map((q) => q * 255 | 0)})`; dot(v, c, c, 150); v.strokeStyle = "#fff"; v.lineWidth = 1.4; v.beginPath(); v.arc(c, c, 138, 0, TAU); v.stroke(); write(v, "SLOW BODIES", c, c - 82, 17, .8, .5); write(v, "Side one", c, c + 66, 13, .9, .5); v.fillStyle = "#fff"; v.beginPath(); v.ellipse(c, c, 34, 34, 0, 0, TAU); v.fill(); v.fillStyle = "#15131f"; dot(v, c, c, 10);
+    const [g, w, h, k] = fit($("cover"), 2), S = w, a = [.06, .03, .23], x = w / 2 + a[0] * S, y = h / 2 - a[1] * S, R = a[2] * S, d = .86, m = w * .06;
+    still(g, w, h, t.ink, { S, a, kind: [7, 0], beam: [d, a[1] * Math.cos(d) - a[0] * Math.sin(d), .9, 1], cell: Math.max(1, k * .8) });
+    g.strokeStyle = g.fillStyle = "#fff"; g.lineWidth = k * .9; for (let i = 0; i < 6; i++) { const q = R * (1.25 + i * .3); g.globalAlpha = .85 - i * .1; g.beginPath(); g.ellipse(x, y, q, q * .62, -.5, 0, TAU); g.stroke(); const u = Math.cos(i * 1.9 + .6) * q, vv = Math.sin(i * 1.9 + .6) * q * .62; g.globalAlpha = 1; dot(g, x + u * Math.cos(-.5) - vv * Math.sin(-.5), y + u * Math.sin(-.5) + vv * Math.cos(-.5), (2.2 + i % 3 * 1.4) * k); }
+    g.beginPath(); g.ellipse(x + Math.sin(d) * R * .74, y + Math.cos(d) * R * .74, R * .6, R * .28, -d, 0, TAU); g.fill();
+    write(g, "SLOW BODIES", m, m, w * .06, .62); write(g, "Nadir Choir", w - m, h - m - w * .03, w * .03, .8, 1);
+  }
+  function basket() {
+    const n = [...cart.values()].reduce((a, b) => a + b.n, 0), sum = [...cart.values()].reduce((a, b) => a + b.n * b.p, 0); $("basket").textContent = `Basket, ${n}`; $("total").textContent = `€${sum}`; $("pay").disabled = !n; $("pay").style.opacity = n ? 1 : .5;
+    $("lines").innerHTML = n ? [...cart].map(([k, l]) => `<li><span>${k}</span><b style="font-weight:400">€${l.n * l.p}</b><small>${l.s}</small><span class="qty"><button data-k="${k}" data-d="-1" aria-label="One ${k} fewer">−</button><output>${l.n}</output><button data-k="${k}" data-d="1" aria-label="One ${k} more">+</button></span></li>`).join("") : "<li><small>Nothing in here yet. The record is at the bottom of the page.</small></li>";
+  }
+  const openCart = () => { $("done").textContent = ""; basket(); $("cart").showModal(); };
+  $("add").addEventListener("click", () => { const k = fmt === "Vinyl" ? `Vinyl, ${col.toLowerCase()}` : fmt, l = cart.get(k) || { n: 0, p: FMT[fmt][1], s: FMT[fmt][2] }; l.n++; cart.set(k, l); openCart(); });
+  $("basket").addEventListener("click", openCart); $("shut").addEventListener("click", () => $("cart").close()); $("cart").addEventListener("click", (e) => { if (e.target === $("cart")) $("cart").close(); });
+  $("lines").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const { k, d } = b.dataset, l = cart.get(k); l.n += +d; if (l.n < 1) cart.delete(k); $("done").textContent = ""; basket(); const again = [...$("lines").querySelectorAll("button")].find((x) => x.dataset.k === k && x.dataset.d === d); (again || $("shut")).focus(); });
+  $("pay").addEventListener("click", () => { cart.clear(); basket(); $("done").textContent = "Thank you. This is a demonstration shop, so nothing was charged and nothing is on its way."; $("shut").focus(); });
+
+  /* ── one loop, only for what is on screen ── */
+  const see = new Map([[$("view"), true], [$("orbits"), false], [$("vinyl"), false]]), io = new IntersectionObserver((l) => l.forEach((e) => { see.set(e.target, e.isIntersecting); dirty = true; })); see.forEach((_, c) => io.observe(c));
+  let last = 0, time = 6, spin = 0, beat = 0;
+  function draw() { if (see.get($("view"))) stage(time); else if (playing) { const e = synth.hear(); low += ((e ? e.low : 0) - low) * .2; } if (see.get($("orbits"))) system(); if (see.get($("vinyl"))) $("vinyl").style.transform = `rotate(${spin}rad)`; }
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    if (playing && synth.on && synth.pos >= T().len - .02) { T().pos = 0; synth.stop(); go(now + 1, true); }
+    if (document.hidden) { last = 0; return; }
+    const dt = last ? Math.min(.1, (ms - last) / 1000) : 0; last = ms;
+    if (calm.matches) { if (playing && ms - beat > 500) { beat = ms; dirty = true; } if (dirty) { dirty = false; draw(); } return; }
+    time += dt * (1 + loud * 1.6); if (playing) spin += dt * 1.6; if (swap < 1) { swap = Math.min(1, swap + dt / 1.5); if (swap === 1) from = null; }
+    for (const i of [0, 1]) lean[i] += (pull[i] - lean[i]) * (1 - Math.exp(-dt * 3)); draw();
+  }
+  let wait = 0; addEventListener("resize", () => { dirty = true; clearTimeout(wait); wait = setTimeout(art, 100); });
+  /* a hidden tab has no frames, so the next track is started from here */
+  setInterval(() => { if (document.hidden && playing && synth.on && synth.pos >= T().len - .02) { T().pos = 0; synth.stop(); go(now + 1, true); swap = 1; from = null; } }, 1000);
+  volume(); show(true); shop(); basket(); pebbleArt(); stage(time); system(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

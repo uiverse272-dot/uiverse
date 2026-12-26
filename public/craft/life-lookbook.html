@@ -1,0 +1,353 @@
+<!doctype html>
+<!-- Lookbook on a rail — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Six knitted and outdoor layers hang on a rail. Slide along, change the yarn or cloth colour and the garment is
+     knitted again, hold the magnifier over the fabric, pick a size and fill a bag that adds up.
+     Every garment is drawn by the script: outlines plus folds make a height map, and one lamp lights it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Six layers for a wet autumn</title>
+<style>
+  :root {
+    --stone: #d3d8da; --stone-2: #c2c9cc; --paper: #f4f6f6; --ink: #14191d; --soft: #4a545b; --line: #aab3b8; --acid: #d6ee2f;
+    --font: "Helvetica Neue", "Segoe UI", Arial, sans-serif; --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--stone); color: var(--ink); font: 400 16px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  h1, h2 { font-weight: 300; letter-spacing: -.035em; line-height: 1; }
+  small { font-size: 13px; color: var(--soft); }
+
+  .book { display: grid; grid-template-columns: minmax(0, 1fr) 372px; grid-template-rows: auto minmax(0, 1fr); height: max(100vh, 660px); max-height: 1100px; }
+  .top { padding: 30px 40px 0; } .top h1 { font-size: clamp(34px, 4.6vw, 68px); max-width: 15em; }
+
+  /* the rail */
+  .stage { position: relative; min-width: 0; overflow: hidden; touch-action: pan-y; cursor: grab; background: linear-gradient(transparent 82%, rgb(20 25 29 / .10) 100%); }
+  .stage:active { cursor: grabbing; }
+  .bar { position: absolute; inset: 27px 0 auto; height: 11px; background: linear-gradient(#5b646a, #f3f6f7 28%, #b3bcc1 52%, #4a5258); box-shadow: 0 16px 14px -4px rgb(20 25 29 / .28); }
+  .strip { position: absolute; left: 50%; top: 18px; bottom: 14px; display: flex; transition: transform .65s var(--ease); will-change: transform; }
+  .strip.held { transition: none; }
+  .peg { position: relative; flex: none; height: 100%; aspect-ratio: 450 / 640; margin-left: -4%; transform-origin: 50% 3%; }
+  .peg.on { z-index: 1; } .peg canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .peg.swing { animation: swing 1.5s ease-out; }
+  @keyframes swing { 0% { transform: rotate(0); } 18% { transform: rotate(var(--by)); } 42% { transform: rotate(calc(var(--by) * -.55)); } 66% { transform: rotate(calc(var(--by) * .28)); } 100% { transform: rotate(0); } }
+  .lens { position: absolute; left: 0; top: 0; width: 186px; height: 186px; margin: -93px 0 0 -93px; border-radius: 50%; z-index: 2; cursor: none; touch-action: none; box-shadow: 0 0 0 5px #eef1f2, 0 0 0 6px #7d888e, 0 18px 30px 2px rgb(20 25 29 / .38); }
+  .lens canvas { width: 100%; height: 100%; border-radius: 50%; display: block; }
+  .lens::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(60% 40% at 32% 16%, rgb(255 255 255 / .35), transparent); box-shadow: inset 0 0 18px rgb(20 25 29 / .35); }
+  .step { position: absolute; bottom: 24px; z-index: 3; width: 50px; height: 50px; display: grid; place-items: center; background: var(--paper); }
+  .step:hover { background: #fff; } .step:disabled { opacity: .45; cursor: default; }
+  .step svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  #prev { left: 40px; } #next { left: 92px; }
+
+  /* the look */
+  .look { grid-column: 2; grid-row: 1 / 3; background: var(--paper); padding: 26px 30px 24px; display: flex; flex-direction: column; overflow: auto; }
+  .bag { align-self: flex-end; min-height: 44px; padding: 0 2px; border-bottom: 1px solid var(--ink); font-size: 15px; }
+  .look h2 { font-size: 40px; padding-top: 28px; } .look .bag + div { margin-top: auto; }
+  .look .what { margin-top: 12px; color: var(--soft); }
+  .look .price { margin-top: 10px; font-size: 20px; }
+  fieldset { border: 0; margin-top: 20px; min-width: 0; } legend { font-size: 14px; color: var(--soft); margin-bottom: 8px; }
+  legend b { color: var(--ink); font-weight: 500; }
+  .dyes, .sizes { display: flex; gap: 8px; }
+  .dyes label { position: relative; width: 74px; height: 56px; cursor: pointer; } .dyes canvas { width: 100%; height: 100%; display: block; }
+  input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
+  .dyes label:has(:checked)::after { content: ""; position: absolute; inset: auto 0 -7px; height: 3px; background: var(--ink); }
+  label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .sizes label { position: relative; flex: 1; height: 46px; display: grid; place-items: center; border: 1px solid var(--line); }
+  .sizes label:has(:checked) { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .sizes label:has(:disabled) { color: #66717a; background: linear-gradient(to top right, transparent calc(50% - .6px), #8d979d 0 calc(50% + .6px), transparent 0); }
+  .fit { margin-top: 8px; font-size: 14px; color: var(--soft); min-height: 21px; }
+  .add { margin-top: 18px; min-height: 56px; padding: 8px 18px; background: var(--acid); font-weight: 500; font-size: 17px; display: flex; justify-content: space-between; align-items: center; transition: background-color .15s; }
+  .add:hover { background: #c4dd18; }
+  .look small { margin-top: 12px; }
+
+  /* pairs */
+  .pairs { background: var(--ink); color: #eef1f2; padding: 72px 40px 80px; }
+  .pairs h2 { font-size: clamp(34px, 4vw, 56px); }
+  .pairs ul { list-style: none; display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 32px; margin-top: 40px; align-items: end; }
+  .pairs canvas { width: 100%; display: block; background: #2a3238; }
+  .pairs h3 { font-size: 20px; font-weight: 400; margin-top: 16px; line-height: 1.35; } .pairs p { color: #b5bfc5; }
+  .pairs .add { width: 100%; color: var(--ink); } .pairs :focus-visible, .pairs .add:focus-visible { outline-color: #fff; }
+
+  dialog { margin: 0 0 0 auto; width: min(440px, 100vw); height: 100%; max-height: none; border: 0; background: var(--paper); color: var(--ink); padding: 26px 30px; }
+  dialog[open] { display: flex; flex-direction: column; } dialog::backdrop { background: rgb(20 25 29 / .5); }
+  dialog header { display: flex; justify-content: space-between; align-items: center; } dialog h2 { font-size: 36px; }
+  .shut { min-height: 44px; border-bottom: 1px solid var(--ink); }
+  .rows { list-style: none; margin-top: 18px; flex: 1; overflow: auto; }
+  .rows li { display: grid; grid-template-columns: 76px 1fr auto; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .rows canvas { width: 76px; height: 98px; background: var(--stone); }
+  .count { display: flex; align-items: center; margin-top: 6px; } .count button { width: 40px; height: 40px; border: 1px solid var(--line); font-size: 19px; line-height: 1; } .count span { min-width: 38px; text-align: center; }
+  .sum { border-top: 1px solid var(--ink); padding-top: 14px; } .sum div { display: flex; justify-content: space-between; } .sum .all { font-size: 22px; margin: 6px 0 12px; } .sum .add { width: 100%; }
+  .none { padding: 28px 0; color: var(--soft); }
+
+  @media (max-width: 1080px) { .book { grid-template-columns: minmax(0, 1fr) 320px; } .look { padding-inline: 22px; } .dyes label { width: 66px; } .top { padding-inline: 28px; } #prev { left: 28px; } #next { left: 80px; } }
+  @media (max-width: 820px) {
+    .book { display: block; height: auto; max-height: none; } .top { padding: 22px 20px 0; } .top h1 { max-width: 9em; }
+    .stage { height: min(66vh, 640px); min-height: 400px; } .step { bottom: 14px; } #prev { left: 20px; } #next { left: 72px; }
+    .lens { width: 138px; height: 138px; margin: -69px 0 0 -69px; }
+    .look { padding: 14px 20px 28px; } .look h2 { margin-top: 0; padding-top: 6px; } .bag { margin-bottom: 0; }
+    .pairs { padding: 52px 20px 60px; } .pairs ul { grid-template-columns: 1fr; gap: 44px; } dialog { padding: 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, .peg.swing { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="book">
+    <header class="top"><h1>Six layers for a wet autumn</h1></header>
+    <section class="stage" aria-label="The rail">
+      <div class="bar"></div><div class="strip" id="strip"></div>
+      <button class="step" id="prev" aria-label="Previous look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button>
+      <button class="step" id="next" aria-label="Next look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button>
+    </section>
+    <form class="look" id="look">
+      <button type="button" class="bag" id="bag"></button>
+      <div aria-live="polite"><h2 id="name"></h2><p class="what" id="what"></p></div>
+      <p class="price" id="price"></p>
+      <fieldset><legend>Colour: <b id="dye"></b></legend><div class="dyes" id="dyes"></div></fieldset>
+      <fieldset><legend>Size</legend><div class="sizes" id="sizes"></div></fieldset>
+      <p class="fit" id="fit"></p>
+      <button class="add"><span id="put">Add to bag</span><span id="cost"></span></button>
+      <small>A made-up maker. Prices are samples and nothing is sent.</small>
+    </form>
+  </div>
+  <section class="pairs" aria-labelledby="ph"><h2 id="ph">Wear one over another</h2><ul id="pairs"></ul></section>
+</main>
+<dialog id="sheet" aria-labelledby="bh"><header><h2 id="bh">Your bag</h2><button class="shut" id="shut">Close</button></header><ul class="rows" id="rows"></ul><div class="sum" id="sum"></div></dialog>
+
+<script>
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], money = (n) => "£" + n.toLocaleString("en-GB"), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- what is for sale ---------- */
+const DYES = { fog: ["Fog", [186, 193, 196]], ink: ["Ink", [44, 53, 64]], lichen: ["Lichen", [196, 212, 48]], slate: ["Slate", [96, 112, 125]], tarn: ["Tarn", [38, 98, 108]], bark: ["Bark", [112, 88, 74]] };
+const LOOKS = [
+  { id: "coat", name: "Long melton coat", what: "Wool pressed so tight that drizzle sits on top of it. Cut to go over a jumper.", price: 385, dyes: ["slate", "ink", "bark"], gone: ["XL"], chest: 112 },
+  { id: "cable", name: "Cable jumper", what: "Five cables, a ribbed hem that grips, and enough wool to stand up by itself.", price: 168, dyes: ["lichen", "fog", "tarn"], gone: [], chest: 106 },
+  { id: "parka", name: "Waxed parka", what: "Waxed cotton with a storm flap over the zip. It creases, and the creases stay yours.", price: 295, dyes: ["ink", "lichen", "slate"], gone: ["XS"], chest: 118 },
+  { id: "roll", name: "Ribbed roll neck", what: "Fine lambswool in one long rib. The collar folds once, or twice in January.", price: 124, dyes: ["fog", "ink", "bark"], gone: [], chest: 94 },
+  { id: "cardi", name: "Moss stitch cardigan", what: "A slow, knobbly stitch and five horn buttons. The pockets hold a whole paperback.", price: 182, dyes: ["tarn", "fog", "lichen"], gone: ["S", "XL"], chest: 108 },
+  { id: "gilet", name: "Quilted gilet", what: "Thin wadding, a high collar and no sleeves to get in the way.", price: 146, dyes: ["bark", "ink", "lichen"], gone: [], chest: 102 },
+];
+const SIZES = ["XS", "S", "M", "L", "XL"], PAIRS = [["roll", "coat", "fog", "slate"], ["cardi", "parka", "tarn", "ink"], ["cable", "gilet", "fog", "bark"]];
+const state = { at: 1, size: "M", dye: LOOKS.map((l) => l.dyes[0]), bag: [] };
+
+/* ---------- cloth. One small tile of height per fabric, S pixels to the unit ---------- */
+const S = 2, TAU = Math.PI * 2;
+const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
+/* one knitted stitch: two loops leaning into a V. x and y in stitches */
+const vee = (x, y) => { const a = Math.abs((x - Math.floor(x)) * 2 - 1), side = 1 - Math.pow(Math.abs(a * 2 - 1), 2.2), run = y + a * .62; return side * (.35 + .65 * Math.pow(.5 + .5 * Math.cos(TAU * run), .6)); };
+const bump = (d) => Math.max(0, 1 - d * d);
+const KNITS = {
+  plain: [6, 5, (x, y) => vee(x / 6, y / 5)],
+  rib: [10, 5, (x, y) => { const r = .5 + .5 * Math.cos(TAU * x / 10); return Math.pow(r, .7) * .75 + vee(x / 5 + .25, y / 5) * r * .5; }],
+  finerib: [7, 4, (x, y) => { const r = .5 + .5 * Math.cos(TAU * x / 7); return Math.pow(r, .6) * .8 + vee(x / 7 + .5, y / 4) * r * .35; }],
+  moss: [10, 10, (x, y) => { let h = 0; for (const [i, j] of [[0, 0], [10, 0], [0, 10], [10, 10], [5, 5]]) h = Math.max(h, bump(Math.hypot((x - i) / 3.7, (y - j) / 3.9))); return Math.sqrt(h) * (.86 + .14 * Math.sin((x + y) * 2.2)); }],
+  /* a cable: two ropes that swap over every half turn, with moss and a purl gutter on either side */
+  cable: [44, 40, (x, y) => {
+    const c = x - 22, t = TAU * y / 40, w = 5.6; let h = 0;
+    for (const s of [1, -1]) { const d = (c - s * 5.4 * Math.sin(t)) / w, over = .5 + .5 * s * Math.cos(t); if (Math.abs(d) < 1) { const v = Math.sqrt(1 - d * d) * (1.5 + over * 1.1) + vee(d * 1.1 + .5, (y - s * c * .3) / 5) * .55; h = Math.max(h, v); } }
+    if (h > .2) return h; const e = Math.abs(c); return e < 14 ? .12 : KNITS.moss[2]((x + 40) % 10, y % 10) * .8;
+  }],
+  twill: [6, 6, (x, y) => .5 + .5 * Math.sin(TAU * (x + y) / 3)],
+  wax: [90, 90, (x, y) => .5 + .5 * Math.sin(x * TAU / 1.5) * Math.sin(y * TAU / 1.5)],
+  quilt: [90, 46, (x, y) => { const t = Math.abs(y / 23 - 1), n = noise(x * .16, 3) * .5 + noise(x * .4, 9) * .3; return Math.pow(Math.max(0, 1 - Math.pow(t, 2.6)), .6) * 7 - Math.pow(t, 5) * n * 5; }],
+};
+/* deep: how proud the pattern stands. gap: how dark the hollows are. fuzz: light caught by loose fibre at the edges. shine and tight: wax and nylon */
+const FEEL = { plain: [1.5, .5, 0, 1, .45], rib: [2.1, .4, 0, 1, .4], finerib: [1.3, .4, 0, 1, .32], moss: [2.8, .4, 0, 1, .45], cable: [2.6, .4, 0, 1, .5], twill: [.1, .8, 0, 1, .1], wax: [.08, .1, .3, 16, .04], quilt: [1, 0, .34, 20, .25] };
+const tiles = {};
+function tile(k) {
+  if (tiles[k]) return tiles[k];
+  const [w, h, f] = KNITS[k], W = w * S, H = h * S, v = new Float32Array(W * H), gx = new Float32Array(W * H), gy = new Float32Array(W * H), d = FEEL[k][0]; let top = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) top = Math.max(top, v[y * W + x] = f(x / S, y / S));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; gx[i] = (v[y * W + (x + 1) % W] - v[y * W + (x + W - 1) % W]) * d * S / 2; gy[i] = (v[(y + 1) % H * W + x] - v[(y + H - 1) % H * W + x]) * d * S / 2; }
+  for (let i = 0; i < v.length; i++) v[i] = clamp(v[i] / top, 0, 1);
+  return tiles[k] = { W, H, v, gx, gy };
+}
+function blur(a, w, h, r) { /* three box blurs are close to a soft one */
+  r = Math.max(1, Math.round(r)); const n = r * 2 + 1; let b = new Float32Array(a.length);
+  for (let k = 0; k < 3; k++) {
+    for (let y = 0; y < h; y++) { let s = 0; for (let x = -r; x < w; x++) { s += x + r < w ? a[y * w + x + r] : 0; if (x - r - 1 >= 0) s -= a[y * w + x - r - 1]; if (x >= 0) b[y * w + x] = s / n; } }
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y < h; y++) { s += y + r < h ? b[(y + r) * w + x] : 0; if (y - r - 1 >= 0) s -= b[(y - r - 1) * w + x]; if (y >= 0) a[y * w + x] = s / n; } }
+  }
+  return a;
+}
+const board = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const flip = (d) => { let n = 0; return d.replace(/-?\d+(\.\d+)?/g, (v) => n++ % 2 ? v : 450 - v); };   /* mirror a path about x = 225; paths use M L C Q Z */
+
+/* sharp creases at odd angles, with soft dents between them */
+const crease = (x, y, s) => { const k = noise(x * .02 + s, y * .02) * 46, u = x * .82 + y * .57 + k, v = y * .82 - x * .57 + k * .6; let h = noise(u * .021 + s, v * .017) * 1.1; for (const [f, g, a] of [[.03, .011, .5], [.013, .034, .42], [.05, .03, .16]]) h += Math.pow(1 - Math.abs(noise(u * f + s * 3, v * g + s) * 2 - 1), 5) * a; return h; };
+
+/* light one piece of cloth: outline, then folds [path, width, height], then the fabric on top */
+function piece(g, d, dye, knit, o = {}) {
+  const n = d.match(/-?\d+(\.\d+)?/g).map(Number), xs = n.filter((_, i) => !(i % 2)), ys = n.filter((_, i) => i % 2), pad = 8;
+  const x0 = Math.floor(Math.min(...xs)) - pad, y0 = Math.floor(Math.min(...ys)) - pad, w = Math.ceil(Math.max(...xs)) + pad - x0, h = Math.ceil(Math.max(...ys)) + pad - y0;
+  const low = board(w, h), l = low.getContext("2d", { willReadFrequently: true }), read = () => l.getImageData(0, 0, w, h).data, high = new Float32Array(w * h);
+  l.translate(-x0, -y0); l.fill(new Path2D(d)); let px = read(); const m = new Float32Array(w * h); for (let i = 0; i < m.length; i++) m[i] = px[i * 4 + 3] / 255;
+  for (const [r, k] of [[o.round ?? 12, (o.puff ?? 20)], [3, 3]]) { const b = blur(m.slice(), w, h, r / 1.7); for (let i = 0; i < b.length; i++) high[i] += b[i] * k; }
+  for (const fine of [false, true]) {
+    const f = (o.folds || []).filter((v) => (v[1] < 7) === fine); if (!f.length) continue;
+    l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = "source-over"; l.fillStyle = "#000"; l.fillRect(0, 0, w, h); l.translate(-x0, -y0); l.globalCompositeOperation = "lighter"; l.lineCap = "round";
+    for (const [p, wide, up] of f) { const c = Math.min(255, Math.abs(up) * 100); l.strokeStyle = up > 0 ? `rgb(${c} 0 0)` : `rgb(0 ${c} 0)`; l.lineWidth = wide; l.stroke(new Path2D(p)); }
+    px = read(); const b = new Float32Array(w * h); for (let i = 0; i < b.length; i++) b[i] = (px[i * 4] - px[i * 4 + 1]) / 100; blur(b, w, h, fine ? 1.4 : 4); for (let i = 0; i < b.length; i++) high[i] += b[i] * (fine ? 4.5 : 10);
+  }
+  /* cloth hangs in long soft waves, more of them near the hem */
+  const hang = o.hang ?? 9, turn = o.turn || 0, cs = Math.cos(turn), sn = Math.sin(turn), seed = o.seed || 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x + x0, Y = y + y0, a = X * cs + Y * sn, b = Y * cs - X * sn, t = .25 + .75 * clamp(y / h, 0, 1); high[y * w + x] += noise(a * .034 + seed, b * .0045 + seed) * hang * t * 1.6 + noise(a * .09 + seed + 7, b * .014) * hang * .35 + (o.crush ? crease(a, b, seed) * o.crush : 0); }
+  const hx = new Float32Array(w * h), hy = new Float32Array(w * h); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; hx[i] = (high[i + 1] - high[i - 1]) / 2; hy[i] = (high[i + w] - high[i - w]) / 2; }
+
+  const out = board(w * S, h * S), c = out.getContext("2d", { willReadFrequently: true }), T = tile(knit), [, fuzz, shine, tight, gap] = FEEL[knit], W = w * S, H = h * S; c.scale(S, S); c.translate(-x0, -y0); c.fill(new Path2D(d));
+  const im = c.getImageData(0, 0, W, H), p = im.data, L = [-.46, -.52, .72], V = [-.248, -.28, .927], dark = o.dark ?? 1, sx = (o.shift || 0) * S;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4; if (!p[i + 3]) continue;
+    const fx = Math.min(w - 1.01, x / S), fy = Math.min(h - 1.01, y / S), ix = fx | 0, iy = fy | 0, u = fx - ix, v = fy - iy, j = iy * w + ix, A = (1 - u) * (1 - v), B = u * (1 - v), C = (1 - u) * v, D = u * v;
+    const gx = hx[j] * A + hx[j + 1] * B + hx[j + w] * C + hx[j + w + 1] * D, gy = hy[j] * A + hy[j + 1] * B + hy[j + w] * C + hy[j + w + 1] * D;
+    const X = x + x0 * S - 450 + sx, Y = y + y0 * S; let a = Math.round(X * cs + Y * sn + gx * 4) % T.W, b = Math.round(Y * cs - X * sn + gy * 4) % T.H; if (a < 0) a += T.W; if (b < 0) b += T.H;
+    const t = b * T.W + a, nx = -(gx + T.gx[t]), ny = -(gy + T.gy[t]), z = 1 / Math.sqrt(nx * nx + ny * ny + 1), lit = Math.max(0, (nx * L[0] + ny * L[1] + L[2]) * z) / .72;
+    const speck = hash(x, y), fall = 1.05 - (Y / S) * .00034 - Math.max(0, X / S) * .0006, k = (.24 + .76 * lit) * (1.12 - gap * (1 - T.v[t])) * fall * dark * (1 + (speck - .5) * (shine ? .03 : .13)), rim = (1 - z) * fuzz * 34 * dark;
+    const s = shine ? Math.pow(Math.max(0, (nx * V[0] + ny * V[1] + V[2]) * z), tight) * shine * 120 * dark : 0;
+    p[i] = dye[0] * k + rim + s; p[i + 1] = dye[1] * k + rim + s; p[i + 2] = dye[2] * k + rim * 1.05 + s * 1.04;
+  }
+  c.putImageData(im, 0, 0);
+  g.save(); g.shadowColor = "rgb(8 12 15 / .55)"; g.shadowBlur = (o.lift ?? 5) * S; g.shadowOffsetX = 2 * S; g.shadowOffsetY = 3 * S; g.drawImage(out, x0, y0, w, h); g.restore();
+}
+const stitch = (g, d, w = 1, a = .45) => { g.save(); g.lineWidth = w; g.strokeStyle = `rgb(8 12 15 / ${a})`; g.stroke(new Path2D(d)); g.translate(.9, .9); g.strokeStyle = `rgb(255 255 255 / ${a * .35})`; g.stroke(new Path2D(d)); g.restore(); };
+function button(g, x, y, r, c) { g.save(); g.shadowColor = "rgb(8 12 15 / .7)"; g.shadowBlur = 6; g.shadowOffsetY = 4; const f = g.createRadialGradient(x - r * .4, y - r * .5, 0, x, y, r * 1.1); c.forEach((v, i) => f.addColorStop(i / (c.length - 1), v)); g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.restore(); g.strokeStyle = "rgb(8 12 15 / .4)"; g.lineWidth = .8; g.beginPath(); g.arc(x, y, r * .66, 0, TAU); g.stroke(); g.fillStyle = "rgb(8 12 15 / .8)"; if (r > 4) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.arc(x + i * r * .24, y + j * r * .24, r * .12, 0, TAU); g.fill(); } }
+const HORN = ["#c9b29a", "#7a5f49", "#382a20"], STEEL = ["#fff", "#aab4b9", "#454d52"];
+function hanger(g) {
+  g.save(); g.lineCap = "round"; g.lineWidth = 3.4; g.strokeStyle = "#5a646a"; const hook = new Path2D("M225 58L225 40C225 30 239 30 239 17C239 2 211 2 211 17"); g.stroke(hook); g.lineWidth = 1.2; g.strokeStyle = "#f4f7f8"; g.translate(-.7, -.5); g.stroke(hook); g.restore();
+  const f = g.createLinearGradient(0, 50, 0, 88); f.addColorStop(0, "#e3c9a2"); f.addColorStop(1, "#9c7c55"); g.fillStyle = f; g.fill(new Path2D("M138 98C172 70 204 54 225 54C246 54 278 70 312 98L312 108C276 84 246 70 225 70C204 70 174 84 138 108Z"));
+}
+const both = (g, d, dye, knit, o = {}) => { piece(g, d, dye, knit, o); piece(g, flip(d), dye, knit, { ...o, turn: -(o.turn || 0), seed: (o.seed || 0) + 3.7, folds: (o.folds || []).map(([p, w, u]) => [flip(p), w, u * .85]) }); };
+
+/* ---------- the six patterns ---------- */
+const SLEEVE = "M122 86C92 98 80 134 73 196L48 456C47 466 54 470 64 471L88 473C97 473 101 468 102 460L134 250Z", CUFF = "M49 450L45 502C45 509 51 512 60 513L82 515C92 515 96 511 97 505L103 456Q74 458 49 450Z";
+const BODY = "M178 62C152 76 124 82 105 96C114 136 124 170 124 214C124 300 118 380 114 470Q225 488 336 470C332 380 326 300 326 214C326 170 336 136 345 96C326 82 298 76 272 62C262 86 244 94 225 94C206 94 188 86 178 62Z", HEM = "M115 464L111 508Q112 517 122 518Q225 530 328 518Q338 517 339 508L335 464Q225 482 115 464Z";
+const ARM = { turn: .08, round: 15, puff: 26, hang: 7, folds: [["M80 196C94 208 108 210 122 204", 12, -.8], ["M74 222C90 232 104 232 120 224", 12, .7], ["M72 246C88 252 100 250 116 240", 10, -.8], ["M62 330C74 338 88 336 104 326", 14, .6], ["M58 356C72 362 84 360 100 350", 10, -.7], ["M54 420C66 432 82 434 98 428", 12, .7], ["M54 440C66 448 82 450 96 446", 9, -.7]] };
+const TORSO = [["M118 110C140 136 146 170 142 214", 16, .8], ["M128 122C136 146 134 174 128 200", 9, -.9], ["M332 110C312 136 306 170 310 220", 16, .7], ["M322 124C314 148 318 176 324 200", 9, -.9], ["M122 262C150 280 176 316 184 380", 14, .5], ["M326 284C300 300 280 340 272 404", 14, .5], ["M120 428C160 420 176 440 214 446", 12, .6], ["M330 436C296 426 280 442 246 450", 12, .6], ["M170 72C184 100 200 112 225 114", 8, -.5]];
+const DRAW = {
+  cable(g, c) {
+    piece(g, "M182 60C196 46 254 46 268 60C262 92 244 100 225 100C206 100 188 92 182 60Z", c, "plain", { dark: .5, hang: 2, lift: 0 }); piece(g, "M182 62C190 44 260 44 268 62C250 54 200 54 182 62Z", c, "rib", { dark: .8, hang: 1, puff: 8, round: 4 }); hanger(g);
+    both(g, SLEEVE, c, "cable", { ...ARM, shift: 16 }); both(g, CUFF, c, "rib", { turn: .06, round: 9, puff: 16, hang: 4 });
+    piece(g, BODY, c, "cable", { folds: TORSO, shift: 22, puff: 30, round: 18 }); stitch(g, "M107 98C116 138 125 172 125 214", 1.4, .5); stitch(g, flip("M107 98C116 138 125 172 125 214"), 1.4, .5);
+    piece(g, HEM, c, "rib", { round: 9, puff: 18, hang: 7 }); piece(g, "M174 66C178 56 184 54 189 58C196 78 210 85 225 85C240 85 254 78 261 58C266 54 272 56 276 66C268 98 248 107 225 107C202 107 182 98 174 66Z", c, "rib", { round: 6, puff: 14, hang: 2, lift: 3 });
+  },
+  roll(g, c) {
+    hanger(g); const slim = (d) => d.replace(/^M122 86/, "M126 86");
+    both(g, slim(SLEEVE), c, "finerib", ARM); both(g, CUFF, c, "finerib", { turn: .06, round: 8, puff: 14, hang: 3 });
+    piece(g, "M178 66C152 78 128 84 110 98C120 136 132 172 134 214C136 300 130 390 128 506Q225 522 322 506C320 390 314 300 316 214C318 172 330 136 340 98C322 84 298 78 272 66C262 86 244 94 225 94C206 94 188 86 178 66Z", c, "finerib", { folds: TORSO, puff: 32, round: 20, hang: 8 }); stitch(g, "M112 100C122 138 133 174 134 214", 1.2, .5); stitch(g, flip("M112 100C122 138 133 174 134 214"), 1.2, .5);
+    piece(g, "M184 44C196 34 254 34 266 44C254 54 196 54 184 44Z", c, "finerib", { dark: .45, hang: 0, lift: 0 }); piece(g, "M182 44C200 56 250 56 268 44C271 58 276 80 279 92C262 112 244 116 225 116C206 116 188 112 171 92C174 80 179 58 182 44Z", c, "finerib", { round: 10, puff: 24, hang: 5, folds: [["M178 84C196 100 250 102 272 84", 9, .7], ["M184 58C200 70 240 72 262 60", 6, -.6]] });
+  },
+  coat(g, c) {
+    piece(g, "M176 56Q225 40 274 56L262 250H188Z".replace("H188", "L188 250"), [52, 60, 66], "twill", { dark: .55, lift: 0 }); hanger(g);
+    both(g, "M122 86C90 98 78 136 71 200L44 498C43 508 50 512 62 513L92 516C101 516 104 510 105 502L136 250Z", c, "twill", { ...ARM, crush: 1.6 }); both(g, "M47 470L105 478L104 486L46 478Z", c, "twill", { hang: 1, puff: 6, round: 3, lift: 2 });
+    const front = "M176 58C150 74 122 82 104 96C114 140 122 178 120 230C114 350 102 470 94 602Q160 616 234 612L236 236L190 90Z", F = { puff: 26, round: 15, hang: 15, crush: 1.6, folds: [["M118 112C142 138 148 176 144 230", 16, .8], ["M130 126C138 150 136 180 128 206", 9, -.9], ["M128 262C150 300 150 420 138 596", 18, .7], ["M186 330C180 420 188 520 182 606", 16, .6], ["M160 360C156 440 160 520 156 604", 11, -.8]] };
+    piece(g, flip(front), c, "twill", { ...F, seed: 4, folds: F.folds.map(([p, w, u]) => [flip(p), w, u]) }); piece(g, front, c, "twill", F); stitch(g, "M229 240L227 606", .9, .35);
+    for (const s of [(d) => d, flip]) { piece(g, s("M176 60L152 122L172 134L160 150C180 190 204 218 232 240C228 180 212 120 194 70Z"), c, "twill", { hang: 3, puff: 16, round: 7, crush: 1.4 }); piece(g, s("M126 384L188 392L187 416L124 408Z"), c, "twill", { hang: 1, puff: 9, round: 4 }); stitch(g, s("M106 98C116 142 123 180 121 226"), 1, .5); }
+    piece(g, "M172 54C194 38 256 38 278 54C290 72 298 92 302 110L272 130C266 108 254 88 244 78Q225 84 206 78C196 88 184 108 178 130L148 110C152 92 160 72 172 54Z", c, "twill", { hang: 2, puff: 18, round: 8, crush: 1.4 }); piece(g, "M190 62C206 54 244 54 260 62C250 74 240 78 225 78C210 78 200 74 190 62Z", c, "twill", { dark: .5, hang: 0, lift: 0 });
+    for (const y of [268, 346, 424]) button(g, 214, y, 9, ["#5f6b73", "#2b343a", "#0f1417"]);
+  },
+  parka(g, c) {
+    hanger(g); piece(g, "M168 74C146 40 178 18 225 17C272 18 304 40 282 74C268 106 250 118 225 118C200 118 182 106 168 74Z", c, "wax", { crush: 10, hang: 5, puff: 26, round: 12 });
+    both(g, SLEEVE.replace("M122 86", "M124 84"), c, "wax", { ...ARM, crush: 10, puff: 30 }); both(g, "M48 448L44 500C44 507 52 511 62 512L84 514C94 514 98 510 99 503L104 456Q74 458 48 448Z", c, "wax", { crush: 6, puff: 20, round: 8, hang: 4 });
+    piece(g, "M178 66C150 78 120 82 100 96C110 138 120 172 118 214C114 320 106 420 102 536Q225 552 348 536C344 420 336 320 332 214C330 172 340 138 350 96C330 82 300 78 272 66C262 96 244 108 225 108C206 108 188 96 178 66Z", c, "wax", { folds: TORSO, crush: 11, puff: 30, round: 16, hang: 12 });
+    for (const s of [(d) => d, flip]) { stitch(g, s("M102 98C112 140 120 174 119 214"), 1.2, .6); stitch(g, s("M112 170Q160 186 208 184"), 1, .5); piece(g, s("M122 390L196 396L194 486Q156 488 118 482Z"), c, "wax", { crush: 9, puff: 16, round: 7, hang: 4 }); piece(g, s("M119 380L199 387L198 416L117 410Z"), c, "wax", { crush: 5, puff: 14, round: 5, hang: 2 }); button(g, s === flip ? 292 : 158, 405, 4, STEEL); }
+    stitch(g, "M104 508Q225 524 346 508", 1, .5); piece(g, "M208 100L242 100L243 545Q225 547 207 545Z", c, "wax", { crush: 7, puff: 16, round: 6, hang: 3 }); stitch(g, "M213 106L212 540", .8, .45); for (const y of [134, 208, 282, 356, 430, 504]) button(g, 225, y, 4.2, STEEL);
+    piece(g, "M186 60C194 38 256 38 264 60C258 92 244 104 225 104C206 104 192 92 186 60Z", [70, 80, 86], "plain", { dark: .5, hang: 2, lift: 0 }); piece(g, "M172 62C166 34 196 24 225 24C254 24 284 34 278 62C274 44 254 38 225 38C196 38 176 44 172 62Z", c, "wax", { crush: 7, puff: 18, round: 7, hang: 2 }); for (const [x, y] of [[196, 164], [252, 172]]) { stitch(g, `M${x} 100C${x - 2} 120 ${x + 3} 140 ${x} ${y}`, 2.4, .8); button(g, x, y, 3.6, STEEL); }
+  },
+  cardi(g, c) {
+    piece(g, "M182 56Q225 44 268 56L252 250L198 250Z", c, "plain", { dark: .42, lift: 0, hang: 4 }); hanger(g); both(g, SLEEVE, c, "moss", ARM); both(g, CUFF, c, "rib", { turn: .06, round: 9, puff: 16, hang: 4 });
+    const front = "M180 60C154 76 124 82 105 96C114 136 124 170 124 214C124 300 118 380 114 476Q170 486 226 486L226 232C206 180 192 120 180 60Z", F = { puff: 26, round: 16, folds: TORSO.filter(([d]) => +d.match(/\d+/) < 225) };
+    piece(g, flip(front), c, "moss", { ...F, seed: 5, folds: F.folds.map(([p, w, u]) => [flip(p), w, u]) }); piece(g, front, c, "moss", F); const hem = "M115 470L111 512Q112 521 122 522Q170 528 226 528L226 480Q170 480 115 470Z"; both(g, hem, c, "rib", { round: 8, puff: 16, hang: 5 });
+    for (const s of [(d) => d, flip]) { piece(g, s("M136 392L200 396L199 470L134 466Z"), c, "moss", { round: 6, puff: 10, hang: 2, shift: 5 }); piece(g, s("M134 382L202 386L201 402L133 398Z"), c, "rib", { round: 4, puff: 9, hang: 1 }); stitch(g, s("M107 98C116 138 125 172 125 214"), 1.4, .5); }
+    const band = "M176 58C182 118 198 182 214 226L213 530L237 530L238 218C222 176 202 112 196 50Q184 50 176 58Z"; piece(g, flip(band), c, "rib", { round: 5, puff: 12, hang: 2 }); piece(g, "M184 56C200 42 250 42 266 56C250 52 200 52 184 56Z", c, "rib", { round: 4, puff: 9, hang: 1 }); piece(g, band, c, "rib", { round: 5, puff: 12, hang: 2 });
+    for (const y of [250, 316, 382, 448, 508]) button(g, 225, y, 7.4, HORN);
+  },
+  gilet(g, c) {
+    const side = "M186 66C166 78 148 82 138 90C146 134 142 168 116 202C112 310 110 410 112 524Q168 536 227 536L227 98C210 98 194 88 186 66Z", F = { puff: 22, round: 11, hang: 10, crush: 5 }; piece(g, "M176 58Q225 42 274 58L300 200L150 200Z", [60, 68, 74], "wax", { dark: .5, lift: 0 }); hanger(g);
+    piece(g, flip(side), c, "quilt", { ...F, seed: 6 }); piece(g, side, c, "quilt", F); for (const s of [(d) => d, flip]) { const hole = s("M137 90C145 134 141 168 115 203"); g.lineCap = "round"; g.lineWidth = 5; g.strokeStyle = "#171d21"; g.stroke(new Path2D(hole)); stitch(g, hole, 1.2, .5); stitch(g, s("M146 366L176 446"), 3.4, .9); }
+    piece(g, "M112 518L111 536Q168 548 225 548Q282 548 339 536L338 518Q225 540 112 518Z", [40, 48, 54], "rib", { puff: 8, round: 4, hang: 2, dark: .8 });
+    piece(g, "M184 42Q225 30 266 42Q225 56 184 42Z", [70, 78, 84], "plain", { dark: .5, lift: 0, hang: 0 }); piece(g, "M182 42Q225 60 268 42C272 60 274 76 274 86C260 104 244 110 225 110C206 110 190 104 176 86C176 76 178 60 182 42Z", c, "quilt", { puff: 20, round: 9, hang: 5, crush: 4, shift: 0 });
+    g.fillStyle = "#12171a"; g.fillRect(220.5, 54, 9, 490); g.fillStyle = "#c3cdd2"; for (let y = 56; y < 542; y += 3.6) { g.fillRect(222.5, y, 3, 1.5); g.fillRect(225, y + 1.8, 3, 1.5); } g.save(); g.shadowColor = "rgb(0 0 0 / .6)"; g.shadowBlur = 5; g.fillStyle = "#e6ecee"; g.beginPath(); g.roundRect(221, 84, 8, 12, 2); g.roundRect(223, 96, 4, 22, 2); g.fill(); g.restore();
+  },
+};
+const made = {};
+function garment(id, dye) { /* drawn once per colour, then kept */
+  const key = id + dye; if (made[key]) return made[key];
+  const flat = board(450 * S, 640 * S), f = flat.getContext("2d"); f.scale(S, S); DRAW[id](f, DYES[dye][1]);
+  const c = board(450 * S, 640 * S), g = c.getContext("2d"); g.shadowColor = "rgb(20 25 29 / .42)"; g.shadowBlur = 34; g.shadowOffsetX = 26; g.shadowOffsetY = 34; g.drawImage(flat, 0, 0); return made[key] = c;
+}
+
+/* ---------- the rail ---------- */
+const strip = $("#strip"), stage = $(".stage");
+strip.innerHTML = LOOKS.map((l, i) => `<button type="button" class="peg" data-i="${i}" aria-label="${l.name}, look ${i + 1} of 6"><canvas width="${450 * S}" height="${640 * S}"></canvas></button>`).join("");
+const pegs = $$(".peg"), lens = document.createElement("button"); lens.type = "button"; lens.className = "lens"; lens.setAttribute("aria-label", "Magnifier. Arrow keys move it over the fabric"); lens.innerHTML = '<canvas width="372" height="372"></canvas>';
+const glass = $("canvas", lens).getContext("2d"); let eye = { x: .68, y: .6 }, held = null, hangs = 0;
+const paint = (i) => { const c = $("canvas", pegs[i]).getContext("2d"); c.clearRect(0, 0, 900, 1280); c.drawImage(garment(LOOKS[i].id, state.dye[i]), 0, 0); };
+const pitch = () => pegs[0].offsetWidth * .9 || 300;
+function slide(by = 0) { const p = pegs[state.at]; hangs = p.offsetLeft + p.offsetWidth / 2; strip.style.transform = `translateX(${by - hangs}px)`; }
+function look() { /* the magnifier shows the same drawing, larger */
+  const p = pegs[state.at], w = p.offsetWidth, h = p.offsetHeight, r = lens.offsetWidth / 2, zoom = 2.5, span = 2 * r / zoom / w * 900; lens.style.transform = `translate(${eye.x * w}px, ${eye.y * h}px)`;
+  glass.fillStyle = "#d3d8da"; glass.fillRect(0, 0, 372, 372); glass.drawImage(garment(LOOKS[state.at].id, state.dye[state.at]), eye.x * 900 - span / 2, eye.y * 1280 - span / 2, span, span, 0, 0, 372, 372);
+}
+function go(i) {
+  i = clamp(i, 0, LOOKS.length - 1); const by = i - state.at; state.at = i; pegs.forEach((p, n) => p.classList.toggle("on", n === i)); place(); slide(); write();
+  if (by && !still) pegs.forEach((p) => { p.style.setProperty("--by", (by > 0 ? 1 : -1) * 2.2 + "deg"); p.classList.remove("swing"); void p.offsetWidth; p.classList.add("swing"); });
+}
+function place() { lens.style.left = pegs[state.at].offsetLeft + "px"; look(); }
+const aim = (e) => { const b = pegs[state.at].getBoundingClientRect(); eye = { x: clamp((e.clientX - b.left) / b.width, .08, .92), y: clamp((e.clientY - b.top) / b.height, .08, .86) }; look(); };
+strip.append(lens);
+stage.addEventListener("pointerdown", (e) => { if (e.target.closest(".step") || e.button) return; held = { x: e.clientX, y: e.clientY, lens: !!e.target.closest(".lens") && e.pointerType !== "mouse", moved: false, id: e.pointerId }; });
+addEventListener("pointermove", (e) => {
+  if (!held) { const b = pegs[state.at].getBoundingClientRect(); if (e.pointerType === "mouse" && stage.contains(e.target) && !e.target.closest(".step") && e.clientX > b.left + b.width * .08 && e.clientX < b.right - b.width * .08) aim(e); return; }
+  if (held.lens) return aim(e); const d = e.clientX - held.x; if (Math.abs(d) > 6) { held.moved = true; strip.classList.add("held"); } if (held.moved) slide(d);
+});
+for (const k of ["pointerup", "pointercancel"]) addEventListener(k, (e) => {
+  if (!held) return; const { moved, x } = held, was = held; held = null; strip.classList.remove("held"); if (moved) { stage.dataset.drag = 1; setTimeout(() => delete stage.dataset.drag); const n = Math.round((x - e.clientX) / pitch() + Math.sign(x - e.clientX) * .25); return go(state.at + n); }
+});
+strip.addEventListener("click", (e) => { const p = e.target.closest(".peg"); if (p && !stage.dataset.drag) go(+p.dataset.i); });
+strip.addEventListener("focusin", (e) => { stage.scrollLeft = 0; if (e.target.matches(".peg:focus-visible")) go(+e.target.dataset.i); });
+lens.addEventListener("keydown", (e) => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); eye = { x: clamp(eye.x + d[0] * .03, .08, .92), y: clamp(eye.y + d[1] * .022, .08, .86) }; look(); });
+$("#prev").addEventListener("click", () => { go(state.at - 1); if (!state.at) $("#next").focus(); }); $("#next").addEventListener("click", () => { go(state.at + 1); if (state.at === LOOKS.length - 1) $("#prev").focus(); });
+
+/* ---------- the look ---------- */
+function chip(c, id, dye) { c.width = 148; c.height = 112; c.getContext("2d").drawImage(garment(id, dye), 300, id === "coat" ? 880 : 560, 148, 112, 0, 0, 148, 112); }
+function write() {
+  const l = LOOKS[state.at], d = state.dye[state.at]; $("#prev").disabled = !state.at; $("#next").disabled = state.at === LOOKS.length - 1;
+  if ($("#name").textContent !== l.name) { $("#name").textContent = l.name; $("#what").textContent = l.what; $("#dyes").innerHTML = l.dyes.map((k) => `<label><canvas width="148" height="112"></canvas><input type="radio" name="dye" value="${k}" aria-label="${DYES[k][0]}"${k === d ? " checked" : ""}></label>`).join(""); const now = state.at; $$("#dyes canvas").forEach((c, i) => setTimeout(() => state.at === now && chip(c, l.id, l.dyes[i]), i * 90)); }
+  $("#dye").textContent = DYES[d][0]; $("#price").textContent = money(l.price); if (l.gone.includes(state.size)) state.size = "M";
+  $("#sizes").innerHTML = SIZES.map((s) => `<label>${s}<input type="radio" name="size" value="${s}"${s === state.size ? " checked" : ""}${l.gone.includes(s) ? ` disabled aria-label="${s}, sold out"` : ""}></label>`).join(""); fit();
+}
+function fit() { const l = LOOKS[state.at], n = SIZES.indexOf(state.size); $("#fit").textContent = `${state.size} measures ${l.chest + (n - 2) * 6} cm round the chest.`; const have = state.bag.find((b) => b.id === l.id && b.dye === state.dye[state.at] && b.size === state.size); $("#put").textContent = have ? `Add another, ${have.n} in bag` : "Add to bag"; $("#cost").textContent = money(l.price); pairs(); }
+$("#dyes").addEventListener("change", (e) => { state.dye[state.at] = e.target.value; $("#dye").textContent = DYES[e.target.value][0]; paint(state.at); look(); fit(); });
+$("#sizes").addEventListener("change", (e) => { state.size = e.target.value; fit(); });
+const put = (id, dye, size) => { const b = state.bag.find((v) => v.id === id && v.dye === dye && v.size === size); b ? b.n++ : state.bag.push({ id, dye, size, n: 1 }); };
+$("#look").addEventListener("submit", (e) => { e.preventDefault(); put(LOOKS[state.at].id, state.dye[state.at], state.size); total(); });
+
+/* ---------- pairs ---------- */
+const by = (id) => LOOKS.find((l) => l.id === id), sizeFor = (id) => by(id).gone.includes(state.size) ? "M" : state.size;
+$("#pairs").innerHTML = PAIRS.map(([a, b, c, d], i) => `<li><canvas width="${i ? 800 : 1000}" height="800" role="img" aria-label="${by(a).name} in ${DYES[c][0]} beside ${by(b).name.toLowerCase()} in ${DYES[d][0]}"></canvas><h3>${by(a).name} under the ${by(b).name.toLowerCase()}</h3><p></p><button type="button" class="add" data-i="${i}"><span>Add both</span><span>${money(by(a).price + by(b).price)}</span></button></li>`).join("");
+function drawPair(i) { const [a, b, c, d] = PAIRS[i], v = $$("#pairs canvas")[i], g = v.getContext("2d"), w = v.width, H = 760, W = H * 450 / 640, m = g.createLinearGradient(0, 0, 0, 40); m.addColorStop(0, "#eef2f3"); m.addColorStop(1, "#727d83"); g.fillStyle = m; g.fillRect(0, 34, w, 12); g.drawImage(garment(a, c), w / 2 - W * .98 + (i ? 60 : 20), 22, W, H); g.drawImage(garment(b, d), w / 2 - (i ? 60 : 20) - W * .05, 22, W, H); }
+function pairs() { $$("#pairs p").forEach((p, i) => { const [a, b, c, d] = PAIRS[i]; p.textContent = `${DYES[c][0]} ${sizeFor(a)}, ${DYES[d][0]} ${sizeFor(b)}`; }); }
+$("#pairs").addEventListener("click", (e) => { const b = e.target.closest(".add"); if (!b) return; const [x, y, c, d] = PAIRS[b.dataset.i]; put(x, c, sizeFor(x)); put(y, d, sizeFor(y)); total(); openBag(b); });
+
+/* ---------- bag ---------- */
+const sheet = $("#sheet"); let opener = null;
+function total() {
+  const n = state.bag.reduce((s, b) => s + b.n, 0), sum = state.bag.reduce((s, b) => s + b.n * by(b.id).price, 0), post = !sum || sum >= 250 ? 0 : 6; $("#bag").textContent = n ? `Bag, ${n} for ${money(sum)}` : "Bag is empty"; fit();
+  $("#rows").innerHTML = state.bag.map((b, i) => `<li><canvas width="152" height="196"></canvas><div>${by(b.id).name}<br><small>${DYES[b.dye][0]}, ${b.size}</small><div class="count"><button data-i="${i}" data-by="-1" aria-label="${b.n > 1 ? "One less" : "Take out"}: ${by(b.id).name}">−</button><span>${b.n}</span><button data-i="${i}" data-by="1" aria-label="One more: ${by(b.id).name}">+</button></div></div><span>${money(b.n * by(b.id).price)}</span></li>`).join("") || '<li class="none" style="display:block">Nothing here yet. The rail is behind this panel.</li>';
+  $$("#rows canvas").forEach((c, i) => c.getContext("2d").drawImage(garment(state.bag[i].id, state.bag[i].dye), 0, 10, 900, 1160, 0, 0, 152, 196));
+  $("#sum").innerHTML = n ? `<div><span>Postage</span><span>${post ? money(post) + ", free from £250" : "Free"}</span></div><div class="all"><span>Total</span><span>${money(sum + post)}</span></div><button class="add" id="pay"><span>Check out</span></button><p id="paid" role="status"></p>` : "";
+}
+function openBag(from) { opener = from; sheet.showModal(); }
+$("#bag").addEventListener("click", (e) => openBag(e.currentTarget)); $("#shut").addEventListener("click", () => sheet.close()); sheet.addEventListener("close", () => opener?.focus());
+sheet.addEventListener("click", (e) => { if (e.target === sheet && e.clientX < sheet.getBoundingClientRect().left) sheet.close(); if (e.target.closest("#pay")) $("#paid").textContent = "This is where your checkout starts. Nothing was ordered."; const b = e.target.closest("[data-by]"); if (!b) return; const i = +b.dataset.i, d = +b.dataset.by; state.bag[i].n += d; if (!state.bag[i].n) state.bag.splice(i, 1); total(); ($(`#rows [data-i="${i}"][data-by="${d}"]`) || $("#shut")).focus(); });
+
+/* ---------- start: the look in the middle first, its neighbours, then the rest between frames ---------- */
+paint(1); go(1); total(); new ResizeObserver(() => { strip.classList.add("held"); slide(); place(); requestAnimationFrame(() => held || strip.classList.remove("held")); }).observe(stage);
+const queue = [0, 2, 3, 4, 5].map((i) => () => paint(i)).concat(PAIRS.flatMap((p, i) => [() => garment(p[0], p[2]), () => garment(p[1], p[3]), () => drawPair(i)])); (function next() { const f = queue.shift(); if (f) { f(); setTimeout(next, 12); } })();
+</script>
+</body>
+</html>

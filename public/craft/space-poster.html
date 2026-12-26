@@ -1,0 +1,717 @@
+<!doctype html>
+<!-- Space poster studio — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A grainy, glowing space poster you can direct: drag to swing the streak of light, move the pointer to pull its glow
+     through the glass planet, type your own title and captions in a drawn stroke alphabet, pick one of six planets,
+     set refraction, grain and orbits, shuffle, then save a real high-resolution PNG. H hides the controls. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Perigee — space poster studio</title>
+<style>
+  :root {
+    --bg: #101015; --ink: #f4f2ee; --soft: #b3b4b9; --line: rgba(255, 255, 255, .22); --faint: rgba(255, 255, 255, .1);
+    --sans: "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 400 14px/1.45 var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; }
+  svg { display: block; }
+  :focus-visible { outline: 1px solid #fff; outline-offset: 4px; border-radius: 3px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .lt svg { height: 1.7em; width: auto; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+
+  #stage { position: fixed; inset: 0; touch-action: none; cursor: grab; }
+  #stage.turning { cursor: grabbing; }
+  #stage.word { cursor: text; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* ── controls ── */
+  .side { position: fixed; top: 0; bottom: 0; width: 304px; padding: 32px; display: flex; flex-direction: column; gap: 28px; overflow-y: auto; scrollbar-width: none; transition: opacity .35s, transform .5s var(--ease), visibility .5s; }
+  .side::-webkit-scrollbar { display: none; }
+  #left { left: 0; } #right { right: 0; }
+  .brand { font-size: 13px; }
+  .brand p { color: var(--soft); margin-top: 6px; }
+  .brand .lt { font-size: 15px; }
+  .grp { border-top: 1px solid var(--line); padding-top: 14px; }
+  .grp h2 { font-size: 11px; font-weight: 400; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; min-height: 20px; }
+  .grp h2 button { font-size: 13px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .grp h2 button:hover { color: #fff; }
+
+  .planets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 8px; }
+  .planets button { display: grid; justify-items: center; gap: 8px; padding: 2px 0; font-size: 13px; color: var(--soft); transition: color .2s; }
+  .planets i { position: relative; width: 56px; height: 56px; border-radius: 50%; }
+  .planets canvas { width: 56px; height: 56px; border-radius: 50%; display: block; }
+  .planets i::before { content: ""; position: absolute; inset: -5px; border: 1px solid #fff; border-radius: 50%; opacity: 0; transform: scale(.86); transition: opacity .25s, transform .4s var(--ease); }
+  .planets i::after { content: ""; position: absolute; right: -1px; top: 3px; width: 7px; height: 7px; border-radius: 50%; background: #fff; opacity: 0; transition: opacity .25s; }
+  .planets button:hover, .planets [aria-pressed="true"] { color: #fff; }
+  .planets button:hover i::before { opacity: .45; transform: none; }
+  .planets [aria-pressed="true"] i::before, .planets [aria-pressed="true"] i::after { opacity: 1; transform: none; }
+
+  .f { display: block; margin-top: 12px; }
+  .f span { display: block; font-size: 13px; color: var(--soft); margin-bottom: 4px; }
+  .f input, .f textarea { display: block; width: 100%; background: rgba(12, 12, 16, .5); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; resize: none; outline: 0; line-height: 1.4; transition: border-color .2s; }
+  .f textarea { height: 104px; font-size: 13px; }
+  .f input { font-size: 17px; letter-spacing: .04em; height: 40px; }
+  .f :is(input, textarea):hover { border-color: rgba(255, 255, 255, .4); }
+  .f :is(input, textarea):focus { border-color: #fff; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+
+  .sl { display: grid; grid-template-columns: 1fr auto; font-size: 13px; color: var(--soft); }
+  .sl + .sl { margin-top: 10px; }
+  .sl output { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .sl input { grid-column: 1 / -1; appearance: none; -webkit-appearance: none; width: 100%; height: 24px; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; cursor: pointer; }
+  .sl input::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); }
+  .sl input::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #fff; }
+  .sl input:hover::-webkit-slider-thumb { transform: scale(1.25); }
+
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 4px; }
+  .seg button { flex: 1; height: 34px; font-size: 13px; color: var(--soft); border-radius: 3px; transition: background-color .2s, color .2s; }
+  .seg button + button { border-left: 1px solid var(--faint); }
+  .seg button:hover { color: #fff; }
+  .seg [aria-pressed="true"] { background: #f4f2ee; color: #111116; }
+  .seg [aria-pressed="true"]:hover { color: #111116; }
+
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border: 1px solid var(--line); border-radius: 21px; font-size: 14px; white-space: nowrap; transition: background-color .2s, border-color .2s, color .2s; }
+  .btn:hover { border-color: #fff; }
+  .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .btn.go { grid-column: 1 / -1; background: #f4f2ee; color: #111116; border-color: #f4f2ee; }
+  .btn.go:hover { background: #fff; }
+
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; height: 72px; display: none; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; }
+  .dock .btn { padding: 0 18px; flex: 0 1 200px; min-width: 0; }
+  .dock .btn.go { flex: 0 1 200px; }
+  #close { display: none; }
+  #show { position: fixed; right: 24px; bottom: 24px; padding: 0 18px; opacity: 0; visibility: hidden; background: rgba(14, 14, 18, .6); transition: opacity .3s, visibility .3s, border-color .2s; }
+
+  body.bare .side { opacity: 0; visibility: hidden; }
+  body.bare #left { transform: translateX(-24px); } body.bare #right { transform: translateX(24px); }
+  body.bare #show { opacity: .75; visibility: visible; }
+  body.bare #show:is(:hover, :focus-visible) { opacity: 1; }
+
+  /* narrow or upright: the poster takes the screen, the controls become a sheet */
+  body.small .dock { display: flex; }
+  body.small #hide, body.small #show, body.small .acts .btn:not(#motion) { display: none; }
+  body.small #panels { position: fixed; left: 0; right: 0; bottom: 0; height: min(56%, 560px); overflow-y: auto; background: #131318; border-top: 1px solid var(--line); transform: translateY(100%); visibility: hidden; transition: transform .45s var(--ease), visibility .45s; padding: 0 max(20px, calc(50% - 480px)) 24px; }
+  body.small.open #panels { transform: none; visibility: visible; }
+  body.small .side { position: static; width: auto; overflow: visible; padding: 20px 0 0; }
+  body.small .brand { display: none; }
+  body.small .planets { grid-template-columns: repeat(6, 1fr); }
+  body.small #left { padding-top: 0; }
+  body.small #close { display: flex; position: sticky; top: 0; z-index: 2; width: 100%; height: 48px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: #131318; justify-content: space-between; margin-bottom: 12px; }
+  body.small .brand + .grp { border: 0; padding-top: 4px; }
+  body.small.open .dock { display: none; }
+  body.small .f textarea, body.small .f input { font-size: 16px; }
+  body.small .f textarea { height: 74px; }
+  body.small .sl input { height: 40px; }
+  body.small .seg button { height: 42px; }
+  body.small .grp h2 button { min-height: 40px; }
+  body.small .acts { margin: 0; grid-template-columns: 1fr; }
+  @media (min-width: 700px) { body.small #panels.x { display: grid; } }
+  @media (max-width: 480px) {
+    body.small .planets { grid-template-columns: repeat(3, 1fr); }
+    .dock { gap: 6px !important; padding: 0 12px !important; }
+    .dock .btn { padding: 0 8px; }
+  }
+  @media (max-height: 860px) {
+    body:not(.small) .side { padding: 24px 28px; gap: 20px; }
+    body:not(.small) .f textarea { height: clamp(62px, 50vh - 316px, 104px); }
+    body:not(.small) .sl + .sl { margin-top: 4px; }
+  }
+  @media (max-width: 1180px) { body:not(.small) .side { width: 268px; padding-inline: 22px; } }
+
+  /* ── export ── */
+  dialog { position: fixed; inset: 0; margin: auto; width: min(760px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; background: #15151b; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 28px; }
+  dialog::backdrop { background: rgba(8, 8, 11, .78); }
+  dialog[open] { animation: up .35s var(--ease); }
+  @keyframes up { from { opacity: 0; transform: translateY(12px); } }
+  .ex { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; }
+  .pic { display: grid; place-items: center; height: 440px; }
+  .pic img { max-width: 100%; max-height: 440px; display: block; transition: opacity .3s; }
+  .pic.busy img { opacity: .3; }
+  .ex h2 { font-size: 22px; font-weight: 400; margin-bottom: 14px; }
+  .ex p { color: var(--soft); max-width: 34em; }
+  .ex .col { display: flex; flex-direction: column; gap: 18px; }
+  .ex .btn { width: 100%; text-decoration: none; margin-top: auto; }
+  .ex #px { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .ex #back { margin-top: -8px; }
+  @media (max-width: 640px) {
+    dialog { padding: 20px; }
+    .ex { grid-template-columns: 1fr; gap: 18px; }
+    .pic, .pic img { height: auto; max-height: 32vh; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<h1 class="sr">Perigee, a space poster studio</h1>
+<div id="stage"><canvas id="over" role="img" aria-label="The poster"></canvas></div>
+
+<div id="panels">
+  <button class="btn" id="close"><span>Controls</span><span>Done</span></button>
+  <section class="side" id="left" aria-label="Planet and words">
+    <div class="brand"><div class="lt" data-t="Perigee" data-w=".9"></div><p>Drag the picture to swing the light.</p></div>
+    <div class="grp"><h2><span class="lt" data-t="Planet" data-w=".95"></span></h2><div class="planets" id="planets"></div></div>
+    <div class="grp"><h2><span class="lt" data-t="Words" data-w=".95"></span><button id="own" hidden>Use the planet's own</button></h2>
+      <label class="f" style="margin-top:0"><span>Title</span><input id="w-title" maxlength="22" autocomplete="off" spellcheck="false"></label>
+      <div class="two">
+        <label class="f"><span>Top left</span><textarea id="w-tl" spellcheck="false"></textarea></label>
+        <label class="f"><span>Top right</span><textarea id="w-tr" spellcheck="false"></textarea></label>
+        <label class="f"><span>Bottom left</span><textarea id="w-bl" spellcheck="false"></textarea></label>
+        <label class="f"><span>Bottom right</span><textarea id="w-br" spellcheck="false"></textarea></label>
+      </div>
+    </div>
+  </section>
+  <section class="side" id="right" aria-label="Light, orbits and format">
+    <div class="grp"><h2><span class="lt" data-t="Light" data-w=".95"></span></h2><div id="s-light"></div></div>
+    <div class="grp"><h2><span class="lt" data-t="Orbits" data-w=".95"></span></h2><div id="s-orbit"></div></div>
+    <div class="grp"><h2><span class="lt" data-t="Paper" data-w=".95"></span></h2><div class="seg" id="format" role="group" aria-label="Paper shape"></div></div>
+    <div class="acts">
+      <button class="btn" id="motion"></button>
+      <button class="btn" id="hide" title="H">Hide controls</button>
+      <button class="btn" data-do="shuffle" title="S" style="grid-column:1/-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 4h2.6c3.8 0 4.6 8 8.400 8H15M1 12h2.600c1.500 0 2.500-1.300 3.200-2.700M9.200 6.700C9.900 5.300 10.700 4 12 4h3M13 2l2 2-2 2M13 10l2 2-2 2"/></svg>Shuffle</button>
+      <button class="btn go" data-do="save"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.500v9M4.500 7.200 8 10.700l3.500-3.500M2 14h12"/></svg>Download PNG</button>
+    </div>
+  </section>
+</div>
+<div class="dock">
+  <button class="btn" data-do="shuffle">Shuffle</button>
+  <button class="btn" id="edit" aria-expanded="false">Edit</button>
+  <button class="btn go" data-do="save">Download</button>
+</div>
+<button class="btn" id="show">Show controls</button>
+
+<dialog id="dlg" aria-labelledby="dlg-t">
+  <div class="ex">
+    <div class="pic" id="pic"><img id="out" alt=""></div>
+    <div class="col">
+      <div><h2 id="dlg-t"><span class="lt" data-t="Your poster" data-w=".75"></span></h2><p id="px" aria-live="polite">Developing…</p></div>
+      <div class="seg" id="res" role="group" aria-label="Picture size"></div>
+      <p>The light, grain and lettering are drawn again at this size, so nothing is stretched. If your browser blocks the button, right-click or press and hold the picture and save it from there.</p>
+      <a class="btn go" id="save" href="#">Save PNG</a>
+      <button class="btn" id="back">Back to the studio</button>
+    </div>
+  </div>
+</dialog>
+<p class="sr" id="say" aria-live="polite"></p>
+
+<script id="scene" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 size, off, light;      // canvas in px, tile offset, where the pointer pulls the light (−1…1)
+uniform vec4 paper;                 // the poster on the canvas: centre x, centre y, width, height (px, y down)
+uniform float S, cell, t, seed;     // px per unit, px per grain, time, grain frame
+uniform float angle, bend, width, grain;
+uniform vec3 ball;                  // centre x, y (units, y up) and radius
+uniform vec3 c0, c1, c2, c3, c4;    // night, haze, glow, heat, core
+
+float sq(float x) { return x * x; }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y);
+}
+/* the whole picture is one "temperature"; this turns it into ink, like a thermal print */
+vec3 ink(float v) {
+  vec3 c = mix(c0, c1, smoothstep(.02, .34, v));
+  c = mix(c, c2, smoothstep(.3, .58, v));
+  c = mix(c, c3, smoothstep(.62, .82, v));
+  return mix(c, c4, smoothstep(.82, 1.06, v));
+}
+/* temperature of the bare streak at a point */
+float heat(vec2 p) {
+  vec2 d = vec2(cos(angle), sin(angle)), q = p - ball.xy - vec2(.0, -.01);
+  float s = dot(q, d), n = dot(q, vec2(-d.y, d.x));
+  n += (s < 0. ? .16 : .1) * s * s;                                   // the light sags as it travels
+  n -= light.y * .035 + .012 * sin(s * 2.4 - t * .35);
+  float far = smoothstep(.3, -1.1, s);
+  float w = (.05 + .16 * far * far + .035 * far) * width;
+  float core = exp(-sq(abs(n - .02 * far) / w));
+  float peak = mix(.64, 1.04, smoothstep(.16, -.32, s + light.x * .12)) * smoothstep(1.5, .5, s);
+  float spill = .62 * far * exp(-sq((n + w * 2.1) / (w * 1.1))) * smoothstep(-.55, -1.2, s);  // a second, cooler ray
+  float h = .32 * exp(-sq(n / (.2 + .36 * far) * .9)) * smoothstep(1.7, -.2, s);
+  float v = max(core * peak, spill);
+  return v + h * (1. - v);
+}
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) + off;
+  vec2 c = px - paper.xy;
+  vec2 p = vec2(c.x, -c.y) / S;
+  vec2 e = abs(c) - paper.zw * .5;
+  float inside = step(max(e.x, e.y), 0.);
+
+  float v = heat(p);
+  vec2 q = (p - ball.xy) / ball.z;
+  float r = length(q), aa = 1.5 / (S * ball.z);
+  /* the glass: the background seen through a solid ball, pulled round and pinched toward the rim */
+  vec2 d = vec2(cos(angle), sin(angle));
+  float along = dot(q, d), side = dot(q, vec2(d.y, -d.x));
+  if (r < 1.) {
+    /* rays that enter near the rim turn the most, so the streak wells up into a flame and folds over its own core */
+    float z = sqrt(1. - r * r), lens = 1. / (1. + bend * .55 * z);
+    float a = along * mix(1., lens * 1.35, .7), n = side * lens * 1.3 - bend * .16 * along * along - .06;
+    n += light.x * .16; a -= light.y * .12;
+    float tip = .02 + .66 * exp(-sq((n + .08) / .34)) + .03 * sin(t * .4);
+    float body = .57 * smoothstep(-.42, .4, tip - a);
+    float fold = .56 * width * exp(-sq((a - .14) / .46) - sq((n + .03 + a * .16) / .2));
+    float g = body + fold * smoothstep(-.2, .5, body * 2.);
+    g += .2 * smoothstep(.9, -.2, along) * (1. - body);
+    g *= mix(1., .3, smoothstep(.1, 1., along * .8 + side * .45 + .12));            // the far side falls into shadow
+    g += .13 * sq(1. - z) * smoothstep(.1, -1., side - along * .3);            // a breath of light on the rim
+    v = mix(v, g, smoothstep(1., 1. - aa * 2.5, r));
+  }
+  /* the ball shades the light just behind it */
+  v *= 1. - .75 * smoothstep(1. - aa, 1., r) * exp(-(r - 1.) * 9.) * smoothstep(-.2, .7, along);
+  v += .05 * exp(-dot(p - light * .5, p - light * .5) * 5.);
+
+  /* grain: it moves the temperature first, so tones break up into each other, then the ink itself */
+  vec2 gp = px / cell + seed * 37.;
+  float n1 = cell > 1.05 ? noise(gp) : hash(floor(gp)), n2 = hash(floor(px / cell * 1.0) + 91.7 + seed);
+  float g = (n1 - .5) * grain;
+  v += g * (.075 + .04 * smoothstep(.02, .3, v) - .05 * smoothstep(.5, .62, v));
+  vec3 col = ink(v) + (n2 - .5) * grain * .1;
+  if (inside < .5) col = mix(c0 * .6, col, .2 + .1 * smoothstep(.5, .1, v));     // past the paper's edge the light only grazes the wall
+  gl_FragColor = vec4(col, 1.);
+}
+</script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  /* ── the lettering: every glyph is drawn here, as strokes on a grid ──
+     Cap height 10, lowercase from y 3, baseline y 10. "width | stroke; stroke", a stroke is x,y points;
+     its corners are rounded unless the point ends in "s" (sharp). "~" in front keeps corners tight. */
+  const GLYPHS = {
+    A: "9|0,10 0,0 9,0 9,10;0,6 9,6", B: "9|0,4.8 0,0s 8.2,0 8.2,4.8 0,4.8;0,4.8 9,4.8 9,10 0,10s 0,4.8", C: "8.6|8.6,0 0,0 0,10 8.6,10",
+    D: "9|0,5 0,0s 9,0 9,10 0,10s 0,5", E: "8.4|8.4,0 0,0 0,10 8.4,10;0,5 7,5", F: "8.4|8.4,0 0,0 0,10;0,5 7,5", G: "9|8.8,0 0,0 0,10 9,10 9,5.2s 5,5.2",
+    H: "9|0,0 0,10;9,0 9,10;0,5 9,5", I: "0|0,0 0,10", J: "7.6|7.6,0 7.6,10 0,10 0,7", K: "8.4|0,0 0,10;0,5 2.6,5;~8.2,0 2.6,5 8.4,10", L: "7.8|0,0 0,10 7.8,10",
+    M: "12|0,10 0,0 12,0 12,10;6,0 6,10", N: "9|~0,10 0,0 9,10 9,0", O: "9.4|4.7,0 9.4,0 9.4,10 0,10 0,0 4.7,0", P: "9|0,10 0,0s 9,0 9,6 0,6",
+    Q: "9.6|4.7,0 9.4,0 9.4,10 0,10 0,0 4.7,0;6.2,7 9.8,11.2", R: "9|0,10 0,0s 9,0 9,5.6 0,5.6;4,5.6 9,5.6 9,10", S: "9|8.8,0 0,0 0,5 9,5 9,10 .2,10",
+    T: "9.6|0,0 9.6,0;4.8,0 4.8,10", U: "9|0,0 0,10 9,10 9,0", V: "9.4|~0,0 4.7,10 9.4,0", W: "12|0,0 0,10 12,10 12,0;6,0 6,10", X: "8.8|0,0 8.8,10;8.8,0 0,10",
+    Y: "9|0,0 0,5.6 9,5.6 9,0;4.5,5.6 4.5,10", Z: "9|~0,0 9,0 0,10 9,10",
+    0: "8|4,0 8,0 8,10 0,10 0,0 4,0", 1: "2.4|~0,2 2.4,0 2.4,10", 2: "7.6|0,0 7.6,0 7.6,5 0,5 0,10 7.6,10", 3: "7.6|0,0 7.6,0 7.6,10 0,10;1.6,5 7.6,5",
+    4: "7.8|0,0 0,6.4 7.8,6.4;7.8,0 7.8,10", 5: "7.6|7.4,0 0,0s 0,4.6s 7.6,4.6 7.6,10 0,10", 6: "7.8|7.4,0 0,0 0,10 7.8,10 7.8,4.6 0,4.6", 7: "7.4|~0,0 7.4,0 2.8,10",
+    8: "8|4,0 7.6,0 7.6,4.8 .4,4.8 .4,0 4,0;4,4.8 8,4.8 8,10 0,10 0,4.8 4,4.8", 9: "7.8|7.8,5.4 0,5.4 0,0 7.8,0 7.8,10 .4,10",
+    a: "6.2|.4,3 6.2,3 6.2,10;6.2,6.2 0,6.2 0,10 6.2,10", b: "6.4|0,0 0,10s 6.4,10 6.4,3 0,3", c: "5.8|5.8,3 0,3 0,10 5.8,10", d: "6.4|6.4,0 6.4,10s 0,10 0,3 6.4,3",
+    e: "6.4|6,10 0,10 0,3 6.4,3 6.4,6.6 0,6.6", f: "3.8|3.8,0 1.4,0 1.4,10;0,3 3.8,3", g: "6.4|6.4,10 0,10 0,3 6.4,3s 6.4,13 .6,13", h: "6.2|0,0 0,10;0,3 6.2,3 6.2,10",
+    i: "0|0,3 0,10;0,.5 0,.6", j: "1.4|1.4,3 1.4,13 -.6,13;1.4,.5 1.4,.6", k: "5.8|0,0 0,10;0,6.4 1.8,6.4;~5.4,3 1.8,6.4 5.8,10", l: "1.4|0,0 0,10 1.4,10",
+    m: "9.8|0,10 0,3 9.8,3 9.8,10;4.9,3 4.9,10", n: "6.2|0,10 0,3s 6.2,3 6.2,10", o: "6.6|3.3,3 6.6,3 6.6,10 0,10 0,3 3.3,3", p: "6.4|0,13 0,3s 6.4,3 6.4,10 0,10",
+    q: "6.4|6.4,13 6.4,3s 0,3 0,10 6.4,10", r: "3.8|0,10 0,3 3.8,3", s: "5.8|5.6,3 0,3 0,6.5 5.8,6.5 5.8,10 .2,10", t: "4|1.4,.8 1.4,10 4,10;0,3 3.8,3",
+    u: "6.2|0,3 0,10 6.2,10;6.2,3 6.2,10", v: "6.4|~0,3 3.2,10 6.4,3", w: "9.8|0,3 0,10 9.8,10 9.8,3;4.9,3 4.9,10", x: "6|0,3 6,10;6,3 0,10",
+    y: "6.4|0,3 0,10 6.4,10;6.4,3 6.4,13 .6,13", z: "6|~0,3 6,3 0,10 6,10",
+    " ": "3|", ".": "0|0,9.9 0,10", ",": "0|0,9.8 0,11.6", ":": "0|0,4 0,4.1;0,9.9 0,10", "-": "4|0,5.6 4,5.6", "–": "7|0,5.6 7,5.6", "+": "5.6|0,5.6 5.6,5.6;2.8,2.8 2.8,8.4",
+    "/": "5|5,0 0,10", "'": "0|0,0 0,2", "&": "8.4|~8.4,10 1.4,3 1.4,0 6,0 6,3 0,6.4 0,10 5,10 8.4,6", "(": "1.8|1.8,-1 0,-1 0,11 1.8,11", ")": "1.8|0,-1 1.8,-1 1.8,11 0,11",
+    "!": "0|0,0 0,7;0,9.9 0,10", "?": "6.6|0,0 6.6,0 6.6,5 3,5 3,7.2;3,9.9 3,10", "°": "2.6|1.3,0 2.6,0 2.6,2.6 0,2.6 0,0 1.3,0", "%": "8|8,0 0,10;0,0 0,2;8,8 8,10", "·": "0|0,5.6 0,5.7", "#": "8|2.4,0 1.4,10;6.6,0 5.6,10;0,3.2 8,3.2;0,6.8 8,6.8",
+  };
+  const N = (n) => +n.toFixed(2);
+  /* one stroke → SVG path, with its corners rounded */
+  function stroke(s, r) {
+    if (s[0] === "~") { s = s.slice(1); r = .5; }
+    const pts = s.split(" ").map((q) => { const [x, y] = q.replace("s", "").split(",").map(Number); return { x, y, sharp: q.endsWith("s") }; });
+    let d = `M${pts[0].x} ${pts[0].y}`;
+    for (let i = 1; i < pts.length; i++) {
+      const b = pts[i], c = pts[i + 1], a = pts[i - 1];
+      if (!c || b.sharp) { d += `L${b.x} ${b.y}`; continue; }
+      const la = Math.hypot(a.x - b.x, a.y - b.y), lc = Math.hypot(c.x - b.x, c.y - b.y);
+      const k = Math.min(r, la * (i === 1 ? .96 : .5), lc * (i === pts.length - 2 ? .96 : .5));
+      const p = (o, l, m) => `${N(b.x + (o.x - b.x) / l * m)} ${N(b.y + (o.y - b.y) / l * m)}`;
+      d += `L${p(a, la, k)}C${p(a, la, k * .45)} ${p(c, lc, k * .45)} ${p(c, lc, k)}`;
+    }
+    return d;
+  }
+  /* a line of text → { d: path data, w: width }, in glyph units */
+  function letter(text, gap = 3, r = 2.8) {
+    let x = 0, d = "";
+    for (const ch of text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’‘]/g, "'").replace(/—/g, "–")) {
+      const g = GLYPHS[ch]; if (g === undefined) continue;
+      const [w, body] = g.split("|");
+      if (body) d += body.split(";").map((s) => shift(stroke(s, r), x)).join("");
+      x += +w + gap;
+    }
+    return { d, w: Math.max(0, x - gap) };
+  }
+  const shift = (d, dx) => { let odd = false; return d.replace(/-?[\d.]+/g, (n) => (odd = !odd) ? N(+n + dx) : n); };
+  const svgText = (t, w = .7) => { const { d, w: len } = letter(t); return `<svg viewBox="-.5 -2 ${N(len + 1)} 17" stroke-width="${w}" aria-hidden="true"><path d="${d}"/></svg><span class="sr">${t}</span>`; };
+  document.querySelectorAll(".lt").forEach((e) => (e.innerHTML = svgText(e.dataset.t, e.dataset.w)));
+
+  /* ── six planets: inks (night, haze, glow, heat, core), words and a layout ── */
+  const PLANETS = [
+    { name: "Vesper", ink: ["#19181e", "#174245", "#fb8542", "#e42a20", "#34111c"], angle: 50, bend: 1, wide: 1, ball: [0, .02, .205], kind: 0, at: [.1, .475],
+      tl: "24.12.2091\n4:15 am", tr: "Evening star\nUncharted\n\nAmber\nTeal", bl: "Low sun, long shadow\nseen through glass\nPlate 12 of 40", br: "One slow turn\nin ninety hours\nno moon" },
+    { name: "Halden", ink: ["#14151e", "#1b3a63", "#9fdcf2", "#2f6fe0", "#0d1238"], angle: 134, bend: 1.3, wide: .8, ball: [.03, -.05, .23], kind: 1, at: [.1, .665],
+      tl: "02.06.2104\n11:40 pm", tr: "Ice giant\nOuter field\n\nMinus\n212 °", bl: "Light arrives late\nand leaves blue\nPlate 07 of 40", br: "Four rings\nnone of them\ncomplete" },
+    { name: "Nacre", ink: ["#1a151d", "#4b2a5c", "#ffb3a0", "#ee4b86", "#3a0f3a"], angle: 24, bend: .7, wide: 1.15, ball: [-.04, .08, .19], kind: 2, at: [.1, .63],
+      tl: "17.09.2088\n6:02 pm", tr: "Shell world\nSoft orbit\n\nRose\nViolet", bl: "A pearl kept\nin the wrong pocket\nPlate 21 of 40", br: "Turns twice\nbefore it settles\nthen waits" },
+    { name: "Orrin", ink: ["#141a18", "#10493d", "#d6e36c", "#35a45c", "#0b2a2c"], angle: 66, bend: 1.5, wide: .9, ball: [.02, .1, .22], kind: 3, at: [.1, .72],
+      tl: "30.01.2097\n2:28 am", tr: "Forest band\nHumid\n\nLime\nMoss", bl: "Weather on the\nnight side only\nPlate 33 of 40", br: "Signal lost\nfor nine minutes\neach pass" },
+    { name: "Solenne", ink: ["#1b1613", "#50361f", "#ffd27a", "#f27a1a", "#4a1406"], angle: 142, bend: .9, wide: 1.3, ball: [-.02, 0, .2], kind: 0, at: [.1, .22],
+      tl: "11.11.2111\n12:00 pm", tr: "Noon world\nNo night side\n\nGold\nRust", bl: "Stand here long\nenough to be lit\nPlate 02 of 40", br: "Two suns\none shadow\nshared" },
+    { name: "Umbra", ink: ["#151517", "#3c3d42", "#e2dfd8", "#96938f", "#1a1a1d"], angle: 58, bend: 1.1, wide: .75, ball: [.04, -.02, .24], kind: 2, at: [.1, .42],
+      tl: "08.04.2099\n3:33 am", tr: "Dark body\nEclipsed\n\nSilver\nSoot", bl: "Known only by\nwhat it covers\nPlate 40 of 40", br: "Totality lasts\nas long as\nyou look" },
+  ];
+  const SLIDERS = {
+    angle: ["Streak angle", 0, 360, 1, (v) => `${v}°`, "light"], bend: ["Refraction", 0, 2, .01, (v) => `${Math.round(v * 100)}%`, "light"],
+    wide: ["Glow", .4, 1.6, .01, (v) => `${Math.round(v * 100)}%`, "light"], grain: ["Grain", 0, 2, .01, (v) => `${Math.round(v * 100)}%`, "light"],
+    spread: ["Orbit size", .5, 1.6, .01, (v) => `${Math.round(v * 100)}%`, "orbit"], speed: ["Turning speed", 0, 4, .05, (v) => `${v.toFixed(1)}×`, "orbit"], big: ["Title size", .5, 2, .01, (v) => `${Math.round(v * 100)}%`, "orbit"],
+  };
+  const FORMATS = { "9:16": 9 / 16, "2:3": 2 / 3, "1:1": 1, "16:9": 16 / 9, Fill: 0 };
+  const WORDS = ["title", "tl", "tr", "bl", "br"];
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+
+  /* `want` is what the controls say; `now` drifts toward it, so every change is a movement */
+  const want = { planet: 0, kind: 0, grain: 1, spread: 1, speed: 1, big: 1, format: "", moving: !calm.matches, lift: [0, 0, 0, 0] };
+  const words = {}, edited = {};
+  function land(i, keep) {
+    const p = PLANETS[i];
+    Object.assign(want, { planet: i, kind: p.kind, ink: p.ink.map(rgb), angle: p.angle, bend: p.bend, wide: p.wide, ball: [...p.ball], at: [...p.at] }, keep);
+    for (const k of WORDS) if (!edited[k]) words[k] = k === "title" ? p.name.toUpperCase() : p[k];
+  }
+  land(0);
+  const EASED = ["angle", "bend", "wide", "grain", "spread", "big"], copy = (o) => JSON.parse(JSON.stringify(o));
+  let now = copy(want);
+  function drift(k) {
+    let far = 0;
+    const go = (a, b) => { const d = b - a; far = Math.max(far, Math.abs(d)); return Math.abs(d) < 1e-4 ? b : a + d * k; };
+    for (const e of EASED) if (e === "angle") { let d = ((want.angle - now.angle + 540) % 360) - 180; far = Math.max(far, Math.abs(d) * .02); now.angle = Math.abs(d) < .01 ? want.angle : now.angle + d * k; } else now[e] = go(now[e], want[e]);
+    now.lift = now.lift.map((v, i) => go(v, want.lift[i]));
+    now.ball = now.ball.map((v, i) => go(v, want.ball[i])); now.at = now.at.map((v, i) => go(v, want.at[i]));
+    now.ink = now.ink.map((c, i) => c.map((v, j) => go(v, want.ink[i][j])));
+    now.kind = want.kind;
+    return far > 1e-3;
+  }
+
+  /* ── WebGL ── */
+  const FRAG = $("scene").textContent.trim();
+  function engine(canvas) {
+    const gl = canvas.getContext("webgl", { antialias: false, alpha: false, preserveDrawingBuffer: true });
+    if (!gl) return null;
+    const pr = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, FRAG]]) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(s)); return null; }
+      gl.attachShader(pr, s);
+    }
+    gl.linkProgram(pr); gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const a = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    const at = {};
+    return (u) => {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      for (const k in u) { const l = k in at ? at[k] : (at[k] = gl.getUniformLocation(pr, k)), v = u[k]; if (typeof v === "number") gl.uniform1f(l, v); else gl[`uniform${v.length}fv`](l, v); }
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+  }
+  const unit = (w, h) => Math.min(w, h * .7);
+  const uniforms = (st, r, t, light, seed) => {
+    const S = unit(r.w, r.h);
+    return { paper: [r.x + r.w / 2, r.y + r.h / 2, r.w, r.h], S, cell: Math.max(1, S / 900), t, seed, light, angle: st.angle * Math.PI / 180, bend: st.bend, width: st.wide, grain: st.grain, ball: st.ball, c0: st.ink[0], c1: st.ink[1], c2: st.ink[2], c3: st.ink[3], c4: st.ink[4] };
+  };
+  /* no WebGL: the same picture in plain gradients */
+  function plain(g, r, st) {
+    const S = unit(r.w, r.h), c = (i, a = 1) => `rgba(${st.ink[i].map((v) => Math.round(v * 255))},${a})`, R = st.ball[2] * S;
+    g.save(); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); g.fillStyle = c(0); g.fillRect(r.x, r.y, r.w, r.h);
+    g.translate(r.x + r.w / 2 + st.ball[0] * S, r.y + r.h / 2 - st.ball[1] * S); g.rotate(-st.angle * Math.PI / 180);
+    const band = (w, a) => { const l = g.createLinearGradient(0, -w, 0, w); [[0, c(1, 0)], [.25, c(1)], [.38, c(2)], [.45, c(3)], [.5, c(4)], [.55, c(3)], [.62, c(2)], [.75, c(1)], [1, c(1, 0)]].forEach((s) => l.addColorStop(...s)); g.globalAlpha = a; g.fillStyle = l; };
+    band(.5 * S * st.wide, 1); g.fillRect(-3 * S, -.5 * S, 3 * S, S); band(.24 * S * st.wide, .8); g.fillRect(0, -.24 * S, 3 * S, .48 * S); g.globalAlpha = 1;
+    const o = g.createRadialGradient(R * .1, 0, 0, -R * .2, 0, R * 1.2); [[0, c(4)], [.2, c(3)], [.5, c(2)], [.85, c(1)], [1, c(0)]].forEach((s) => o.addColorStop(...s));
+    g.fillStyle = o; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill(); g.restore();
+  }
+
+  /* ── everything white: ellipse, orbits, lettering. Used for the screen and for the file ── */
+  let boxes = {};
+  const cache = new Map();
+  const glyphs = (s) => { if (!cache.has(s)) { if (cache.size > 300) cache.clear(); const l = letter(s); cache.set(s, { p: new Path2D(l.d), w: l.w }); } return cache.get(s); };
+  function line(g, s, x, y, cap, right, weight) {
+    const L = glyphs(s), k = cap / 10, w = L.w * k;
+    g.save(); g.translate(right ? x - w : x, y); g.scale(k, k); g.lineWidth = weight; g.lineCap = g.lineJoin = "round"; g.stroke(L.p); g.restore();
+    return w;
+  }
+  function overlay(g, r, st, t, hover) {
+    const S = unit(r.w, r.h), hair = Math.max(S * .0016, .8), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    const bx = cx + st.ball[0] * S, by = cy - st.ball[1] * S, R = st.ball[2] * S, a = -st.angle * Math.PI / 180;
+    const ex = Math.cos(a), ey = Math.sin(a);                      // along the streak
+    const P = (al, si) => [bx + (ex * al - ey * si) * R, by + (ey * al + ex * si) * R];
+    g.save(); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip();
+    g.strokeStyle = g.fillStyle = "#fff";
+    const ring = (x, y, rx, ry = rx, rot = 0, al = .8) => { g.globalAlpha = al; g.lineWidth = hair; g.beginPath(); g.ellipse(x, y, Math.max(rx, 0), Math.max(ry, 0), rot, 0, TAU); g.stroke(); g.globalAlpha = 1; };
+    const dot = (x, y, d) => { g.beginPath(); g.arc(x, y, d * S, 0, TAU); g.fill(); };
+    const on = (x, y, rx, ry, rot, q, d) => { const u = Math.cos(q) * rx, v = Math.sin(q) * ry; dot(x + u * Math.cos(rot) - v * Math.sin(rot), y + u * Math.sin(rot) + v * Math.cos(rot), d); };
+
+    /* two wide orbits leave the paper; each carries dots, so one is always crossing */
+    const hh = r.h / 2, hw = r.w / 2, k = st.spread, big = [[cx - hw * .5, cy + hh * .87, hh * 1.52 * k, 1.49 * Math.PI, .0185, .05], [cx + hw * .94, cy + hh * 1.38, hh * .94 * k, 1.46 * Math.PI, .0115, -.07]];
+    for (const [x, y, q, start, d, v] of big) {
+      ring(x, y, q, q, 0, .78);
+      for (let i = 0; i < 5; i++) on(x, y, q, q, 0, start + i * TAU / 5 + t * v, i % 2 ? d * .55 : d);
+    }
+    /* a sight line down the streak */
+    g.globalAlpha = .7; g.lineWidth = hair; g.beginPath(); g.moveTo(...P(-14, .26)); g.lineTo(...P(14, .26)); g.stroke(); g.globalAlpha = 1;
+    /* what circles the planet itself */
+    if (st.kind === 0) { ring(bx, by, R * (1 + .32 * k)); ring(...P(-1.3, .06), R * .68 * k, R * .68 * k, 0, .6); on(bx, by, R * (1 + .32 * k), R * (1 + .32 * k), 0, 3.7 + t * .16, .0065); }
+    if (st.kind === 1) { for (let i = 0; i < 4; i++) { const q = R * (1 + (.16 + i * .17) * k); ring(bx, by, q, q, 0, .85 - i * .17); on(bx, by, q, q, 0, 2.2 + i * 1.7 + t * (.24 - i * .05), .008 - i * .0013); } }
+    if (st.kind === 2) { const w = R * 1.75 * k; ring(bx, by, w, w * .42, a + 1.2); ring(bx, by, w * 1.16, w * .56, a + 1.32, .5); on(bx, by, w, w * .42, a + 1.2, .5 + t * .3, .011); on(bx, by, w * 1.16, w * .56, a + 1.32, 3.6 - t * .2, .007); }
+    if (st.kind === 3) {
+      const q = R * (1 + .34 * k); ring(bx, by, q);
+      g.globalAlpha = .8; g.beginPath(); for (let i = 0; i < 72; i++) { const u = i / 72 * TAU + t * .03, l = i % 6 ? .035 : .1; g.moveTo(bx + Math.cos(u) * q, by + Math.sin(u) * q); g.lineTo(bx + Math.cos(u) * (q + l * R), by + Math.sin(u) * (q + l * R)); } g.stroke(); g.globalAlpha = 1;
+      ring(...P(1.34, 0), R * .3 * k); on(...P(1.34, 0), R * .3 * k, R * .3 * k, 0, t * .5, .007);
+    }
+    /* the one pure white thing: a disc, turning */
+    const e = P(-.02, .74), disc = () => { g.beginPath(); g.ellipse(e[0], e[1], R * .62, R * (.29 + .05 * Math.sin(t * .35)), a + .06 * Math.sin(t * .22), 0, TAU); };
+    disc(); g.fill();
+
+    /* lettering */
+    const m = .062 * S, C = .0222 * S, c = .0188 * S, bw = .82, pad = .012 * S;
+    boxes = hover === undefined ? boxes : {};
+    const keep = (key, x, y, w, h) => { if (hover !== undefined) boxes[key] = [x - pad, y - pad, w + pad * 2, h + pad * 2]; };
+    const block = (key, right, top) => {
+      const L = (words[key] || "").split("\n").slice(0, 7), sizes = [], rule = .155 * S; let h = 0, first = true;
+      if (!L.join("").trim()) { if (hover !== undefined) boxes[key] = null; return; }
+      for (const s of L) { if (!s.trim()) { sizes.push([0, h]); h += .02 * S; first = true; continue; } const q = top && !first ? c : C; sizes.push([q, h]); h += q + (top ? .0125 : .0165) * S; first = false; }
+      const wide = Math.max(...L.map((s, i) => glyphs(s.trim()).w * sizes[i][0] / 10));
+      const slide = st.lift[["tl", "tr", "bl", "br"].indexOf(key)] * r.h;
+      let x0, y0 = top ? r.y + m + slide : r.y + r.h - slide - m - h + .0165 * S;
+      if (key === "tl") { const w = Math.max(rule, wide); g.globalAlpha = .75; g.fillRect(r.x + m, y0 - .004 * S, rule, hair); g.globalAlpha = 1; y0 += .038 * S; x0 = r.x + m + w; L.forEach((s, i) => s.trim() && line(g, s.trim(), x0, y0 + sizes[i][1], sizes[i][0], true, bw)); keep(key, r.x + m, y0, w, h); }
+      else if (key === "tr") { const w = Math.max(rule, wide); x0 = r.x + r.w - m - w; g.globalAlpha = .75; g.fillRect(x0, y0 - .004 * S, rule, hair); g.globalAlpha = 1; y0 += .038 * S; L.forEach((s, i) => s.trim() && line(g, s.trim(), x0, y0 + sizes[i][1], sizes[i][0], false, bw)); keep(key, x0, y0, w, h); }
+      else { x0 = right ? r.x + r.w - m : r.x + m; L.forEach((s, i) => s.trim() && line(g, s.trim(), x0, y0 + sizes[i][1], sizes[i][0], right, bw)); keep(key, right ? x0 - wide : x0, y0, wide, h); }
+    };
+    block("tl", true, true); block("tr", false, true); block("bl", false, false); block("br", true, false);
+    if (words.title.trim()) {
+      const T = glyphs(words.title.trim()), cap = Math.min(.074 * S * st.big, (r.w - m * 2) / Math.max(T.w, 1) * 10), w = T.w * cap / 10;
+      const x = clamp(r.x + st.at[0] * r.w, r.x + m, Math.max(r.x + m, r.x + r.w - m - w)), y = clamp(r.y + st.at[1] * r.h - cap / 2, r.y + m, r.y + r.h - m - cap);
+      line(g, words.title.trim(), x, y, cap, false, .62); keep("title", x, y, w, cap);
+      /* where a letter crosses the white disc it prints dark */
+      g.save(); disc(); g.clip(); g.strokeStyle = `rgb(${st.ink[0].map((v) => Math.round(v * 255))})`; line(g, words.title.trim(), x, y, cap, false, .62); g.restore();
+    }
+    if (hover && boxes[hover]) { g.globalAlpha = .7; g.lineWidth = hair; g.strokeRect(...boxes[hover]); g.globalAlpha = 1; }
+    g.restore();
+  }
+
+  /* The four captions step out of the light. This is the shader's streak again, asked how bright it is under
+     each caption; every caption slides along its edge to the darkest place near its corner. */
+  function heat(x, y, st) {
+    const a = st.angle * Math.PI / 180, sm = (p, q, v) => { v = clamp((v - p) / (q - p), 0, 1); return v * v * (3 - 2 * v); }, g = (v) => Math.exp(-v * v);
+    x -= st.ball[0]; y -= st.ball[1];
+    const s = x * Math.cos(a) + y * Math.sin(a), n = y * Math.cos(a) - x * Math.sin(a) + (s < 0 ? .16 : .1) * s * s, far = sm(.3, -1.1, s), w = (.05 + .16 * far * far + .035 * far) * st.wide;
+    return Math.max(g((n - .02 * far) / w) * (.64 + .4 * sm(.16, -.32, s)) * sm(1.5, .5, s), .62 * far * g((n + w * 2.1) / (w * 1.1)) * sm(-.55, -1.2, s));
+  }
+  function glare(v) {
+    const lum = want.ink.map((c) => .2126 * c[0] ** 2.2 + .7152 * c[1] ** 2.2 + .0722 * c[2] ** 2.2), k = [[.3, 1], [.58, 2], [.78, 3], [1.06, 4]];
+    let i = 0; while (i < 3 && v > k[i + 1][0]) i++;
+    const t = clamp((v - k[i][0]) / (k[Math.min(i + 1, 3)][0] - k[i][0] || 1), 0, 1);
+    return Math.max(0, lum[k[i][1]] * (1 - t) + lum[Math.min(k[i][1] + 1, 4)] * t - .1);
+  }
+  function dodge() {
+    const pw = goal.w, ph = goal.h, S = unit(pw, ph), hw = pw / S / 2, hh = ph / S / 2;
+    want.lift = ["tl", "tr", "bl", "br"].map((key, i) => {
+      const L = (words[key] || "").split("\n"), top = i < 2, right = i % 2, w = Math.max(.12, ...L.map((s) => glyphs(s.trim()).w * .00222)), h = L.length * .036 + (top ? .04 : 0);
+      let best = 0, low = 1e9;
+      for (let lift = 0; lift <= .36; lift += .02) {
+        const y0 = hh - .062 - lift * hh * 2, y = top ? y0 : -y0 + h, x = right ? hw - .062 - w : -hw + .062;
+        let sum = lift * (hh > .8 ? .6 : 2.4);
+        for (let a = 0; a <= 4; a++) for (let b = 0; b <= 3; b++) { const u = x + w * a / 4, v = y - h * b / 3; sum += Math.hypot(u - want.ball[0], v - want.ball[1]) < want.ball[2] * 1.15 ? .8 : glare(heat(u, v, want)); }
+        const tx = hw * 2 * want.at[0] - hw, ty = hh - hh * 2 * want.at[1], tw = glyphs(words.title.trim()).w * .0074 * want.big;   // and out of the title's way
+        if (x < tx + tw && x + w > tx && y > ty - .1 * want.big && y - h < ty + .1 * want.big) sum += 9;
+        if (sum < low - 1e-6) { low = sum; best = lift; }
+      }
+      return best;
+    });
+  }
+
+  /* ── the stage ── */
+  const stage = $("stage"), glc = document.createElement("canvas"), ov = $("over"), og = ov.getContext("2d");
+  let draw = engine(glc), Q = 1, dpr = 1, rect = null, goal = null, hover = "", dirty = true, time = 6, light = [0, 0], pull = [0, 0];
+
+  glc.addEventListener("webglcontextlost", (e) => { e.preventDefault(); draw = null; });
+  glc.addEventListener("webglcontextrestored", () => { draw = engine(glc); dirty = true; });
+  const small = () => document.body.classList.contains("small"), bare = () => document.body.classList.contains("bare"), open = () => document.body.classList.contains("open");
+  function layout(jump) {
+    const w = innerWidth, h = innerHeight;
+    document.body.classList.toggle("small", w < 960 || w / h < 1.15);
+    dpr = Math.min(devicePixelRatio || 1, 2) * Q;
+    const W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (glc.width !== W || glc.height !== H) { glc.width = ov.width = W; glc.height = ov.height = H; jump = true; }
+    const s = small(), side = s || bare() ? 0 : w <= 1180 ? 268 : 304, name = want.format || (s ? "Fill" : "9:16"), full = name === "Fill";
+    let box = { x: side, y: 0, w: w - side * 2, h: h - (s ? 72 : 0) };
+    let ar = FORMATS[name] || box.w / box.h;
+    if (s && open()) box = { x: 0, y: 0, w, h: h - $("panels").offsetHeight };
+    const pad = full && !(s && open()) ? 0 : s ? 14 : bare() ? 0 : 28;
+    const bw = box.w - pad * 2, bh = box.h - pad * 2, pw = Math.min(bw, bh * ar), ph = pw / ar;
+    goal = { x: (box.x + pad + (bw - pw) / 2) * dpr, y: (box.y + pad + (bh - ph) / 2) * dpr, w: pw * dpr, h: ph * dpr };
+    if (jump || !rect || calm.matches) rect = { ...goal };
+    for (const b of $("format").children) b.setAttribute("aria-pressed", b.textContent === name);
+    dodge(); if (jump) now.lift = [...want.lift];
+    dirty = true;
+  }
+  function paint() {
+    const r = { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.w), h: Math.round(rect.h) };
+    if (draw) { draw({ size: [glc.width, glc.height], off: [0, 0], ...uniforms(now, r, time, light, want.moving ? Math.floor(time * 9) % 16 : 1) }); og.drawImage(glc, 0, 0); }
+    else { og.clearRect(0, 0, ov.width, ov.height); plain(og, r, now); }
+    overlay(og, r, now, time, hover);
+  }
+  let last = 0, slow = 0, born = performance.now();
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    if (document.hidden) { last = 0; return; }
+    const dt = last ? Math.min((ms - last) / 1000, .1) : 0; last = ms;
+    /* a struggling machine gets a coarser picture instead of a jerky one */
+    if (ms - born > 4000 && Q > .5 && want.moving) { slow = dt > .045 ? slow + 1 : 0; if (slow > 40) { Q *= .75; slow = 0; layout(true); } }
+    const k = calm.matches ? 1 : 1 - Math.exp(-dt * 6);
+    if (drift(k)) dirty = true;
+    for (const e of ["x", "y", "w", "h"]) { const d = goal[e] - rect[e]; if (Math.abs(d) > .3) { rect[e] += d * k; dirty = true; } else rect[e] = goal[e]; }
+    for (const i of [0, 1]) { const d = pull[i] - light[i]; if (Math.abs(d) > .002) { light[i] += d * Math.min(1, k * .7); dirty = true; } }
+    if (want.moving) { time += dt * want.speed; dirty = true; }
+    if (dirty) { dirty = false; paint(); }
+  }
+
+  /* pointer: near the picture it pulls the light; a drag swings the streak or carries the title */
+  const pt = (e) => [e.clientX * dpr, e.clientY * dpr];
+  const under = ([x, y]) => ["title", "tl", "tr", "bl", "br"].find((k) => { const b = boxes[k], p = 6 * dpr; return b && x > b[0] - p && y > b[1] - p && x < b[0] + b[2] + p && y < b[1] + b[3] + p; }) || "";
+  const centre = () => { const S = unit(rect.w, rect.h); return [rect.x + rect.w / 2 + now.ball[0] * S, rect.y + rect.h / 2 - now.ball[1] * S]; };
+  let grab = null;
+  stage.addEventListener("pointerdown", (e) => {
+    if (e.button) return;
+    const p = pt(e), k = under(p), c = centre();
+    stage.setPointerCapture(e.pointerId);
+    grab = { p, k, moved: false, a: Math.atan2(c[1] - p[1], p[0] - c[0]), from: want.angle, at: [...want.at], box: boxes.title };
+  });
+  stage.addEventListener("pointermove", (e) => {
+    const p = pt(e), S = unit(rect.w, rect.h);
+    pull = [clamp((p[0] - rect.x - rect.w / 2) / S, -1, 1), clamp((rect.y + rect.h / 2 - p[1]) / S, -1, 1)];
+    if (!grab) { const k = under(p); if (k !== hover) { hover = k; dirty = true; stage.classList.toggle("word", !!k); } return; }
+    if (!grab.moved && Math.hypot(p[0] - grab.p[0], p[1] - grab.p[1]) < 6 * dpr) return;
+    grab.moved = true;
+    if (grab.k === "title") {
+      want.at = [clamp((grab.box[0] + .012 * S + p[0] - grab.p[0] - rect.x) / rect.w, 0, 1), clamp((grab.box[1] + grab.box[3] / 2 + p[1] - grab.p[1] - rect.y) / rect.h, 0, 1)];
+      now.at = [...want.at]; dodge();
+    } else {
+      stage.classList.add("turning");
+      const c = centre(), d = (Math.atan2(c[1] - p[1], p[0] - c[0]) - grab.a) * 180 / Math.PI;
+      want.angle = Math.round((grab.from + d + 720) % 360); sync();
+    }
+    dirty = true;
+  });
+  const drop = (e) => {
+    if (grab && !grab.moved && grab.k && e.type === "pointerup") focusWord(grab.k);
+    grab = null; stage.classList.remove("turning");
+    if (e.pointerType !== "mouse") { pull = [0, 0]; hover = ""; dirty = true; }
+  };
+  stage.addEventListener("pointerup", drop); stage.addEventListener("pointercancel", drop);
+  stage.addEventListener("pointerleave", () => { pull = [0, 0]; if (hover) { hover = ""; dirty = true; } });
+  function focusWord(k) {
+    if (small() && !open()) sheet(true, false);
+    if (bare()) setBare(false);
+    setTimeout(() => { const f = $("w-" + k); f.focus({ preventScroll: !small() }); f.select(); }, small() ? 60 : 0);
+  }
+
+  /* ── controls ── */
+  for (const [k, [name, min, max, step, , where]] of Object.entries(SLIDERS)) {
+    $("s-" + where).insertAdjacentHTML("beforeend", `<label class="sl"><span>${name}</span><output id="o-${k}"></output><input type="range" id="r-${k}" min="${min}" max="${max}" step="${step}"></label>`);
+    $("r-" + k).addEventListener("input", (e) => { want[k] = +e.target.value; dirty = true; sync(); });
+  }
+  Object.keys(FORMATS).forEach((f) => { const b = document.createElement("button"); b.textContent = f; b.addEventListener("click", () => { want.format = f; layout(); }); $("format").append(b); });
+  PLANETS.forEach((p, i) => {
+    const b = document.createElement("button"); b.innerHTML = `<i><canvas width="112" height="112"></canvas></i>${p.name}`;
+    b.addEventListener("click", () => { land(i); sync(); }); $("planets").append(b);
+  });
+  /* each button is a small print from the same shader */
+  (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 112; const e = engine(c);
+    PLANETS.forEach((p, i) => {
+      const g = $("planets").children[i].querySelector("canvas").getContext("2d"), st = { ...p, ink: p.ink.map(rgb), grain: .8, ball: [0, 0, .3] }, r = { x: -24, y: -24, w: 160, h: 229 };
+      const f = { x: -24, y: 56 - 114.5, w: 160, h: 229 };
+      if (e) { e({ size: [112, 112], off: [0, 0], ...uniforms(st, f, 6, [0, 0], 1) }); g.drawImage(c, 0, 0); } else plain(g, f, st);
+    });
+  })();
+  function sync() {
+    dodge();
+    for (const k in SLIDERS) { const r = $("r-" + k); if (+r.value !== want[k]) r.value = want[k]; $("o-" + k).textContent = SLIDERS[k][4](want[k]); }
+    [...$("planets").children].forEach((b, i) => b.setAttribute("aria-pressed", i === want.planet));
+    for (const k of WORDS) { const f = $("w-" + k); if (f.value !== words[k]) f.value = words[k]; }
+    $("own").hidden = !WORDS.some((k) => edited[k]);
+    $("motion").textContent = want.moving ? "Pause motion" : "Play motion";
+    describe(); dirty = true;
+  }
+  const describe = () => ov.setAttribute("aria-label", `Poster titled ${words.title || "nothing yet"}, planet ${PLANETS[want.planet].name}`);
+  for (const k of WORDS) {
+    $("w-" + k).addEventListener("input", (e) => { words[k] = e.target.value; edited[k] = true; dodge(); describe(); $("own").hidden = false; dirty = true; });
+    $("w-" + k).addEventListener("focus", () => { hover = k; dirty = true; });
+    $("w-" + k).addEventListener("blur", () => { hover = ""; dirty = true; });
+  }
+  $("own").addEventListener("click", () => { for (const k of WORDS) edited[k] = false; land(want.planet, { angle: want.angle, bend: want.bend, wide: want.wide, ball: want.ball, kind: want.kind, at: want.at }); sync(); $("w-title").focus(); });
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function shuffle() {
+    let i = want.planet; while (i === want.planet) i = Math.floor(rnd(0, PLANETS.length));
+    const angle = Math.round([rnd(18, 72), rnd(108, 162)][Math.random() < .6 ? 0 : 1]);
+    land(i, { angle, bend: +rnd(.3, 1.8).toFixed(2), wide: +rnd(.65, 1.35).toFixed(2), ball: [rnd(-.09, .09), rnd(-.12, .12), rnd(.17, .27)], kind: Math.floor(rnd(0, 4)), spread: +rnd(.8, 1.3).toFixed(2) });
+    /* set the title somewhere it can be read */
+    const S = unit(goal.w, goal.h), hw = goal.w / S / 2, hh = goal.h / S / 2, tw = glyphs(words.title.trim()).w * .0074 * want.big;
+    const spots = Array.from({ length: 14 }, () => { const at = [rnd(.07, .3), rnd(.24, .74)]; let sum = 0; for (let a = 0; a <= 8; a++) { const x = hw * 2 * at[0] - hw + tw * a / 8, y = hh - hh * 2 * at[1]; sum += Math.hypot(x - want.ball[0], y - want.ball[1]) < want.ball[2] ? .12 : glare(heat(x, y, want)); } return { at, sum }; });
+    want.at = spots.sort((a, b) => a.sum - b.sum)[0].at;
+    sync(); $("say").textContent = `${PLANETS[i].name}, streak at ${angle} degrees`;
+  }
+  $("motion").addEventListener("click", () => { want.moving = !want.moving; sync(); });
+  function setBare(on) { document.body.classList.toggle("bare", on); layout(); setTimeout(() => (on ? $("show") : $("hide")).focus({ preventScroll: true }), 60); }
+  $("hide").addEventListener("click", () => setBare(true)); $("show").addEventListener("click", () => setBare(false));
+  function sheet(on, focus = true) { document.body.classList.toggle("open", on); $("edit").setAttribute("aria-expanded", on); layout(); if (focus) setTimeout(() => (on ? $("close") : $("edit")).focus({ preventScroll: true }), 60); }
+  $("edit").addEventListener("click", () => sheet(true)); $("close").addEventListener("click", () => sheet(false));
+  document.querySelectorAll("[data-do]").forEach((b) => b.addEventListener("click", () => (b.dataset.do === "save" ? develop() : shuffle())));
+  addEventListener("keydown", (e) => {
+    if ($("dlg").open) return;
+    if (e.key === "Escape") { if (small() && open()) sheet(false); else if (bare()) setBare(false); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range") return;
+    if (e.key === "h" && !small()) setBare(!bare());
+    if (e.key === "s") shuffle();
+  });
+
+  /* ── the file: drawn again, tile by tile, at print size ── */
+  const SIZES = { Screen: 1080, Large: 2160, Print: 3000 };
+  let res = "Large", job = 0, url = "", lab = null;
+  Object.keys(SIZES).forEach((s) => { const b = document.createElement("button"); b.textContent = s; b.addEventListener("click", () => { res = s; make(); }); $("res").append(b); });
+  const breathe = () => new Promise((r) => setTimeout(r, 0));
+  async function make() {
+    const id = ++job, ar = goal.w / goal.h;
+    for (const b of $("res").children) b.setAttribute("aria-pressed", b.textContent === res);
+    $("pic").classList.add("busy"); $("px").textContent = "Developing…"; $("save").removeAttribute("href"); $("save").setAttribute("aria-disabled", "true");
+    let k = SIZES[res] / Math.min(ar, 1), W = k * ar, H = k;                      // the short side is the size asked for
+    const over = Math.sqrt(16.5e6 / (W * H)); if (over < 1) { W *= over; H *= over; }  // phones refuse larger canvases
+    W = Math.round(W); H = Math.round(H);
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d"), r = { x: 0, y: 0, w: W, h: H }, st = copy(want);
+    if (!lab) { const lc = document.createElement("canvas"); lc.width = lc.height = 1024; lab = { c: lc, draw: engine(lc) }; }
+    if (lab.draw) for (let y = 0; y < H; y += 1024) for (let x = 0; x < W; x += 1024) {
+      lab.draw({ size: [1024, 1024], off: [x, y], ...uniforms(st, r, time, light, 1) }); g.drawImage(lab.c, x, y);
+      await breathe(); if (id !== job) return;
+    } else plain(g, r, st);
+    overlay(g, r, st, time);
+    const blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
+    if (id !== job) return;
+    if (!blob) { $("px").textContent = "This browser could not draw that size. Try a smaller one."; return; }
+    const data = await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(blob); });
+    if (id !== job) return;
+    if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
+    $("out").src = data; $("out").alt = `Finished poster: ${words.title}`;
+    $("save").href = url; $("save").download = `${(words.title.trim() || "poster").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${W}x${H}.png`; $("save").removeAttribute("aria-disabled");
+    $("px").textContent = `${W} × ${H} pixels, ${(blob.size / 1048576).toFixed(1)} MB`;
+    $("pic").classList.remove("busy");
+  }
+  let opener = null;
+  function develop() { opener = document.activeElement; $("dlg").showModal(); make(); }
+  $("back").addEventListener("click", () => $("dlg").close());
+  $("dlg").addEventListener("click", (e) => { if (e.target === $("dlg")) $("dlg").close(); });
+  $("dlg").addEventListener("close", () => { job++; if (opener) opener.focus({ preventScroll: true }); });
+
+  layout(true); sync(); paint();
+  addEventListener("resize", () => layout(true));
+  calm.addEventListener("change", () => { want.moving = !calm.matches; sync(); });
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

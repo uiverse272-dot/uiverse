@@ -49,6 +49,10 @@ type CraftRecord = {
   category: string;
   industry: string;
   style: string;
+  /** files it on the Looks page, under one of taxonomy's LOOKS */
+  look?: string;
+  /** files it on the Lifestyle page, under one of taxonomy's LIFESTYLE */
+  life?: string;
   dir?: string;
   /** drawn in 3D (WebGL or CSS): also listed on the 3D page */
   has3d?: boolean;
@@ -135,6 +139,8 @@ export function craftItems(): Item[] {
       device: r.device ?? "desktop",
       tech: [...(r.react ? ["react"] : []), ...(r.ports ? ["vue", "svelte"] : []), "html"],
       componentType: r.componentType,
+      look: r.look,
+      life: r.life,
       blocks: [],
       hasCode: true,
       tier: "free",

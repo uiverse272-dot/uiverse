@@ -72,6 +72,25 @@ websites have no ports yet.
 `"complete": true` on a record lists it at `/websites`. It's for sites with every page built, not a
 home page alone.
 
+### Looks
+
+A look is a visual idea that several designs share, whatever they're for: isometric worlds, giant type,
+cut-out cards and so on. `"look": "<slug>"` on a record files it at `/looks/<slug>` and under the Look
+filter in Web, Apps and Components. The list, with what makes each one work, is `LOOKS` in
+`src/lib/taxonomy.ts`. To add a look, add it there and give it at least three designs. The page, the
+filters, Explore and the sitemap read from the list. File a design under a look only when the look is
+the idea it's built on, not because it has one of its traits.
+
+### Lifestyle and Sections
+
+These two pages work like Looks, and the three share a switch at the top (`src/components/feed/Collection.tsx`).
+
+- **Lifestyle** files a design by what it's for in someone's day: `"life": "<slug>"` on a record, from
+  `LIFESTYLE` in `src/lib/taxonomy.ts`. A design can have both a look and a lifestyle topic.
+- **Sections** needs no field of its own. It lists every component whose type is a part of a website page,
+  captured or original. `SECTIONS` in the same file sets which types those are and their order. Each
+  needs at least one original, whose poster is the tile's picture.
+
 ## Finds
 
 Work by other designers, shown with their permission. Nothing is collected from the web.

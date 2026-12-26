@@ -3,9 +3,10 @@ import { localize } from "@/i18n/config";
 import { ITEMS } from "@/lib/data";
 import { captureSrc } from "@/lib/captureSrc";
 import { SITE_URL } from "@/lib/site";
+import { LIFESTYLE, LOOKS, SECTIONS as PAGE_SECTIONS } from "@/lib/taxonomy";
 
 /* the sections, then every real capture and its source. Procedural items are noindex (detail/load.ts) */
-const SECTIONS = ["/", "/explore", "/web", "/apps", "/websites", "/components", "/layouts", "/palettes", "/finds", "/sketch", "/similar", "/pricing"];
+const SECTIONS = ["/", "/explore", "/web", "/apps", "/websites", "/looks", ...LOOKS.map((l) => `/looks/${l.slug}`), "/lifestyle", ...LIFESTYLE.map((l) => `/lifestyle/${l.slug}`), "/sections", ...PAGE_SECTIONS.map((l) => `/sections/${l.slug}`), "/components", "/layouts", "/palettes", "/finds", "/sketch", "/similar", "/pricing"];
 /* the documents in dict legal.* */
 const LEGAL = ["/legal/attribution", "/legal/takedown", "/legal/privacy"];
 

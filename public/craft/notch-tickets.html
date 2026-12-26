@@ -1,0 +1,520 @@
+<!doctype html>
+<!-- Cut-out ferry tickets — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A ferry app in navy, sky, butter and coral: swap the two ports, pick a day off the price chart, sort the sailings,
+     choose seats on the ship's deck, and get a ticket with real punch holes whose stub you slide off to board.
+     The sea is a small shader lit for the hour you sail; the notches come from measured sizes (the Cut function). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cut-out ferry tickets</title>
+<style>
+  :root {
+    --bg: #eaeff3; --white: #fff; --ink: #11213a; --navy: #11213a; --navy2: #20345a; --navy3: #33497a; --soft: #586880; --dim: #a5b4cc;
+    --sky: #b9daf0; --sky-d: #98c3e0; --butter: #ffe193; --coral: #ff9170; --line: #d3dce4;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.4, .64, 1); --m: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 500 15px/20px var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  h1, h2, h3 { font-weight: 500; } i, em { font-style: normal; } ul { list-style: none; }
+  :focus-visible { outline: 2.5px solid #2f6fd0; outline-offset: 2px; } [data-cuts]:focus-visible, [data-cuts] :focus-visible { outline-offset: -4px; } .dark :focus-visible, .dark:focus-visible { outline-color: var(--butter); }
+  [hidden] { display: none !important; }
+  svg.i { width: 24px; height: 24px; display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cut-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: currentColor; } .face { display: block; width: 100%; height: 100%; }
+
+  .app { position: relative; height: 100%; max-width: 430px; margin: 0 auto; overflow: hidden; overflow: clip; background: var(--bg); }
+  .status { position: absolute; inset: 0 0 auto; z-index: 5; height: 44px; padding: 8px 26px 0 30px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; pointer-events: none; background: linear-gradient(var(--bg) 70%, transparent); }
+  .status span { display: flex; align-items: center; gap: 5px; } .status svg { display: block; fill: currentColor; }
+  .view { position: absolute; inset: 0; padding: 44px var(--m) 100px; display: flex; flex-direction: column; gap: 10px; overflow: hidden auto; scrollbar-width: none; } .view::-webkit-scrollbar { display: none; } .view > * { flex: none; }
+  .view.in > * { animation: rise .5s var(--ease) both; } .view.in > :nth-child(2) { animation-delay: .04s; } .view.in > :nth-child(3) { animation-delay: .08s; } .view.in > :nth-child(n+4) { animation-delay: .12s; } @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  .lab { font-size: 13px; line-height: 17px; color: var(--soft); } .card { position: relative; }
+  .ring { width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px currentColor; }
+  .disc { border-radius: 50%; display: grid; place-items: center; } .disc svg, .ring svg { transition: transform .35s var(--spring); } .disc:active svg, .ring:active svg, button:active .ring svg { transform: scale(.84); }
+  .halo { box-shadow: 0 0 0 4px var(--bg), 0 0 0 5.5px var(--ink); }
+  .tag { position: absolute; right: 0; top: 0; height: 34px; padding: 0 14px; border-radius: 17px; display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; } button.tag::after { content: ""; position: absolute; inset: -5px; }
+
+  .hd { height: 66px; padding: 4px 4px 0 10px; display: flex; align-items: center; justify-content: space-between; } .hd h1 { font-size: 32px; line-height: 36px; letter-spacing: -.03em; } .hd .pic { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; }
+
+  /* scene */
+  .scene { flex: 1 0 180px; min-height: 180px; } .scene .body { position: absolute; inset: 0; background: linear-gradient(#5e8fc4, #ffdcb4 55%, #31577c 56%); border-radius: 26px; overflow: hidden; } .scene canvas, .tk canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ship { position: absolute; left: 0; top: 0; width: 190px; will-change: transform; } .ship svg { display: block; width: 100%; } .ship .mir { position: absolute; left: 0; right: 0; top: 90%; transform: scaleY(-.6); opacity: .4; filter: blur(1.5px); -webkit-mask: linear-gradient(transparent 20%, #000); mask: linear-gradient(transparent 20%, #000); translate: 0 -21%; }
+  .ship .wake { position: absolute; left: -46%; right: 6%; bottom: 3%; height: 9%; border-radius: 50%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.72)); filter: blur(2px); }
+  .gull { position: absolute; width: 18px; color: #fff; opacity: .9; animation: glide 26s linear infinite; } .gull path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; animation: flap 1.3s ease-in-out infinite alternate; transform-origin: 50% 60%; } @keyframes glide { from { transform: translate(-30px, 10px); } 50% { transform: translate(220px, -14px); } to { transform: translate(460px, 6px); } } @keyframes flap { to { transform: scaleY(.45); } }
+
+  /* from, to */
+  .ports { position: relative; display: grid; gap: 8px; } .port { height: 88px; width: 100%; border-radius: 26px; padding: 0 20px; text-align: left; display: flex; flex-direction: column; justify-content: center; } .port h2 { font-size: 28px; line-height: 33px; letter-spacing: -.03em; font-weight: 400; } .port .lab { color: inherit; opacity: .82; } .port.to { background: var(--navy); color: #fff; } .port.from { background: var(--sky); }
+  #flip { position: absolute; right: 60px; top: 50%; width: 58px; height: 58px; margin-top: -29px; background: var(--coral); color: var(--ink); } #flip svg { width: 27px; height: 27px; }
+  .pair { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 64px; } .half { position: relative; height: 100%; display: flex; align-items: center; gap: 8px; padding: 8px; font-size: 15px; white-space: nowrap; overflow: hidden; } .half span:not(.ring) { flex: 1; text-align: center; } .half:first-child { padding-right: 36px; } .half:nth-child(2) { padding-left: 36px; }
+  .mid { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: var(--white); display: grid; place-items: center; transition: background .25s; } .mid[aria-pressed="true"] { background: var(--butter); }
+  .cta { position: relative; width: 100%; height: 64px; border-radius: 32px; background: var(--ink); color: #fff; font-size: 17px; text-align: center; } .cta .disc { position: absolute; right: 7px; top: 7px; width: 50px; height: 50px; background: #fff; color: var(--ink); } .cta .disc svg { transition: transform .3s var(--spring); } .cta:hover .disc svg { transform: translateX(3px); } .cta small { display: block; font-size: 12px; line-height: 14px; color: var(--dim); }
+
+  /* bottom: two pills round the next sailing */
+  .nav { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; padding: 12px var(--m) calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 26%); transition: transform .45s var(--ease); } .nav.away { transform: translateY(120%); visibility: hidden; transition: transform .45s var(--ease), visibility 0s .45s; }
+  .nav .pair { height: 62px; } .nav .half { background: var(--white); justify-content: center; } .nav .half[aria-current] { background: var(--navy); color: #fff; } .nav .half svg { width: 22px; height: 22px; } .nav .half span { flex: none !important; } .nav .half:first-child { padding-right: 42px; } .nav .half:nth-child(2) { padding-left: 42px; }
+  #next { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px; background: var(--coral); font-size: 14px; line-height: 14px; letter-spacing: -.02em; align-content: center; gap: 1px; } #next small { font-size: 11px; line-height: 12px; font-weight: 500; letter-spacing: 0; }
+
+  /* sailings */
+  .top { height: 62px; padding: 2px; display: flex; align-items: center; gap: 12px; } .top h1 { flex: 1; min-width: 0; font-size: 19px; line-height: 23px; letter-spacing: -.02em; } #sroute, #ssub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #sroute { font-size: 17px; } .bars button { white-space: nowrap; } .top p { font-size: 13px; line-height: 17px; color: var(--soft); }
+  .days { position: relative; } .days .body { background: var(--sky); border-radius: 26px; padding: 12px 14px 10px; } .days h2 { font-size: 14px; line-height: 20px; padding-left: 4px; }
+  .bars { display: flex; gap: 7px; height: 112px; margin-top: 8px; } .bars button { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; font-size: 12px; line-height: 15px; border-radius: 12px; } .bars .col { position: relative; flex: 1; overflow: hidden; border-radius: 0 0 14px 14px; } .bars .col i { position: absolute; inset: 0; border-radius: 17px; background: #d9ecf8; padding-top: 8px; font-size: 13px; line-height: 16px; transition: transform .6s var(--ease), background .25s, color .25s; } .bars [aria-pressed="true"] .col i { background: var(--navy); color: #fff; }
+  .seg { display: flex; background: var(--white); border-radius: 22px; } .seg button { flex: 1; height: 44px; border-radius: 22px; font-size: 14px; transition: background .2s; } .seg [aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .list { display: grid; gap: 10px; } .sail { position: relative; height: 128px; } .sail .body { height: 100%; background: var(--white); border-radius: 26px; padding: 14px 18px; display: flex; flex-direction: column; justify-content: space-between; } .sail.first .body { background: var(--navy); color: #fff; } .sail .lab { min-height: 17px; } .sail .tag { left: 0; right: auto; } .sail .tagged { padding-left: 110px; } .sail.first .lab { color: var(--dim); }
+  .run { display: flex; align-items: center; gap: 10px; width: calc(100% - 84px); font-size: 30px; line-height: 34px; font-weight: 400; letter-spacing: -.035em; } .run i { flex: 1; min-width: 20px; height: 0; border-top: 1.5px dashed currentColor; opacity: .4; position: relative; } .fare { font-size: 15px; } .fare small { font-size: 13px; color: var(--soft); margin-left: 6px; } .first .fare small { color: var(--dim); }
+  .sail .disc { position: absolute; right: 0; bottom: 0; width: 66px; height: 66px; background: var(--ink); color: #fff; } .sail.first .disc { background: var(--coral); color: var(--ink); } .sail.full .disc { background: #d4dde5; color: var(--ink); } .sail.full .disc[aria-pressed="true"] { background: var(--butter); } .sail .disc svg { width: 26px; height: 26px; }
+
+  /* deck */
+  .decks { width: 150px; } .decks button { height: 40px; } #v-seats { padding-bottom: 0; }
+  .hullbox { position: relative; flex: 1 0 auto; display: grid; justify-items: center; align-content: center; } .hull { position: relative; width: 300px; height: 504px; } .hull > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .seat { position: absolute; width: 32px; height: 36px; border-radius: 12px 12px 14px 14px; background: var(--sky); font-size: 11px; line-height: 36px; text-align: center; transition: background .2s, transform .3s var(--spring), color .2s; } .seat::after { content: ""; position: absolute; inset: -4px -3px; } .seat:disabled { background: #e3e9ee; color: #8c99a8; cursor: default; } .seat.big { background: var(--butter); } .seat[aria-pressed="true"] { background: var(--navy); color: #fff; transform: translateY(-2px); }
+  .cafe { position: absolute; display: grid; place-items: center; align-content: center; gap: 2px; background: #f1f5f8; border-radius: 16px; font-size: 12px; line-height: 14px; color: var(--soft); } .cafe svg { width: 20px; height: 20px; }
+  .key { display: flex; justify-content: center; gap: 16px; font-size: 12px; color: var(--soft); } .key span { display: flex; align-items: center; gap: 6px; } .key i { width: 14px; height: 14px; border-radius: 5px; background: var(--sky); }
+  .pay { position: sticky; bottom: 0; z-index: 3; margin: 0 calc(var(--m) * -1); padding: 6px var(--m) calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 18%); } .pay .card { height: 116px; } .pay .body { height: 100%; background: var(--navy); color: #fff; border-radius: 26px; padding: 14px 20px; display: flex; flex-direction: column; justify-content: space-between; } .pay .lab { color: var(--dim); } .pay b { font-weight: 500; font-size: 17px; } .pay .sum { font-size: 34px; line-height: 38px; font-weight: 400; letter-spacing: -.035em; } .pay .sum i { color: var(--dim); } .pay .sum small { font-size: 13px; letter-spacing: 0; color: var(--dim); font-weight: 500; margin-left: 8px; }
+  #buy { position: absolute; right: 0; bottom: 0; width: 72px; height: 72px; background: var(--coral); color: var(--ink); } #buy svg { width: 30px; height: 30px; } #buy::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(17,33,58,.85); } #buy:disabled { background: #d4dde5; cursor: default; }
+
+  /* ticket: hang hole, side punches, perforated foot */
+  .chips { display: flex; gap: 6px; } .chips button { width: 48px; height: 48px; border-radius: 50%; background: var(--white); font-size: 15px; line-height: 14px; } .chips small { display: block; font-size: 11px; line-height: 12px; } .chips [aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .tk { position: relative; flex: 1 0 540px; min-height: 540px; display: flex; flex-direction: column; } .main { position: relative; flex: 1; display: flex; flex-direction: column; background: var(--navy); color: #fff; border-radius: 26px; }
+  .art { position: relative; flex: 1; min-height: 130px; background: linear-gradient(#5e8fc4, #ffdcb4 55%, #31577c 56%); overflow: hidden; } .art .ship { width: 186px; }
+  .hang { position: absolute; left: 50%; top: -12px; width: 24px; height: 24px; margin-left: -12px; } .info { padding: 14px 22px 0; } .legs { display: flex; justify-content: space-between; align-items: flex-start; } .legs > div:last-child { text-align: right; } .legs h2 { font-size: 38px; line-height: 40px; font-weight: 400; letter-spacing: -.04em; } .legs p { font-size: 13px; line-height: 17px; color: var(--dim); } .legs p b { color: #fff; font-weight: 500; } .legs svg { margin-top: 9px; color: var(--coral); }
+  .grid { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; padding: 14px 0 20px; font-size: 16px; line-height: 20px; } .grid small { display: block; font-size: 12px; line-height: 16px; color: var(--dim); }
+  .stub { position: relative; height: 158px; background: var(--butter); border-radius: 26px; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; } .stub .in2 { height: 100%; padding: 20px 22px 26px; display: flex; flex-direction: column; align-items: center; gap: 7px; } .stub svg.code { width: 100%; height: 62px; display: block; } .stub .hint { font-size: 14px; display: flex; align-items: center; gap: 6px; } .stub .hint svg { width: 18px; height: 18px; animation: nudge 1.6s var(--ease) infinite; } @keyframes nudge { 40% { transform: translateX(5px); } } .stub .num { font-size: 13px; letter-spacing: .22em; }
+  .stubwrap { position: relative; transition: transform .55s var(--ease), opacity .4s; transform-origin: 0 0; } .stubwrap.off { transform: translate(115%, 14px) rotate(14deg); opacity: 0; visibility: hidden; transition: transform .55s var(--ease), opacity .4s, visibility 0s .55s; } .stubwrap.drag { transition: none; }
+  .tear { position: absolute; left: 24px; right: 24px; top: -1px; border-top: 2px dashed rgba(17,33,58,.5); z-index: 1; } .p { position: absolute; width: 28px; height: 28px; pointer-events: none; } .p.l { left: -14px; } .p.r { right: -14px; } .stubwrap .p { top: -14px; }
+  .feet { position: absolute; left: 26px; right: 26px; bottom: -5px; display: flex; justify-content: space-between; pointer-events: none; } .feet i { width: 10px; height: 10px; }
+  .aboard { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 4px; color: var(--ink); } .aboard h3 { font-size: 24px; line-height: 28px; letter-spacing: -.02em; } .aboard button { justify-self: center; min-height: 44px; padding: 0 20px; border-radius: 22px; background: var(--white); font-size: 14px; margin-top: 6px; }
+
+  /* sheets */
+  .scrim { position: absolute; inset: 0; z-index: 10; background: rgba(12,24,46,.5); opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; } .sheet { position: absolute; z-index: 11; left: 8px; right: 8px; bottom: 8px; transform: translateY(110%); visibility: hidden; transition: transform .45s var(--ease), visibility 0s .45s; } .open .scrim { opacity: 1; visibility: visible; transition: opacity .3s; } .open .sheet { transform: none; visibility: visible; transition: transform .45s var(--ease); }
+  .sbody { background: var(--bg); padding: 22px 16px 18px; max-height: calc(100dvh - 60px); overflow: hidden auto; scrollbar-width: none; } .sheet h2 { font-size: 24px; line-height: 30px; letter-spacing: -.02em; padding-right: 70px; } .sheet h2 + p { font-size: 14px; color: var(--soft); padding-right: 70px; } #close { position: absolute; right: 0; top: 0; width: 50px; height: 50px; border-radius: 50%; background: var(--white); display: grid; place-items: center; }
+  .opts { display: grid; gap: 6px; margin-top: 16px; } .opts > * { width: 100%; min-height: 58px; padding: 6px 20px; border-radius: 29px; background: var(--white); display: flex; align-items: center; gap: 12px; text-align: left; } .opts span { flex: 1; } .opts small { display: block; color: var(--soft); font-size: 13px; line-height: 16px; } .opts [aria-pressed="true"] { background: var(--sky); } .opts [aria-pressed="true"] small { color: #3a5470; } .opts .step { padding-right: 8px; } .step em { min-width: 26px; text-align: center; font-size: 19px; } .step button { width: 44px; height: 44px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; } .step button:disabled { color: #a5b2c0; cursor: default; } .sheet .cta { margin-top: 12px; height: 58px; }
+  .toast { position: absolute; z-index: 20; left: 50%; top: 52px; translate: -50% 0; width: max-content; max-width: calc(100% - 32px); padding: 12px 20px; border-radius: 24px; background: var(--ink); color: #fff; font-size: 14px; line-height: 19px; text-align: center; transform: translateY(-120px); opacity: 0; transition: transform .45s var(--ease), opacity .3s; pointer-events: none; } .toast.on { transform: none; opacity: 1; }
+
+  @media (max-width: 374px) { .hd h1 { font-size: 27px; } .half { font-size: 13px; gap: 4px; } .pair .ring { width: 42px; height: 42px; } .run { font-size: 25px; gap: 7px; } .port h2 { font-size: 25px; } .bars { gap: 4px; } .bars .col i { font-size: 12px; } .key { gap: 9px; font-size: 11px; } #v-seats .ring { width: 44px; height: 44px; } #sroute { font-size: 15px; } #ssub { font-size: 12px; } .bars button { font-size: 11px; } .pair:not(.nav .pair) .half { font-size: 12px; gap: 3px; letter-spacing: -.02em; } .pair:not(.nav .pair) .half:first-child { padding-right: 32px; } .decks { width: 104px; } .decks button { font-size: 12px; } .top h1 { font-size: 16px; } .grid { font-size: 14px; } .info { padding-inline: 18px; } .legs h2 { font-size: 32px; } .hull { zoom: .97; } .pay .sum { font-size: 29px; } .pay .body { padding-inline: 16px; } .stub .in2 { padding-inline: 16px; } .top { gap: 8px; } }
+  @media (max-height: 740px) { .hd { height: 58px; } .port { height: 78px; } .scene { min-height: 150px; flex-basis: 150px; } .ship { width: 150px; } .pair { height: 58px; } .cta { height: 58px; } .cta .disc { width: 46px; height: 46px; top: 6px; right: 6px; } .pair .ring { width: 42px; height: 42px; } .view { gap: 8px; } .top { height: 56px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <div class="status" aria-hidden="true"><span id="now">9:41</span><span><svg width="18" height="12"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" width="3" height="12" rx="1"/></svg><svg width="26" height="12"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="16" height="8" rx="2"/><path d="M24 4v4c1.2-.4 1.2-3.6 0-4z" opacity=".5"/></svg></span></div>
+
+  <section class="view" id="v-book" aria-label="Book a ferry">
+    <header class="hd"><div><p class="lab">Saltline ferries</p><h1>Where to, Tove?</h1></div><button class="pic" id="me" aria-label="Your profile"></button></header>
+    <section class="card scene"><div class="body" data-cuts="#calm 8 17"><canvas id="sea" role="img" aria-label="A ferry crossing between the islands"></canvas><svg class="gull" style="top:15%" viewBox="0 0 20 10"><path d="M1 6c3-5 6-4 9 0 3-4 6-5 9 0"/></svg><svg class="gull" style="top:26%;width:13px;animation-delay:-12s" viewBox="0 0 20 10"><path d="M1 6c3-5 6-4 9 0 3-4 6-5 9 0"/></svg><div class="ship" id="ship"></div></div><button class="tag" id="calm" style="background:var(--butter)"><svg class="i" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M3 9c3-3 6-3 9 0s6 3 9 0M3 16c3-3 6-3 9 0s6 3 9 0"/></svg>Calm sea</button></section>
+    <div class="ports">
+      <button class="port from" id="pfrom" data-cuts="#flip 11 16" aria-haspopup="dialog"><span class="lab">From</span><h2></h2></button>
+      <button class="port to dark" id="pto" data-cuts="#flip 11 16" aria-haspopup="dialog"><span class="lab">To</span><h2></h2></button>
+      <button class="disc halo" id="flip" aria-label="Swap the two ports"><svg class="i" viewBox="0 0 24 24"><path d="M8 4.5v15M4 15.5l4 4 4-4M16 19.5v-15M12 8.5l4-4 4 4"/></svg></button>
+    </div>
+    <div class="pair">
+      <button class="half" id="bday" data-cuts="#car 9 13" data-r="99" data-line="1.5" aria-haspopup="dialog"><span class="ring"><svg class="i" viewBox="0 0 24 24"><rect x="4.5" y="5.5" width="15" height="14" rx="3.5"/><path d="M4.5 10h15M9 3.5v4M15 3.5v4"/></svg></span><span id="bdayt"></span></button>
+      <button class="half" id="bppl" data-cuts="#car 9 13" data-r="99" style="background:var(--butter)" aria-haspopup="dialog"><span id="bpplt"></span><span class="ring"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.7"/><path d="M5 19.5c.6-3.7 3.2-5.7 7-5.7s6.4 2 7 5.7"/></svg></span></button>
+      <button class="mid" id="car" aria-pressed="false" aria-label="Bring a car"><svg class="i" viewBox="0 0 24 24"><path d="M4 16.5v-4l2-5.5c.3-.9 1-1.5 2-1.5h8c1 0 1.700.6 2 1.5l2 5.5v4zM4.5 12h15M6.5 16.5v2M17.5 16.5v2M7.5 14.3h.5M16 14.3h.5"/></svg></button>
+    </div>
+    <button class="cta" id="find"><span id="findt"></span><span class="disc"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
+  </section>
+
+  <section class="view" id="v-list" aria-label="Sailings" hidden style="padding-bottom:28px">
+    <header class="top"><button class="ring" data-to="book" aria-label="Back to search"><svg class="i" viewBox="0 0 24 24"><path d="m14 7-5 5 5 5"/></svg></button><div style="flex:1;min-width:0"><h1 id="lroute"></h1><p id="lsub"></p></div></header>
+    <section class="card days"><div class="body" data-cuts="#cheapday 8 17"><h2>Price by day</h2><div class="bars" id="bars" role="group" aria-label="Day"></div></div><button class="tag" id="cheapday" style="background:var(--butter)">Cheapest day</button></section>
+    <div class="seg" id="sort" role="group" aria-label="Sort by"><button data-k="early" aria-pressed="true">Earliest</button><button data-k="cheap" aria-pressed="false">Cheapest</button><button data-k="fast" aria-pressed="false">Fastest</button></div>
+    <ul class="list" id="list"></ul>
+  </section>
+
+  <section class="view" id="v-seats" aria-label="Choose seats" hidden>
+    <header class="top"><button class="ring" data-to="list" aria-label="Back to sailings"><svg class="i" viewBox="0 0 24 24"><path d="m14 7-5 5 5 5"/></svg></button><div style="flex:1;min-width:0"><h1 id="sroute"></h1><p id="ssub"></p></div><div class="seg decks" id="decks" role="group" aria-label="Deck"><button data-k="0">Main</button><button data-k="1">Upper</button></div></header>
+    <div class="key"><span><i></i>Free</span><span><i style="background:var(--butter)"></i>Window sofa +4</span><span><i style="background:var(--navy)"></i>Yours</span><span><i style="background:#dbe2e8"></i>Taken</span></div>
+    <div class="hullbox"><div class="hull" id="hull"></div></div>
+    <div class="pay dark"><div class="card"><div class="body" data-cuts="#buy 10 12"><div><p class="lab" id="need"></p><b id="mine"></b></div><p class="sum" id="sum" aria-live="polite"></p></div><button class="disc" id="buy" aria-label="Pay and get the ticket"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></div>
+  </section>
+
+  <section class="view" id="v-ticket" aria-label="Your tickets" hidden>
+    <header class="hd"><div><p class="lab" id="tlab"></p><h1 id="ttitle"></h1></div><div class="chips" id="chips" role="group" aria-label="Tickets"></div></header>
+    <section class="tk" id="tk"></section>
+  </section>
+
+  <nav class="nav" id="nav" aria-label="Main"><div class="pair">
+    <button class="half" data-to="book" data-cuts="#next 9 13" data-r="99"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><span>Book</span></button>
+    <button class="half" data-to="ticket" data-cuts="#next 9 13" data-r="99"><span>Tickets</span><svg class="i" viewBox="0 0 24 24"><path d="M4 7.5C4 6.7 4.7 6 5.5 6h13c.8 0 1.500.7 1.5 1.5V10a2 2 0 0 0 0 4v2.5c0 .8-.7 1.5-1.5 1.5h-13c-.8 0-1.5-.7-1.5-1.5V14a2 2 0 0 0 0-4zM14 6v2M14 11v2M14 16v2"/></svg></button>
+    <button class="disc" id="next"></button></div></nav>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shead"><div class="sbody" data-cuts="#close 8 14" data-r="30" id="sbody"></div><button id="close" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
+  <div class="toast" id="toast" role="status"></div>
+</main>
+
+<script>
+(() => {
+  /* ── Cut-outs ────────────────────────────────────────────────────────────────────────────────
+     data-cuts="<selector> <gap> <fillet>; …" bites a notch out of a card for every button named.
+     The outline is worked out from the measured boxes of the card and the buttons, using only true
+     arcs, so each notch is concentric with its button and stays exact at any width.
+       round button on an edge    a bay with rounded lips
+       round button on a corner   the corner is scooped out
+       round button on a pill end the end is scooped out, with two rounded horns
+       pill on an edge or corner  a tab notch with an S-curve into it
+     data-bump="<selector> <ring> <fillet>" does the opposite: the edge swells around the button.
+     data-ears="<r>" lets the top corners climb the sides, following the round card above.        */
+  const Cut = (() => {
+    const n = (v) => +v.toFixed(2), hyp = (a, b) => Math.sqrt(Math.max(0, a * a - b * b)), TAU = Math.PI * 2;
+
+    function outline(w, h, rad, cuts, dx = 0, dy = 0) {
+      const edge = [[0, 0, 1, 0, w], [w, 0, 0, 1, h], [w, h, -1, 0, w], [0, h, 0, -1, h]]; // clockwise: origin, direction, length
+      const at = (i, s, d) => { const [x, y, ux, uy] = edge[i]; return [x + ux * s - uy * d, y + uy * s + ux * d]; };
+      const local = (i, x, y) => { const [ox, oy, ux, uy] = edge[i]; return [(x - ox) * ux + (y - oy) * uy, (y - oy) * ux - (x - ox) * uy]; };
+      const out = []; let last;
+      const pt = (p) => `${n(p[0] + dx)} ${n(p[1] + dy)}`;
+      const L = (p) => { out.push("L" + pt(p)); last = p; };
+      const A = (r, sweep, p, big = 0) => { out.push(r > 0.01 ? `A${n(r)} ${n(r)} 0 ${big} ${sweep} ${pt(p)}` : "L" + pt(p)); last = p; };
+
+      // where the small lip circle touches the edge, and where it touches the notch circle
+      const lip = (c, i, side) => {
+        const [s, d] = local(i, c.x, c.y), f = c.bump ? -c.f : c.f, reach = hyp(c.R + c.f, f - d), k = c.R / (c.R + c.f);
+        return { foot: at(i, s + side * reach, 0), kiss: at(i, s + side * reach * k, d + (f - d) * k), reach, s, d };
+      };
+      const scoop = (c, i, j) => {
+        const a = lip(c, i, -1), b = lip(c, j, 1), v = c.bump ? 1 : 0;
+        const ang = (p) => Math.atan2(p[1] - c.y, p[0] - c.x), turn = (((ang(a.kiss) - ang(b.kiss)) * (v ? -1 : 1)) % TAU + TAU) % TAU;
+        L(a.foot); A(c.f, 1 - v, a.kiss); A(c.R, v, b.kiss, turn > Math.PI ? 1 : 0); A(c.f, 1 - v, b.foot);
+      };
+      const tab = (c, i, corner) => {
+        const p = local(i, c.x0, c.y0), q = local(i, c.x1, c.y1), len = edge[i][4];
+        const s0 = Math.min(p[0], q[0]), s1 = Math.max(p[0], q[0]), d = Math.max(p[1], q[1]), r2 = Math.min(c.r, d), turn = rad[(i + 1) % 4], r1 = Math.min(corner ? turn : c.f, d - r2);
+        L(at(i, s0 - r1, 0)); A(r1, 1, at(i, s0, r1)); L(at(i, s0, d - r2)); A(r2, 0, at(i, s0 + r2, d));
+        if (corner) { const r = Math.min(turn, len - s0 - r2); L(at(i, len - r, d)); A(r, 1, at(i, len, d + r)); }
+        else { L(at(i, s1 - r2, d)); A(r2, 0, at(i, s1, d - r2)); L(at(i, s1, r1)); A(r1, 1, at(i, s1 + r1, 0)); }
+      };
+      const edges = [[], [], [], []], corner = [], ended = [];
+      for (const c of cuts) {
+        if (c.tab) {
+          const on = [c.y0 <= 0.5, c.x1 >= w - 0.5, c.y1 >= h - 0.5, c.x0 <= 0.5], i = on.findIndex((v, k) => v && on[(k + 1) % 4]);
+          if (i >= 0) corner[i] = () => tab(c, i, true);
+          else { const k = on.indexOf(true); if (k >= 0) edges[k].push([local(k, (c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2)[0], () => tab(c, k)]); }
+          continue;
+        }
+        const depth = [0, 1, 2, 3].map((i) => local(i, c.x, c.y)[1]);
+        let k = -1; depth.forEach((d, i) => { if (Math.abs(d) < c.R && (k < 0 || d < depth[k])) k = i; });
+        if (k < 0) continue;
+        const { reach } = lip(c, k, 1), before = (k + 3) % 4, after = (k + 1) % 4;
+        const a = depth[before] < reach, b = depth[after] < reach;
+        if (a && b) ended[k] = () => scoop(c, before, after);
+        else if (a) corner[before] = () => scoop(c, before, k);
+        else if (b) corner[k] = () => scoop(c, k, after);
+        // keep the neighbouring corners clear of the lips
+        const lips = a && b ? [] : [[a ? before : k, 0], [b ? after : k, 1]];
+        for (const [i, end] of lips) { const q = lip(c, i, 1), room = end ? edge[i][4] - q.s - q.reach : q.s - q.reach, n = (i + end) % 4; if (rad[n] > 0) rad[n] = Math.max(0, Math.min(rad[n], room)); }
+        if (!a && !b) edges[k].push([local(k, c.x, c.y)[0], () => scoop(c, k, k)]);
+      }
+      for (let i = 0; i < 4; i++) {
+        if (ended[i]) continue;
+        edges[i].sort((p, q) => p[0] - q[0]).forEach((e) => e[1]());
+        const next = (i + 1) % 4, r = rad[next], len = edge[i][4];
+        if (ended[next]) ended[next]();
+        else if (corner[i]) corner[i]();
+        else if (r < 0) { if (i) { L(at(i, len - r, 0)); A(-r, 0, at(next, -r, 0)); } else { L(at(i, len + r, 0)); A(-r, 0, at(i, len, r)); } }
+        else { L(at(i, len - r, 0)); A(r, 1, at(next, r, 0)); }
+      }
+      return "M" + pt(last) + out.join("") + "Z";
+    }
+
+    // layout boxes (not painted ones), so a view that is sliding in still measures right
+    const box = (el) => { let x = 0, y = 0, e = el; for (; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
+    const list = (s) => (s || "").split(";").map((t) => t.trim()).filter(Boolean).map((t) => { const m = t.match(/^(.*?)\s+([\d.]+)(?:\s+([\d.]+))?$/); return { sel: m[1], gap: +m[2], f: +(m[3] || 14) }; });
+    const find = (card, sel) => [...(sel[0] === "#" ? document : card.parentElement).querySelectorAll(sel)];
+
+    function draw(card) {
+      const c = box(card); if (!c.w || !c.h) return;
+      const ear = +card.dataset.ears || 0, r = (card.dataset.r || "26").split(" ").map(Number);
+      const h = c.h - ear, rad = [0, 1, 2, 3].map((i) => Math.min(r[i] ?? r[0], c.w / 2, h / 2));
+      const collect = (o) => {
+        const cuts = [];
+        for (const bump of [false, true]) for (const q of list(bump ? card.dataset.bump : card.dataset.cuts)) for (const el of find(card, q.sel)) {
+          const b = box(el); if (!b.w) continue;
+          const x = b.x - c.x - o + (+el.dataset.shift || 0), y = b.y - c.y - ear - o, g = q.gap + o;
+          if (Math.abs(b.w - b.h) < 1.5) cuts.push({ x: x + b.w / 2, y: y + b.h / 2, R: b.w / 2 + g, f: Math.max(1, q.f - o), bump });
+          else cuts.push({ tab: true, x0: x - g, y0: y - g, x1: x + b.w + g, y1: y + b.h + g, r: Math.min(b.w, b.h) / 2 + g, f: q.f - o });
+        }
+        return cuts;
+      };
+      if (ear) rad[0] = rad[1] = -ear;
+      card.style.borderRadius = 0;
+      card.style.clipPath = `path("${outline(c.w, h, rad, collect(0), 0, ear)}")`;
+      if ("line" in card.dataset) {
+        const o = (+card.dataset.line || 1.5) / 2; let svg = card.querySelector(":scope > .cut-line");
+        if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("class", "cut-line"); svg.setAttribute("aria-hidden", "true"); svg.innerHTML = "<path/>"; card.append(svg); }
+        svg.firstChild.setAttribute("stroke-width", o * 2);
+        svg.firstChild.setAttribute("d", outline(c.w - o * 2, h - o * 2, rad.map((v) => v - o), collect(o), o, o));
+      }
+    }
+
+    const cards = new Set(), seen = new ResizeObserver(() => cards.forEach((c) => c.isConnected ? draw(c) : cards.delete(c)));
+    return {
+      draw,
+      mount(root = document) {
+        root.querySelectorAll("[data-cuts], [data-bump]").forEach((c) => {
+          if (!cards.has(c)) { cards.add(c); seen.observe(c); }
+          [...list(c.dataset.cuts), ...list(c.dataset.bump)].forEach((q) => find(c, q.sel).forEach((el) => seen.observe(el)));
+          draw(c);
+        });
+      },
+    };
+  })();
+  /* ── Portraits: one small head-and-shoulders drawing, lit from the upper left ── */
+  let faceId = 0;
+  function face({ bg = ["#ffd9b0", "#f3a978"], skin = "#e9b18c", dark = "#b9744f", hair = "#2a1d1a", top = "#22313a", style = "crop", specs, beard }) {
+    const k = "fc" + faceId++, hr = `url(#${k}h)`;
+    const back = {
+      long: `<path d="M27 46c-3-22 8-34 23-34s26 12 23 34c0 12 3 20 6 27-9 7-49 7-58 0 3-7 6-15 6-27z" fill="${hr}"/>`,
+      bun: `<circle cx="57" cy="12" r="9" fill="${hr}"/>`,
+      curl: [[31, 34, 9], [34, 23, 10], [44, 15, 11], [57, 15, 11], [67, 23, 10], [70, 35, 9], [71, 46, 7], [29, 45, 7]].map((c) => `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="${hr}"/>`).join(""),
+      wrap: `<path d="M24 52c-3-26 8-41 26-41s29 15 26 41c0 12 5 20 9 26-15 11-55 11-70 0 4-6 9-14 9-26z" fill="${hr}"/>`,
+    }[style] || "";
+    const front = {
+      crop: `<path d="M31 43c-5-20 6-31 20-31 15 0 23 11 18 31-2-4-3-9-4-13-7 1-15-1-20-5-3 4-7 6-10 8-2 3-3 7-4 10z" fill="${hr}"/><path d="M36 24c4-6 10-8 17-8" stroke="#fff" stroke-opacity=".22" stroke-width="2" stroke-linecap="round" fill="none"/>`,
+      long: `<path d="M32 42c-2-15 6-24 18-24s20 9 18 24c-2-8-6-13-12-17-6 6-16 9-24 17z" fill="${hr}"/>`,
+      bun: `<path d="M32 40c-3-17 6-25 18-25s21 8 18 25c-3-7-6-11-9-13-8 3-19 3-27 13z" fill="${hr}"/>`,
+      curl: `<path d="M34 34c4-8 9-11 16-11s13 3 16 11c-8-4-24-4-32 0z" fill="${hr}"/>`,
+      beanie: `<path d="M30 35c-1-15 8-24 20-24s21 9 20 24z" fill="${hr}"/><rect x="27.5" y="30" width="45" height="10" rx="5" fill="${hr}"/><path d="M34 31v8M41 31v8M48 31v8M55 31v8M62 31v8" stroke="#000" stroke-opacity=".16" stroke-width="2"/>`,
+      wrap: `<path d="M31 46c-2-17 6-27 19-27s21 10 19 27c0 11-5 18-9 22 6-1 12 1 17 6-14 13-40 13-54 0 5-5 11-7 17-6-4-4-9-11-9-22zm5-2c0 14 6 23 14 23s14-9 14-23c0-12-5-18-14-18s-14 6-14 18z" fill-rule="evenodd" fill="${hr}"/><path d="M28 74c12 4 30 3 42-6" stroke="#000" stroke-opacity=".18" stroke-width="2" fill="none"/>`,
+    }[style] || "";
+    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><defs>
+      <linearGradient id="${k}b" x2="1" y2="1"><stop stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></linearGradient>
+      <linearGradient id="${k}s" x1=".1" y1=".1" x2="1" y2=".7"><stop offset=".35" stop-color="${skin}"/><stop offset="1" stop-color="${dark}"/></linearGradient>
+      <linearGradient id="${k}h" x2="1" y2=".9"><stop stop-color="${hair}" stop-opacity=".88"/><stop offset=".7" stop-color="${hair}"/></linearGradient>
+      <linearGradient id="${k}t" x2="1" y2=".6"><stop stop-color="${top}" stop-opacity=".8"/><stop offset="1" stop-color="${top}"/></linearGradient></defs>
+      <rect width="100" height="100" fill="url(#${k}b)"/><circle cx="24" cy="22" r="30" fill="#fff" opacity=".22"/>${back}
+      <path d="M41 58h18v15c0 7-18 7-18 0z" fill="${dark}"/>
+      <path d="M12 104c0-20 14-28 29-32 4 6 14 6 18 0 15 4 29 12 29 32z" fill="${top}" opacity=".35"/><path d="M12 104c0-20 14-28 29-32 4 6 14 6 18 0 15 4 29 12 29 32z" fill="url(#${k}t)"/>
+      <path d="M40 72c4 8 16 8 20 0l3 1c-3 11-23 11-26 0z" fill="#fff" opacity=".2"/>
+      <ellipse cx="32.5" cy="46" rx="3.6" ry="5.4" fill="${skin}"/><ellipse cx="67.5" cy="46" rx="3.6" ry="5.4" fill="${dark}"/>
+      <path d="M33 40c0-14 7-21 17-21s17 7 17 21c0 15-8 28-17 28s-17-13-17-28z" fill="url(#${k}s)"/>
+      ${beard ? `<path d="M33 45c2 7 6 9 10 8 4-2 10-2 14 0 4 1 8-1 10-8 0 15-8 25-17 25s-17-10-17-25z" fill="${hair}" opacity=".92"/>` : ""}
+      <path d="M39 38.500c2-2 5-2 7-.6M54 37.900c2-1.4 5-1.4 7 .6" stroke="${hair}" stroke-width="1.9" stroke-linecap="round" fill="none"/>
+      <ellipse cx="42.8" cy="43.5" rx="1.9" ry="2.2" fill="#1c1412"/><ellipse cx="57.2" cy="43.5" rx="1.9" ry="2.2" fill="#1c1412"/><circle cx="42.2" cy="42.7" r=".6" fill="#fff"/><circle cx="56.6" cy="42.7" r=".6" fill="#fff"/>
+      <path d="M50.5 43.500c.6 3 2.4 5.6 1.8 7-.6 1-2.6 1-3.6.4" stroke="${dark}" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+      <path d="M44.5 56.500c3 3.2 8 3.2 11 0-3-1-8-1-11 0z" fill="${beard ? "#f4d9cc" : "#8f3f35"}"/>
+      <ellipse cx="39.5" cy="50.5" rx="3" ry="1.8" fill="#e2604f" opacity=".2"/><ellipse cx="60.5" cy="50.5" rx="3" ry="1.8" fill="#e2604f" opacity=".2"/>
+      ${specs ? `<g fill="#fff" fill-opacity=".16" stroke="#17181a" stroke-width="1.5"><circle cx="42.5" cy="43.5" r="6"/><circle cx="57.5" cy="43.5" r="6"/><path d="M48.5 43h3M36.5 42.500l-4-1M63.5 42.500l4-1" fill="none"/></g>` : ""}${front}</svg>`;
+  }
+  /* ── The sea: one small fragment shader (sky, cloud, islands, water that mirrors them), copied into the
+     2D canvases that need it. The light follows the hour of the sailing. No WebGL: a drawn gradient stays. ── */
+  const Sea = (() => {
+    const src = `precision highp float; uniform vec2 size; uniform float t, seed; uniform vec3 top, low, sun, deep, rock; uniform vec2 at;
+      float H = .44;
+      float r(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(r(i), r(i + vec2(1, 0)), f.x), mix(r(i + vec2(0, 1)), r(i + 1.), f.x), f.y); }
+      float fbm(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 4; i++) { v += a * n(p); p = p * 2.03 + 11.; a *= .5; } return v; }
+      float ridge(float x, float f, float o) { return n(vec2(x * f + o, seed)) * .6 + n(vec2(x * f * 2.7 + o, 3.)) * .28 + n(vec2(x * f * 8. + o, 7.)) * .09; }
+      vec3 sky(vec2 p, float soft) {
+        float y = max(0., p.y - H) / (1. - H), asp = size.x / size.y; vec3 c = mix(low, top, smoothstep(0., 1., pow(y, .62)));
+        float d = length((p - at) * vec2(asp, 1.)); c += sun * (exp(-d * 5.) * .55 + exp(-d * 1.7) * .22);
+        float k = fbm(vec2(p.x * 2.6 + t * .006 + seed, y * 9.)), m = smoothstep(.46, .82, k) * smoothstep(0., .16, y) * (1. - y * .45);
+        c = mix(c, mix(low, vec3(1.), .55) + sun * exp(-d * 2.4) * .3, m * .62);
+        c = mix(c, vec3(1., .985, .94), smoothstep(.052, .046, d) * step(soft, .01));
+        for (int i = 0; i < 3; i++) { float q = float(i), h = H - .004 + (.17 - q * .03) * smoothstep(.36 + q * .06, 1., ridge(p.x, 2.1 + q * .9, 4. + q * 9. + seed) + abs(p.x - .5) * (.34 + q * .16)), e = smoothstep(h + .003 + soft, h, p.y);
+          vec3 g = mix(mix(low, rock, .3 + q * .27), rock, q * .18) * (1. + .22 * n(p * vec2(60., 26.))); g += sun * .16 * smoothstep(.02, 0., h - p.y) * exp(-d * 2.); c = mix(c, mix(g, low, .35 * smoothstep(.06, 0., p.y - H)), e); }
+        return c;
+      }
+      void main() {
+        vec2 p = gl_FragCoord.xy / size; float asp = size.x / size.y; vec3 c;
+        if (p.y > H) c = sky(p, 0.);
+        else {
+          float d = H - p.y, z = .09 / (d + .006); vec2 w = vec2((p.x - .5) * asp * z * 7., z * 8.), e = vec2(.09, 0.); vec2 g = vec2(0.); float a = 1.;
+          for (int i = 0; i < 3; i++) { vec2 q = w + vec2(t * .35, -t * .5) * (1. + a * .3); float h = n(q); g += a * vec2(n(q + e) - h, n(q + e.yx) - h) / e.x; w = mat2(.8, -.6, .6, .8) * w * 2.3 + 5.; a *= .55; }
+          g *= .055 / (1. + z * .35); vec2 m = vec2(p.x + g.x * .55, H + d * .95 + abs(g.y) * 1.5 + g.y * .4); vec3 s = sky(m, .02);
+          float f = mix(.28, .92, exp(-d * 5.2)) + g.y * 2.4; c = mix(deep * (1. + g.y * 5.), s, clamp(f, 0., 1.)); c += sun * pow(clamp(1. - abs(p.x - at.x) * asp * (1.5 + d * 2.), 0., 1.), 3.) * smoothstep(.02, .09, g.y + g.x * .4) * .8;
+          c = mix(c, low, exp(-d * 60.) * .45);
+        }
+        gl_FragColor = vec4(c + (r(gl_FragCoord.xy) - .5) * .012, 1.);
+      }`;
+    const cv = document.createElement("canvas"); cv.width = 390; cv.height = 300; let gl = null, U = {};
+    try {
+      gl = cv.getContext("webgl", { antialias: false, preserveDrawingBuffer: true }); const prog = gl.createProgram();
+      for (const [k, s] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, src]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); gl.attachShader(prog, o); }
+      gl.linkProgram(prog); gl.useProgram(prog); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const a = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+      ["size", "t", "seed", "top", "low", "sun", "deep", "rock", "at"].forEach((k) => U[k] = gl.getUniformLocation(prog, k));
+    } catch { gl = null; }
+    // the light at an hour: sky top, horizon, sun colour, water, rock, sun position
+    const keys = [
+      [5, [.23, .27, .5], [.98, .7, .66], [1, .58, .42], [.12, .2, .36], [.24, .24, .4], [.7, .5]],
+      [8, [.36, .58, .84], [1, .88, .74], [1, .8, .52], [.09, .3, .43], [.25, .36, .42], [.72, .62]],
+      [12.5, [.27, .57, .86], [.82, .93, .97], [.9, .86, .66], [.05, .36, .5], [.27, .42, .4], [.68, .86]],
+      [16, [.3, .5, .8], [1, .86, .66], [1, .74, .4], [.08, .27, .42], [.27, .34, .4], [.72, .66]],
+      [18.5, [.25, .27, .55], [1, .64, .43], [1, .52, .26], [.12, .19, .37], [.22, .2, .36], [.7, .52]],
+      [22, [.05, .08, .2], [.32, .33, .56], [.62, .66, .85], [.04, .08, .19], [.09, .11, .22], [.7, .74]],
+    ];
+    const light = (h) => { let i = 1; while (i < keys.length - 1 && h > keys[i][0]) i++; const a = keys[i - 1], b = keys[i], k = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0]))); return a.slice(1).map((v, j) => v.map((x, n) => x + (b[j + 1][n] - x) * k)); };
+    const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join()})`;
+    return {
+      paint(to, hour, t, seed = 2) {
+        const w = to.clientWidth, h = to.clientHeight; if (!w) return; const q = Math.min(1.5, devicePixelRatio || 1), W = Math.round(w * q), T = Math.round(h * q), c = to.getContext("2d"), L = light(hour); if (to.width !== W || to.height !== T) { to.width = W; to.height = T; }
+        if (!gl) { const g = c.createLinearGradient(0, 0, 0, T); [[0, 0], [.55, 1], [.56, 3], [1, 3]].forEach(([p, i]) => g.addColorStop(p, css(L[i]))); c.fillStyle = g; c.fillRect(0, 0, W, T); c.fillStyle = "#fff6e0"; c.beginPath(); c.arc(W * L[5][0], T * (1 - L[5][1]), T * .05, 0, 7); c.fill(); return; }
+        if (cv.width !== W || cv.height !== T) { cv.width = W; cv.height = T; } gl.viewport(0, 0, W, T);
+        gl.uniform2f(U.size, W, T); gl.uniform1f(U.t, t); gl.uniform1f(U.seed, seed); ["top", "low", "sun", "deep", "rock"].forEach((k, i) => gl.uniform3fv(U[k], L[i])); gl.uniform2fv(U.at, L[5]); gl.drawArrays(gl.TRIANGLES, 0, 3); c.drawImage(cv, 0, 0);
+      },
+    };
+  })();
+
+  /* The ferry, bow to the right. `night` lights the windows. */
+  let shipId = 0;
+  function ferry(night) {
+    const k = "s" + shipId++, lit = night ? "#ffd98a" : "#2c4a6b", win = (x, y, n, w = 6, g = 4, h = 5) => Array.from({ length: n }, (_, i) => `<rect x="${x + i * (w + g)}" y="${y}" width="${w}" height="${h}" rx="1.4"/>`).join("");
+    return `<svg viewBox="0 0 220 96" aria-hidden="true"><defs>
+      <linearGradient id="${k}w" x2="0" y2="1"><stop stop-color="${night ? "#c9cfe4" : "#ffffff"}"/><stop offset="1" stop-color="${night ? "#8089ad" : "#c9d7e4"}"/></linearGradient><linearGradient id="${k}n" x2="0" y2="1"><stop stop-color="#1b355a"/><stop offset="1" stop-color="#0b1930"/></linearGradient><linearGradient id="${k}f" x2="1"><stop stop-color="#ffa184"/><stop offset="1" stop-color="#d9583a"/></linearGradient>
+      <clipPath id="${k}c"><path d="M5 60 215 55c-6 13-13 24-23 32H20C11 81 7 72 5 60z"/></clipPath></defs>
+      <path d="M58 33l5-22h17l3 22z" fill="url(#${k}f)"/><path d="M62.3 14l.8-4h17l.6 4z" fill="#12233d"/><path d="M66 20l-1.5 7h12l-1-7z" fill="#fff" opacity=".85"/>
+      <path d="M134 21V5M129 9h10M131 13h6M134 5l-3-2" stroke="#dbe5ee" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+      <path d="M112 33l3-13h36l9 13z" fill="url(#${k}w)"/><path d="M140 22.5h10.5l5 7.5H140zM117 22.5h20V30h-21.6z" fill="${lit}"/>
+      <path d="M30 47l3-15h132l11 15z" fill="url(#${k}w)"/><g fill="${lit}">${win(40, 37, 11)}</g><path d="M30 32.5h136" stroke="#9fb2c5" stroke-width="1"/>
+      <path d="M18 61l3-15h160l14 13z" fill="url(#${k}w)"/><g fill="${lit}">${win(28, 51, 15, 7, 3.2)}</g><path d="M21 46.5h161" stroke="#9fb2c5" stroke-width="1"/>
+      <g fill="#ff8e6b">${[44, 70, 96].map((x) => `<path d="M${x} 41.5h17c-1 4-3 5-5 5h-7c-2 0-4-1-5-5z"/>`).join("")}</g><path d="M30 32v-4M42 32v-4M54 32v-4M90 32v-4M102 32v-4M30 28.5h28M86 28.5h26" stroke="#e6eef5" stroke-width=".9"/>
+      <g clip-path="url(#${k}c)"><rect y="50" width="220" height="46" fill="url(#${k}w)"/><rect y="66" width="220" height="30" fill="url(#${k}n)"/><rect y="63" width="220" height="3.5" fill="#ff8e6b"/><path d="M150 50h70v40h-40z" fill="#fff" opacity=".14"/><g fill="${lit}" opacity=".9">${[190, 180, 170, 160, 150].map((x) => `<circle cx="${x}" cy="60" r="1.5"/>`).join("")}</g></g>
+      <path d="M203 60.5l5 .2" stroke="#12233d" stroke-width="2" stroke-linecap="round"/></svg>`;
+  }
+
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches, pad = (n) => String(n).padStart(2, "0"), hhmm = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+  const icon = (d) => `<svg class="i" viewBox="0 0 24 24"><path d="${d}"/></svg>`, GO = "M5 12h14M13 6l6 6-6 6", BELL = "M12 5c-3 0-5 2.3-5 5.2 0 3-1.5 4.3-1.5 5.6h13c0-1.3-1.5-2.6-1.5-5.6C17 7.3 15 5 12 5zM10.3 18.5c.5.9 2.900.9 3.4 0", OK = "m6 12.5 4 4 8-9";
+  $("#me").innerHTML = face({ skin: "#f0c4a4", dark: "#c88a68", hair: "#e0a94a", top: "#1c3a63", style: "beanie", bg: ["#d6ecfa", "#86b8da"] });
+
+  /* ── Ports, days, sailings (all invented) ── */
+  const ports = { BKH: ["Brockhaven", "North pier", 0], TMS: ["Isle of Tamsay", "Old harbour", 46], SKR: ["Skerra", "Quay 2", 78], ELW: ["Port Ellow", "Ferry terminal", 31], MRW: ["Marrowick", "Stone jetty", 104] };
+  const WEEK = [1, 2, 3, 4, 5, 6, 7], names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], T0 = new Date(); T0.setHours(0, 0, 0, 0);
+  const date = (i) => { const d = new Date(T0); d.setDate(d.getDate() + i); return d; }, mon = (d) => d.toLocaleDateString("en-GB", { month: "short" }), dl = (i) => { const d = date(i); return `${names[d.getDay()].slice(0, 3)} ${d.getDate()} ${mon(d)}`; };
+  const S = { view: "book", from: "BKH", to: "TMS", day: 2, ppl: 2, kids: 0, car: false, sort: "early", sail: null, deck: 0, seats: [], wait: {}, tk: 0 };
+  const dayK = [1.08, 1, 1.22, 1.38, 1.3, .92, .86], base = () => 9 + Math.abs(ports[S.from][2] - ports[S.to][2]) * .14 + 4;
+  const mins = () => 35 + Math.round(Math.abs(ports[S.from][2] - ports[S.to][2]) * .9);
+  const price = (day, k = 1) => Math.round(base() * dayK[date(day).getDay() * 3 % 7] * k), low = (day) => Math.min(...sailings(day).filter((s) => !s.full).map((s) => s.fare));
+  const sailings = (day = S.day) => [[400, 1, .86, "Merganser", 1], [545, 1, 1.12, "Kittiwake", 1.05], [735, .72, 1.42, "Sandpiper", 1], [900, 1, 1, "Merganser", 1], [1110, 1.1, .94, "Kittiwake", 1], [1275, 1, .8, "Merganser", 1]].map((s, i) => ({ id: i, dep: s[0], len: Math.round(mins() * s[1]), fare: price(day, s[2]), ship: s[3], full: (i + day * 2) % 7 === 1, fast: s[1] < 1 }));
+  const money = (v) => { const [a, b] = v.toFixed(2).split("."); return `€${a}<i>.${b}</i>`; }, plain = (v) => "€" + (v % 1 ? v.toFixed(2) : v);
+  const people = () => `${S.ppl} adult${S.ppl > 1 ? "s" : ""}${S.kids ? `, ${S.kids} child${S.kids > 1 ? "ren" : ""}` : ""}`, heads = () => S.ppl + S.kids, CAR = 28;
+
+  function book() {
+    $("#pfrom h2").textContent = ports[S.from][0]; $("#pto h2").textContent = ports[S.to][0]; $("#pfrom .lab").textContent = `From, ${ports[S.from][1]}`; $("#pto .lab").textContent = `To, ${ports[S.to][1]}`;
+    $("#bdayt").textContent = S.day === 1 ? "Tomorrow" : dl(S.day); $("#bpplt").textContent = S.kids ? `${heads()} people` : people(); $("#car").setAttribute("aria-pressed", S.car);
+    $("#findt").innerHTML = `Find sailings<small>${S.car ? "With a car, " : ""}from ${plain(low(S.day))} each</small>`;
+  }
+  let turn = 0;
+  $("#flip").addEventListener("click", () => { [S.from, S.to] = [S.to, S.from]; $("#flip svg").style.transform = `rotate(${turn += 180}deg)`; if (!still) $$(".port h2").forEach((h, i) => h.animate([{ transform: `translateY(${i ? -18 : 18}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" })); book(); });
+  const pickPort = (k) => sheet(`<h2 id="shead">${k === "from" ? "Leaving from" : "Going to"}</h2><p>Five ports, one line</p><div class="opts">${Object.entries(ports).map(([c, p]) => `<button data-port="${c}" data-k="${k}" aria-pressed="${S[k] === c}"><span>${p[0]}<small>${p[1]}${c === S[k === "from" ? "to" : "from"] ? ", swaps the two" : ""}</small></span><em>${c}</em></button>`).join("")}</div>`);
+  $("#pfrom").addEventListener("click", () => pickPort("from")); $("#pto").addEventListener("click", () => pickPort("to"));
+  $("#bday").addEventListener("click", () => sheet(`<h2 id="shead">When?</h2><p>Lowest fare on each day</p><div class="opts">${WEEK.map((i) => `<button data-day="${i}" aria-pressed="${i === S.day}" style="min-height:50px"><span>${i === 1 ? "Tomorrow" : names[date(i).getDay()]}, ${date(i).getDate()} ${mon(date(i))}</span><em>${plain(low(i))}</em></button>`).join("")}</div>`));
+  const who = () => sheet(`<h2 id="shead">Who is sailing?</h2><p>Up to six on one ticket</p><div class="opts">${[["ppl", "Adults", "16 and over", 1], ["kids", "Children", "Half fare", 0]].map((r) => `<div class="step"><span>${r[1]}<small>${r[2]}</small></span><button data-step="${r[0]}:-1" aria-label="Fewer ${r[1].toLowerCase()}" ${S[r[0]] <= r[3] ? "disabled" : ""}>${icon("M6 12h12")}</button><em>${S[r[0]]}</em><button data-step="${r[0]}:1" aria-label="More ${r[1].toLowerCase()}" ${heads() >= 6 ? "disabled" : ""}>${icon("M12 6v12M6 12h12")}</button></div>`).join("")}</div><button class="cta" data-do="close">Done</button>`);
+  $("#bppl").addEventListener("click", who);
+  $("#car").addEventListener("click", () => { S.car = !S.car; book(); toast(S.car ? `Car added, ${plain(CAR)} each way` : "On foot, no car"); });
+  $("#calm").addEventListener("click", () => sheet(`<h2 id="shead">A calm crossing</h2><p>Sea report for today, sample data</p><div class="opts">${[["Waves", "Smooth all day", "0.4 m"], ["Wind", "South-west, easing", "9 knots"], ["Water", "Bring a jumper for the deck", "8°"]].map((r) => `<div><span>${r[0]}<small>${r[1]}</small></span><em>${r[2]}</em></div>`).join("")}</div>`));
+  $("#me").addEventListener("click", () => sheet(`<h2 id="shead">Tove Lindqvark</h2><p>Sailing with Saltline since 2021</p><div class="opts"><button data-do="ticket"><span>Your tickets<small>${tickets.length} on this phone</small></span>${icon("m10 7 5 5-5 5")}</button><button data-do="who"><span>Who usually sails<small>${people()}</small></span>${icon("m10 7 5 5-5 5")}</button></div>`));
+  $("#find").addEventListener("click", () => go("list"));
+
+  /* ── Sailings ── */
+  function list(fresh) {
+    $("#lroute").textContent = `${ports[S.from][0]} to ${ports[S.to][0]}`; $("#lsub").textContent = `${dl(S.day)}, ${people()}${S.car ? ", 1 car" : ""}`;
+    const P = WEEK.map(low), hi = Math.max(...P), lo = Math.min(...P), B = $("#bars");
+    if (fresh) { B.innerHTML = P.map((p, i) => `<button data-day="${WEEK[i]}"><span class="col"><i>${plain(p)}</i></span>${names[date(WEEK[i]).getDay()].slice(0, 2)} ${date(WEEK[i]).getDate()}</button>`).join(""); if (!still) { $$(".col i", B).forEach((e) => e.style.transform = "translateY(100%)"); B.offsetWidth; } }
+    $$("button", B).forEach((b, i) => { b.setAttribute("aria-pressed", WEEK[i] === S.day); b.setAttribute("aria-label", `${dl(WEEK[i])}, from ${plain(P[i])}`); $("i", b).textContent = plain(P[i]); $("i", b).style.transform = `translateY(${(1 - P[i] / hi) * 100}%)`; }); $("#cheapday").dataset.day = WEEK[P.indexOf(lo)];
+    $$("#sort button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === S.sort));
+    const all = sailings(), open = all.filter((s) => !s.full), min = Math.min(...open.map((s) => s.fare)), quick = Math.min(...open.map((s) => s.len)); all.sort({ early: (a, b) => a.dep - b.dep, cheap: (a, b) => a.full - b.full || a.fare - b.fare, fast: (a, b) => a.full - b.full || a.len - b.len }[S.sort]);
+    let first = true;
+    $("#list").innerHTML = all.map((s) => { const tag = s.full ? ["Full", "#d4dde5"] : s.fare === min ? ["Cheapest", "var(--butter)"] : s.len === quick ? ["Fastest", "var(--sky)"] : null, top = !s.full && first; if (top) first = false; const w = S.wait[S.day + "-" + s.id];
+      return `<li class="sail ${top ? "first dark" : ""} ${s.full ? "full" : ""}"><div class="body" data-cuts="${tag ? ".tag 8 17; " : ""}.disc 9 17"><p class="lab ${tag ? "tagged" : ""}">${s.ship}, ${s.len} min</p><p class="run">${hhmm(s.dep)}<i></i>${hhmm(s.dep + s.len)}</p><p class="fare">${s.full ? "Sold out" : plain(s.fare)}<small>${s.full ? w ? "We’ll tell you if a seat frees up" : "Tap the bell to wait" : "each, " + (s.fast ? "bistro on board" : "café on board")}</small></p></div>${tag ? `<span class="tag" style="width:98px;justify-content:center;background:${tag[1]};color:var(--ink)">${tag[0]}</span>` : ""}<button class="disc" data-s="${s.id}" ${s.full ? `aria-pressed="${!!w}" aria-label="Tell me if the ${hhmm(s.dep)} frees up"` : `aria-label="Choose the ${hhmm(s.dep)}, ${plain(s.fare)} each"`}>${icon(s.full ? w ? OK : BELL : GO)}</button></li>`; }).join("");
+    Cut.mount();
+  }
+  $("#v-list").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+    if (d.day) { S.day = +d.day; list(); } else if (d.k) { S.sort = d.k; list(); }
+    else if (d.s) { const s = sailings().find((x) => x.id === +d.s); if (s.full) { const k = S.day + "-" + s.id; S.wait[k] = !S.wait[k]; list(); $(`[data-s="${s.id}"]`).focus({ preventScroll: true }); toast(S.wait[k] ? "You are on the waiting list" : "Off the waiting list"); } else { S.sail = s; S.seats = []; S.deck = 0; free().slice(0, heads()).forEach((x) => S.seats.push(x)); go("seats"); } }
+  });
+
+  /* ── The deck: seats set inside the hull ── */
+  const rows = [[1, 1], [2, 2], [3, 3], [3, 3], "cafe", [3, 3], [3, 3], [3, 3], [3, 3]], X = [26, 60, 94, 174, 208, 242];
+  const plan = (deck) => { const out = []; let y = 72, n = 1; rows.forEach((r, i) => { if (r === "cafe") { y += 62; return; } if (deck && i > 6) { y += 44; n++; return; } "ABCDEF".split("").forEach((l, c) => { const inn = c < 3 ? c >= 3 - r[0] : c - 3 < r[1]; if (!inn) return; const id = `${deck ? "U" : ""}${n}${l}`, big = deck ? c === 0 || c === 5 : i > 1 && i < 4 && (c === 0 || c === 5); out.push({ id, x: X[c], y, big, off: (n * 7 + c * 5 + deck * 3 + (S.sail ? S.sail.id : 0) * 4) % 11 < 4 }); }); y += 44; n++; }); return out; };
+  const free = () => { const p = plan(0).filter((s) => !s.off && !s.big), mid = p.filter((s) => s.y > 150); return [...mid, ...p.filter((s) => !mid.includes(s))]; };
+  const total = () => { const s = S.sail; return s.fare * S.ppl + s.fare / 2 * S.kids + S.seats.filter((x) => x.big).length * 4 + (S.car ? CAR : 0); };
+  function seats() {
+    const s = S.sail; $("#sroute").textContent = `${hhmm(s.dep)} to ${ports[S.to][0].replace("Isle of ", "")}`; $("#ssub").textContent = `${s.ship}, ${dl(S.day).slice(4)}`; $$("#decks button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.k === S.deck));
+    const d = S.deck; // the hull: a pointed bow, straight sides, a round stern
+    $("#hull").innerHTML = `<svg viewBox="0 0 300 504" aria-hidden="true"><defs><linearGradient id="hg" x2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#f2f6f9"/></linearGradient></defs><path d="M150 2C205 26 294 92 294 190V468c0 20-14 34-34 34H40c-20 0-34-14-34-34V190C6 92 95 26 150 2z" fill="var(--sky-d)"/><path d="M150 10C202 34 287 96 287 191V467c0 17-11 28-28 28H41c-17 0-28-11-28-28V191C13 96 98 34 150 10z" fill="url(#hg)"/><path d="M150 24c14 7 27 15 39 24-26-6-52-6-78 0 12-9 25-17 39-24z" fill="#dbe9f3"/><path d="M150 70V${d ? 250 : 246}M150 316v${d ? 104 : 164}" stroke="#dde5ec" stroke-width="1.5" stroke-dasharray="2 7" stroke-linecap="round"/>${d ? '<path d="M26 436h248" stroke="#dde5ec" stroke-width="1.5"/>' : ""}</svg>` +
+      `<div class="cafe" style="left:26px;top:248px;width:100px;height:56px">${icon("M6 9h10v5c0 2.5-1.5 4-4 4h-2c-2.5 0-4-1.5-4-4zM16 10.5h1.5a2 2 0 0 1 0 4H16M9 6V4.5M13 6V4.5")}Café</div><div class="cafe" style="left:174px;top:248px;width:100px;height:56px">${icon("M5 19v-4h4v-4h4V7h6")}Stairs</div>` + (d ? `<div class="cafe" style="left:26px;top:442px;width:248px;height:42px">Open deck, sit anywhere</div>` : "") +
+      plan(d).filter((x) => !d || x.y < 434).map((x) => `<button class="seat ${x.big ? "big" : ""}" style="left:${x.x}px;top:${x.y}px" data-id="${x.id}" ${x.off ? "disabled" : ""} aria-pressed="${S.seats.some((q) => q.id === x.id)}" aria-label="Seat ${x.id}${x.big ? ", window sofa, 4 euros more" : ""}${x.off ? ", taken" : ""}">${x.id.replace("U", "")}</button>`).join("");
+    bill();
+  }
+  function bill() { const left = heads() - S.seats.length; $("#need").textContent = left ? `Pick ${left} more seat${left > 1 ? "s" : ""}` : `Seat${heads() > 1 ? "s" : ""}, ${people()}`; $("#mine").textContent = S.seats.map((x) => x.id).join(", ") || "None yet"; $("#sum").innerHTML = money(total()) + `<small>${S.car ? "with a car" : "in total"}</small>`; $("#buy").disabled = left > 0; }
+  $("#hull").addEventListener("click", (e) => { const b = e.target.closest(".seat"); if (!b || b.disabled) return; const x = plan(S.deck).find((q) => q.id === b.dataset.id), i = S.seats.findIndex((q) => q.id === x.id); if (i >= 0) S.seats.splice(i, 1); else { S.seats.push(x); if (S.seats.length > heads()) S.seats.shift(); } $$(".seat").forEach((s) => s.setAttribute("aria-pressed", S.seats.some((q) => q.id === s.dataset.id))); bill(); });
+  $("#decks").addEventListener("click", (e) => { if (e.target.dataset.k) { S.deck = +e.target.dataset.k; seats(); } });
+  $("#buy").addEventListener("click", () => {
+    const s = S.sail, code = "SL" + [...Array(6)].map(() => "0123456789ABCDEFGHJKLMNPRSTUVWXYZ"[Math.random() * 33 | 0]).join("");
+    tickets.push({ from: S.from, to: S.to, day: S.day, dep: s.dep, len: s.len, ship: s.ship, seats: S.seats.map((x) => x.id), ppl: people(), car: S.car, code, paid: total(), off: false }); S.tk = tickets.length - 1; go("ticket"); toast(`Booked. ${plain(total())} paid, sample only`);
+  });
+
+  /* ── Tickets ── */
+  const later = new Date(Date.now() + 134 * 6e4), depNow = Math.ceil((later.getHours() * 60 + later.getMinutes()) / 5) * 5;
+  const tickets = [{ from: "ELW", to: "BKH", day: later.getDate() === T0.getDate() ? 0 : 1, dep: depNow, len: 52, ship: "Sandpiper", seats: ["4B", "4C"], ppl: "2 adults", car: false, code: "SL7K4M2X", paid: 34, off: false }];
+  const wait = (t) => { const d = date(t.day); d.setMinutes(t.dep); return Math.max(0, d - Date.now()) / 1000; }, short = (s) => s >= 86400 ? [Math.floor(s / 86400), "days"] : s >= 3600 ? [`${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}`, "hours"] : [Math.ceil(s / 60), "min"];
+  const nearest = () => tickets.map((t, i) => [wait(t), i, t]).filter((x) => !x[2].off).sort((a, b) => a[0] - b[0])[0];
+  // Code 39, so the bars really read
+  const C39 = "0nnnwwnwnn1wnnwnnnnw2nnwwnnnnw3wnwwnnnnn4nnnwwnnnw5wnnwwnnnn6nnwwwnnnn7nnnwnnwnw8wnnwnnwnn9nnwwnnwnnAwnnnnwnnwBnnwnnwnnwCwnwnnwnnnDnnnnwwnnwEwnnnwwnnnFnnwnwwnnnGnnnnnwwnwHwnnnnwwnnInnwnnwwnnJnnnnwwwnnKwnnnnnnwwLnnwnnnnwwMwnwnnnnwnNnnnnwnnwwOwnnnwnnwnPnnwnwnnwnQnnnnnnwwwRwnnnnnwwnSnnwnnnwwnTnnnnwnwwnUwwnnnnnnwVnwwnnnnnwWwwwnnnnnnXnwnnwnnnwYwwnnwnnnnZnwwnwnnnn*nwnnwnwnn".match(/.[nw]{9}/g).reduce((o, s) => (o[s[0]] = s.slice(1), o), {});
+  const bars = (s) => { let x = 0, d = ""; for (const c of `*${s}*`) { [...C39[c]].forEach((k, i) => { const w = k === "w" ? 2.5 : 1; if (i % 2 === 0) d += `M${x} 0h${w}v40h-${w}z`; x += w; }); x += 1; } return `<svg class="code" viewBox="0 0 ${x - 1} 40" preserveAspectRatio="none" role="img" aria-label="Boarding code ${s}"><path d="${d}" fill="#11213a"/></svg>`; };
+
+  function ticket() {
+    const t = tickets[S.tk], arr = t.dep + t.len; $("#tlab").textContent = t.off ? "On board" : `${dl(t.day)}, ${t.ship}`;
+    $("#chips").innerHTML = tickets.map((x, i) => [x, i]).slice(-3).map(([x, i]) => `<button data-t="${i}" aria-pressed="${i === S.tk}" aria-label="Ticket to ${ports[x.to][0]}, ${dl(x.day)}">${date(x.day).getDate()}<small>${mon(date(x.day))}</small></button>`).join("");
+    $("#tk").innerHTML = `<div class="main dark" data-cuts=".hang 0 7; .m1 0 4"><div class="art"><canvas id="tsea"></canvas><div class="ship" id="tship">${boat(t.dep / 60)}</div></div><div class="info"><div class="legs"><div><h2>${hhmm(t.dep)}</h2><p><b>${ports[t.from][0]}</b><br>${ports[t.from][1]}</p></div>${icon(GO)}<div><h2>${hhmm(arr)}</h2><p><b>${ports[t.to][0]}</b><br>${ports[t.to][1]}</p></div></div>
+      <div class="grid"><span><small>Seats</small>${t.seats.slice(0, 2).join(", ")}${t.seats.length > 2 ? ` +${t.seats.length - 2}` : ""}</span><span><small>Sailing</small>${t.ppl.split(",")[0]}</span><span><small>Car deck</small>${t.car ? "Lane 3" : "On foot"}</span><span><small>Paid</small>${plain(t.paid)}</span></div></div></div>
+      <i class="hang"></i><i class="p l m1" style="bottom:144px"></i><i class="p r m1" style="bottom:144px"></i>
+      <div style="position:relative;height:158px"><div class="aboard" ${t.off ? "" : "hidden"}><h3>You are on board</h3><p class="lab">Seats ${t.seats.join(", ")}. The café opens after we leave.</p><button data-do="back">Put the stub back</button></div>
+      <div class="stubwrap ${t.off ? "off" : ""}" id="stubwrap"><div class="tear"></div><div class="stub" id="stub" role="button" tabindex="0" aria-label="Slide the stub off to board, or press Enter" data-cuts=".p 0 4; .feet i 0 3"><div class="in2">${bars(t.code)}<span class="num">${t.code}</span><span class="hint">Slide off to board ${icon("m7 7 5 5-5 5M13 7l5 5-5 5")}</span></div></div><i class="p l"></i><i class="p r"></i><span class="feet">${"<i></i>".repeat(14)}</span></div></div>`;
+    clockT(); Cut.mount(); const w = $("#stubwrap"), st = $("#stub"); let g = null;
+    const off = () => { w.classList.remove("drag"); w.style.transform = ""; w.classList.add("off"); t.off = true; $(".aboard").hidden = false; $("#tlab").textContent = "On board"; clockT(); toast(`Welcome aboard the ${t.ship}`); $(".aboard button").focus({ preventScroll: true }); };
+    st.addEventListener("pointerdown", (e) => { g = { x: e.clientX, d: 0 }; st.setPointerCapture(e.pointerId); w.classList.add("drag"); });
+    st.addEventListener("pointermove", (e) => { if (g) { g.d = Math.max(0, e.clientX - g.x); w.style.transform = `translate(${g.d}px, ${g.d * .04}px) rotate(${g.d * .035}deg)`; } });
+    const up = () => { if (!g) return; const d = g.d; g = null; w.classList.remove("drag"); if (d > w.clientWidth * .36) off(); else w.style.transform = ""; }; st.addEventListener("pointerup", up); st.addEventListener("pointercancel", up);
+    st.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); off(); } }); $(".aboard button").addEventListener("click", () => { t.off = false; ticket(); $("#stub").focus({ preventScroll: true }); });
+    if (still) paint(0);
+  }
+  $("#chips").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) { S.tk = +b.dataset.t; ticket(); $(`[data-t="${S.tk}"]`).focus(); } });
+  function clockT() {
+    const n = nearest(), b = $("#next"); if (n) { const [a, u] = short(n[0]); b.innerHTML = `<span>${a}</span><small>${u}</small>`; b.setAttribute("aria-label", `Next ferry leaves in ${a} ${u}. Open the ticket`); } else { b.innerHTML = icon("M3 15h18l-2.5 5h-13zM6 15v-4h10l2 4M9 11V7h3v4"); b.setAttribute("aria-label", "Open your ticket"); }
+    if (S.view !== "ticket") return; const t = tickets[S.tk], s = wait(t); $("#ttitle").textContent = t.off ? "Enjoy it" : s >= 86400 ? `In ${Math.floor(s / 86400)} day${s >= 172800 ? "s" : ""}` : `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(Math.floor(s) % 60)}`;
+  }
+  $("#next").addEventListener("click", () => { const n = nearest(); if (n) S.tk = n[1]; go("ticket"); });
+
+  /* ── Views and sheets ── */
+  function go(v, quiet) {
+    if (v === "seats" && !S.sail) v = "list"; S.view = v; $$(".view").forEach((x) => { x.hidden = x.id !== "v-" + v; x.classList.toggle("in", !quiet && !x.hidden); if (!x.hidden) x.scrollTop = 0; }); $("#nav").classList.toggle("away", v === "list" || v === "seats");
+    $$(".nav .half").forEach((b) => b.dataset.to === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); ({ book, list: () => list(true), seats, ticket })[v](); clockT(); Cut.mount(); last = -1e4;
+    if (!quiet) ($(`#v-${v} [data-to]`) || $(`.nav [data-to="${v}"]`)).focus({ preventScroll: true });
+  }
+  $$("[data-to]").forEach((b) => b.addEventListener("click", () => go(b.dataset.to)));
+  let from = null; const wrap = $("#app"), body = $("#sbody");
+  function sheet(html) { const re = wrap.classList.contains("open"); if (!re) from = document.activeElement; body.innerHTML = html; wrap.classList.add("open"); Cut.mount(); if (!re) $("#close").focus({ preventScroll: true }); }
+  function shut() { if (!wrap.classList.contains("open")) return; wrap.classList.remove("open"); if (from && from.isConnected && from.offsetWidth) from.focus({ preventScroll: true }); }
+  $("#close").addEventListener("click", shut); $("#scrim").addEventListener("click", shut);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { if (wrap.classList.contains("open")) shut(); else if (S.view !== "book") go(S.view === "seats" ? "list" : "book"); }
+    if (e.key === "Tab" && wrap.classList.contains("open")) { const f = [...$$("button:not(:disabled)", body), $("#close")], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
+  });
+  body.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+    if (d.port) { const o = d.k === "from" ? "to" : "from"; if (S[o] === d.port) S[o] = S[d.k]; S[d.k] = d.port; shut(); book(); } else if (d.day) { S.day = +d.day; shut(); book(); }
+    else if (d.step) { const [k, n] = d.step.split(":"); S[k] += +n; book(); who(); ($(`[data-step="${d.step}"]:not(:disabled)`, body) || $(".cta", body)).focus(); }
+    else if (d.do === "close") shut(); else if (d.do === "who") who(); else if (d.do) { shut(); go(d.do); }
+  });
+  let tt; const toast = (m) => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2300); };
+
+  /* ── Motion: the sea at 20 frames a second, the ship at every frame ── */
+  const boat = (h) => { const n = h < 7 || h > 17; return `<span class="wake"></span>${ferry(n)}<div class="mir">${ferry(n)}</div>`; }; $("#ship").innerHTML = boat(16.5);
+  let last = -1e4;
+  function paint(t) { const s = t / 1000; if (S.view === "book") Sea.paint($("#sea"), 16.5, s + 20, 2); else if (S.view === "ticket" && $("#tsea")) { const k = tickets[S.tk]; Sea.paint($("#tsea"), k.dep / 60 % 24, s + 20, k.to.charCodeAt(0) % 9 + 1); } }
+  function sail(t) { const s = t / 1000, el = S.view === "book" ? $("#ship") : S.view === "ticket" ? $("#tship") : null; if (!el) return; const p = el.parentElement, W = p.clientWidth, H = p.clientHeight, w = el.offsetWidth, x = W * .5 - w * .56 + Math.sin(s * .11) * W * .07, y = H * .615 - w * .4 + Math.sin(s * 1.1) * 1.5; el.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${(Math.sin(s * .8) * .7).toFixed(2)}deg)`; }
+  function frame(t) { requestAnimationFrame(frame); if (document.hidden) return; sail(t); if (t - last > 50) { last = t; paint(t); } }
+  setInterval(() => document.hidden || clockT(), 1000);
+  $("#now").textContent = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/ [AP]M/, "");
+  go("book", true); paint(0); sail(0);
+  if (still) { new ResizeObserver(() => { paint(0); sail(0); }).observe(wrap); $("#nav").addEventListener("click", () => sail(0)); new MutationObserver(() => sail(0)).observe($("#tk"), { childList: true }); } else requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

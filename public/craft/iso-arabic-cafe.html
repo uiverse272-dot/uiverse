@@ -1,0 +1,443 @@
+<!doctype html>
+<!-- Arabic café in 3D — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A two-floor café at night, cut open: arches, lanterns, a majlis under the dome and a roof terrace. Each table
+     wears its number and its state. Open a table's bill, add to it, send it to the bar, serve it, take the money;
+     set the lamps for the evening. Right to left, in Arabic. Drawn in WebGL, no images. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مقهى سدرة</title>
+<style>
+  :root { --bg: #2a1626; --deep: #1a0d19; --cream: #fbead3; --soft: #cdb3b4; --gold: #f2b45c; --paper: #fdf1de; --ink: #35182a; --pale: #7d5c62; --line: #e5cfb2; --red: #b53d28; --free: #6b4d63; --new: #ffc35c; --bar: #f08a66; --done: #7bdcb0; --sit: #fbead3; color: var(--cream); font: 500 15px/1.55 "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--deep); }
+  button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .cafe { position: relative; height: 100vh; height: 100dvh; min-height: 620px; overflow: hidden; background: radial-gradient(60% 70% at 58% 52%, #5a2c45, var(--bg) 62%, var(--deep)); transition: background 1s; }
+  .view { position: absolute; inset: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; } canvas:active { cursor: grabbing; }
+  .top { position: absolute; z-index: 2; top: 28px; inset-inline-start: 38px; pointer-events: none; } .top > * { pointer-events: auto; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+  h1 { font-size: clamp(30px, 3.3vw, 50px); line-height: 1.32; font-weight: 800; margin-top: 12px; } h1 span { display: block; color: var(--gold); }
+  .moods { display: flex; gap: 4px; margin-top: 18px; width: max-content; max-width: 100%; padding: 4px; border-radius: 14px; background: rgb(20 8 20 / .5); } .moods button { padding: 6px 15px; border-radius: 10px; font-weight: 700; font-size: 14px; } .moods [aria-pressed=true] { background: var(--cream); color: var(--ink); }
+
+  /* a table's marker */
+  .tag { position: absolute; left: 0; top: 0; will-change: transform; } .tag::before { content: ""; position: absolute; left: -1px; bottom: 0; height: 26px; border-left: 2px solid var(--c); }
+  .tag button { position: absolute; bottom: 24px; left: 0; transform: translateX(-50%); min-width: 34px; height: 34px; padding: 0 9px; border-radius: 17px; background: var(--c); color: var(--ink); font-weight: 800; font-size: 16px; line-height: 34px; box-shadow: 0 8px 18px -6px rgb(10 0 10 / .8); transition: transform .25s cubic-bezier(.3, 1.4, .5, 1), background .3s; }
+  .tag button:hover { transform: translateX(-50%) translateY(-3px); } .tag[data-s=free] button { color: var(--cream); } .tag { --c: var(--sit); } [data-s=free] { --c: var(--free); } [data-s=new] { --c: var(--new); } [data-s=bar] { --c: var(--bar); } [data-s=done] { --c: var(--done); } [data-s=sit] { --c: var(--sit); }
+  .tag.now { z-index: 3; } .tag.now button { box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--c); transform: translateX(-50%) scale(1.14); }
+  .tag[data-s=done] button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--done); animation: call 1.8s ease-out infinite; } @keyframes call { to { transform: scale(1.7); opacity: 0; } }
+
+  /* the bill is a till roll */
+  .bill { position: absolute; z-index: 4; inset-inline-end: 38px; top: 0; width: 330px; max-height: calc(100% - 178px); overflow: auto; color: var(--ink); background: var(--paper); padding: 30px 24px 34px; -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / 16px 100%; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / 16px 100%; }
+  .bill header { display: flex; align-items: center; gap: 14px; padding-bottom: 16px; border-bottom: 2px dashed var(--line); } .num { flex: none; min-width: 58px; height: 58px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 30px; font-weight: 800; display: grid; place-items: center; line-height: 1; } h2 { font-size: 20px; font-weight: 800; line-height: 1.4; } .bill p { color: var(--pale); font-size: 14px; }
+  .items { list-style: none; padding: 0; } .items li { display: grid; grid-template-columns: 1fr auto 62px; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-weight: 600; } .items li > span:last-child { text-align: end; }
+  .step { display: flex; align-items: center; gap: 3px; } .step button { width: 28px; height: 28px; border-radius: 8px; background: #f2dcbd; font-weight: 800; line-height: 1; } .step button:hover { background: #ebcb9f; } .step b { min-width: 22px; text-align: center; }
+  .add { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; } .add button { padding: 4px 11px; border-radius: 9px; box-shadow: inset 0 0 0 1.5px var(--line); font-size: 13.5px; font-weight: 600; } .add button:hover { background: #f2dcbd; }
+  .sum { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 0 14px; font-weight: 800; font-size: 17px; } .sum b { font-size: 27px; line-height: 1.2; }
+  .go { width: 100%; padding: 12px; border-radius: 12px; background: var(--red); color: #fff6ea; font-weight: 800; font-size: 16px; } .go:hover { background: #a03422; } .go:disabled { background: #ecd9be; color: #7d5c62; cursor: default; } .bill :focus-visible { outline-color: var(--ink); }
+
+  /* what the bar is making */
+  .bar { position: absolute; z-index: 2; inset-inline: 38px; bottom: 26px; display: flex; align-items: stretch; gap: 12px; }
+  .bar h3 { font-size: 17px; font-weight: 800; align-self: center; padding-inline-end: 8px; white-space: nowrap; } .bar h3 small { display: block; font-size: 13.5px; font-weight: 500; color: var(--soft); }
+  .queue { list-style: none; padding: 0; display: flex; gap: 10px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; } .queue li { flex: 0 0 216px; } .queue .none { flex: 1; align-self: center; color: var(--soft); }
+  .slip { position: relative; display: block; width: 100%; height: 100%; text-align: start; background: rgb(24 9 23 / .78); border-radius: 14px; padding: 12px 15px 18px; overflow: hidden; transition: background .2s; } .slip:hover { background: rgb(58 26 50 / .9); } .slip b { display: flex; justify-content: space-between; font-weight: 800; } .slip em { font-style: normal; color: var(--c); font-size: 13.5px; } .slip span { display: block; font-size: 13.5px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slip i { position: absolute; inset-inline-start: 0; bottom: 0; height: 5px; background: var(--c); transition: width 1s linear; }
+  .till { display: flex; gap: 26px; align-items: center; padding-inline-start: 14px; } .till div { white-space: nowrap; } dt { font-size: 13.5px; color: var(--soft); } dd { font-size: 23px; font-weight: 800; line-height: 1.3; }
+  .key { position: absolute; z-index: 2; bottom: 132px; inset-inline-start: 38px; list-style: none; padding: 0; display: grid; gap: 4px; font-size: 13.5px; color: var(--cream); } .key li::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--c); margin-inline-end: 9px; vertical-align: -1px; }
+  .toast { position: absolute; z-index: 6; left: 50%; bottom: 150px; transform: translate(-50%, 16px); background: var(--cream); color: var(--ink); border-radius: 12px; padding: 10px 20px; font-weight: 700; opacity: 0; transition: .3s; pointer-events: none; white-space: nowrap; max-width: 92vw; } .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 1180px) and (min-width: 861px) { .bill { width: 296px; inset-inline-end: 24px; padding-inline: 20px; } .top, .key { inset-inline-start: 26px; } .bar { inset-inline: 26px; } .till div:last-child { display: none; } }
+  @media (max-height: 760px) and (min-width: 861px) { .key { display: none; } .bill { padding-top: 20px; } }
+  @media (max-width: 860px) {
+    .cafe { height: auto; min-height: 100vh; overflow: hidden; background: linear-gradient(var(--bg), #4a2439 420px, var(--bg) 760px, var(--deep)); padding-bottom: 26px; }
+    .top { position: relative; top: 0; inset-inline-start: 0; padding: 20px 20px 0; } h1 { font-size: clamp(28px, 8vw, 46px); } .moods { width: 100%; } .moods button { flex: 1; padding-inline: 6px; }
+    .view { position: relative; inset: auto; height: min(104vw, 640px); } canvas { -webkit-mask: linear-gradient(#000 88%, transparent); mask: linear-gradient(#000 88%, transparent); }
+    .key { position: static; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 0 20px 18px; } .bill { position: relative; inset-inline-end: auto; width: auto; max-height: none; margin: 0 16px; }
+    .bar { position: static; flex-direction: column; padding: 24px 0 0; } .bar h3 { align-self: auto; padding-inline: 20px; } .bar h3 small { display: inline; margin-inline-start: 8px; } .queue { padding-inline: 16px; flex: none; min-height: 88px; scroll-padding-inline: 16px; } .till { padding: 8px 20px 0; justify-content: space-between; gap: 12px; } .toast { position: fixed; bottom: 20px; }
+    .tag button { min-width: 28px; height: 28px; line-height: 28px; font-size: 14px; padding: 0 6px; bottom: 16px; } .tag::before { height: 18px; }
+  }
+  @media (max-width: 340px) { .bill { padding-inline: 16px; } .items li { gap: 6px; grid-template-columns: 1fr auto 54px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main class="cafe" id="cafe">
+  <div class="top">
+    <span class="logo"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 1l4.1 4.1H25V11l4 4-4 4v5.9h-5.9L15 29l-4.1-4.1H5V19l-4-4 4-4V5.1h5.9z" fill="#f2b45c"/><path d="M15 22V13m0 3c-3.5 0-5-1.7-5-5 3.5 0 5 1.7 5 5zm0-2c0-3.3 1.5-5 5-5 0 3.3-1.5 5-5 5z" fill="none" stroke="#35182a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>مقهى سدرة</span>
+    <h1 id="head"></h1>
+    <div class="moods" id="moods" role="group" aria-label="الإضاءة"></div>
+  </div>
+  <div class="view"><canvas id="c" tabindex="0" role="img" aria-label="المقهى مجسّمًا بطابقيه. اسحب، أو استعمل الأسهم، لتدويره."></canvas><div id="tags"></div></div>
+  <ul class="key" aria-label="ألوان الطاولات"><li data-s="free">فارغة</li><li data-s="new">طلب جديد</li><li data-s="bar">قيد التحضير</li><li data-s="done">جاهز للتقديم</li><li data-s="sit">ضيوف جالسون</li></ul>
+  <section class="bill" id="bill" aria-label="حساب الطاولة"></section>
+  <section class="bar" aria-label="طلبات البار"><h3>على البار <small id="count"></small></h3><ul class="queue" id="queue"></ul><dl class="till"><div><dt>مبيعات الليلة</dt><dd id="sales"></dd></div><div><dt>الساعة</dt><dd id="clock"></dd></div></dl></section>
+  <div class="toast" id="toast" role="status"></div>
+</main>
+<script>
+/* ---------- a small 3D renderer: shapes in, a softly lit model out ----------
+   The light is built up over a few dozen quick passes, each from another point of the sky, so
+   corners and the ground under furniture darken the way they do in real life. */
+
+const Mesh = () => {
+  const layers = { things: [], shell: [], glass: [], ground: [] };
+  let m = { x: 0, y: 0, z: 0, c: 1, s: 0, part: 0, shell: false };
+  const put = (v, n, col, mat) => {
+    const list = mat === 2 ? layers.glass : mat === 9 ? layers.ground : m.shell ? layers.shell : layers.things;
+    list.push(m.x + v[0] * m.c + v[2] * m.s, m.y + v[1], m.z - v[0] * m.s + v[2] * m.c, n[0] * m.c + n[2] * m.s, n[1], -n[0] * m.s + n[2] * m.c, ...col, mat, m.part);
+  };
+  const rgb = {};
+  const hex = (h) => rgb[h] ??= [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
+  const tri = (a, b, c, na, nb, nc, col, mat = 0) => { put(a, na, col, mat); put(b, nb, col, mat); put(c, nc, col, mat); };
+  const quad = (a, b, c, d, na, nb, nc, nd, col, mat) => { tri(a, b, c, na, nb, nc, col, mat); tri(a, c, d, na, nc, nd, col, mat); };
+  const api = {
+    layers,
+    /* place(x, y, z, quarter turns, draw): what draw() makes, moved and turned */
+    place(x, y, z, turn, draw) {
+      const was = m, a = (turn * Math.PI) / 2, c = Math.cos(a), s = Math.sin(a);
+      m = { ...was, x: was.x + x * was.c + z * was.s, y: was.y + y, z: was.z - x * was.s + z * was.c, c: was.c * c - was.s * s, s: was.s * c + was.c * s };
+      draw(); m = was;
+    },
+    /* part(n): a floor that can be lifted away. shell(draw): walls and slabs, which throw no shadow indoors */
+    part(n, draw) { const was = m; m = { ...was, part: n }; draw(); m = was; },
+    shell(draw) { const was = m; m = { ...was, shell: true }; draw(); m = was; },
+    /* a block standing on y, centred on x and z, with edges softened by r */
+    box(x, y, z, w, h, d, color, r = 0.03, mat = 0) {
+      r = Math.min(r, w / 2.01, h / 2.01, d / 2.01);
+      const col = hex(color), H = [w / 2, h / 2, d / 2], C = [x, y + h / 2, z], N = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+      const at = (s, k) => [0, 1, 2].map((i) => C[i] + s[i] * (H[i] - (i === k ? 0 : r)));
+      const nor = (k, s) => N[k].map((v) => v * s);
+      for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {
+        const [u, v] = [(k + 1) % 3, (k + 2) % 3], n = nor(k, s), c = (a, b) => { const q = [0, 0, 0]; q[k] = s; q[u] = a; q[v] = b; return at(q, k); };
+        const q = [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)]; if (s < 0) q.reverse();
+        quad(...q, n, n, n, n, col, mat);
+      }
+      if (r < 0.004) return;
+      for (let k = 0; k < 3; k++) { const [u, v] = [(k + 1) % 3, (k + 2) % 3];
+        for (const a of [-1, 1]) for (const b of [-1, 1]) {
+          const p = (e, f) => { const q = [0, 0, 0]; q[k] = e; q[u] = a; q[v] = b; return at(q, f); }, nu = nor(u, a), nv = nor(v, b);
+          const q = [p(-1, u), p(1, u), p(1, v), p(-1, v)], n = [nu, nu, nv, nv]; if (a * b > 0) { q.reverse(); n.reverse(); }
+          quad(...q, ...n, col, mat);
+        } }
+      for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) { const s = [a, b, c], q = [0, 1, 2]; if (a * b * c < 0) q.reverse(); tri(...q.map((k) => at(s, k)), ...q.map((k) => nor(k, s[k])), col, mat); }
+    },
+    /* an upright cylinder or cone: r at the foot, r2 at the top */
+    tube(x, y, z, r, r2, h, color, mat = 0, n = 20) {
+      const col = hex(color), up = [0, 1, 0], down = [0, -1, 0], k = (r - r2) / h;
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [i, i + 1].map((j) => (j / n) * Math.PI * 2), e = (t, q, yy) => [x + Math.cos(t) * q, yy, z + Math.sin(t) * q], nn = (t) => { const l = Math.hypot(1, k); return [Math.cos(t) / l, k / l, Math.sin(t) / l]; };
+        quad(e(a, r, y), e(a, r2, y + h), e(b, r2, y + h), e(b, r, y), nn(a), nn(a), nn(b), nn(b), col, mat);
+        tri([x, y + h, z], e(b, r2, y + h), e(a, r2, y + h), up, up, up, col, mat); tri([x, y, z], e(a, r, y), e(b, r, y), down, down, down, col, mat);
+      }
+    },
+    /* a ball, stretched to rx × ry × rz */
+    ball(x, y, z, rx, ry, rz, color, mat = 0, n = 14) {
+      const col = hex(color), k = n / 2, p = (i, j) => { const t = (i / n) * Math.PI * 2, f = (j / k) * Math.PI; return [Math.cos(t) * Math.sin(f), Math.cos(f), Math.sin(t) * Math.sin(f)]; };
+      const at = (q) => [x + q[0] * rx, y + q[1] * ry, z + q[2] * rz], nn = (q) => { const v = [q[0] / rx, q[1] / ry, q[2] / rz], l = Math.hypot(...v); return v.map((e) => e / l); };
+      for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const q = [p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)]; quad(...q.map(at), ...q.map(nn), col, mat); }
+    },
+    /* a flat outline [[x, y], …] pushed d deep along z */
+    slab(points, z, d, color, mat = 0) {
+      if (points.reduce((t, p, i) => { const q = points[(i + 1) % points.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) < 0) points = [...points].reverse();
+      const col = hex(color), f = [0, 0, 1], b = [0, 0, -1], n = points.length, cx = points.reduce((t, p) => t + p[0], 0) / n, cy = points.reduce((t, p) => t + p[1], 0) / n;
+      points.forEach((p, i) => { const q = points[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, s = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l, 0];
+        tri([cx, cy, z + d], [...p, z + d], [...q, z + d], f, f, f, col, mat); tri([cx, cy, z], [...q, z], [...p, z], b, b, b, col, mat);
+        quad([...p, z + d], [...p, z], [...q, z], [...q, z + d], s, s, s, s, col, mat); });
+    },
+    /* one flat triangle, for patterns on a floor */
+    tile(a, b, c, color) { const u = [0, 1, 0]; tri(a, b, c, u, u, u, hex(color)); },
+    /* a leaf that bends over: from its foot, out towards angle a */
+    leaf(x, y, z, a, len, wide, rise, color) {
+      const col = hex(color), n = 5, c = Math.cos(a), s = Math.sin(a), at = (t) => { const o = len * t; return [x + c * o, y + rise * (t * 1.5 - t * t * 0.95), z + s * o]; }, w = (t) => wide * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)) ** 0.8;
+      for (let i = 0; i < n; i++) { const [p, q] = [i / n, (i + 1) / n], P = at(p), Q = at(q), e = (o, t, k) => [o[0] - s * w(t) * k, o[1] - Math.abs(k) * w(t) * 0.25, o[2] + c * w(t) * k];
+        const g = Math.atan2(Q[1] - P[1], Math.hypot(Q[0] - P[0], Q[2] - P[2])), up = [-c * Math.sin(g), Math.cos(g), -s * Math.sin(g)], L = up.map((v, j) => v * 0.9 - [-s, 0, c][j] * 0.4), R = up.map((v, j) => v * 0.9 + [-s, 0, c][j] * 0.4);
+        quad(e(P, p, -1), P, Q, e(Q, q, -1), L, up, up, L, col, 5); quad(P, e(P, p, 1), e(Q, q, 1), Q, up, R, R, up, col, 5); }
+    },
+  };
+  return api;
+};
+
+const M4 = {
+  mul: (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) o[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k]; return o; },
+  look: (e, c, u) => { const n = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); }, x3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], f = n(e.map((v, i) => v - c[i])), s = n(x3(u, f)), t = x3(f, s), d = (a) => -(a[0] * e[0] + a[1] * e[1] + a[2] * e[2]); return new Float32Array([s[0], t[0], f[0], 0, s[1], t[1], f[1], 0, s[2], t[2], f[2], 0, d(s), d(t), d(f), 1]); },
+  lens: (fov, asp, n, f) => { const t = 1 / Math.tan(fov / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, (2 * f * n) / (n - f), 0]); },
+  flat: (r, n, f) => new Float32Array([1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, 2 / (n - f), 0, 0, 0, (f + n) / (n - f), 1]),
+};
+
+/* Model(canvas, mesh, { lamps, centre, radius }): draws it. Null without WebGL 2. */
+function Model(canvas, mesh, { lamps, centre, radius, passes = 120 }) {
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
+  if (!gl || !gl.getExtension("EXT_color_buffer_float")) return null;
+  const { things, shell, glass, ground } = mesh.layers, data = new Float32Array(things.length + shell.length + glass.length + ground.length);
+  let o = 0; const range = {}; for (const [k, v] of Object.entries({ things, shell, ground, glass })) { data.set(v, o); range[k] = [o / 11, v.length / 11]; o += v.length; }
+  const solid = [0, range.ground[0]], lit = [0, range.glass[0]], LAMPS = lamps.length, SIZE = 2048;
+  const head = "#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DShadow;\n";
+  const vs = `${head}layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec3 c;layout(location=3) in vec2 k;uniform mat4 cam,sun;uniform vec4 parts[8];out vec3 W,N,C,S;out float gone;flat out int mat;invariant gl_Position;
+    void main(){vec4 q=parts[int(k.y+.5)];W=p+q.xyz;N=n;C=c;mat=int(k.x+.5);gone=q.w;vec4 s=sun*vec4(W+n*.022,1.);S=s.xyz*.5+.5;gl_Position=q.w<.01?vec4(2.,2.,2.,1.):cam*vec4(W,1.);}`;
+  const seen = "float veil=fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.067,.00584))));if(gone<.99&&veil>gone)discard;";
+  const program = (fs) => { const g = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, head + fs]]) { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(q)); gl.attachShader(g, q); } gl.linkProgram(g); const u = {}; for (let i = gl.getProgramParameter(g, gl.ACTIVE_UNIFORMS); i--;) { const a = gl.getActiveUniform(g, i); u[a.name.replace("[0]", "")] = gl.getUniformLocation(g, a.name); } return { g, u }; };
+  const depth = program(`in float gone;void main(){${seen}}`);
+  const gather = program(`in vec3 W,N,S;in float gone;flat in int mat;uniform sampler2DShadow map;uniform vec3 to,mask;out vec4 col;void main(){${seen}vec3 n=normalize(N);if(mat==5&&!gl_FrontFacing)n=-n;float l=dot(n,to);if(mat==5)l=abs(l)*.8+.1;col=vec4(mask*max(l,0.)*texture(map,vec3(S.xy,S.z-.0007)),1.);}`);
+  const finish = program(`in vec3 W,N,C;in float gone;flat in int mat;out vec4 col;uniform sampler2D light;uniform vec2 size;uniform vec3 eye,sky,sunny,gain,shade;uniform float night,time;
+    uniform vec3 at[${LAMPS}],lo[${LAMPS}],hi[${LAMPS}],tint[${LAMPS}];uniform vec4 focus;
+    float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+    vec3 film(vec3 x){x=max(x,0.);return clamp((x*(2.2*x+.12))/(x*(2.1*x+.62)+.13),0.,1.);}
+    void main(){${seen}vec3 n=normalize(N),v=normalize(eye-W),base=C;if(mat==5&&dot(n,v)<0.)n=-n;vec3 g=texture(light,gl_FragCoord.xy/size).rgb*gain;
+      if(mat==9){float open=clamp((g.x*.72+g.y*.55)/1.27,0.,1.),d=length(W.xz-focus.xz)/focus.w;col=vec4(shade,1.)*clamp((1.-open)*1.05,0.,1.)*smoothstep(1.25,.5,d)*.62;col.a+=(hash(gl_FragCoord.xy)-.5)/170.*step(.004,col.a);return;}
+      if(mat==1){vec2 q=W.xz;float row=floor(q.y/.19),s=hash(vec2(row,3.)),k=floor((q.x+s*2.)/1.5);base*=.88+.2*hash(vec2(row,k))+.05*sin(q.x*9.+s*40.+sin(q.x*3.+row)*2.);base*=1.-.22*smoothstep(.93,1.,fract(q.y/.19))-.16*smoothstep(.992,1.,fract((q.x+s*2.)/1.5));}
+      if(mat==4){vec2 q=abs(fract(W.xz/vec2(.42,.31))-.5);base=mix(base,vec3(.55,.62,.7),smoothstep(.455,.48,max(q.x,q.y)));}
+      if(mat==6){vec2 q=W.xz;base*=.8+.4*hash(floor(q*22.))*.5+.12*sin(q.x*2.1+sin(q.y*1.7));}
+      if(mat==7){vec2 q=abs(fract(W.xz/.5)-.5);base*=1.-.13*smoothstep(.475,.49,max(q.x,q.y))+.05*hash(floor(W.xz/.5));}
+      vec3 e=base*(sky*g.x+sunny*g.y+sky*(.1+.07*max(-n.y,0.)));
+      float close=mix(.3,1.,clamp(g.z*1.3-.12,0.,1.));
+      for(int i=0;i<${LAMPS};i++){vec3 q=smoothstep(lo[i]-.02,lo[i],W)*smoothstep(hi[i]+.02,hi[i],W);float in_=q.x*q.y*q.z;if(in_<=0.)continue;vec3 d=at[i]-W;float r=dot(d,d);e+=base*tint[i]*in_*close*(.36+.64*max(dot(n,d)/sqrt(r+.01),0.))/(1.+r*.24);if(mat==3)e+=base*tint[i]*in_*2.4;}
+      if(mat==8)e+=base*(1.1+.9*night);
+      if(mat==2){float f=pow(1.-abs(dot(n,v)),3.),s=smoothstep(.42,.5,fract((W.x+W.y*1.3-W.z)*.21))*smoothstep(.62,.5,fract((W.x+W.y*1.3-W.z)*.21));float a=(.1+.45*f+.1*s)*gone;col=vec4(film((sky*.75+sunny*.35+.03)*C)*a,a);col.rgb=pow(col.rgb,vec3(1./1.35))*1.;col.rgb=min(col.rgb,vec3(a));return;}
+      vec3 h=normalize(v+vec3(.45,.8,.2));e+=sky*pow(max(dot(n,h),0.),40.)*.1*g.x;
+      col=vec4(pow(film(e),vec3(1./2.2)),1.);}`);
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  [[3, 0], [3, 3], [3, 6], [2, 9]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 44, at * 4); });
+  const texture = (f) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, f); return t; };
+  const map = texture(gl.LINEAR); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SIZE, SIZE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+  const shadow = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, shadow); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, map, 0);
+  const sum = gl.createFramebuffer(); let light, zbuf, W = 0, H = 0;
+  const resize = () => {
+    const d = devicePixelRatio < 1.5 ? 1.5 : 2, w = Math.round(canvas.clientWidth * d), h = Math.round(canvas.clientHeight * d); if (!w || !h || (w === W && h === H)) return;
+    canvas.width = W = w; canvas.height = H = h; if (light) { gl.deleteTexture(light); gl.deleteRenderbuffer(zbuf); }
+    light = texture(gl.NEAREST); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, W, H); zbuf = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, zbuf); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sum); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, light, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, zbuf);
+    done = 0;
+  };
+  const parts = new Float32Array(32).map((_, i) => (i % 4 === 3 ? 1 : 0));
+  const view = { yaw: Math.PI / 4, pitch: 0.47, zoom: 1, shift: [0, 0], sun: [-0.35, 0.86, 0.75], sky: [0.98, 1, 1.05], sunny: [1.02, 0.96, 0.86], shade: [0.1, 0.1, 0.16], night: 0 };
+  let done = 0, n = [0, 0, 0], camera, eye;
+  const aim = (jx = 0, jy = 0) => {
+    const fov = 0.3, asp = W / H, far = radius / Math.sin(fov / 2) / Math.min(1, asp) / view.zoom, c = Math.cos(view.pitch);
+    eye = [centre[0] + Math.sin(view.yaw) * c * far, centre[1] + Math.sin(view.pitch) * far, centre[2] + Math.cos(view.yaw) * c * far];
+    const p = M4.lens(fov, asp, Math.max(1, far - radius * 3), far + radius * 4); p[8] = -view.shift[0] * 2 + jx; p[9] = -view.shift[1] * 2 + jy; return M4.mul(p, M4.look(eye, centre, [0, 1, 0]));
+  };
+  const van = (i, b) => { let r = 0, f = 1 / b; for (i++; i; i = Math.floor(i / b), f /= b) r += f * (i % b); return r; };
+  const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+  const draw = (r) => gl.drawArrays(gl.TRIANGLES, r[0], r[1]);
+  function pass(i) {
+    /* sky, sun and, for the lamplight indoors, the furniture alone */
+    const kind = [0, 2, 1, 0, 2, 0][i % 6], j = n[kind]++, a = van(j, 2), b = van(j, 3); let to;
+    if (kind === 1) to = unit(unit(view.sun).map((v, q) => v + [a - 0.5, b - 0.5, van(j, 5) - 0.5][q] * 0.13));
+    else { const y = 0.06 + a * 0.94, r = Math.sqrt(1 - y * y); to = [Math.cos(b * 6.2832) * r, y, Math.sin(b * 6.2832) * r]; }
+    const R = radius * 1.12, from = centre.map((v, q) => v + to[q] * R * 2), sunCam = M4.mul(M4.flat(R, R * 0.6, R * 3.6), M4.look(from, centre, Math.abs(to[1]) > 0.98 ? [1, 0, 0] : [0, 1, 0]));
+    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.colorMask(false, false, false, false);
+    gl.useProgram(depth.g); gl.uniform4fv(depth.u.parts, parts);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadow); gl.viewport(0, 0, SIZE, SIZE); gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(depth.u.cam, false, sunCam); draw(kind === 2 ? range.things : solid);
+    const cam = aim((van(i, 2) - 0.5) * 2 / W, (van(i, 3) - 0.5) * 2 / H);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sum); gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(depth.u.cam, false, cam); draw(lit);
+    gl.colorMask(true, true, true, true); gl.depthMask(false); gl.depthFunc(gl.EQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(gather.g); const u = gather.u; gl.uniform4fv(u.parts, parts); gl.uniformMatrix4fv(u.cam, false, cam); gl.uniformMatrix4fv(u.sun, false, sunCam); gl.uniform3fv(u.to, to); gl.uniform3fv(u.mask, [0, 1, 2].map((q) => +(q === kind)));
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, map); gl.uniform1i(u.map, 0); draw(lit); gl.depthMask(true);
+  }
+  function show() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(finish.g); const u = finish.u, f3 = (k, g) => gl.uniform3fv(u[k], lamps.flatMap(g)); camera = aim();
+    gl.uniform4fv(u.parts, parts); gl.uniformMatrix4fv(u.cam, false, camera); gl.uniform2f(u.size, W, H); gl.uniform3fv(u.eye, eye); for (const k of ["sky", "sunny", "shade"]) gl.uniform3fv(u[k], view[k]); gl.uniform1f(u.night, view.night);
+    gl.uniform3fv(u.gain, [2 / Math.max(1, n[0]), 1 / Math.max(1, n[1]), 2 / Math.max(1, n[2])]); gl.uniform4f(u.focus, centre[0], 0, centre[2], radius);
+    /* a lamp's light stays in its room, and goes up with its floor */
+    const up = (l) => [0, 1, 2].map((q) => parts[(l.part || 0) * 4 + q]);
+    f3("at", (l) => l.at.map((v, q) => v + up(l)[q])); f3("lo", (l) => l.lo.map((v, q) => v + up(l)[q])); f3("hi", (l) => l.hi.map((v, q) => v + up(l)[q])); f3("tint", (l) => l.tint.map((v) => v * l.on));
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, light); gl.uniform1i(u.light, 0);
+    draw(lit); gl.depthMask(false); draw(range.glass); gl.depthMask(true);
+  }
+  let each = 8, last = 0;
+  return {
+    view, parts, lamps,
+    /* the camera or a floor moved: gather the light again */
+    moved() { done = 0; },
+    /* one frame. Returns false once there is nothing left to improve */
+    frame(now = 0, redraw) {
+      resize(); if (!W) return false;
+      if (done >= passes && !redraw) return false;
+      /* as many passes as this machine manages without dropping frames */
+      if (last && now - last < 200) each = now - last > 30 ? Math.max(6, each - 3) : Math.min(18, each + 1);
+      if (!done) { n = [0, 0, 0]; gl.bindFramebuffer(gl.FRAMEBUFFER, sum); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+      last = now; for (let k = 0; k < each && done < passes; k++) pass(done++);
+      show(); return true;
+    },
+    /* where a point in the model is on the canvas, in CSS pixels */
+    spot([x, y, z], part = 0) { resize(); const m = aim(), p = [x + parts[part * 4], y + parts[part * 4 + 1], z + parts[part * 4 + 2]], q = [0, 1, 3].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]); return [(q[0] / q[2] * 0.5 + 0.5) * canvas.clientWidth, (0.5 - q[1] / q[2] * 0.5) * canvas.clientHeight]; },
+  };
+}
+
+/* ---------- furniture ---------- */
+const stool = (g, x, y, z, color, h = 0.66) => { g.tube(x, y + h, z, 0.19, 0.19, 0.07, color); g.tube(x, y, z, 0.02, 0.02, h, "#b9a083", 0, 8); g.tube(x, y, z, 0.16, 0.15, 0.03, "#b9a083"); };
+const plant = (g, x, y, z, size = 1, kind = 0, pot = "#efe9e0") => {
+  g.tube(x, y, z, 0.15 * size, 0.2 * size, 0.34 * size, pot); g.tube(x, y + 0.33 * size, z, 0.18 * size, 0.18 * size, 0.012, "#5a4435");
+  const greens = ["#3f7d4a", "#5a9a55", "#2f6a43", "#78ac5c"], n = kind === 1 ? 9 : 16, top = y + 0.3 * size;
+  for (let i = 0; i < n; i++) { const a = i * 2.4 + x * 3, t = i / n;
+    if (kind === 0) g.leaf(x, top + t * 0.25 * size, z, a, (0.62 - t * 0.28) * size, 0.085 * size, (0.42 + t * 0.55) * size, greens[i % 4]);
+    else if (kind === 1) g.leaf(x, top, z, a, 0.2 * size, 0.055 * size, (0.8 + (i % 3) * 0.25) * size, greens[(i + 2) % 4]);
+    else g.leaf(x, top + (0.75 + t * 0.3) * size, z, a, (0.5 - t * 0.15) * size, 0.13 * size, (0.12 + t * 0.35) * size, greens[i % 4]); }
+  if (kind === 2) g.tube(x, top, z, 0.03 * size, 0.022 * size, 0.95 * size, "#7a5b43", 0, 8);
+};
+const rug = (g, x, y, z, w, d, color) => g.box(x, y, z, w, 0.025, d, color, 0.012);
+const shelf = (g, x, y, z, turn, w = 1.2, h = 1.8) => g.place(x, y, z, turn, () => {
+  const n = Math.round(h / 0.42), k = h / n, tones = ["#c96f4a", "#e4c27a", "#6f8f8a", "#efe6d8", "#8d6a8f", "#3f5a74"]; for (const s of [-1, 1]) g.box(s * w / 2, 0, 0, 0.04, h, 0.3, "#ddc7a8", 0.008); for (let i = 0; i <= n; i++) g.box(0, i * k, 0, w, 0.035, 0.3, "#ddc7a8", 0.008);
+  for (let i = 0; i < n; i++) for (let u = -w / 2 + 0.07, j = 0; u < w / 2 - 0.12; j++) { const t = 0.045 + ((i * 7 + j * 5) % 4) * 0.012; if ((i * 3 + j) % 9 > 6) { u += 0.13; continue; } g.box(u + t / 2, i * k + 0.035, 0.02, t, k * (0.55 + ((i + j * 3) % 4) * 0.08), 0.2, tones[(i * 2 + j) % 6], 0.006); u += t + 0.006; } });
+
+/* ---------- the café ---------- */
+const CLAY = "#c98a63", CLAY2 = "#b87650", PLASTER = "#ecd3b4", TILE = "#1f7f86", WOOD = "#a8703f";
+const LAMP = [3.9, 1.75, 0.58], ROSE = [3.8, 1.2, 0.75];
+const ROOMS = [
+  { id: "bar", lo: [-6, 0.35, -3.8], hi: [0.2, 3.75, 3.2], at: [-3, 3, 0.4], tint: LAMP, k: 1.15 },
+  { id: "hall", lo: [0.2, 0.35, -3.8], hi: [5.4, 3.75, 3.2], at: [2.9, 3, 0.2], tint: LAMP, k: 1.1 },
+  { id: "majlis", lo: [-0.6, 4, -3.8], hi: [5.4, 7.3, 3.2], at: [2.5, 6.5, -0.4], tint: ROSE, k: 1.1 },
+  { id: "roof", lo: [-6.2, 3.95, -3.9], hi: [-0.6, 7.6, 3.4], at: [-3.4, 6.6, 0], tint: LAMP, k: 0.7 },
+  { id: "front", lo: [-7.6, 0, 3.2], hi: [8.2, 3.6, 6.8], at: [-1.6, 3, 4.6], tint: LAMP, k: 0.62 },
+  { id: "side", lo: [5.4, 0, -4.4], hi: [8.2, 3.4, 3.2], at: [6.8, 3, 0.6], tint: LAMP, k: 0.55 },
+];
+/* tables: where they stand, how many seats, and which room lights them */
+const TABLES = [
+  { n: 1, at: [-4.8, 0.35, 2.1], seats: 2 }, { n: 2, at: [-2.6, 0.35, 2.2], seats: 2 }, { n: 3, at: [1.6, 0.35, 1.7], seats: 4 }, { n: 4, at: [3.9, 0.35, 1.9], seats: 4 }, { n: 5, at: [3.7, 0.35, -1.2], seats: 2 },
+  { n: 6, at: [-5.2, 0.3, 5.1], seats: 2 }, { n: 7, at: [-2.6, 0.3, 5.2], seats: 2 }, { n: 8, at: [2.9, 0.3, 5.2], seats: 4 }, { n: 9, at: [6.9, 0.3, 1.9], seats: 2 }, { n: 10, at: [2.7, 4, 0.7], seats: 6 }, { n: 11, at: [-3.6, 4, 0.9], seats: 4 },
+];
+function build(g) {
+  const wall = (x, y, z, w, h, d, c = PLASTER) => g.shell(() => g.box(x, y, z, w, h, d, c, 0.02));
+  /* a wall along x with pointed arches cut out of it: [centre, half width, height] each */
+  const arches = (x0, x1, y, z, h, d, holes, c = CLAY) => g.shell(() => {
+    let at = x0; for (const [m, r, top] of holes) { g.box((at + m - r) / 2, y, z, m - r - at, h, d, c, 0.015); const spring = top - r * 1.15, n = 14, arc = (t) => { const u = Math.abs(t); return y + spring + r * 1.15 * Math.sqrt(Math.max(0, 1 - ((u + 0.35) / 1.35) ** 2)) * 1.035; };
+      for (let i = 0; i < n; i++) { const a = -1 + (2 * i) / n, b = a + 2 / n; g.slab([[m + a * r, arc(a)], [m + b * r, arc(b)], [m + b * r, y + h], [m + a * r, y + h]], z - d / 2, d, c); } at = m + r; }
+    g.box((at + x1) / 2, y, z, x1 - at, h, d, c, 0.015);
+  });
+  const archesZ = (z0, z1, y, x, h, d, holes, c) => g.place(x, 0, 0, 1, () => arches(-z1, -z0, y, 0, h, d, holes.map(([m, r, t]) => [-m, r, t]).sort((a, b) => a[0] - b[0]), c));
+  const stoolAt = (x, y, z, c) => { g.tube(x, y, z, 0.2, 0.15, 0.4, WOOD, 0, 10); g.tube(x, y + 0.4, z, 0.21, 0.19, 0.08, c); };
+  const top = (x, y, z, r = 0.42, h = 0.68) => { g.tube(x, y, z, 0.2, 0.05, 0.08, "#caa14a", 0, 12); g.tube(x, y, z, 0.035, 0.035, h, "#caa14a", 0, 8); g.tube(x, y + h, z, r, r, 0.045, "#f3e7d3", 0, 24); g.tube(x, y + h + 0.045, z, r * 0.72, r * 0.72, 0.004, TILE, 0, 24); g.tube(x + 0.1, y + h + 0.045, z + 0.08, 0.035, 0.05, 0.08, "#fff7ea", 0, 10); g.tube(x - 0.13, y + h + 0.045, z - 0.05, 0.06, 0.03, 0.15, "#caa14a", 0, 10); };
+  const lantern = (x, y, z, drop, s = 1) => { g.tube(x, y - drop, z, 0.007, 0.007, drop, "#caa14a", 0, 6); g.tube(x, y - drop - 0.05 * s, z, 0.1 * s, 0.02 * s, 0.1 * s, "#caa14a", 0, 8); g.tube(x, y - drop - 0.3 * s, z, 0.09 * s, 0.13 * s, 0.25 * s, "#ffd79a", 8, 8); g.tube(x, y - drop - 0.36 * s, z, 0.04 * s, 0.1 * s, 0.06 * s, "#caa14a", 0, 8); };
+  const cushion = (x, y, z, turn, w, c, c2) => g.place(x, y, z, turn, () => { g.box(0, 0, 0, w, 0.32, 0.72, c, 0.08); g.box(0, 0.28, -0.28, w, 0.42, 0.2, c, 0.08); const n = Math.round(w / 0.75); for (let i = 0; i < n; i++) g.place(-w / 2 + (w * (i + 0.5)) / n, 0.32, -0.08, 0, () => g.box(0, 0, 0, 0.42, 0.36, 0.13, i % 2 ? c2 : "#f0d9b0", 0.055)); });
+  const string = (x0, z0, x1, z1, y, n) => { for (let i = 0; i <= n; i++) { const t = i / n, s = y - Math.sin(t * Math.PI) * 0.4, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; if (i < n) { const q = (i + 1) / n, s2 = y - Math.sin(q * Math.PI) * 0.4; g.box((x + x0 + (x1 - x0) * q) / 2, (s + s2) / 2, (z + z0 + (z1 - z0) * q) / 2, Math.abs(x1 - x0) / n + 0.012, 0.012, Math.abs(z1 - z0) / n + 0.012, "#3a2a22", 0); } g.ball(x, s - 0.07, z, 0.055, 0.065, 0.055, "#ffdc9c", 8, 8); } };
+  /* an eight-pointed star tile, laid as two thin squares would be, one turned by 45° */
+  const star = (x, y, z, r, c) => { const p = Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * 6.2832, q = i % 2 ? r * 0.72 : r; return [Math.cos(a) * q, Math.sin(a) * q]; }); for (let i = 0; i < 16; i++) { const [a, b] = [p[i], p[(i + 1) % 16]]; g.tile([x, y, z], [x + a[0], y, z + a[1]], [x + b[0], y, z + b[1]], c); } };
+
+  g.box(0, -0.02, 0, 46, 0.02, 46, "#ffffff", 0, 9);
+  g.shell(() => g.box(0.4, 0, 1.1, 15.8, 0.3, 11.4, "#8d6a58", 0.05)); g.box(0.4, 0.29, 1.1, 15.5, 0.015, 11.1, "#b08a70", 0, 7);
+
+  /* ---------- ground floor ---------- */
+  let y = 0.35; g.box(-0.3, y - 0.05, -0.3, 11.6, 0.05, 7.1, "#e6cfae", 0); for (let i = 0; i < 14; i++) for (let j = 0; j < 8; j++) star(-5.6 + i * 0.82, y + 0.006, -3.3 + j * 0.85, 0.3, (i + j) % 2 ? "#4f979a" : "#d08362");
+  wall(-0.3, y, -3.8, 11.6, 3.4, 0.14, "#d9a877"); wall(-6.05, y, -0.3, 0.14, 3.4, 7, "#d9a877"); g.box(-0.3, y, -3.7, 11.4, 1.1, 0.05, "#1f7f86", 0.008); g.box(-0.3, y + 1.1, -3.69, 11.4, 0.07, 0.07, "#e8c36a", 0.01); g.box(-5.95, y, -0.3, 0.05, 1.1, 6.9, "#1f7f86", 0.008); g.box(-5.94, y + 1.1, -0.3, 0.07, 0.07, 6.9, "#e8c36a", 0.01);
+  arches(-6.1, 5.5, y, 3.2, 3.4, 0.26, [[-4.55, 1.12, 2.85], [-1.75, 1.12, 2.85], [1.35, 1.35, 2.95], [4, 1.05, 2.8]]); archesZ(-3.85, 3.3, y, 5.45, 3.4, 0.26, [[-2.3, 1.05, 2.8], [0.4, 1.3, 2.95]]);
+  /* the bar */
+  g.box(-3.2, y, -0.55, 4.3, 1.05, 0.7, "#8a5230", 0.03); for (let i = 0; i < 12; i++) g.box(-5.17 + i * 0.358, y + 0.12, -0.195, 0.27, 0.78, 0.02, i % 2 ? TILE : "#e8c36a", 0.008); g.box(-3.2, y + 1.05, -0.55, 4.5, 0.07, 0.86, "#f6ead6", 0.02);
+  g.box(-4.4, y + 1.12, -0.6, 0.95, 0.5, 0.5, "#c94f35", 0.06); g.box(-4.4, y + 1.6, -0.6, 0.98, 0.05, 0.52, "#e9ddca", 0.015); for (const x of [-4.65, -4.15]) { g.tube(x, y + 1.3, -0.3, 0.05, 0.05, 0.05, "#2c211c", 0, 8); g.tube(x, y + 1.12, -0.28, 0.035, 0.05, 0.08, "#ffffff", 0, 8); } for (let i = 0; i < 4; i++) g.tube(-4.72 + i * 0.2, y + 1.65, -0.6, 0.045, 0.06, 0.08, "#fff7ea", 0, 8);
+  g.box(-2.2, y + 1.12, -0.55, 1.05, 0.38, 0.5, "#e6f0ee", 0.02, 2); for (let i = 0; i < 5; i++) { g.tube(-2.58 + i * 0.19, y + 1.13, -0.5, 0.075, 0.075, 0.09, ["#d99a4e", "#8a4a2a", "#e8c36a", "#c4573a", "#f0dcb8"][i], 0, 12); }
+  for (const h of [1.65, 2.2, 2.75]) { g.box(-3.3, y + h, -3.55, 4.4, 0.05, 0.32, "#8a5230", 0.008); for (let i = 0; i < 13; i++) g.tube(-5.3 + i * 0.33, y + h + 0.05, -3.52, 0.07 + (i % 3) * 0.012, 0.045, 0.2 + ((i * 3) % 4) * 0.05, ["#e8c36a", "#1f7f86", "#c4573a", "#f0dcb8"][(i + Math.round(h * 2)) % 4], 0, 10); } g.box(-3.3, y, -3.4, 4.4, 0.92, 0.55, "#8a5230", 0.02);
+  for (const x of [-4.6, -3.6, -2.6, -1.6]) { stool(g, x, y, 0.2, "#c4573a", 0.72); } for (const x of [-4.6, -3.2, -1.8]) lantern(x, y + 3.4, -0.5, 0.7, 1.1);
+  /* the hall */
+  for (const [x, z] of [[1.6, 1.7], [3.9, 1.9]]) { top(x, y, z, 0.55); for (const [a, b] of [[-0.75, 0], [0.75, 0], [0, 0.78], [0, -0.78]]) stoolAt(x + a, y, z + b, (a + b) * 9 % 2 ? "#c4573a" : TILE); lantern(x, y + 3.4, z, 1, 1.25); } top(3.7, y, -1.2, 0.42); stoolAt(3, y, -1.2, "#e8c36a"); stoolAt(4.4, y, -1.2, "#c4573a"); cushion(2.7, y, -3.2, 0, 4.6, "#9c3f31", TILE); shelf(g, 0.62, y, -2.4, 1, 1.3, 2.4); plant(g, 5, y, -3.1, 1.5, 1, "#c4573a");
+  for (const [x, z] of [[-4.8, 2.1], [-2.6, 2.2]]) { top(x, y, z); stoolAt(x - 0.6, y, z, TILE); stoolAt(x + 0.6, y, z, "#e8c36a"); }
+  /* outside */
+  y = 0.3; for (const [x, z] of [[-5.2, 5.1], [-2.6, 5.2]]) { top(x, y, z); stoolAt(x - 0.62, y, z, "#c4573a"); stoolAt(x + 0.62, y, z, TILE); } top(2.9, y, 5.2, 0.55); for (const [a, b] of [[-0.78, 0], [0.78, 0], [0, 0.78], [0, -0.78]]) stoolAt(2.9 + a, y, 5.2 + b, a ? "#e8c36a" : "#c4573a"); top(6.9, y, 1.9); stoolAt(6.9, y, 1.28, TILE); stoolAt(6.9, y, 2.52, "#c4573a");
+  for (const [x, z, s, k] of [[-7, 3.7, 1.7, 2], [-3.2, 3.75, 1.05, 0], [-0.2, 3.8, 1.3, 1], [6, 3.9, 1.3, 0], [6, -0.9, 1.2, 0], [6.1, -3.9, 1.6, 1], [7.7, 4.9, 1.1, 0], [-7, 6.2, 1, 1]]) plant(g, x, y, z, s, k, "#c4573a"); g.box(0.1, y, 4.35, 0.6, 1.05, 0.06, "#5b3524", 0.012); g.box(0.1, y + 0.14, 4.39, 0.48, 0.78, 0.01, "#1d2b2b", 0.004); for (const h of [0.3, 0.45, 0.6, 0.75]) g.box(0.1, y + h, 4.4, 0.32, 0.03, 0.005, h > 0.7 ? "#e8c36a" : "#e9ddca", 0);
+  for (const x of [-7.3, 6.7]) { g.tube(x, y, 6.4, 0.05, 0.04, 3, "#3a2a22", 0, 8); } g.tube(-0.2, y, 6.5, 0.05, 0.04, 3, "#3a2a22", 0, 8); string(-7.3, 6.4, -0.2, 6.5, 3.35, 15); string(-0.2, 6.5, 6.7, 6.4, 3.35, 15);
+
+  /* ---------- first floor: the majlis, and the roof terrace beside it ---------- */
+  y = 4; g.shell(() => { g.box(-0.3, y - 0.27, -0.3, 11.95, 0.27, 7.4, CLAY2, 0.03); }); g.box(2.4, y, -0.3, 5.9, 0.02, 7, "#c08a55", 0, 1); g.box(-3.4, y, -0.3, 5.5, 0.02, 7, "#d9a877", 0, 7);
+  wall(2.4, y, -3.8, 6.1, 3.2, 0.14, "#c4694a"); wall(-0.55, y, -2.3, 0.14, 3.2, 3, "#c4694a"); g.box(2.4, y + 2.3, -3.7, 5.8, 0.06, 0.06, "#e8c36a", 0.01); arches(-0.62, 5.5, y, 3.2, 3.2, 0.26, [[1.35, 1.5, 2.75], [4, 1.02, 2.6]]); archesZ(-3.85, 3.3, y, 5.45, 3.2, 0.26, [[-2.3, 1.02, 2.6], [0.4, 1.4, 2.75]]);
+  rug(g, 2.4, y + 0.02, 0.2, 3.9, 3.3, "#8e2f2a"); rug(g, 2.4, y + 0.035, 0.2, 3.5, 2.9, "#d8a24a"); rug(g, 2.4, y + 0.05, 0.2, 3.2, 2.6, "#2f6f73"); for (const [a, b] of [[1.6, -0.5], [3.2, -0.5], [2.4, 0.2], [1.6, 0.9], [3.2, 0.9]]) star(a, y + 0.08, b, 0.36, "#e9c987");
+  cushion(2.5, y, -3.1, 0, 4.9, "#a33d33", TILE); cushion(0, y, -0.7, 1, 3.6, "#a33d33", TILE); g.tube(2.7, y, 0.7, 0.5, 0.42, 0.3, WOOD); g.tube(2.7, y + 0.3, 0.7, 0.72, 0.72, 0.05, "#d8a83f", 0, 28); g.tube(2.6, y + 0.35, 0.62, 0.09, 0.04, 0.26, "#e8c36a", 0, 10); for (let i = 0; i < 5; i++) g.tube(2.7 + Math.cos(i * 1.25) * 0.42, y + 0.35, 0.7 + Math.sin(i * 1.25) * 0.42, 0.04, 0.05, 0.06, "#fff7ea", 0, 8);
+  for (const [x, z] of [[1.4, 1.7], [2.9, 1.9], [4, 1.1]]) g.box(x, y, z, 0.62, 0.22, 0.62, x > 2 && x < 3 ? "#e8c36a" : "#a33d33", 0.09); lantern(2.6, y + 3.2, 0.5, 0.9, 1.9); lantern(1.2, y + 3.2, -1.7, 0.7, 1.2); lantern(4.1, y + 3.2, -1.7, 0.7, 1.2); plant(g, 4.9, y, 2.6, 1.3, 2, "#1f7f86");
+  g.shell(() => { g.box(2.4, y + 3.2, -0.3, 6.4, 0.25, 7.4, CLAY2, 0.03); for (const [x, z, w, d] of [[2.4, 3.3, 6.4, 0.18], [2.4, -3.9, 6.4, 0.18], [-0.71, -0.3, 0.18, 7.4], [5.51, -0.3, 0.18, 7.4]]) g.box(x, y + 3.45, z, w, 0.38, d, CLAY, 0.02); }); for (let i = 0; i < 9; i++) g.shell(() => g.box(-0.35 + i * 0.69, y + 3.83, 3.3, 0.36, 0.2, 0.2, CLAY, 0.02)); for (let i = 0; i < 10; i++) g.shell(() => g.box(5.51, y + 3.83, -3.6 + i * 0.72, 0.2, 0.2, 0.36, CLAY, 0.02));
+  g.shell(() => { g.ball(2.4, y + 3.45, -0.6, 1.5, 1.35, 1.5, "#2a8f93", 0, 26); g.tube(2.4, y + 3.4, -0.6, 1.62, 1.55, 0.3, "#ecd3b4", 0, 28); g.tube(2.4, y + 4.75, -0.6, 0.05, 0.02, 0.4, "#e8c36a", 0, 8); g.ball(2.4, y + 4.9, -0.6, 0.09, 0.09, 0.09, "#e8c36a", 0, 10); });
+  for (const [x, z, w, d] of [[-3.45, 3.3, 5.6, 0.18], [-6.18, -0.3, 0.18, 7.4]]) g.shell(() => g.box(x, y, z, w, 0.55, d, CLAY, 0.02)); for (let i = 0; i < 8; i++) g.shell(() => g.box(-5.95 + i * 0.69, y + 0.55, 3.3, 0.36, 0.2, 0.2, CLAY, 0.02)); wall(-3.4, y, -3.8, 5.6, 1.5, 0.14, CLAY);
+  cushion(-3.6, y, -3, 0, 4, "#d98b4a", "#a33d33"); cushion(-5.6, y, -0.6, 1, 3.2, "#d98b4a", "#a33d33"); rug(g, -3.5, y + 0.02, -0.1, 2.9, 2.9, "#7e2f39"); rug(g, -3.5, y + 0.035, -0.1, 2.5, 2.5, "#e0b45c"); g.tube(-3.6, y, 0.2, 0.4, 0.34, 0.3, WOOD); g.tube(-3.6, y + 0.3, 0.2, 0.6, 0.6, 0.05, "#f3e7d3", 0, 24); g.tube(-3.5, y + 0.35, 0.1, 0.08, 0.04, 0.22, "#caa14a", 0, 10); for (const [x, z] of [[-2.5, 0.9], [-3.6, 1.5]]) g.box(x, y, z, 0.6, 0.22, 0.6, "#1f7f86", 0.09);
+  for (const [x, z, s, k] of [[-5.7, 2.5, 1.3, 1], [-1.2, 2.7, 1.5, 2], [-1.1, -3.2, 1.3, 0]]) plant(g, x, y, z, s, k, "#c4573a"); for (const [x, z] of [[-6.1, 3.2], [-1, 3.2], [-6.1, -3.7]]) g.tube(x, y + 0.5, z, 0.04, 0.03, 2.5, "#3a2a22", 0, 8); string(-6.1, 3.2, -1, 3.2, y + 2.95, 11); string(-6.1, -3.7, -6.1, 3.2, y + 2.95, 14); string(-6.1, -3.7, -1, 3.2, y + 2.95, 16);
+}
+const CENTRE = [0.3, 4, 1], RADIUS = 10.6;
+
+/* ---------- running it ---------- */
+const $ = (id) => document.getElementById(id), calm = matchMedia("(prefers-reduced-motion: reduce)"), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const num = (n) => n.toLocaleString("ar-u-nu-arab");
+/* Arabic counts in four shapes: one, two, three to ten, eleven and up */
+const many = (n, one, two, few, lots) => (n === 1 ? one : n === 2 ? two : `${num(n)} ${n % 100 > 2 && n % 100 < 11 ? few : lots}`);
+const minutes = (n) => (n < 1 ? "الآن" : many(n, "دقيقة", "دقيقتان", "دقائق", "دقيقة")), money = (n) => `${num(n)} ر.س`;
+const MENU = { qahwa: ["قهوة عربية", 18], karak: ["شاي كرك", 9], mint: ["شاي بالنعناع", 12], latte: ["لاتيه بالهيل", 21], rumman: ["عصير رمان", 19], kunafa: ["كنافة", 28], tamr: ["تمر وطحينة", 14] };
+const STATE = { free: "فارغة", new: "طلب جديد", bar: "قيد التحضير", done: "جاهز للتقديم", sit: "ضيوف جالسون" }, PLACE = { hall: "الصالة", bar: "بجانب البار", front: "على الرصيف", side: "الممر الجانبي", majlis: "المجلس، الطابق الأول", roof: "السطح" };
+const inside = (r, [x, y, z]) => x >= r.lo[0] && x <= r.hi[0] && y >= r.lo[1] - 0.1 && y <= r.hi[1] && z >= r.lo[2] && z <= r.hi[2];
+/* state, age in minutes, and what was ordered */
+const START = { 1: ["sit", 24, { qahwa: 1, tamr: 1 }], 2: ["new", 1, { latte: 2, kunafa: 1 }], 3: ["bar", 2, { karak: 3, kunafa: 2 }], 4: ["free", 0, {}], 5: ["free", 0, {}], 6: ["done", 3, { mint: 2 }], 7: ["free", 0, {}], 8: ["sit", 41, { rumman: 3, karak: 1 }], 9: ["free", 0, {}], 10: ["bar", 1, { qahwa: 2, tamr: 2, mint: 3 }], 11: ["sit", 12, { latte: 1, karak: 2 }] };
+const tables = TABLES.map((t) => ({ ...t, room: ROOMS.find((r) => inside(r, t.at)).id, s: START[t.n][0], age: START[t.n][1], bill: START[t.n][2] })), table = (n) => tables.find((t) => t.n === n);
+const GUESTS = [[7, { karak: 2 }], [5, { latte: 1, tamr: 1 }], [9, { rumman: 2 }], [4, { mint: 2, kunafa: 3 }], [1, { qahwa: 2 }], [2, { karak: 2, tamr: 1 }], [8, { mint: 4 }], [6, { latte: 2, kunafa: 1 }], [11, { qahwa: 1, kunafa: 2 }]];
+let now = table(3), sales = 1284, clock = 20 * 60 + 42, beat = 0, guest = 0, mood = "evening", dirty = true;
+const BREW = 6; /* minutes an order spends at the bar */
+const total = (t) => Object.entries(t.bill).reduce((a, [k, n]) => a + MENU[k][1] * n, 0), cups = (t) => Object.entries(t.bill).map(([k, n]) => (n > 1 ? `${MENU[k][0]} ×${num(n)}` : MENU[k][0])).join("، ");
+
+const mesh = Mesh(); build(mesh);
+const lamps = ROOMS.map((r) => ({ id: r.id, at: r.at, lo: r.lo, hi: r.hi, part: 0, tint: r.tint.map((v) => v * r.k), on: 1 }));
+let model = null; try { model = Model($("c"), mesh, { lamps, centre: CENTRE, radius: RADIUS, passes: 100 }); } catch (e) { console.warn(e); }
+if (!model) $("c").hidden = true;
+
+for (const t of tables) { t.tag = document.createElement("div"); t.tag.innerHTML = `<button>${num(t.n)}</button>`; t.tag.firstChild.onclick = () => open(t); $("tags").append(t.tag); }
+function open(t) { now = t; draw(); if (innerWidth < 861) { const r = $("bill").getBoundingClientRect(); if (r.top > innerHeight - 160) $("bill").scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" }); } }
+let timer; const say = (m) => { $("toast").textContent = m; $("toast").classList.add("on"); clearTimeout(timer); timer = setTimeout(() => $("toast").classList.remove("on"), 2400); };
+
+function room() {
+  for (const t of tables) { t.tag.className = t === now ? "tag now" : "tag"; t.tag.dataset.s = t.s; const b = t.tag.firstChild; b.setAttribute("aria-pressed", t === now); b.setAttribute("aria-label", `طاولة ${num(t.n)}: ${STATE[t.s]}`); }
+  const free = tables.filter((t) => t.s === "free").length, busy = tables.length - free, bar = tables.filter((t) => t.s === "new" || t.s === "bar" || t.s === "done").sort((a, b) => b.age - a.age);
+  $("head").innerHTML = `${busy ? many(busy, "طاولة واحدة عامرة", "طاولتان عامرتان", "طاولات عامرة", "طاولة عامرة") : "المقهى هادئ الآن"}<span>${free ? `و${many(free, "طاولة فارغة", "طاولتان فارغتان", "طاولات فارغة", "طاولة فارغة")}` : "ولا مكان فارغ"}</span>`;
+  $("count").textContent = bar.length ? many(bar.length, "طلب واحد", "طلبان", "طلبات", "طلبًا") : "لا طلبات";
+  const held = document.activeElement?.closest?.("#queue [data-n]")?.dataset.n;
+  $("queue").innerHTML = bar.map((t) => `<li><button class="slip" data-s="${t.s}" data-n="${t.n}"><b>طاولة ${num(t.n)} <em>${t.s === "done" ? "جاهز" : t.s === "new" ? "جديد" : minutes(t.age)}</em></b><span>${cups(t)}</span><i style="width:${t.s === "done" ? 100 : t.s === "new" ? 4 : clamp((t.age / BREW) * 100, 8, 96)}%"></i></button></li>`).join("") || `<li class="none">البار فارغ. وقت مناسب لفنجانك أنت.</li>`;
+  if (held) $("queue").querySelector(`[data-n="${held}"]`)?.focus({ preventScroll: true });
+  $("sales").textContent = money(sales); $("clock").textContent = `${num(((clock / 60 + 11) % 12 | 0) + 1)}:${num(Math.floor(clock % 60 / 10))}${num(clock % 10)} ${clock % 1440 >= 720 ? "م" : "ص"}`;
+}
+function draw(focus) {
+  room(); const t = now, list = Object.entries(t.bill), edit = t.s !== "done", act = { free: list.length ? "أرسل الطلب إلى البار" : "أضف صنفًا لتبدأ", new: "ابدأ التحضير", bar: "يُحضَّر الآن", done: "قُدِّم إلى الطاولة", sit: `استلم ${money(total(t))}` }[t.s];
+  $("bill").innerHTML = `<header><span class="num">${num(t.n)}</span><div><h2>${PLACE[t.room]}</h2><p>${t.seats === 2 ? "كرسيّان" : `${num(t.seats)} كراسي`}، ${STATE[t.s]}${t.s === "free" ? "" : t.age ? ` منذ ${many(t.age, "دقيقة", "دقيقتين", "دقائق", "دقيقة")}` : " الآن"}</p></div></header>
+    ${list.length ? `<ul class="items">${list.map(([k, n]) => `<li><span>${MENU[k][0]}</span>${edit ? `<span class="step"><button data-k="${k}" data-d="1" aria-label="زد ${MENU[k][0]}">+</button><b>${num(n)}</b><button data-k="${k}" data-d="-1" aria-label="أنقص ${MENU[k][0]}">−</button></span>` : `<b>×${num(n)}</b>`}<span>${num(n * MENU[k][1])}</span></li>`).join("")}</ul>` : ""}
+    ${edit ? `<div class="add" role="group" aria-label="أضف صنفًا">${Object.keys(MENU).filter((k) => !t.bill[k]).map((k) => `<button data-k="${k}" data-d="1">+ ${MENU[k][0]}</button>`).join("")}</div>` : ""}
+    <div class="sum"><span>المجموع</span><b>${money(total(t))}</b></div><button class="go" id="go" ${t.s === "bar" || !list.length ? "disabled" : ""}>${act}</button>`;
+  if (focus) ($("bill").querySelector(focus) || $("go")).focus({ preventScroll: true }); dirty = true;
+}
+$("queue").onclick = (e) => { const b = e.target.closest("[data-n]"); if (b) { open(table(+b.dataset.n)); $("queue").querySelector(`[data-n="${now.n}"]`)?.focus({ preventScroll: true }); } };
+$("bill").onclick = (e) => {
+  const b = e.target.closest("button"), t = now; if (!b) return;
+  if (b.dataset.k) { const k = b.dataset.k, n = (t.bill[k] || 0) + +b.dataset.d; if (n > 0) t.bill[k] = Math.min(n, 9); else delete t.bill[k]; if (t.s === "sit" && +b.dataset.d > 0) say("أضيف إلى الحساب"); return draw(`[data-k="${k}"][data-d="${b.dataset.d}"]`); }
+  if (t.s === "free") { t.s = "new"; t.age = 0; say(`وصل طلب الطاولة ${num(t.n)} إلى البار`); }
+  else if (t.s === "new") { t.s = "bar"; t.age = 0; }
+  else if (t.s === "done") { t.s = "sit"; t.age = 0; say("بالعافية!"); }
+  else if (t.s === "sit") { sales += total(t); say(`دُفع حساب الطاولة ${num(t.n)}. شكرًا لزيارتكم`); t.s = "free"; t.age = 0; t.bill = {}; }
+  draw("#go");
+};
+/* a minute in the café is four seconds here */
+setInterval(() => {
+  if (document.hidden) return; clock++; beat++; const was = now.s; for (const t of tables) if (t.s !== "free") t.age++;
+  for (const t of tables) if (t.s === "bar" && t.age >= BREW) { t.s = "done"; t.age = 0; say(`طلب الطاولة ${num(t.n)} جاهز`); }
+  if (beat % 6 === 0 && mood !== "closed") for (let i = 0; i < GUESTS.length; i++) { const [n, want] = GUESTS[guest++ % GUESTS.length], t = table(n); if (t.s !== "free" || t === now) continue; t.s = "new"; t.age = 0; t.bill = { ...want }; say(`ضيوف على الطاولة ${num(n)}`); break; }
+  /* leave the bill alone while somebody is on it, unless its order changed state */
+  if (now.s !== was || !$("bill").contains(document.activeElement)) draw($("bill").contains(document.activeElement) ? "#go" : ""); else room();
+}, 4000);
+
+/* ---------- the light ---------- */
+const MOODS = {
+  evening: { name: "أول المساء", lamp: 1, sky: [0.3, 0.21, 0.36], sunny: [0.42, 0.2, 0.22], night: 0.85, off: {} },
+  late: { name: "سمر", lamp: 0.8, sky: [0.14, 0.12, 0.27], sunny: [0.08, 0.09, 0.22], night: 1, off: { bar: 0.8, hall: 0.55, side: 0.5 } },
+  closed: { name: "بعد الإغلاق", lamp: 0.16, sky: [0.16, 0.17, 0.32], sunny: [0.12, 0.15, 0.3], night: 1, off: { bar: 3.4, front: 0, side: 0, roof: 0 } },
+};
+$("moods").innerHTML = Object.entries(MOODS).map(([k, m]) => `<button data-m="${k}" aria-pressed="${k === mood}">${m.name}</button>`).join("");
+$("moods").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; mood = b.dataset.m; for (const q of $("moods").children) q.setAttribute("aria-pressed", q === b); dirty = true; };
+
+/* ---------- the picture ---------- */
+const turn = { yaw: 0.74, pitch: 0.42 }, c = $("c"); let hold = null, size = "";
+c.onpointerdown = (e) => { hold = { x: e.clientX, y: e.clientY, ...turn }; c.setPointerCapture(e.pointerId); }; c.onpointermove = (e) => { if (!hold) return; turn.yaw = clamp(hold.yaw - (e.clientX - hold.x) * 0.004, 0.2, 1.3); if (e.pointerType === "mouse") turn.pitch = clamp(hold.pitch + (e.clientY - hold.y) * 0.003, 0.2, 0.95); }; c.onpointerup = c.onpointercancel = () => { hold = null; };
+c.onkeydown = (e) => { const k = { ArrowLeft: [0.09, 0], ArrowRight: [-0.09, 0], ArrowUp: [0, 0.07], ArrowDown: [0, -0.07] }[e.key]; if (!k) return; e.preventDefault(); turn.yaw = clamp(turn.yaw + k[0], 0.2, 1.3); turn.pitch = clamp(turn.pitch + k[1], 0.2, 0.95); };
+const near = (now, to, step) => (Math.abs(to - now) < 0.004 ? to : now + (to - now) * step);
+if (model) Object.assign(model.view, { ...turn, sky: [...MOODS.evening.sky], sunny: [...MOODS.evening.sunny], shade: [0.05, 0.01, 0.05], night: 0.85 });
+function frame(t) {
+  requestAnimationFrame(frame); if (document.hidden || !model) return; let again = dirty, moved = false; dirty = false; const v = model.view, m = MOODS[mood], step = calm.matches ? 1 : 0.1;
+  const w = c.clientWidth, h = c.clientHeight, s = `${w}x${h}`; if (s !== size) { size = s; const small = innerWidth < 861; v.zoom = small ? 1.16 : Math.min(1.06, (w * 0.74) / h); v.shift = small ? [0, 0.09] : [0.02, 0.03]; moved = true; }
+  for (const l of lamps) { const to = m.lamp * (m.off[l.id] ?? 1) * (l.id === now.room ? 1.22 : 1), q = near(l.on, to, step); if (q !== l.on) { l.on = q; again = true; } }
+  for (const k of ["sky", "sunny"]) for (let i = 0; i < 3; i++) { const q = near(v[k][i], m[k][i], step); if (q !== v[k][i]) { v[k][i] = q; again = true; } } v.night = near(v.night, m.night, step);
+  const dy = turn.yaw - v.yaw, dp = turn.pitch - v.pitch; if (Math.abs(dy) + Math.abs(dp) > 0.0006) { v.yaw += dy * (calm.matches ? 1 : 0.2); v.pitch += dp * (calm.matches ? 1 : 0.2); moved = true; }
+  if (moved) { model.moved(); again = true; }
+  if (model.frame(t, again) && again) for (const q of tables) { const [x, y] = model.spot([q.at[0], q.at[1] + 0.85, q.at[2]]); q.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; }
+}
+draw(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

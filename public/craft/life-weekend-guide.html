@@ -1,0 +1,413 @@
+<!doctype html>
+<!-- Weekend guide — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     48 hours in an invented harbour town, on a map built in 3D: drag the time from Friday evening to Sunday night and the light,
+     the lamps, the ferry and the opening hours all follow, while your route draws itself along the streets. Swap a stop, take
+     one out, or add any place from the map; the walking times and the cost add up again. The town is made by the build… functions. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>48 hours in Pellin</title>
+<style>
+  :root {
+    --paper: #fff9e9; --ink: #0f3238; --soft: #47646a; --line: #d9dccb; --tint: #f3ecd2; --sun: #ffc62b; --on-sun: #2b2300; --teal: #0d6e74;
+    --sans: "Gill Sans", "Gill Sans Nova", "Gill Sans MT", "Optima", "Trebuchet MS", "Segoe UI", sans-serif;
+    --ease: cubic-bezier(.25, .8, .3, 1);
+  }
+  .night { --paper: #0e2436; --ink: #fdf3dc; --soft: #a9bdca; --line: #2b4457; --tint: #1a3448; --teal: #8fd5d6; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--paper); color: var(--ink); font: 17px/1.35 var(--sans); -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; } button { border: 0; background: none; cursor: pointer; text-align: left; }
+  :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+  .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; flex: none; }
+
+  .app { color: var(--ink); display: grid; grid-template-columns: 384px minmax(0, 1fr); height: 100vh; height: 100dvh; min-height: 560px; }
+  .panel, .dock, .card { background: var(--paper); transition: background .6s, color .6s; }
+
+  /* the plan */
+  .panel { display: flex; flex-direction: column; min-height: 0; }
+  .head { padding: 26px 28px 18px; }
+  h1 { font-size: 52px; line-height: .94; font-weight: 600; letter-spacing: -.025em; }
+  .head p { margin-top: 12px; color: var(--soft); }
+  .plan { list-style: none; flex: 1; overflow-y: auto; min-height: 0; padding: 0 16px 12px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .plan h2 { font-size: 21px; font-weight: 600; padding: 14px 12px 6px; }
+  .walk { padding: 3px 12px 3px 75px; font-size: 15px; color: var(--soft); }
+  .walk.late { color: var(--ink); font-weight: 600; }
+  .stop { border-radius: 4px; }
+  .stop.now { background: var(--sun); color: var(--on-sun); } .stop.now small { color: var(--on-sun); }
+  .stop > button { display: grid; grid-template-columns: 51px 1fr auto; gap: 0 12px; width: 100%; padding: 8px 12px; align-items: baseline; border-radius: 4px; }
+  .stop > button:hover { background: var(--tint); } .stop.now > button:hover { background: none; }
+  .stop b { font-weight: 600; font-size: 18px; } .stop small { grid-column: 2; font-size: 15px; color: var(--soft); }
+  .edit { display: flex; gap: 4px; padding: 0 12px 10px 69px; }
+  .edit button { height: 40px; padding: 0 12px; border-radius: 3px; font-weight: 600; background: #2b230014; } .edit button:hover { background: #2b230029; }
+  .swaps { padding: 0 12px 10px 75px; display: grid; } .swaps button { display: flex; justify-content: space-between; min-height: 40px; align-items: center; border-top: 1px solid #2b230033; } .swaps button:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .total { padding: 14px 28px 18px; border-top: 1px solid var(--line); }
+  .total dl { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; color: var(--soft); }
+  .total dd { text-align: right; } .total .sum { font-size: 30px; line-height: 1.15; font-weight: 600; color: var(--ink); letter-spacing: -.02em; }
+  .total p { margin-top: 6px; font-size: 14px; color: var(--soft); }
+
+  /* the map */
+  .main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; }
+  .map { position: relative; overflow: hidden; background: #1c757b; touch-action: pan-y; cursor: grab; } .map:active { cursor: grabbing; }
+  .map canvas, .map > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .map > svg { pointer-events: none; }
+  .ahead { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: .1 8; stroke-linecap: round; opacity: .85; }
+  .under { fill: none; stroke: #10343acc; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; } .done { fill: none; stroke: var(--sun); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+  .me { fill: var(--sun); stroke: #fff; stroke-width: 3.5; } .halo { fill: var(--sun); opacity: .3; animation: halo 2.4s ease-out infinite; transform-box: fill-box; transform-origin: center; } @keyframes halo { from { transform: scale(.5); opacity: .55; } to { transform: scale(1.5); opacity: 0; } }
+  .pin { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 3px; background: #fffaf0; color: #0f3238; border-radius: 15px; font-size: 15px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 6px #0a263055; transition: background .3s, color .3s; }
+  .pin::before { content: ""; position: absolute; left: -7px; right: -7px; top: -6px; bottom: -6px; } /* a bigger target */
+  .pin::after { content: ""; position: absolute; left: 14px; top: 29px; width: 2px; height: 13px; background: #fffaf0; }
+  .pin i { display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: 50%; background: #0f3238; color: #fffaf0; font-style: normal; font-size: 14px; } .pin.in i { background: var(--sun); color: var(--on-sun); }
+  .pin.shut { background: #c9d2cf; } .pin.shut::after { background: #c9d2cf; } .pin.shut i { background: #5b7075; }
+  .pin:hover, .pin.on { z-index: 5; background: var(--sun); color: var(--on-sun); } .pin.on::after, .pin:hover::after { background: var(--sun); }
+  .clock { position: absolute; right: 24px; bottom: 18px; text-align: right; color: #fff; text-shadow: 0 1px 10px #06222b99, 0 0 2px #06222b66; pointer-events: none; } .clock b { display: block; font-size: 60px; line-height: .95; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .clock span { font-size: 20px; }
+  .card { position: absolute; left: 16px; bottom: 16px; width: min(340px, calc(100% - 32px)); padding: 16px 18px 18px; border-radius: 6px; box-shadow: 0 8px 26px #06222b55; z-index: 6; cursor: default; }
+  .card h3 { font-size: 24px; line-height: 1.1; font-weight: 600; padding-right: 40px; } .card p { margin-top: 6px; } .card .state { color: var(--soft); }
+  .card .x { position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; display: grid; place-items: center; }
+  .yes { height: 44px; margin-top: 12px; padding: 0 16px; border-radius: 4px; background: var(--sun); color: var(--on-sun); font-weight: 600; } .yes:hover { background: #ffd65f; } .yes:disabled { background: var(--tint); color: var(--soft); cursor: default; }
+
+  /* the time */
+  .dock { display: flex; align-items: center; gap: 16px; padding: 12px 22px 12px 16px; }
+  .play { width: 52px; height: 52px; border-radius: 50%; background: var(--sun); color: var(--on-sun); display: grid; place-items: center; flex: none; } .play:hover { background: #ffd65f; } .play .ic { fill: currentColor; stroke: none; width: 22px; height: 22px; }
+  .track { position: relative; flex: 1; height: 62px; }
+  .track canvas { position: absolute; left: 0; top: 5px; width: 100%; height: 32px; border-radius: 4px; }
+  .track span { position: absolute; top: 41px; font-size: 15px; color: var(--soft); white-space: nowrap; } .track span b { color: var(--ink); font-weight: 600; }
+  .track input { appearance: none; position: absolute; left: -9px; top: 0; width: calc(100% + 18px); height: 42px; background: none; cursor: ew-resize; }
+  .track input::-webkit-slider-thumb { appearance: none; width: 18px; height: 42px; border-radius: 4px; background: #fff; border: 5px solid var(--sun); box-shadow: 0 1px 5px #0007; } .track input::-moz-range-thumb { width: 8px; height: 32px; border-radius: 4px; background: #fff; border: 5px solid var(--sun); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  @media (max-width: 1100px) { .app { grid-template-columns: 312px minmax(0, 1fr); } h1 { font-size: 42px; } .head { padding: 20px 22px 12px; } .plan { padding: 0 8px 10px; } .total { padding: 12px 22px 14px; } .pin:not(.in, .on, :hover, :focus-visible) { padding: 0 3px; } .pin:not(.in, .on, :hover, :focus-visible) em { display: none; } }
+  .pin em { font-style: normal; } .pin.left { flex-direction: row-reverse; padding: 0 3px 0 10px; } .pin.left::after { left: auto; right: 14px; }
+  @media (max-width: 760px) {
+    .app { display: flex; flex-direction: column; height: auto; } .main { order: -1; position: sticky; top: 0; z-index: 9; display: block; box-shadow: 0 6px 14px -6px #0004; } .map { height: 50vh; height: 50svh; } .dock { padding: 8px 18px 6px 12px; gap: 14px; } .play { width: 46px; height: 46px; } .clock { bottom: 10px; right: 14px; } .clock b { font-size: 40px; } .clock span { font-size: 16px; }
+    .plan { overflow: visible; } .head { padding: 20px 20px 6px; } .pin { font-size: 14px; } .pin.in:not(.on) { padding: 0 3px; } .pin.in:not(.on) em { display: none; } .card { left: 8px; bottom: 8px; width: calc(100% - 16px); } .track span small { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="panel" aria-label="Your weekend">
+    <div class="head"><h1>48 hours in Pellin</h1><p>In on Friday’s 18:20 ferry, out on Sunday’s. Drag the time to walk the weekend, and change anything you like.</p></div>
+    <ol class="plan" id="plan"></ol>
+    <div class="total"><dl id="sums"></dl><p>Pellin is made up, and so are its prices and hours.</p></div>
+  </aside>
+  <main class="main">
+    <div class="map" id="map"><canvas id="view" role="img" aria-label="Map of the harbour town seen from the sea"></canvas><svg id="route" aria-hidden="true"></svg><div id="pins"></div><div class="clock" aria-hidden="true"><b id="hh"></b><span id="day"></span></div><section class="card" id="card" aria-label="Place" hidden></section></div>
+    <div class="dock"><button class="play" id="play" aria-label="Play the weekend"><svg class="ic" viewBox="0 0 20 20"><path d="M5 2.5v15l12.5-7.5z"/></svg></button><div class="track" id="track"><canvas id="sky" aria-hidden="true"></canvas><input id="time" type="range" min="1080" max="4200" step="5" value="1105" aria-label="Time"></div></div>
+  </main>
+</div>
+<p class="sr" id="say" aria-live="polite"></p>
+
+<script>
+const $ = (id) => document.getElementById(id), { sin, cos, PI, abs, min, max, hypot, floor, round, sqrt } = Math;
+const clamp = (x, a = 0, b = 1) => min(b, max(a, x)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
+let seed = 5; const rnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
+
+/* ---------- the lie of the land: a bay, and four terraces above it ----------
+   a point in town is (x along the shore, d inland); land() turns it into x, height, z. South (+z) is the sea. */
+const STEPS = [7.3, 14.3, 21.3, 28.3], ROADS = [1.9, 9, 16, 23], LANES = [-27, -14, 1, 14, 27], RISE = 2.35;
+const shore = (x) => 3 + 13.5 * ss(7, 25, abs(x + 3)) + 1.2 * sin(x * .19) + 5 * ss(38, 60, -x) - 7 * ss(33, 58, x);
+const height = (x, d) => { if (d < 0) return max(-3, .62 + d * 1.8); let h = .62; for (const s of STEPS) if (d >= s) h += RISE; h += max(0, d - 29) * .16 + (sin(x * .13 + d * .1) + 1) * ss(29, 42, d) * 1.7; return h - .35 * ss(31, 36, x) * (d < 7 ? 1 : 0); };
+function land(x, d, up = 0) { const s = (shore(x + .5) - shore(x - .5)) * .62, l = hypot(s, 1); return [x + s / l * min(d, 13), height(x, d) + up, shore(x) - d / l]; }
+
+/* ---------- a pile of triangles: x y z, normal, colour, kind, random, height above ground ---------- */
+const M = []; let kind = 0, dice = 0, ground = 0;
+const C = (hex) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
+const WHITE = C("#fbf2e0"), CREAM = C("#f6e6c6"), SUN = C("#ffc125"), OCHRE = C("#e3a02d"), SLATE = C("#3f7c84"), DEEP = C("#1d5560"), STONE = C("#cdc3ab"), DOOR = C("#17616b"), GLASS = C("#35565e"), WOOD = C("#8a6a4a"), LEAF = C("#5c8a4c"), PINE = C("#2f6650"), BLUSH = C("#f3cbb1");
+function tri(a, b, c, col) { const u = b.map((v, i) => v - a[i]), v = c.map((w, i) => w - a[i]); let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = hypot(...n) || 1; for (const p of [a, b, c]) M.push(p[0], p[1], p[2], n[0] / l, n[1] / l, n[2] / l, col[0], col[1], col[2], kind, dice, p[1] - ground); }
+const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
+/* a local frame: right, up, toward the viewer, turned by an angle around a base point */
+const frame = (o, a = 0) => (x, y, z) => [o[0] + x * cos(a) + z * sin(a), o[1] + y, o[2] - x * sin(a) + z * cos(a)];
+function box(f, x, y, z, w, h, d, col, top = col) { const X = x - w / 2, Y = x + w / 2, a = z - d / 2, b = z + d / 2, t = y + h; quad(f(X, y, b), f(Y, y, b), f(Y, t, b), f(X, t, b), col); quad(f(Y, y, a), f(X, y, a), f(X, t, a), f(Y, t, a), col); quad(f(Y, y, b), f(Y, y, a), f(Y, t, a), f(Y, t, b), col); quad(f(X, y, a), f(X, y, b), f(X, t, b), f(X, t, a), col); quad(f(X, t, b), f(Y, t, b), f(Y, t, a), f(X, t, a), top); }
+function gable(f, x, y, z, w, h, d, wall, roof, along = true) { /* ridge left to right, or front to back */
+  const e = .22, k = kind, W = w / 2, D = d / 2, r = (fn) => { kind = 6; fn(); kind = k; };
+  if (along) { r(() => { quad(f(x - W - e, y - .12, z + D + e), f(x + W + e, y - .12, z + D + e), f(x + W + e, y + h, z), f(x - W - e, y + h, z), roof); quad(f(x + W + e, y - .12, z - D - e), f(x - W - e, y - .12, z - D - e), f(x - W - e, y + h, z), f(x + W + e, y + h, z), roof); }); tri(f(x + W, y, z + D), f(x + W, y, z - D), f(x + W, y + h, z), wall); tri(f(x - W, y, z - D), f(x - W, y, z + D), f(x - W, y + h, z), wall); }
+  else { r(() => { quad(f(x + W + e, y - .12, z + D + e), f(x + W + e, y - .12, z - D - e), f(x, y + h, z - D - e), f(x, y + h, z + D + e), roof); quad(f(x - W - e, y - .12, z - D - e), f(x - W - e, y - .12, z + D + e), f(x, y + h, z + D + e), f(x, y + h, z - D - e), roof); }); tri(f(x - W, y, z + D), f(x + W, y, z + D), f(x, y + h, z + D), wall); tri(f(x + W, y, z - D), f(x - W, y, z - D), f(x, y + h, z - D), wall); }
+}
+function cyl(f, x, y, z, r0, r1, h, col, n = 10, cap = col) { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, b = (i + 1) / n * 2 * PI, p = (g, r, t) => f(x + cos(g) * r, t, z + sin(g) * r); quad(p(b, r0, y), p(a, r0, y), p(a, r1, y + h), p(b, r1, y + h), col); if (cap) tri(p(b, r1, y + h), p(a, r1, y + h), f(x, y + h, z), cap); } }
+function pane(f, x, y, z, w, h, side = 0, shut) { /* a window that can light up; side 1 and -1 are the end walls */
+  const p = (u, v) => side ? f(x, y + v, z - side * u) : f(x + u, y + v, z); dice = rnd(); kind = 1; quad(p(-w / 2, 0), p(w / 2, 0), p(w / 2, h), p(-w / 2, h), GLASS); kind = 0;
+  if (shut && !side) for (const s of [-1, 1]) quad(p(s * (w / 2 + .1) - .1, -.03), p(s * (w / 2 + .1) + .1, -.03), p(s * (w / 2 + .1) + .1, h + .03), p(s * (w / 2 + .1) - .1, h + .03), shut);
+}
+const awning = (f, x, y, z, w, d = .75) => { const n = round(w / .34); for (let i = 0; i < n; i++) { const a = x - w / 2 + i * w / n, b = a + w / n; quad(f(a, y - .42, z + d), f(b, y - .42, z + d), f(b, y, z), f(a, y, z), i % 2 ? WHITE : SUN); } };
+const lamps = [];
+function house(x, d, w, dep, floors, o = {}) {
+  const at = land(x, d), a = -Math.atan((shore(x + .5) - shore(x - .5)) * .62), f = frame(at, a); ground = at[1]; const h = floors * 1.12 + .25, wall = o.wall || [WHITE, WHITE, CREAM, WHITE, BLUSH][floor(rnd(0, 5))], roof = o.roof || [OCHRE, SLATE, SUN, SLATE, DEEP, OCHRE][floor(rnd(0, 6))], shut = rnd() < .6 ? [SLATE, SUN, DOOR][floor(rnd(0, 3))] : 0, along = o.along ?? rnd() < .62, z = dep / 2 + .02;
+  box(f, 0, -1, 0, w, h + 1, dep, wall); if (o.flat) { box(f, 0, h, 0, w + .12, .22, dep + .12, WHITE, STONE); } else gable(f, 0, h, 0, w, along ? dep * .36 : w * .42, dep, wall, roof, along);
+  if (!o.flat && rnd() < .7) box(f, w * rnd(-.32, .32), h + .2, -dep * .22, .34, dep * .34 + .5, .34, wall, DEEP);
+  const n = max(1, round(w / 1.15)), gap = w / n, door = floor(rnd(0, n));
+  for (let r = 0; r < floors; r++) for (let i = 0; i < n; i++) { const X = -w / 2 + (i + .5) * gap; if (!r && i === door) { quad(f(X - .24, 0, z), f(X + .24, 0, z), f(X + .24, .86, z), f(X - .24, .86, z), o.door || DOOR); continue; } pane(f, X, r * 1.12 + .36, z, .38, .56, 0, shut); }
+  for (const s of [-1, 1]) for (let r = 0; r < floors; r++) if (rnd() < .7) pane(f, s * (w / 2 + .02), r * 1.12 + .36, rnd(-.6, .6), .36, .52, s);
+  if (o.shop) { awning(f, 0, 1.12, z, w * .86); lamps.push([...land(x, d - dep / 2 - .6), 3.2, 1]); }
+  return f;
+}
+const ball = (o, y, r, col, squash = .85) => { /* a round tree top, low and faceted */ const n = 7, P_ = (i, j) => { const t = j / 4 * PI, a = (i + (j % 2) * .5) / n * 2 * PI, k = r * (1 + .12 * sin(i * 5 + j * 3 + o[0])); return [o[0] + sin(t) * cos(a) * k, o[1] + y + cos(t) * k * squash, o[2] + sin(t) * sin(a) * k]; }; for (let j = 0; j < 4; j++) for (let i = 0; i < n; i++) { quad(P_(i + 1, j + 1), P_(i, j + 1), P_(i, j), P_(i + 1, j), col); } };
+function tree(x, d, s = 1, type = 0) { const o = land(x, d), f = frame(o); ground = o[1]; dice = rnd(); if (type === 1) { cyl(f, 0, 0, 0, .1, .08, .7 * s, WOOD, 5); for (let i = 0; i < 3; i++) cyl(f, 0, (.45 + i * .62) * s, 0, (.85 - i * .22) * s, .06, 1.05 * s, PINE, 7, 0); } else { cyl(f, 0, 0, 0, .11, .08, .9 * s, WOOD, 5); ball(o, 1.35 * s, .82 * s, type === 2 ? SUN : LEAF); if (type === 0) ball([o[0] + .5 * s, o[1], o[2] + .15], 1.05 * s, .5 * s, LEAF); } }
+function boat(x, z, s, a, hull, mast) { const f = frame([x, 0, z], a); ground = 0; kind = 3; dice = rnd(); const L = 1.5 * s, W = .5 * s; const p = [[-L, W * .8], [L * .35, W], [L * 1.15, 0], [L * .35, -W], [-L, -W * .8]]; for (let i = 0; i < 5; i++) { const [a1, b1] = p[i], [a2, b2] = p[(i + 1) % 5]; quad(f(a1 * .88, -.1, b1 * .8), f(a2 * .88, -.1, b2 * .8), f(a2, .42 * s, b2), f(a1, .42 * s, b1), hull); tri(f(a1, .42 * s, b1), f(a2, .42 * s, b2), f(-.1, .3 * s, 0), CREAM); } box(f, -.35 * s, .3 * s, 0, .8 * s, .42 * s, .55 * s, WHITE, SLATE); if (mast) { box(f, .25 * s, .3 * s, 0, .07, 2.9 * s, .07, WOOD); quad(f(.2 * s, .8 * s, .05), f(-1 * s, .85 * s, .05), f(-.9 * s, 1.05 * s, .05), f(.2 * s, 1.1 * s, .05), WHITE); } kind = 0; }
+
+/* ---------- places you can go: where, what, hours for Friday, Saturday and Sunday, price, minutes, and the building ---------- */
+const at = (x, r) => ({ x, d: ROADS[r] });
+const PLACES = {
+  ferry: { name: "Ferry pier", ...at(20, 0), say: "The boat ties up at the end of the stone pier.", hours: [[8, 21], [8, 21], [8, 21]], cost: 0, stay: 15, fixed: 1 },
+  bed: { name: "The Rope House", ...at(-7, 1), say: "Fourteen rooms over an old rope works. Your bed for both nights.", hours: [[0, 24], [0, 24], [0, 24]], cost: 0, stay: 60, fixed: 1 },
+  supper: { name: "Long Table", ...at(9, 1), say: "One table, one menu, whatever the boats brought in.", hours: [[18, 23], [18, 23], null], cost: 32, stay: 90 },
+  bar: { name: "Boatyard Bar", ...at(-21, 0), say: "Beer and oysters among the hulls being mended.", hours: [[17, 25], [15, 25], [15, 22]], cost: 14, stay: 75 },
+  bakery: { name: "Crumb Lane bakery", ...at(-18, 1), say: "Cardamom knots until they run out.", hours: [[7, 13], [7, 13], [7, 13]], cost: 7, stay: 30 },
+  market: { name: "Fish market", ...at(6.5, 0), say: "Crab rolls at the counter, best before eleven.", hours: [[7, 14], [7, 14], null], cost: 12, stay: 60 },
+  light: { name: "Lighthouse", x: -31, d: -8, say: "A hundred and eight steps, then the whole bay.", hours: [[10, 17], [10, 17], [10, 17]], cost: 6, stay: 75 },
+  boats: { name: "Rowing boats", ...at(-10.5, 0), say: "Two hours, two oars, and a tin for the picnic.", hours: [[9, 18], [9, 18], [9, 18]], cost: 24, stay: 120 },
+  baths: { name: "Sea baths", x: 35.5, d: 1.5, say: "Three pools the tide refills, and a hot room.", hours: [[8, 20], [8, 20], [8, 19]], cost: 9, stay: 90 },
+  grill: { name: "Salt Grill", ...at(-3.5, 0), say: "Whole fish over vine wood, tables on the quay.", hours: [[12, 23], [12, 23], [12, 21]], cost: 38, stay: 90 },
+  tower: { name: "Bell tower", ...at(4, 3), say: "Climb between the hours unless you like it loud.", hours: [[9, 18], [9, 18], [9, 18]], cost: 4, stay: 45 },
+  garden: { name: "Lemon garden", ...at(21, 3), say: "Lunch under the trees, on the top terrace.", hours: [[9, 19], [9, 19], [9, 19]], cost: 18, stay: 90 },
+  museum: { name: "Net Loft museum", ...at(17, 1), say: "Nets, knots and a whale jaw.", hours: [null, [10, 17], [10, 17]], cost: 8, stay: 60 },
+  coffee: { name: "Third Step coffee", ...at(-9, 2), say: "Four stools and the best view of the masts.", hours: [[8, 16], [8, 16], [8, 16]], cost: 5, stay: 30 },
+  cinema: { name: "Chapel cinema", ...at(-19, 2), say: "One film a night, pews and blankets.", hours: [[19, 24], [19, 24], [19, 24]], cost: 9, stay: 110 },
+  cellar: { name: "Cellar Nine", ...at(29.5, 1), say: "Nine wines by the glass, and a record player.", hours: [[18, 25], [18, 25], null], cost: 16, stay: 75 },
+  oysters: { name: "Oyster cart", ...at(13.5, 0), say: "Six on ice with lemon from up the hill.", hours: [[11, 19], [11, 19], [11, 17]], cost: 11, stay: 30 },
+  pots: { name: "Wheel and Glaze", ...at(12, 2), say: "Throw a cup. They post it once it is fired.", hours: [[10, 17], [10, 17], [10, 17]], cost: 22, stay: 90 },
+  bench: { name: "Gorse Bench", ...at(-14, 3), say: "The high seat over the bay. Bring a flask.", hours: [[6, 22], [6, 22], [6, 22]], cost: 0, stay: 40 },
+};
+function build() {
+  /* ground: strips along the shore, with stone walls between the terraces */
+  const ds = [-6, -2.5, -.6, 0, 0, 3.4, ...STEPS.flatMap((s, i) => i < 3 ? [s, s, s + 3.2] : [s, s]), 31, 34, 38, 43, 49, 56, 64, 74], X0 = -72, X1 = 76, tone = (x, d) => { const beach = ss(31, 35, x); if (d < .1) return beach > .5 && d > -5 ? C("#f0dcae") : C("#9aa58f"); if (d < 7) return beach > .5 ? C("#efd9a6") : C("#e2d6ba"); if (d < 28) return C(abs(x) > 33 ? "#a9b771" : "#ddd0ad"); return [C("#9fb566"), C("#b6bf6d"), C("#86a75d"), C("#c9c274")][floor(abs(sin(floor(x / 9) * 3.1 + floor(d / 7) * 5.3)) * 3.99)]; };
+  for (let i = 0; i < ds.length - 1; i++) for (let x = X0; x < X1; x++) {
+    const a = ds[i], b = ds[i + 1], e = 1e-4, wall = a === b, h = (X, d, k) => { const p = land(X, d), q = p[1]; p[1] = height(X, d + k * e); return p; };
+    const p = wall ? [h(x, a, -1), h(x + 1, a, -1), h(x + 1, b, 1), h(x, b, 1)] : [h(x, a, 1), h(x + 1, a, 1), h(x + 1, b, -1), h(x, b, -1)]; ground = p[0][1] - 1; kind = wall || a < 0 ? 0 : 2; dice = 0;
+    if (wall && a === 0) { if (x > 31) continue; for (const k of [0, 1]) p[k][1] = -.6; } quad(...p, wall ? STONE : tone(x + .5, (a + b) / 2)); } kind = 0;
+  /* houses, row by row; gaps for the lanes and for the places with a building of their own */
+  const own = [[-7, 1, 3.4], [6.5, 0, 4.2], [4, 3, 3.6], [21, 3, 7], [17, 1, 2.9], [-21, 0, 3.6]];
+  for (let r = 0; r < 4; r++) for (let x = -34 + rnd(0, 1); x < 34;) { const w = rnd(2.2, 3.9), m = x + w / 2; if (LANES.some((l) => abs(m - l) < w / 2 + .8) || own.some(([a, b, c]) => b === r && abs(m - a) < w / 2 + c) || (r === 0 && m > 29) || (r === 3 && rnd() < .3)) { x += .3; continue; } const shop = Object.values(PLACES).some((p) => p.d === ROADS[r] && abs(p.x - m) < w / 2 + .3); house(m, ROADS[r] + 3.1 + rnd(-.2, .2), w, rnd(2.9, 3.5), 1 + floor(rnd(.6, r ? 2.9 : 3.3)), { shop }); if (shop) lamps.push([...land(m, ROADS[r]), 3, 1]); x += w + (rnd() < .18 ? rnd(.6, 1.4) : .08); }
+  for (const l of LANES) for (let s = 0; s < 3; s++) { const o = land(l, STEPS[s] - .1), f = frame(o); ground = o[1] - .5; for (let i = 0; i < 6; i++) box(f, 0, 0, 1.25 - i * .28, 1.3, (i + 1) * RISE / 6, .3, CREAM); }
+  /* the hotel, the bell tower, the market, the museum, the boatyard */
+  let f = house(-7, 12.2, 6.2, 3.6, 4, { wall: WHITE, roof: SUN, along: true, shop: 1 });
+  let o = land(4, 26.2); ground = o[1]; f = frame(o); box(f, 1.6, -1, 0, 4.4, 4.1, 3.2, WHITE); gable(f, 1.6, 3.1, 0, 4.4, 1.7, 3.2, WHITE, SLATE); for (const x of [.4, 1.7, 3]) pane(f, x, .9, 1.63, .42, 1.5); box(f, -1.6, -1, .3, 1.9, 8, 1.9, WHITE); box(f, -1.6, 7, .3, 2.2, .25, 2.2, STONE); box(f, -1.6, 7.25, .3, 1.7, 1.3, 1.7, CREAM); pane(f, -1.6, 7.45, 1.17, .7, .9); pane(f, -.73, 7.45, .3, .7, .9, 1); for (let i = 0; i < 4; i++) { const g = i * PI / 2 + PI / 4, h = g + PI / 2, r = 1.35; tri(f(-1.6 + cos(h) * r, 8.55, .3 + sin(h) * r), f(-1.6 + cos(g) * r, 8.55, .3 + sin(g) * r), f(-1.6, 11.6, .3), SLATE); } cyl(f, -1.6, 5.4, 1.27, .52, .52, .02, SUN, 12); quad(f(-2.05, 5.05, 1.29), f(-1.15, 5.05, 1.29), f(-1.15, 5.95, 1.29), f(-2.05, 5.95, 1.29), SUN); quad(f(-1.63, 5.5, 1.31), f(-1.57, 5.5, 1.31), f(-1.57, 5.88, 1.31), f(-1.63, 5.88, 1.31), DEEP);
+  o = land(6.5, 5); ground = o[1]; f = frame(o, -.1); for (let i = 0; i < 6; i++) for (const z of [-1.5, 1.5]) box(f, -3 + i * 1.2, 0, z, .2, 1.7, .2, WHITE); box(f, 0, 0, -1.3, 6.2, 1.7, .2, CREAM); gable(f, 0, 1.75, 0, 6.6, 1.35, 3.6, WHITE, SUN); for (let i = 0; i < 5; i++) { box(f, -2.4 + i * 1.2, 0, 1.1, .85, .55, .5, SLATE, i % 2 ? C("#e8f3f2") : C("#f0a58a")); } lamps.push([...land(6.5, 3), 4, 1]);
+  o = land(17, 12.2); ground = o[1]; f = frame(o, -.35); box(f, 0, -1, 0, 4.4, 4.4, 3.4, DEEP); gable(f, 0, 3.4, 0, 4.4, 2, 3.4, DEEP, OCHRE, false); for (const x of [-1.3, 0, 1.3]) { pane(f, x, .4, 1.73, .7, 1); pane(f, x, 1.9, 1.73, .7, .9); } box(f, 0, 3.7, 1.75, .9, .7, .1, WHITE);
+  o = land(-21, 5); ground = o[1]; f = frame(o, .45); box(f, .4, 0, -.7, 5, 2.2, 2.8, SLATE); gable(f, .4, 2.2, -.7, 5, 1.3, 2.8, SLATE, WHITE); for (const x of [-1, .6, 2.1]) pane(f, x, .5, .72, 1.1, 1.2); awning(f, .5, 1.9, .72, 4); lamps.push([...land(-21, 2), 4.5, 1]);
+  /* piers, and the lighthouse at the end of the mole */
+  const slab = (x, z, w, d, h = .75) => { ground = 0; box(frame([x, 0, z]), 0, -2, 0, w, 2 + h, d, STONE, C("#e6dbc0")); };
+  slab(21.5, shore(21.5) + 5.4, 3.2, 12.5); for (let i = 0; i < 4; i++) { const f = frame([20.3, .75, shore(21.5) + 1 + i * 3.2]); cyl(f, 0, 0, 0, .14, .14, .35, DEEP, 6); }
+  { const g = frame([22.3, .75, shore(21.5) + 2.5]); ground = .75; box(g, 0, 0, 0, 1.4, 1.3, 2.4, WHITE); gable(g, 0, 1.3, 0, 1.4, .7, 2.4, WHITE, SUN, false); pane(g, 0, .4, 1.22, .6, .6); }
+  for (let i = 0; i < 7; i++) slab(-31.5 + i * .25, shore(-31) + 1.2 + i * 1.6, 2.6, 1.9, .85 + i * .03);
+  { const z = shore(-31) + 12.6, f = frame([-30, 0, z]); ground = 0; cyl(f, 0, -2, 0, 3, 2.6, 2.9, STONE, 12, C("#e6dbc0")); ground = .9; const N = 5; for (let i = 0; i < N; i++) cyl(f, 0, .9 + i * 1.35, 0, 1.12 - i * .1, 1.02 - i * .1, 1.35, i % 2 ? SUN : WHITE, 14); cyl(f, 0, 7.65, 0, .95, .95, .16, DEEP, 14); kind = 1; dice = -1; cyl(f, 0, 7.8, 0, .46, .46, .85, SUN, 10); kind = 0; cyl(f, 0, 8.65, 0, .74, .05, .7, DEEP, 12); box(f, 1.5, .9, -.9, 1.3, .9, 1.1, WHITE, SLATE); PLACES.light.top = [-30, 8.2, z]; PLACES.light.door = [-30, 1, z - 2]; lamps.push([-30, 1, z, 5, 1]); }
+  for (let i = 0; i < 26; i++) { const a = rnd(0, 6.3), r = rnd(2.6, 4), z = shore(-31) + 12.6; dice = rnd(); ground = 0; const s = rnd(.4, 1); box(frame([-30 + cos(a) * r, -.3, z + sin(a) * r], rnd(0, 3)), 0, 0, 0, s, s * .8, s, C("#a59d8b")); }
+  /* the sea baths: three pools and a row of cabins on the beach */
+  { const z = shore(35.5) + 1.8; ground = 0; const f = frame([35.5, 0, z], .28); box(f, 0, -1.5, 0, 9.4, 2, 5.4, WHITE, CREAM); for (const [x, w, d] of [[-2.8, 2.8, 4], [.6, 2.9, 4], [3.6, 1.9, 3]]) { kind = 7; quad(f(x - w / 2, .53, d / 2), f(x + w / 2, .53, d / 2), f(x + w / 2, .53, -d / 2), f(x - w / 2, .53, -d / 2), C("#58c9c4")); kind = 0; } const g = frame(land(35.5, 5.4), .28); ground = .3; for (let i = 0; i < 7; i++) { box(g, -3.9 + i * 1.3, 0, 0, 1.1, 1.3, 1.1, i % 2 ? WHITE : SUN); gable(g, -3.9 + i * 1.3, 1.3, 0, 1.1, .5, 1.1, i % 2 ? WHITE : SUN, i % 2 ? SLATE : WHITE, false); } lamps.push([...land(35.5, 2), 5, 1]); }
+  for (let i = 0; i < 9; i++) { const x = rnd(43, 60), p = land(x, rnd(1.5, 5)); ground = p[1]; const f = frame(p); cyl(f, 0, 0, 0, .04, .04, 1.2, WOOD, 4); cyl(f, 0, 1.05, 0, .85, .05, .4, i % 2 ? SUN : WHITE, 8, 0); }
+  /* the lemon garden */
+  { const g = frame(land(21, 24.6)); ground = land(21, 24.6)[1]; for (let i = 0; i < 5; i++) for (const z of [-1, 1]) box(g, -3 + i * 1.5, 0, z, .12, 1.5, .12, WHITE); for (let i = 0; i < 9; i++) box(g, -3.2 + i * .8, 1.5, 0, .1, .1, 2.6, WOOD); for (let i = 0; i < 3; i++) box(g, -2.2 + i * 2.1, 0, 0, 1.2, .5, .7, WHITE); }
+  for (let i = 0; i < 15; i++) { const x = 15.5 + (i % 8) * 1.65, d = 26.6 + floor(i / 8) * 1.5; tree(x, d, .72); const p = land(x, d); for (let k = 0; k < 6; k++) { const a = k * 1.9 + i, f = frame([p[0] + cos(a) * .5, p[1] + .75 + (k % 3) * .22, p[2] + abs(sin(a)) * .55]); box(f, 0, 0, 0, .17, .17, .17, SUN); } }
+  /* trees, on the hill and between the houses */
+  for (let i = 0; i < 190; i++) { const x = rnd(-68, 70), d = rnd(30, 62), t = sin(x * .22) * cos(d * .2 + x * .05); if (t > -.1) tree(x, d, rnd(.8, 1.5), t > .45 ? 1 : rnd() < .12 ? 2 : 0); }
+  for (let i = 0; i < 46; i++) { const s = rnd() < .5 ? -1 : 1, x = s * rnd(35, 66), d = rnd(8, 28); if (STEPS.every((q) => abs(d - q) > 1)) tree(x, d, rnd(.8, 1.4), rnd() < .4 ? 1 : 0); }
+  for (let i = 0; i < 54; i++) { const r = floor(rnd(0, 4)), x = rnd(-34, 32), t = rnd(); if (LANES.every((l) => abs(x - l) > 1.2)) tree(x, ROADS[r] + 5, rnd(.55, .9), t < .25 ? 1 : t < .5 ? 2 : 0); }
+  /* street lamps */
+  for (let r = 0; r < 4; r++) for (let x = -32 + r * 2; x < 33 - (r ? 0 : 3); x += r ? 7 : 4.4) { const p = land(x, ROADS[r] - (r ? .9 : 1.5)); ground = p[1]; const g = frame(p); cyl(g, 0, 0, 0, .05, .04, 1.7, DEEP, 5); kind = 1; dice = -1; box(g, 0, 1.7, 0, .24, .28, .24, SUN); kind = 0; lamps.push([p[0], p[1], p[2], r ? 2.6 : 3.4, .9]); }
+  /* boats, then the ferry (it is moved by the time) and the gulls (moved by the shader) */
+  const hulls = [WHITE, SLATE, SUN, DEEP, C("#d9694c"), WHITE];
+  for (let i = 0; i < 20; i++) { const x = -20 + (i % 7) * 4.7 + rnd(-.7, .7), z = shore(x) + 2.4 + floor(i / 7) * 3.6 + rnd(-.5, .5); if (x > 13) continue; boat(x, z, rnd(.62, 1.05), rnd(-.5, .5) + (i % 2 ? PI : 0), hulls[i % 6], i % 3 !== 1); }
+  [[-15, 30, 1.1, .4], [0, 29, 1.3, 2.4], [9, 34, 1.1, 5.4], [-5, 37, 1.35, 3.7]].forEach((b, i) => boat(...b, hulls[i], true));
+  { kind = 4; dice = .3; ground = 0; const f = frame([0, 0, 0], PI / 2), L = 4.6, W = 1.35, p = [[-L, W], [L * .6, W], [L * 1.1, 0], [L * .6, -W], [-L, -W]]; for (let i = 0; i < 5; i++) { const [a, b] = p[i], [c, d] = p[(i + 1) % 5]; quad(f(a * .95, -.2, b * .85), f(c * .95, -.2, d * .85), f(c, .62, d), f(a, .62, b), DEEP); quad(f(a, .62, b), f(c, .62, d), f(c * 1.01, 1.15, d * 1.03), f(a * 1.01, 1.15, b * 1.03), WHITE); tri(f(a, 1.05, b), f(c, 1.05, d), f(0, 1.05, 0), C("#e6d9b8")); } box(f, -.6, 1.05, 0, 5.4, 1.05, 2, WHITE, CREAM); box(f, .5, 2.1, 0, 2.4, .85, 1.6, WHITE, SLATE); cyl(f, -1.9, 2.1, 0, .42, .36, 1.3, SUN, 9, DEEP); kind = 8; for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const x = -2.8 + i * .85, z = s * 1.02; quad(f(x - .22, 1.4, z), f(x + .22, 1.4, z), f(x + .22, 1.8, z), f(x - .22, 1.8, z), GLASS); } kind = 0; }
+  kind = 5; for (let i = 0; i < 9; i++) { dice = i / 9 + .02; ground = 0; tri([-.75, .12, .1], [0, 0, -.16], [0, 0, .2], WHITE); tri([.75, .12, .1], [0, 0, .2], [0, 0, -.16], WHITE); } kind = 0;
+}
+build();
+
+/* ---------- the light at any hour ---------- */
+const UP = 5.5, DOWN = 20.75, SPAN = [1080, 4200];
+const mixc = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
+function lightAt(t) {
+  const h = (t / 60) % 24, k = (h - UP) / (DOWN - UP), el = sin(clamp(k, -.2, 1.2) * PI) * 1.02, day = ss(-.1, .2, el), low = ss(.62, .05, el), late = h > 12 ? 1 : 0, a = clamp(k) * PI; let s = [cos(a) * .95, max(.12, el * .95), .5]; const l = hypot(...s); s = s.map((v) => v / l);
+  const m = [.45, .74, .5], sun = mixc([1.42, 1.32, 1.12], late ? [2.5, 1.25, .5] : [2, 1.35, .8], low), sky = mixc([.42, .53, .62], late ? [.48, .43, .52] : [.46, .46, .54], low);
+  return { night: 1 - day, dir: day > .02 ? s : m, sun: day > .02 ? sun.map((v) => v * day) : [.1, .15, .26], sky: mixc([.075, .115, .215], sky, day), sea: mixc(mixc([.012, .2, .22], late ? [.025, .16, .19] : [.02, .19, .21], low), [.006, .026, .055], 1 - day), air: mixc(mixc([.72, .85, .86], late ? [.95, .62, .42] : [.98, .82, .68], low), [.045, .085, .15], 1 - day), lit: h > 18.6 || h < 1 ? lerp(ss(18.6, 21, h < 3 ? 24 : h) * .8, .14, h < 1 ? 1 : ss(22.5, 24, h)) : h < 7 ? lerp(.1, .35, ss(5, 6.5, h)) * (1 - ss(6.6, 7, h)) : 0 };
+}
+
+/* ---------- the camera: from over the sea, looking down at the town ---------- */
+const YAW = -.3, TILT = .66, cam = { x: 4.5, z: 6 }, E = [sin(YAW) * cos(TILT), sin(TILT), cos(YAW) * cos(TILT)], RIGHT = [cos(YAW), 0, -sin(YAW)], UPV = [-sin(YAW) * sin(TILT), cos(TILT), -cos(YAW) * sin(TILT)];
+const view = $("view"), map = $("map"), still = matchMedia("(prefers-reduced-motion: reduce)"); let W = 1, H = 1, K = 1, fits = 0;
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const screen = (p) => { const q = [p[0] - cam.x, p[1] - 3, p[2] - cam.z]; return [W / 2 + dot(q, RIGHT) * K, H / 2 - dot(q, UPV) * K]; };
+const viewMat = () => { const sx = 2 * K / W, sy = 2 * K / H, c = [cam.x, 3, cam.z], r = 1 / 90; return new Float32Array([RIGHT[0] * sx, UPV[0] * sy, -E[0] * r, 0, RIGHT[1] * sx, UPV[1] * sy, -E[1] * r, 0, RIGHT[2] * sx, UPV[2] * sy, -E[2] * r, 0, -dot(c, RIGHT) * sx, -dot(c, UPV) * sy, dot(c, E) * r, 1]); };
+const sunMat = (s) => { let r = [s[2], 0, -s[0]]; const l = hypot(...r); r = r.map((v) => v / l); const u = [s[1] * r[2] - s[2] * r[1], s[2] * r[0] - s[0] * r[2], s[0] * r[1] - s[1] * r[0]], a = 1 / 58, c = [cam.x, 2, cam.z - 2]; return new Float32Array([r[0] * a, u[0] * a, -s[0] / 95, 0, r[1] * a, u[1] * a, -s[1] / 95, 0, r[2] * a, u[2] * a, -s[2] / 95, 0, -dot(c, r) * a, -dot(c, u) * a, dot(c, s) / 95, 1]); };
+
+const MOVE = `uniform float time; uniform vec3 ferry; vec3 move(vec3 p, float k, float r) {
+  if (k > 2.5 && k < 3.5) { p.y += sin(time * 1.3 + r * 40.) * .07 + .02; p.x += p.y * sin(time * 1.1 + r * 30.) * .06; }
+  if (k > 3.5 && k < 4.5 || k > 7.5) p = vec3(p.x + ferry.x, p.y + sin(time * .9) * .04, p.z + ferry.z);
+  if (k > 4.5 && k < 5.5) { float a = time * (.12 + r * .1) + r * 40., R = 6. + r * 15.; p.y += abs(p.x) * sin(time * 7. + r * 50.) * .6; float c = cos(-a), s = sin(-a); p = vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c) + vec3(cos(a) * R + 2., 13. + sin(a * 2.) * 1.5 + r * 5., sin(a) * R * .7 + 13.); }
+  return p; }`;
+const VS = `#version 300 es
+in vec3 p, n, c, m; uniform mat4 V, S; out vec3 P, N, A, B; out vec4 L; ${MOVE}
+void main() { P = move(p, m.x, m.y); N = n; A = c; B = m; L = S * vec4(P, 1.); gl_Position = V * vec4(P, 1.); }`;
+const LIB = `precision highp float; precision highp sampler2DShadow; uniform sampler2DShadow D; uniform sampler2D G; uniform vec3 sunDir, sun, sky, sea, air; uniform float night, lit, time; out vec4 o;
+float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
+float shade(vec4 L, float b) { vec3 q = L.xyz * .5 + .5; if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) return 1.; float s = 0.; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += texture(D, vec3(q.xy + vec2(i, j) / 2048., q.z - b)); return s / 9.; }
+float glow(vec2 p) { return texture(G, (p + vec2(50., 50.)) / 100.).r; }
+vec3 finish(vec3 c, vec3 P) { c = mix(c, air, smoothstep(-22., -62., P.z) * .55); c = c * (1. + c * .12) / (1. + c * .42); return pow(c * 1.12, vec3(1. / 2.2)); }`;
+const FS = `#version 300 es
+${LIB} in vec3 P, N, A, B; in vec4 L;
+void main() { vec3 n = normalize(N), c = A; if (B.x > 4.5 && B.x < 5.5) n = vec3(0, 1, 0); if (B.x > 5.5 && B.x < 6.5) c *= .86 + .2 * smoothstep(.1, .45, abs(fract(P.y * 3.2) - .5)) + (h2(floor(P.xz * 3.)) - .5) * .14;
+  else if (B.x > 1.5 && B.x < 2.5) c *= .88 + .22 * vn(P.xz * .8) + .06 * vn(P.xz * 5.); else if (B.x < .5) c *= .965 + .06 * vn(P.xy * 2. + P.z);
+  if (B.x > 6.5 && B.x < 7.5) c *= .9 + .25 * smoothstep(.42, .5, abs(vn(P.xz * 1.6 + time * .25) - .5) + .4);
+  float d = max(0., dot(n, sunDir)), s = d > 0. ? shade(L, .0016) : 0., ao = mix(.66, 1., smoothstep(-.1, 1.4, B.z)), g = glow(P.xz + n.xz * .9);
+  vec3 x = c * (sun * d * s + sky * (.62 + .38 * n.y) * ao * 1.05 + sun * .1 * max(0., n.z * .6 + .3) * ao);
+  x += c * vec3(1., .6, .26) * g * night * 1.7 * mix(1., .28, smoothstep(.4, 4., B.z));
+  if (B.x > .5 && B.x < 1.5 || B.x > 7.5) { float on = B.y < 0. ? smoothstep(.25, .6, night) : step(B.y, lit) * smoothstep(.12, .5, night); x = c * sky * .9 + sky * .22 + sun * .05; x = mix(x, vec3(1.55, .92, .4) * (B.y < 0. ? 1.6 : .75 + B.y * .5), on); }
+  o = vec4(finish(x, P), 1.); }`;
+const WV = `#version 300 es
+in vec3 p; uniform mat4 V, S; out vec3 P; out vec4 L; out float d; void main() { P = vec3(p.x, 0., p.z); d = p.y; L = S * vec4(P, 1.); gl_Position = V * vec4(P, 1.); }`;
+const WF = `#version 300 es
+${LIB} in vec3 P; in vec4 L; in float d; uniform vec3 eye;
+float w(vec2 p) { return vn(p * .42 + time * vec2(.16, .1)) * 1. + vn(p * vec2(.9, 1.3) - time * vec2(.12, .2)) * .5 + vn(p * vec2(2.1, 2.8) + time * vec2(.3, -.2)) * .2; }
+void main() { vec2 p = P.xz; float e = .12, h = w(p); vec3 n = normalize(vec3(h - w(p + vec2(e, 0)), 1.35 * e, h - w(p + vec2(0, e)))); float s = shade(L, .001), sh = smoothstep(-7., .3, d);
+  vec3 c = sea * (1. + sh * vec3(5., 1.9, 1.5) * .55) * (.72 + .5 * h * .6); c = mix(c, c * .62, (1. - s) * (1. - night) * .8);
+  vec3 r = reflect(-eye, n); float f = .04 + .5 * pow(1. - max(0., dot(n, eye)), 3.); c += air * f * (.7 + .3 * r.y) * .55; c += sun * s * pow(max(0., dot(r, sunDir)), 90.) * 1.8;
+  float crest = smoothstep(.055, .0, abs(fract(h * 2.2 + p.y * .05) - .5)) * smoothstep(1.05, 1.32, h); c += (sky + sun * .3) * crest * .3;
+  float foam = smoothstep(.12, .02, abs(d + .55 + sin(time * .7 + p.x * .5) * .22 + vn(p * 1.3) * .5)) + smoothstep(-.42, -.1, d + vn(p * 2.) * .3); c = mix(c, (sky * .8 + sun * .45) * .95, clamp(foam, 0., 1.) * .62);
+  if (night > .02) { float g = 0., rip = vn(vec2(p.x * .8 + time * .2, p.y * 4.5 - time * .7)); vec2 q = p; for (int i = 0; i < 18; i++) { q += vec2(.17, -.55); float a = float(i); g += pow(glow(q + vec2((rip - .5) * (.3 + a * .09), 0.)), 1.6) * exp(-a * .09); } c += vec3(1., .58, .24) * g * night * .5 * (.12 + 1.5 * smoothstep(.35, .8, rip)); }
+  o = vec4(finish(c, P), 1.); }`;
+const BV = `#version 300 es
+in vec2 p; uniform mat4 V; uniform vec3 top; uniform float a, tilt; out vec2 u; void main() { float r = p.x * 34.; vec3 q = top + vec3(cos(a) * r - sin(a) * p.y * r * .11, r * -.05 + p.y * r * .11 * tilt, sin(a) * r + cos(a) * p.y * r * .11); u = p; gl_Position = V * vec4(q, 1.); gl_Position.z = -.9; }`;
+const BF = `#version 300 es
+precision highp float; in vec2 u; uniform float night; out vec4 o; void main() { float k = (1. - u.x) * (1. - u.x) * smoothstep(1., .0, abs(u.y)) * .5 * night; o = vec4(vec3(1., .85, .52) * k, k); }`;
+function makeGL() {
+  const gl = view.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true }); if (!gl) return null;
+  const prog = (v, f, names) => { const p = gl.createProgram(); for (const [t, src] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); } names.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); const u = {}; return { p, u: (n) => u[n] ??= gl.getUniformLocation(p, n) }; };
+  const main = prog(VS, FS, ["p", "n", "c", "m"]), sea = prog(WV, WF, ["p"]), beam = prog(BV, BF, ["p"]), dark = prog(`#version 300 es
+in vec3 p, n, c, m; uniform mat4 S; ${MOVE} void main() { gl_Position = S * vec4(move(p, m.x, m.y), 1.); }`, `#version 300 es
+precision mediump float; void main() {}`, ["p", "n", "c", "m"]);
+  const vao = (data, sizes) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); const st = sizes.reduce((a, b) => a + b) * 4; let o = 0; sizes.forEach((s, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, s, gl.FLOAT, false, st, o); o += s * 4; }); return v; };
+  const town = vao(M, [3, 3, 3, 3]), count = M.length / 12, w = [], G = 1.5; const deep = (x, z) => { let k = z - shore(x); return -min(8, max(-1, k > 0 ? k * .72 : k)) + .1; };
+  for (let x = -76; x < 82; x += G) for (let z = -8; z < 62; z += G) for (const [i, j] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) w.push(x + i * G, deep(x + i * G, z + j * G), z + j * G);
+  const water = vao(w, [3]), wn = w.length / 3, cone = vao([0, 0, 1, -1, 1, 1], [2]);
+  /* the lamps, painted once from above */
+  const cv = document.createElement("canvas"); cv.width = cv.height = 512; const g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = "lighter"; for (const [x, , z, r, k] of lamps) { const X = (x + 50) * 5.12, Z = (z + 50) * 5.12, R = r * 5.12, q = g.createRadialGradient(X, Z, 0, X, Z, R); q.addColorStop(0, `rgba(255,255,255,${k * .8})`); q.addColorStop(.35, `rgba(255,255,255,${k * .3})`); q.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = q; g.fillRect(X - R, Z - R, R * 2, R * 2); }
+  const glow = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, glow); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const depth = gl.createTexture(), fbo = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, depth); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, 2048, 2048, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null); for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0); gl.drawBuffers([gl.NONE]);
+  gl.enable(gl.DEPTH_TEST);
+  return (l, time, ferry) => {
+    const V = viewMat(), S = sunMat(l.dir); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(dark.p); gl.uniformMatrix4fv(dark.u("S"), false, S); gl.uniform1f(dark.u("time"), time); gl.uniform3fv(dark.u("ferry"), ferry); gl.bindVertexArray(town); gl.drawArrays(gl.TRIANGLES, 0, count);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, view.width, view.height); gl.clearColor(...l.air.map((v) => (v / (1 + v * .42) * 1.12) ** .4545), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    for (const [p, v, n] of [[main, town, count], [sea, water, wn]]) { gl.useProgram(p.p); gl.uniformMatrix4fv(p.u("V"), false, V); gl.uniformMatrix4fv(p.u("S"), false, S); gl.uniform1i(p.u("D"), 0); gl.uniform1i(p.u("G"), 1); for (const [k, q] of [["sunDir", l.dir], ["sun", l.sun], ["sky", l.sky], ["sea", l.sea], ["air", l.air], ["eye", E], ["ferry", ferry]]) gl.uniform3fv(p.u(k), q); gl.uniform1f(p.u("night"), l.night); gl.uniform1f(p.u("lit"), l.lit); gl.uniform1f(p.u("time"), time); gl.bindVertexArray(v); gl.drawArrays(gl.TRIANGLES, 0, n); }
+    if (l.night > .3) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(beam.p); gl.uniformMatrix4fv(beam.u("V"), false, V); gl.uniform3fv(beam.u("top"), PLACES.light.top); gl.uniform1f(beam.u("night"), l.night); gl.bindVertexArray(cone); for (const k of [0, PI]) for (const t of [0, 1]) { gl.uniform1f(beam.u("a"), time * .55 + k); gl.uniform1f(beam.u("tilt"), t); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.disable(gl.BLEND); }
+  };
+}
+/* without WebGL: the same triangles, sorted and painted flat */
+function makeFlat() {
+  const g = view.getContext("2d"), T = []; for (let i = 0; i < M.length; i += 36) if (M[i + 9] !== 5) T.push(i); const far = (i) => (M[i] + M[i + 12] + M[i + 24]) * E[0] + (M[i + 1] + M[i + 13] + M[i + 25]) * E[1] + (M[i + 2] + M[i + 14] + M[i + 26]) * E[2]; T.sort((a, b) => far(a) - far(b)); let key = "";
+  return (l, time, ferry) => { const now = [fits, cam.x, cam.z, l.sun, l.sky, ferry, l.lit] + ""; if (now === key) return; key = now; const d = view.width / W, css = (c) => `rgb(${c.map((v) => round(255 * min(1, (v / (1 + v * .4) * 1.1) ** .4545)))})`; g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = css(l.sea.map((v) => v * 1.6 + .02)); g.fillRect(0, 0, W, H); g.lineWidth = .6;
+    for (const i of T) { const k = M[i + 9], o = k === 4 || k === 8 ? ferry : [0, 0, 0], q = [0, 12, 24].map((j) => screen([M[i + j] + o[0], M[i + j + 1], M[i + j + 2] + o[2]])); if (q.every((p) => p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) || max(M[i + 1], M[i + 13], M[i + 25]) < -.2) continue; const n = [M[i + 3], M[i + 4], M[i + 5]]; if (dot(n, E) < 0 && k !== 6) continue; const s = max(0, dot(n, l.dir)) * .8, on = k === 1 && l.night > .3 && M[i + 10] < l.lit, c = on ? [1.4, .85, .35] : [0, 1, 2].map((j) => M[i + 6 + j] * (l.sun[j] * s + l.sky[j] * 1.05)); g.fillStyle = g.strokeStyle = css(c); g.beginPath(); for (const p of q) g.lineTo(...p); g.closePath(); g.fill(); g.stroke(); } };
+}
+const paint = makeGL() || makeFlat();
+
+/* ---------- walking: the roads and the stepped lanes as a graph ---------- */
+const along = (x0, x1, d) => { const n = max(1, round(abs(x1 - x0))); return Array.from({ length: n + 1 }, (_, i) => land(lerp(x0, x1, i / n), d, .15)); };
+const node = (l, r) => l * 4 + r, EDGES = []; for (let l = 0; l < 5; l++) for (let r = 0; r < 4; r++) { if (l < 4) EDGES.push([node(l, r), node(l + 1, r), along(LANES[l], LANES[l + 1], ROADS[r])]); if (r < 3) EDGES.push([node(l, r), node(l, r + 1), [land(LANES[l], ROADS[r], .15), land(LANES[l], STEPS[r] - 1.6, .15), land(LANES[l], STEPS[r] + .1, .15), land(LANES[l], ROADS[r + 1], .15)]]); }
+const len = (p) => p.slice(1).reduce((n, q, i) => n + hypot(q[0] - p[i][0], (q[1] - p[i][1]) * 2.5, q[2] - p[i][2]), 0);
+const doorOf = (k) => { const p = PLACES[k]; if (k === "light") { const z = shore(-31); return { r: 0, x: -31, tail: [land(-31, 1.9, .15), [-31.2, 1, z + 3], [-30.6, 1.1, z + 9]] }; } if (k === "ferry") return { r: 0, x: 21, tail: [land(21, 1.9, .15), [21, .9, shore(21.5) + 9]] }; if (k === "baths") return { r: 0, x: 27, tail: [...along(27, 34.5, 1.9)] }; return { r: ROADS.indexOf(p.d), x: p.x, tail: [land(p.x, p.d, .15)] }; };
+const memo = {};
+function path(a, b) {
+  const key = a + b; if (memo[key]) return memo[key]; const A = doorOf(a), B = doorOf(b); if (a === b) return memo[key] = { pts: [A.tail.at(-1)], min: 0 };
+  const links = (P) => LANES.flatMap((x, l) => { const side = LANES.filter((q) => q <= P.x).at(-1) === x || LANES.find((q) => q >= P.x) === x; return side ? [[node(l, P.r), along(P.x, x, ROADS[P.r])]] : []; });
+  const best = Array(20).fill(1e9), via = []; for (const [n, p] of links(A)) { best[n] = len(p); via[n] = p; } for (let k = 0; k < 20; k++) for (const [i, j, p] of EDGES) { const w = len(p); if (best[i] + w < best[j] - 1e-6) { best[j] = best[i] + w; via[j] = [...via[i], ...p]; } if (best[j] + w < best[i] - 1e-6) { best[i] = best[j] + w; via[i] = [...via[j], ...[...p].reverse()]; } }
+  let mid = null, L = 1e9; if (A.r === B.r) { mid = along(A.x, B.x, ROADS[A.r]); L = len(mid); } for (const [n, p] of links(B)) if (best[n] + len(p) < L) { L = best[n] + len(p); mid = [...via[n], ...[...p].reverse()]; }
+  const pts = [...[...A.tail].reverse(), ...mid, ...B.tail]; return memo[key] = { pts, min: max(1, round(len(pts) / 6.5)), up: PLACES[b].d - PLACES[a].d };
+}
+
+/* ---------- the plan: stops with a start in minutes from Friday midnight ---------- */
+const D = 1440, hm = (d, h, m = 0) => d * D + h * 60 + m, DAYS = ["Friday", "Saturday", "Sunday"];
+const clock = (t) => `${floor(t / 60) % 24}`.padStart(2, "0") + ":" + `${round(t) % 60}`.padStart(2, "0"), when = (t) => `${DAYS[floor(t / D)] || "Sunday"} ${clock(t)}`, hour = (h) => clock(h * 60);
+let plan = [["ferry", hm(0, 18, 20)], ["supper", hm(0, 19, 30)], ["bar", hm(0, 21, 30)], ["bakery", hm(1, 8, 30)], ["market", hm(1, 9, 30)], ["light", hm(1, 11, 15)], ["boats", hm(1, 14)], ["baths", hm(1, 17)], ["grill", hm(1, 20)], ["coffee", hm(2, 9)], ["tower", hm(2, 10, 15)], ["garden", hm(2, 12, 15)], ["museum", hm(2, 15)], ["ferry", hm(2, 18, 20)]].map(([k, t], i) => ({ id: i, k, t })), ids = 20;
+let now = 1105, goal = null, playing = false, picked = null, swapping = null;
+const hoursOn = (k, t) => { const p = PLACES[k], d = floor(t / D), h = p.hours[d], y = p.hours[d - 1]; if (y && y[1] > 24 && t % D < (y[1] - 24) * 60) return [y, d - 1]; return h ? [h, d] : null; };
+const openFor = (k, a, b = a) => { const h = hoursOn(k, a); return !!h && a >= h[1] * D + h[0][0] * 60 && b <= h[1] * D + h[0][1] * 60; };
+const endOf = (s) => s.t + PLACES[s.k].stay;
+/* the plan with the nights put in, and the legs between everything */
+function timeline() {
+  const list = []; [...plan].sort((a, b) => a.t - b.t).forEach((s, i, all) => { const prev = all[i - 1]; if (prev && floor((s.t - 300) / D) > floor((prev.t - 300) / D)) { for (let d = floor((prev.t - 300) / D); d < floor((s.t - 300) / D); d++) list.push({ k: "bed", t: max(endOf(prev) + path(prev.k, "bed").min, d > floor((prev.t - 300) / D) ? d * D + 1320 : 0), night: d + 1 }); } list.push(s); });
+  return list.map((s, i) => { const p = list[i - 1], leg = p && path(p.k, s.k), free = p && (p.night ? 0 : endOf(p)); return { ...s, src: s, leg, leave: p ? max(free, s.t - leg.min) : s.t, late: p && !p.night && !s.night ? max(0, free + leg.min - s.t) : 0 }; });
+}
+let line = timeline();
+const dayOf = (t) => floor((t - 300) / D);
+function here(t) { let i = line.length - 1; while (i > 0 && line[i].leave > t) i--; const s = line[i]; if (s.leg && t < s.t && s.leg.min) return { i, s, f: clamp((t - s.leave) / max(1, s.t - s.leave)) }; return { i, s, f: 1, stay: t < (s.night ? 1e9 : endOf(s)) + 1 }; }
+
+function panel() {
+  const el = $("plan"), at = here(now), focus = document.activeElement?.dataset?.f, top = el.scrollTop; el.textContent = ""; let day = -1; let n = 0;
+  line.forEach((s, i) => {
+    const p = PLACES[s.k];
+    if (floor(s.t / D) !== day && !(s.night && day >= 0 && s.t % D < 300)) { day = floor(s.t / D); const h = document.createElement("li"); h.innerHTML = `<h2>${DAYS[day]}</h2>`; el.append(h); }
+    if (s.leg && s.leg.min) { const w = document.createElement("li"); w.className = "walk" + (s.late ? " late" : ""); w.textContent = `${s.leg.min} min walk${s.leg.up > 5 ? ", uphill" : s.leg.up < -5 ? ", downhill" : ""}${s.late ? `. ${s.late} min late, so leave early` : ""}`; el.append(w); }
+    const li = document.createElement("li"), on = at.i === i, h = hoursOn(s.k, s.t); li.className = "stop" + (on ? " now" : ""); if (!p.fixed) n++;
+    const note = s.night ? "Sleep" : s.k === "ferry" ? (i ? "Ferry home" : "Ferry in") : h ? `Open until ${hour(h[0][1])}` : "Closed that day";
+    li.innerHTML = `<button data-f="go${s.id ?? "n" + s.night}"><span>${clock(s.t)}</span><b>${p.name}</b><span>${p.cost ? "€" + p.cost : ""}</span><small>${note}</small></button>`; if (on) li.querySelector("button").setAttribute("aria-current", "time"); li.querySelector("button").addEventListener("click", () => { swapping = null; play(false); goal = s.t; pick(null); ask(); });
+    if (on && !p.fixed) { const e = document.createElement("div"); e.className = "edit"; e.innerHTML = `<button data-f="swap" aria-expanded="${swapping === s.id}">Swap</button><button data-f="out">Take out</button>`; e.children[0].addEventListener("click", () => { swapping = swapping === s.id ? null : s.id; panel(); }); e.children[1].addEventListener("click", () => change(() => { plan = plan.filter((q) => q.id !== s.id); }, `${p.name} taken out`)); li.append(e);
+      if (swapping === s.id) { const box_ = document.createElement("div"); box_.className = "swaps"; const opts = Object.keys(PLACES).filter((k) => !PLACES[k].fixed && !plan.some((q) => q.k === k) && openFor(k, s.t, s.t + PLACES[k].stay)); for (const k of opts.slice(0, 5)) { const b = document.createElement("button"); b.innerHTML = `<span>${PLACES[k].name}</span><span>€${PLACES[k].cost}</span>`; b.addEventListener("click", () => change(() => { plan.find((q) => q.id === s.id).k = k; }, `Swapped for ${PLACES[k].name}`)); box_.append(b); } if (!opts.length) box_.append("Nothing else is open then that you have not planned."); li.append(box_); } }
+    el.append(li);
+  });
+  el.scrollTop = top; if (focus) el.querySelector(`[data-f="${focus}"]`)?.focus({ preventScroll: true });
+  const stops = plan.reduce((a, s) => a + PLACES[s.k].cost, 0), walked = line.reduce((a, s) => a + (s.leg ? s.leg.min : 0), 0), nights = 178, boat_ = 22;
+  $("sums").innerHTML = `<dt>${plan.filter((s) => !PLACES[s.k].fixed).length} stops</dt><dd>€${stops}</dd><dt>Two nights</dt><dd>€${nights}</dd><dt>Return ferry</dt><dd>€${boat_}</dd><dt>On foot, all weekend</dt><dd>${floor(walked / 60) ? floor(walked / 60) + " h " : ""}${walked % 60} min</dd><dt class="sum">Total each</dt><dd class="sum">€${stops + nights + boat_}</dd>`;
+}
+function change(fn, say) { fn(); swapping = null; line = timeline(); shown = -1; pinText(); panel(); if (picked) card(); marks(); $("say").textContent = say; ask(); }
+let shown = -1;
+function follow() { const i = here(now).i; if (i === shown) return; shown = i; if (!line[i] || line[i].id !== swapping) swapping = null; panel(); const el = $("plan"), li = el.querySelector(".now"); if (li && innerWidth > 760) el.scrollTo({ top: li.offsetTop - el.offsetTop - 120, behavior: still.matches ? "auto" : "smooth" }); }
+
+/* ---------- pins, route and card ---------- */
+const pins = {};
+for (const k of Object.keys(PLACES)) { const b = document.createElement("button"), p = PLACES[k]; b.className = "pin"; b.innerHTML = `<i></i><em>${p.name}</em>`; b.addEventListener("click", () => pick(picked === k ? null : k)); b.addEventListener("focus", () => { map.scrollTo(0, 0); const [x, y] = screen(PLACES[k].pin); if (x < 20 || x > W - 40 || y < 30 || y > H) look(PLACES[k].pin); }); $("pins").append(b); pins[k] = b; const t = k === "light" ? [-30, 9.6, shore(-31) + 12.6] : k === "ferry" ? [22.3, 3.4, shore(21.5) + 2.5] : k === "boats" ? land(p.x, .4, 1.4) : k === "bench" ? land(p.x, p.d, 1.2) : k === "baths" ? [35.5, 2.6, shore(35.5)] : land(p.x, p.d + 3, { bed: 6.4, tower: 11.6, market: 3.6, museum: 5.8, bar: 4, garden: 2.6 }[k] || 4.6); p.pin = t; }
+function pinText() { const days = plan.filter((s) => dayOf(s.t) === dayOf(now)).sort((a, b) => a.t - b.t); for (const [k, b] of Object.entries(pins)) { const i = days.findIndex((s) => s.k === k), open = openFor(k, now, now); b.classList.toggle("in", i >= 0); b.classList.toggle("shut", !open); b.classList.toggle("on", picked === k); b.firstChild.textContent = i >= 0 ? i + 1 : open ? "•" : "–"; PLACES[k].wide = b.offsetWidth; b.setAttribute("aria-label", `${PLACES[k].name}, ${open ? "open" : "closed"} now${i >= 0 ? `, stop ${i + 1} today` : ""}`); } }
+function pick(k) { const was = picked; picked = k; pinText(); card(); if (k) $("card").querySelector(".x").focus({ preventScroll: true }); else if (was && $("card").contains(document.activeElement)) pins[was].focus({ preventScroll: true }); }
+function card() {
+  const el = $("card"); el.hidden = !picked; if (!picked) return; const p = PLACES[picked], t = round(now / 15) * 15, h = hoursOn(picked, now), open = openFor(picked, now, now), mine = plan.find((s) => s.k === picked), d = min(2, floor(now / D));
+  const next = !h ? "Closed today" : open ? `Open now, until ${hour(h[0][1])}` : now % D < h[0][0] * 60 ? `Closed now, opens at ${hour(h[0][0])}` : `Closed for the day since ${hour(h[0][1])}`;
+  const hit = plan.filter((s) => s.t < t + p.stay && endOf(s) > t), fixed = hit.find((s) => PLACES[s.k].fixed), fits = openFor(picked, t, t + p.stay);
+  el.innerHTML = `<h3>${p.name}</h3><button class="x" aria-label="Close"><svg class="ic" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg></button><p>${p.say}</p><p class="state">${picked === "bed" ? "Reception never shuts" : next}${p.fixed ? "" : `. €${p.cost}, about ${p.stay >= 60 ? floor(p.stay / 60) + " h " : ""}${p.stay % 60 ? p.stay % 60 + " min" : ""}`.trim()}.</p>`;
+  if (!p.fixed) { const b = document.createElement("button"); b.className = "yes"; if (mine) { b.textContent = `Take out of ${when(mine.t)}`; b.addEventListener("click", () => { change(() => { plan = plan.filter((s) => s !== mine); }, `${p.name} taken out`); $("card").querySelector(".yes").focus(); }); } else { b.disabled = !fits || !!fixed; b.textContent = fixed ? "You are on the ferry then" : !fits ? (open ? `Too late for a full visit at ${clock(t)}` : "Move the time to when it is open") : hit.length ? `Replace ${PLACES[hit[0].k].name}${hit.length > 1 ? " and more" : ""} at ${clock(t)}` : `Add at ${when(t)}`; b.addEventListener("click", () => { const k = picked; change(() => { plan = plan.filter((s) => !hit.includes(s)); plan.push({ id: ids++, k, t }); }, `${p.name} added at ${when(t)}`); $("card").querySelector(".yes").focus(); }); } el.append(b); }
+  el.querySelector(".x").addEventListener("click", () => pick(null));
+}
+/* bring a point of the town into view */
+function look(p, k = 1) { cam.x = lerp(cam.x, p[0], k); limit(); ask(); }
+let meAt = null;
+function draw2d() {
+  for (const [k, b] of Object.entries(pins)) { const p = PLACES[k], [x, y] = screen(p.pin), left = x + p.wide > W && x < W; b.classList.toggle("left", left); b.style.transform = `translate(${round(left ? x + 15 - p.wide : x - 15)}px,${round(y - 42)}px)`; }
+  const at = here(now), d = dayOf(now), str = (pts) => pts.length > 1 ? "M" + pts.map((p) => screen(p).map((v) => v.toFixed(1)).join(" ")).join("L") : ""; let done = "", ahead = "", me = (at.s.leg || path(at.s.k, at.s.k)).pts.at(-1);
+  line.forEach((s, i) => { if (!s.leg || s.leg.pts.length < 2 || (s.night ? s.night - 1 : dayOf(s.t)) !== d) return; if (i < at.i || (i === at.i && at.f >= 1)) done += str(s.leg.pts); else if (i > at.i) ahead += str(s.leg.pts); else { const total = len(s.leg.pts) * at.f; let n = 0, k = 1; const p = s.leg.pts; for (; k < p.length; k++) { const l = len([p[k - 1], p[k]]); if (n + l >= total) { me = p[k].map((v, j) => lerp(p[k - 1][j], v, l ? (total - n) / l : 0)); break; } n += l; } done += str([...p.slice(0, k), me]); ahead += str([me, ...p.slice(k)]); } });
+  meAt = me; const [x, y] = screen(me); const r = $("route"); r.innerHTML = `<path class="ahead" d="${ahead}"/><path class="under" d="${done}"/><path class="done" d="${done}"/>`; dotEl.setAttribute("transform", `translate(${x} ${y})`); r.append(dotEl);
+}
+const dotEl = document.createElementNS("http://www.w3.org/2000/svg", "g"); dotEl.innerHTML = `<circle class="halo" r="20"/><circle class="me" r="9"/>`;
+
+/* ---------- the time track ---------- */
+function marks() {
+  const c = $("sky"), r = c.getBoundingClientRect(), d = min(2, devicePixelRatio || 1); if (!r.width) return; c.width = r.width * d; c.height = r.height * d; const g = c.getContext("2d"), px = (t) => (t - SPAN[0]) / (SPAN[1] - SPAN[0]) * c.width;
+  for (let x = 0; x < c.width; x += 2) { const l = lightAt(lerp(SPAN[0], SPAN[1], x / c.width)), m = mixc(l.air, l.sea.map((v) => v * 2.2), .35); g.fillStyle = `rgb(${m.map((v) => 255 * min(1, v ** .4545))})`; g.fillRect(x, 0, 2, c.height); }
+  for (const s of plan) { if (PLACES[s.k].fixed) continue; g.fillStyle = "#ffc62b"; g.strokeStyle = "#0f3238"; g.lineWidth = d; const w = max(5 * d, px(endOf(s)) - px(s.t) - d); g.beginPath(); g.rect(px(s.t), c.height - 11 * d, w, 7 * d); g.fill(); g.stroke(); }
+  $("track").querySelectorAll("span").forEach((e) => e.remove()); [[r.width > 420 ? "Friday" : "", 1080], ["Saturday", D], ["Sunday", 2 * D]].forEach(([n, t]) => { const e = document.createElement("span"); e.innerHTML = `<b>${n}</b>`; e.style.left = px(t) / d + "px"; $("track").append(e); }); for (const t of [D + 720, 2 * D + 720]) { const e = document.createElement("span"); e.innerHTML = "<small>noon</small>"; e.style.left = px(t) / d - 16 + "px"; $("track").append(e); }
+}
+function setTime(t) { now = clamp(t, ...SPAN); follows = true; const l = lightAt(now); $("time").value = now; $("time").setAttribute("aria-valuetext", when(now)); $("hh").textContent = clock(floor(now / 5) * 5); $("day").textContent = DAYS[floor(now / D)]; $("app").classList.toggle("night", l.night > .6); document.body.style.background = l.night > .6 ? "#0e2436" : ""; follow(); const m = floor(now / 15); if (m !== setTime.m) { setTime.m = m; pinText(); if (picked) card.call(null, 0); } }
+$("time").addEventListener("input", (e) => { goal = null; play(false); setTime(+e.target.value); ask(); });
+function play(on) { playing = on; $("play").setAttribute("aria-label", on ? "Pause" : "Play the weekend"); $("play").querySelector("path").setAttribute("d", on ? "M4 2h4.5v16H4zM11.5 2H16v16h-4.5z" : "M5 2.5v15l12.5-7.5z"); if (on) { goal = null; if (now >= SPAN[1] - 5) now = SPAN[0]; ask(); } }
+$("play").addEventListener("click", () => play(!playing));
+
+/* ---------- frames ---------- */
+const ferryAt = (t) => { const m = ((t % D) - 500 + D) % 120, h = t % D / 60; if (h < 7.6 || h > 21.4) return [90, 0, 70]; const s = m < 15 ? 0 : m < 60 ? (m - 15) / 45 : m > 85 ? (120 - m) / 35 : 2, k = s * s * (1.6 - .6 * min(1, s)); return [18.3 + k * 38, 0, shore(21.5) + 7.5 + k * 26]; };
+let queued = 0, last = 0, run = 3, slow = 0, follows = true;
+function draw() { paint(lightAt(now), run, ferryAt(now)); draw2d(); }
+function tick(t) {
+  queued = 0; const dt = min(.05, (t - last) / 1000), gap = t - last; last = t; if (!still.matches) run += dt;
+  if (goal !== null) { const d = goal - now; if (abs(d) < 2 || still.matches) { setTime(goal); goal = null; } else setTime(now + d * min(1, dt * 4.5) + Math.sign(d)); } else if (playing) { setTime(now + dt * 34); if (now >= SPAN[1]) play(false); }
+  if (follows && meAt && W < 700) { look(meAt, still.matches ? 1 : .08); if (goal === null && !playing && abs(cam.x - meAt[0]) < .2) follows = false; }
+  draw(); if (goal !== null || playing) return ask(); if (still.matches || document.hidden || slow > 5) return; const s = performance.now(); setTimeout(() => { slow = performance.now() - s > 90 || gap > 160 ? slow + 1 : 0; ask(); }, 16);
+}
+const ask = () => { if (!queued) queued = requestAnimationFrame(tick); };
+function fit() { const r = map.getBoundingClientRect(), d = min(2, devicePixelRatio || 1); W = r.width; H = r.height; fits++; view.width = round(W * d); view.height = round(H * d); $("route").setAttribute("viewBox", `0 0 ${W} ${H}`); K = max(W / 84, H / (W < 500 ? 40 : 55)); limit(); marks(); draw2d(); ask(); }
+function limit() { const hw = W / K / 2; cam.x = clamp(cam.x, min(4.5, -44 + hw), max(4.5, 50 - hw)); cam.z = clamp(cam.z, -2, 16); }
+let grab = null; /* drag the map to look around */
+map.addEventListener("pointerdown", (e) => { if (e.target.closest("button, .card")) return; follows = false; grab = { x: e.clientX, y: e.clientY, cx: cam.x, cz: cam.z }; map.setPointerCapture(e.pointerId); });
+map.addEventListener("pointermove", (e) => { if (!grab) return; const dx = (e.clientX - grab.x) / K, dy = (e.clientY - grab.y) / K / sin(TILT); cam.x = grab.cx - dx * cos(YAW) - dy * sin(YAW); cam.z = grab.cz + dx * sin(YAW) - dy * cos(YAW); limit(); ask(); });
+for (const t of ["pointerup", "pointercancel"]) map.addEventListener(t, () => { grab = null; });
+addEventListener("keydown", (e) => { if (e.key === "Escape") { if (picked) pick(null); else if (swapping !== null) { swapping = null; panel(); } } if (e.key === " " && !e.target.matches("button, input")) { e.preventDefault(); play(!playing); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { last = performance.now(); ask(); } }); still.addEventListener("change", ask);
+setTime(now); new ResizeObserver(fit).observe(map); fit();
+</script>
+</body>
+</html>

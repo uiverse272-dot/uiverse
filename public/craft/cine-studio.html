@@ -1,0 +1,1292 @@
+<!doctype html>
+<!-- Film studio portfolio — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     The site of an invented photography and film studio, seen through a camera. Every picture is made here with WebGL.
+     Pull focus with the pointer or the scale on the right, change ISO, shutter and aperture and the picture answers,
+     stop the recording, open a film and scrub it, and fill in the slate to start a project. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Meridew is an invented photography and film studio. Pull focus, change the exposure and scrub the films.">
+<title>Meridew — Photography and film</title>
+<style>
+  :root {
+    --bg: #0b0b0a; --raise: #121211; --line: rgba(240, 232, 214, .15); --line-2: rgba(240, 232, 214, .34);
+    --ink: #f5efe1; --soft: #bcb5a5; --dim: #918a7c; --cream: #f9e3b1; --rec: #ff4a32;
+    --serif: Didot, "Bodoni MT Condensed", "Bodoni MT", "Bodoni 72", "Playfair Display", "Times New Roman", "Liberation Serif", Times, serif;
+    --sans: "Helvetica Neue", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sx: .66;                      /* how far the serif is squeezed; the script measures the font it got and corrects this */
+    --pad: 76px; --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--ink); font: 400 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; text-align: inherit; }
+  a { color: inherit; text-decoration: none; }
+  ul, ol { list-style: none; }
+  canvas { display: block; }
+  :focus-visible { outline: 2px solid var(--cream); outline-offset: 4px; }
+  [tabindex="-1"]:focus { outline: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .mono { font: 400 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 0 var(--pad); }
+
+  /* the condensed Didone: any Didot, Bodoni or Times, squeezed. The box is widened first so lines still wrap at the true edge. */
+  .cond { display: block; width: calc(100% / var(--sx)); transform: scaleX(var(--sx)); transform-origin: 0 0; font: 400 80px/.9 var(--serif); letter-spacing: -.034em; word-spacing: .07em; text-transform: uppercase; -webkit-text-stroke: .008em currentColor; }
+  .cond i, .cond em { font-style: italic; letter-spacing: -.045em; }
+  .cond.num { letter-spacing: 0; font-variant-numeric: lining-nums; }
+  .cond.mid { transform-origin: 50% 0; margin-left: calc((100% - 100% / var(--sx)) / 2); text-align: center; }
+
+  /* viewfinder parts */
+  .fr { position: relative; }
+  .fr::before, .fr::after { content: ""; position: absolute; z-index: 2; inset: var(--in, 14px); pointer-events: none; opacity: .75;
+    --c: var(--ink); --l: var(--len, 14px);
+    background: linear-gradient(var(--c), var(--c)) 0 0 / var(--l) 1px, linear-gradient(var(--c), var(--c)) 0 0 / 1px var(--l), linear-gradient(var(--c), var(--c)) 100% 0 / var(--l) 1px, linear-gradient(var(--c), var(--c)) 100% 0 / 1px var(--l),
+      linear-gradient(var(--c), var(--c)) 0 100% / var(--l) 1px, linear-gradient(var(--c), var(--c)) 0 100% / 1px var(--l), linear-gradient(var(--c), var(--c)) 100% 100% / var(--l) 1px, linear-gradient(var(--c), var(--c)) 100% 100% / 1px var(--l);
+    background-repeat: no-repeat; transition: inset .35s var(--ease), opacity .25s; }
+  .fr::after { display: none; }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--cream); flex: none; }
+  .dot.rec { background: var(--rec); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 14px; min-height: 48px; padding: 0 22px; font: 400 13px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; border: 1px solid var(--line-2); transition: background-color .2s, color .2s, border-color .2s; }
+  .btn:hover { border-color: var(--ink); background: rgba(245, 239, 225, .08); }
+  .btn::after { content: "→"; font-family: var(--sans); transition: transform .25s var(--ease); }
+  .btn:hover::after { transform: translateX(4px); }
+  .btn.plain::after { display: none; }
+  .btn.cream { background: var(--cream); border-color: var(--cream); color: #14110a; }
+  .btn.cream:hover { background: #fff0c9; border-color: #fff0c9; }
+  .link { display: inline-flex; gap: 10px; align-items: center; min-height: 40px; font: 400 13px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; }
+  .link span { padding-bottom: 5px; border-bottom: 1px solid var(--line-2); transition: border-color .2s; }
+  .link:hover span { border-color: var(--cream); }
+  .slug { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--soft); }
+  .slug > :first-child { display: flex; align-items: center; gap: 12px; color: var(--ink); }
+  canvas[data-still] { width: 100%; height: 100%; background: radial-gradient(120% 90% at 70% 20%, var(--fall, #3a4a50), #0b0b0a 70%); }
+
+  /* ── hero ── */
+  .hero { position: relative; height: 100svh; min-height: 720px; max-height: 980px; overflow: hidden; isolation: isolate; border-bottom: 1px solid var(--line); --in: 22px; --len: 18px; }
+  .hero > canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; background: radial-gradient(60% 50% at 60% 40%, #4a3a26, #10191c 60%, #0b0b0a); }
+  .hero .shade { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(11, 11, 10, .66), rgba(11, 11, 10, 0) 25%, rgba(11, 11, 10, .12) 48%, rgba(11, 11, 10, .84) 88%, #0b0b0a), linear-gradient(90deg, rgba(11, 11, 10, .34), rgba(11, 11, 10, 0) 55%); }
+  .hero-in { height: 100%; max-width: 1440px; margin: 0 auto; padding: 32px var(--pad) 0; display: flex; flex-direction: column; }
+  nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; margin-left: -22px; margin-right: -22px; }
+  .name { min-height: 40px; display: inline-flex; align-items: center; gap: 14px; justify-self: start; }
+  .name .cond { width: auto; font-size: 34px; line-height: 1; letter-spacing: -.01em; margin-right: calc((var(--sx) - 1) * 100%); }
+  nav ul { display: flex; gap: 40px; }
+  nav li a { display: inline-flex; align-items: center; min-height: 40px; gap: 9px; font: 400 13px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; }
+  nav li a small { font-size: 13px; color: var(--soft); }
+  nav li a span { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; padding: 4px 0; transition: background-size .25s var(--ease); }
+  nav li a:hover span { background-size: 100% 1px; }
+  nav .btn { justify-self: end; }
+  .where { display: flex; justify-content: space-between; margin-top: 44px; }
+  .where > :first-child { display: flex; gap: 12px; align-items: center; }
+  .where > :last-child { text-align: right; line-height: 1.8; }
+  .where span span { color: var(--soft); }
+  h1.cond { font-size: clamp(56px, 12vw, 178px); line-height: .885; margin: auto 0 0 -.03em; text-shadow: 0 0 40px rgba(0, 0, 0, .35); }
+  h1 span { display: block; white-space: nowrap; }
+  .lede { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px 48px; margin-top: 44px; padding-top: 32px; border-top: 1px solid var(--line-2); }
+  .lede p { max-width: 27em; font-size: 20px; line-height: 1.5; text-wrap: balance; }
+  .lede div { display: grid; grid-template-columns: auto auto; gap: 14px; }
+  .lede small { grid-column: 1 / -1; text-align: right; color: var(--soft); }
+  .bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: 34px -34px 0; height: 66px; font: 400 13px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+  .step output { text-transform: none; }
+  .bar button { min-height: 40px; }
+  .cut { display: inline-flex; align-items: center; gap: 10px; justify-self: start; padding: 0 8px; }
+  .cut .dot { animation: blink 1.6s steps(1) infinite; }
+  .cut[aria-pressed="false"] .dot { animation: none; background: none; box-shadow: 0 0 0 1px var(--ink); }
+  @keyframes blink { 60% { opacity: .15; } }
+  .expo { display: flex; gap: 22px; }
+  .step { display: flex; align-items: center; }
+  .step output { min-width: 4.4em; text-align: center; }
+  .step button { width: 30px; display: grid; place-items: center; color: var(--soft); transition: color .15s; }
+  .step button:hover:not(:disabled) { color: var(--cream); }
+  .step button:disabled { opacity: .3; cursor: default; }
+  .step svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+  .af { display: inline-flex; gap: 22px; align-items: center; justify-self: end; }
+  .af button { display: inline-flex; align-items: center; gap: 10px; padding: 0 8px; }
+  .af button i { width: 7px; height: 7px; background: var(--cream); }
+  .af button[aria-pressed="false"] i { background: none; box-shadow: 0 0 0 1px var(--cream); }
+  .af span { color: var(--soft); }
+
+  .scale { position: absolute; top: 24%; height: 46%; font: 400 11px/1 var(--mono); color: var(--soft); }
+  .scale.f { right: max(24px, calc(50% - 696px)); width: 44px; touch-action: none; cursor: ns-resize; }
+  .scale.e { left: max(24px, calc(50% - 696px)); width: 44px; }
+  .scale ol { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
+  .scale li { display: flex; align-items: center; gap: 7px; height: 1px; }
+  .scale li::before { content: ""; width: 9px; height: 1px; background: var(--line-2); flex: none; }
+  .scale.f li { flex-direction: row-reverse; }
+  .scale b { position: absolute; width: 11px; height: 1px; background: var(--cream); box-shadow: 0 0 0 .5px var(--cream); }
+  .scale.f b { right: 0; } .scale.e b { left: 0; }
+  .scale b::after { content: ""; position: absolute; top: -4px; border: 4.5px solid transparent; }
+  .scale.f b::after { left: 100%; border-right-color: var(--cream); } .scale.e b::after { right: 100%; border-left-color: var(--cream); }
+  .ret { position: absolute; z-index: 0; left: 0; top: 0; width: 84px; height: 58px; margin: -29px 0 0 -42px; pointer-events: none; opacity: 0; transition: opacity .3s; --in: 0px; --len: 11px; }
+  .ret.on { opacity: 1; } .ret.lock { --c: var(--cream); }
+  .ret::before { --c: var(--cream); opacity: 1; }
+  .ret span { position: absolute; left: 0; top: 64px; font: 400 11px/1 var(--mono); color: var(--cream); white-space: nowrap; }
+
+  /* ── work ── */
+  section { scroll-margin-top: 0; }
+  .work { padding-top: 76px; }
+  .head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 48px; align-items: end; padding: 68px 0 72px; }
+  h2.cond { font-size: clamp(52px, 7.4vw, 108px); line-height: .9; }
+  .head p { font-size: 20px; line-height: 1.5; color: var(--soft); text-wrap: pretty; max-width: 24em; padding-bottom: 6px; }
+  .films { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 64px 28px; }
+  .film { display: block; width: 100%; }
+  .film:nth-child(1), .film:nth-child(4), .film:nth-child(5) { grid-column: span 7; }
+  .film:nth-child(2), .film:nth-child(3), .film:nth-child(6) { grid-column: span 5; }
+  .pic { position: relative; height: 560px; overflow: hidden; background: var(--raise); --in: 18px; --len: 18px; }
+  .film:nth-child(n+3) .pic { height: 470px; }
+  .film:hover .pic { --in: 12px; }
+  .film .no { position: absolute; z-index: 3; top: 30px; left: 34px; right: 34px; display: flex; justify-content: space-between; text-shadow: 0 0 8px rgba(0, 0, 0, .8); }
+  .head-line { position: absolute; z-index: 3; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--cream); transform: scaleX(0); transform-origin: 0 0; opacity: 0; transition: opacity .2s; }
+  .film:hover .head-line { opacity: 1; }
+  .cap { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding-top: 20px; }
+  .cap h3 { min-width: 0; flex: 1; }
+  h3.cond, .cond.ft { font-size: 46px; line-height: .95; }
+  .cap .mono { color: var(--soft); text-align: right; line-height: 1.6; }
+
+  /* ── studio ── */
+  .studio { margin-top: 150px; padding-bottom: 150px; }
+  .duo { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 92px; align-items: center; padding-top: 72px; }
+  .duo figure { position: relative; padding: 0 74px 74px 0; }
+  .duo .big { height: 690px; } .duo .small { position: absolute; right: 0; bottom: 0; width: 46%; height: 290px; box-shadow: 0 0 0 10px var(--bg); --in: 12px; --len: 11px; }
+  .duo .pic { background: var(--raise); }
+  .duo h2 { margin-bottom: 40px; }
+  .duo .lead { font-size: 20px; line-height: 1.5; text-wrap: pretty; }
+  .duo p + p { margin-top: 18px; color: var(--soft); }
+  .rules { margin-top: 36px; border-top: 1px solid var(--line); }
+  .rules li { border-bottom: 1px solid var(--line); }
+  .rules button { display: grid; grid-template-columns: 44px 1fr 16px; align-items: center; width: 100%; min-height: 56px; }
+  .rules button .mono { color: var(--dim); }
+  .rules button::after { content: "+"; font: 300 22px/1 var(--sans); color: var(--soft); transition: transform .25s var(--ease); }
+  .rules button[aria-expanded="true"]::after { transform: rotate(45deg); }
+  .rules .ans { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .35s var(--ease), visibility .35s; }
+  .rules .ans p { overflow: hidden; margin: 0; padding: 0 24px 0 44px; }
+  .rules .open .ans { grid-template-rows: 1fr; visibility: visible; } .rules .open .ans p { padding-bottom: 20px; }
+
+  /* ── between the takes ── */
+  .takes .head { padding: 56px 0 60px; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .grid button { position: relative; height: clamp(190px, 25vw, 400px); overflow: hidden; --in: 14px; --len: 12px; }
+  .grid button:hover { --in: 9px; }
+  .grid button:focus-visible, .film:focus-visible { outline-offset: -3px; z-index: 3; }
+  .grid .t { position: absolute; z-index: 3; left: 26px; right: 26px; bottom: 24px; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .25s var(--ease); text-shadow: 0 0 6px #000; }
+  .grid .t::before { content: ""; position: absolute; z-index: -1; inset: -40px -26px -24px; background: linear-gradient(transparent, rgba(0, 0, 0, .78)); }
+  .grid button:hover .t, .grid button:focus-visible .t { opacity: 1; transform: none; }
+
+  /* ── contact ── */
+  .contact { position: relative; isolation: isolate; padding: 130px 0 120px; overflow: hidden; --in: 26px; --len: 20px; }
+  .contact > canvas { position: absolute; inset: 0; z-index: -2; }
+  .contact > .shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(#0b0b0a, rgba(11, 11, 10, .35) 40%, rgba(11, 11, 10, .72)); }
+  .contact .ctr { text-align: center; }
+  .contact h2 { font-size: clamp(56px, 9vw, 132px); margin-top: 26px; }
+  .contact .ctr p { max-width: 30em; margin: 34px auto 0; font-size: 19px; }
+  .desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); max-width: 1120px; margin: 72px auto 0; background: rgba(11, 11, 10, .86); border: 1px solid var(--line); }
+  form { padding: 36px 40px 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px 28px; align-content: start; }
+  .f { display: grid; gap: 6px; align-content: start; } .f.w { grid-column: 1 / -1; }
+  .f label, .f legend { color: var(--soft); padding: 0; }
+  .f input[type="text"], .f input[type="email"], .f select, .f textarea { width: 100%; min-height: 46px; padding: 8px 0; font-size: 18px; background: none; border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0; transition: border-color .2s; }
+  .f select { appearance: none; background: linear-gradient(45deg, transparent 50%, var(--soft) 50%) calc(100% - 11px) 55% / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, var(--soft) 50%) calc(100% - 5px) 55% / 6px 6px no-repeat; }
+  .f select option { background: #161614; }
+  .f textarea { resize: vertical; min-height: 84px; line-height: 1.45; }
+  .f :is(input, select, textarea):focus { outline: none; border-color: var(--cream); box-shadow: 0 1px 0 var(--cream); }
+  .f [aria-invalid="true"] { border-color: var(--rec) !important; }
+  .err { min-height: 18px; font-size: 14px; line-height: 18px; color: #ff9c8c; }
+  fieldset { border: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+  .chips label { position: relative; color: var(--ink); }
+  .chips input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+  .chips span { display: flex; align-items: center; min-height: 42px; padding: 0 16px; border: 1px solid var(--line-2); font: 400 13px/1 var(--mono); letter-spacing: .04em; }
+  .chips input:checked + span { background: var(--cream); color: #14110a; border-color: var(--cream); }
+  .chips input:focus-visible + span { outline: 2px solid var(--cream); outline-offset: 3px; }
+  form .btn { grid-column: 1 / -1; min-height: 54px; }
+  .slate { position: relative; border-left: 1px solid var(--line); padding: 96px 36px 36px; display: grid; align-content: center; }
+  .board { position: relative; background: #171816; border-radius: 3px; box-shadow: 0 30px 60px -20px #000, inset 0 1px 0 rgba(255, 255, 255, .09); font: 400 11px/1.3 var(--mono); color: #cfc9ba; text-transform: uppercase; letter-spacing: .05em; }
+  .stick { height: 34px; border-radius: 3px 3px 0 0; background: repeating-linear-gradient(115deg, #efe9da 0 34px, #171816 34px 68px); }
+  .stick.top { position: absolute; left: 0; right: 0; bottom: 100%; transform-origin: 2% 100%; transform: rotate(-17deg); transition: transform .5s var(--ease); background: repeating-linear-gradient(65deg, #efe9da 0 34px, #171816 34px 68px); }
+  .clap .stick.top { transform: rotate(0); transition: transform .11s cubic-bezier(.7, 0, 1, .6); }
+  .board dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .board div { padding: 10px 12px 12px; border-top: 1px solid rgba(240, 232, 214, .2); border-left: 1px solid rgba(240, 232, 214, .2); min-width: 0; }
+  .board .w { grid-column: 1 / -1; } .board .w, .board .l { border-left: 0; }
+  .board dd { font: 400 25px/1.15 "Marker Felt", "Segoe Print", "Bradley Hand", var(--sans); letter-spacing: 0; text-transform: none; color: #fbf7ea; min-height: 29px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .board .w dd { font-size: 31px; }
+  .done { grid-column: 1 / -1; display: grid; gap: 18px; justify-items: start; }
+  .done h3 { width: calc(100% / var(--sx)); }
+  footer { border-top: 1px solid var(--line); padding: 30px 0 34px; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 32px; color: var(--soft); }
+  footer a, footer button { min-height: 40px; display: inline-flex; align-items: center; color: var(--ink); }
+
+  /* ── the viewer ── */
+  dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; background: #060606; color: var(--ink); overflow: auto; }
+  dialog::backdrop { background: #060606; }
+  .v { min-height: 100%; max-width: 1360px; margin: 0 auto; padding: 18px 40px 26px; display: grid; grid-template-rows: auto 1fr auto auto; gap: 16px; }
+  .v-top { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .v-top h2 { font-size: 40px; flex: 1; }
+  .ib { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line-2); flex: none; transition: border-color .2s, background-color .2s; }
+  .ib:hover { border-color: var(--ink); background: rgba(245, 239, 225, .08); }
+  .ib svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .stage { position: relative; min-height: 220px; --in: 16px; --len: 20px; display: grid; place-items: center; }
+  .stage .pic { width: min(100%, calc((100dvh - 330px) * 1.85)); height: auto; aspect-ratio: 1.85; }
+  .stage canvas { width: 100%; height: 100%; }
+  .stage .hud { position: absolute; z-index: 3; left: 32px; right: 32px; bottom: 28px; display: flex; justify-content: space-between; text-shadow: 0 0 6px #000; font-variant-numeric: tabular-nums; }
+  .reel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; }
+  .reel .grp { display: flex; gap: 8px; }
+  .strip { position: relative; height: 66px; background: #14110d; cursor: ew-resize; touch-action: none; padding: 8px 0; }
+  .strip::before, .strip::after { content: ""; position: absolute; left: 0; right: 0; height: 4px; background: repeating-linear-gradient(90deg, rgba(245, 239, 225, .5) 0 6px, transparent 6px 13px); }
+  .strip::before { top: 2px; } .strip::after { bottom: 2px; }
+  .strip .fs { display: flex; gap: 3px; height: 100%; } .strip canvas { flex: 1; min-width: 0; width: 0; height: 100%; }
+  .strip b { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--cream); box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); }
+  .strip b::before { content: ""; position: absolute; left: -5px; top: -3px; border: 6px solid transparent; border-top-color: var(--cream); }
+  .notes { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 56px; align-items: start; }
+  .notes p { max-width: 38em; min-height: 3.1em; }
+  .notes dl { display: flex; gap: 36px; } .notes dt { color: var(--dim); } .notes dd { margin-top: 4px; }
+
+  .js .rise { opacity: 0; transform: translateY(26px); transition: opacity .7s ease-out, transform .9s var(--ease); } .js .rise.in { opacity: 1; transform: none; }
+
+  @media (max-width: 1180px) {
+    :root { --pad: 60px; }
+    nav ul { gap: 26px; } .expo { gap: 8px; } .duo { gap: 56px; } .duo .big { height: 560px; } .duo .small { height: 230px; }
+    .pic { height: 440px; } .film:nth-child(n+3) .pic { height: 370px; } .af span { display: none; }
+    h3.cond, .cond.ft { font-size: 38px; } h1.cond { font-size: 11.2vw; }
+  }
+  @media (max-width: 860px) {
+    :root { --pad: 40px; } .scale.e { display: none; } .scale.f { right: 0; width: 40px; } .scale.f li { padding-right: 12px; } .scale.f b { right: 12px; }
+    h1.cond { font-size: 11vw; } nav { grid-template-columns: 1fr auto; margin: 0; } nav ul { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line-2); padding-top: 6px; }
+    .where { margin-top: 24px; } .hero { min-height: 760px; } .hero-in { padding-top: 28px; }
+    .bar { grid-template-columns: 1fr auto; margin: 24px -8px 0; height: auto; padding-bottom: 26px; } .expo { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; } .step button { width: 40px; }
+    .lede { grid-template-columns: 1fr; margin-top: 30px; padding-top: 24px; } .lede div { justify-content: start; } .lede small { text-align: left; }
+    .head, .duo, .desk { grid-template-columns: 1fr; gap: 32px; } .head { padding: 48px 0; }
+    .grid { grid-template-columns: 1fr 1fr; } .grid button { height: 44vw; } .grid .t { opacity: 1; transform: none; }
+    .slate { border-left: 0; border-top: 1px solid var(--line); } .desk { gap: 0; }
+    .studio { margin-top: 100px; padding-bottom: 100px; }
+    .v { padding: 14px 20px 24px; } .stage .pic { width: 100%; aspect-ratio: 1.5; } .notes { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    :root { --pad: 24px; } body { font-size: 16px; }
+    .hero { --in: 12px; max-height: none; min-height: 790px; height: 100svh; } .hero-in { padding-top: 24px; }
+    nav .btn { min-height: 42px; padding: 0 14px; font-size: 12px; gap: 8px; } nav li a { font-size: 12px; gap: 6px; } nav li a small { display: none; } .name .cond { font-size: 28px; }
+    .where > :last-child { display: none; } .where { margin-top: 18px; }
+    h1.cond { font-size: 15.2vw; line-height: .9; } h1 span { display: inline; white-space: normal; }
+    .lede { margin-top: 22px; padding-top: 18px; gap: 18px; } .lede p { font-size: 17px; } .lede div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; width: 100%; } .lede .btn { padding: 0 10px; font-size: 12px; gap: 8px; } .lede small { display: none; }
+    .bar { font-size: 12px; margin-top: 14px; } .expo { gap: 8px; } .step { position: relative; flex: 1; border: 1px solid var(--line); } .step button { flex: 1; } .step button:first-child { justify-items: start; padding-left: 10px; } .step button:last-child { justify-items: end; padding-right: 10px; } .step output { position: absolute; inset: 0; min-width: 0; display: grid; place-items: center; pointer-events: none; }
+    .scale.f { top: 196px; height: auto; bottom: 496px; min-height: 90px; } .scale li { font-size: 0; }
+    .work { padding-top: 48px; } h2.cond { font-size: 14.6vw; } .head p, .duo .lead { font-size: 18px; }
+    .films { gap: 40px 0; } .films .film:nth-child(n) { grid-column: 1 / -1; } .film .pic, .film:nth-child(n+3) .pic { height: 74vw; } .cap { padding-top: 14px; }
+    .duo figure { padding: 0 28px 48px 0; } .duo .big { height: 116vw; } .duo .small { height: 40vw; }
+    .contact h2 { font-size: 12.6vw; } form { padding: 26px 20px 34px; grid-template-columns: minmax(0, 1fr); gap: 14px; } .slate { padding: 112px 20px 26px; } .contact { padding: 96px 0 72px; --in: 12px; } .board dd { font-size: 20px; } .board .w dd { font-size: 25px; }
+    .v-top h2 { font-size: 32px; } .reel { grid-template-columns: auto 1fr auto; } .reel .strip { grid-column: 1 / -1; grid-row: 1; } .reel .grp:last-child { grid-column: 3; } .stage .hud { left: 26px; right: 26px; bottom: 24px; } .notes dl { flex-wrap: wrap; gap: 14px 28px; } .stage .pic { aspect-ratio: 1.2; }
+  }
+  @media (max-width: 350px) { nav .btn { display: none; } .where { font-size: 11px; } .lede .btn { font-size: 11px; padding: 0 4px; } .bar { font-size: 11px; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } .js .rise { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<header class="hero fr" id="top">
+  <canvas id="view" aria-hidden="true"></canvas><div class="shade"></div>
+  <div class="ret fr" id="ret" aria-hidden="true"><span></span></div>
+  <div class="hero-in">
+    <nav aria-label="Main">
+      <a class="name" href="#top"><i class="dot"></i><span class="cond">Meridew</span></a>
+      <ul>
+        <li><a href="#work"><small>01</small><span>Work</span></a></li>
+        <li><a href="#studio"><small>02</small><span>Studio</span></a></li>
+        <li><a href="#takes"><small>03</small><span>Takes</span></a></li>
+        <li><a href="#contact"><small>04</small><span>Contact</span></a></li>
+      </ul>
+      <a class="btn" href="#contact">Book a scout</a>
+    </nav>
+    <div class="where mono">
+      <span><i class="dot"></i>Photographs / Films / Long nights</span>
+      <span>N 41.1496° / W 8.6110°<br><span>Studio 02 — Porto</span></span>
+    </div>
+    <h1 class="cond"><span>Some pictures only </span><span><i>come out</i> at night.</span></h1>
+    <div class="lede">
+      <p>Meridew is a small photography and film studio. We work late, use the light that is there, and wait for it when it isn’t.</p>
+      <div>
+        <a class="btn cream" href="#work">See the films</a><a class="btn" href="#contact">Start a project</a>
+        <small class="mono">Based in Porto · Travels by train</small>
+      </div>
+    </div>
+    <div class="bar">
+      <button class="cut" id="rec" aria-pressed="true" aria-label="Recording. Press to stop or start the camera"><i class="dot rec"></i><span id="rec-t">REC</span> <span id="tc">00:00:00:00</span></button>
+      <div class="expo" id="expo"></div>
+      <div class="af"><button id="af" aria-pressed="false"><i></i><span id="af-t" style="color:inherit;display:inline">AF pointer</span></button><span id="frame">Frame 0000 / 2880</span></div>
+    </div>
+  </div>
+  <div class="scale e" aria-hidden="true"><ol><li>+3</li><li>+2</li><li>+1</li><li>0</li><li>−1</li><li>−2</li><li>−3</li></ol><b id="ev"></b></div>
+  <div class="scale f" id="focus" role="slider" tabindex="0" aria-label="Focus distance" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><ol><li>∞</li><li>30</li><li>12</li><li>5</li><li>2.5</li><li>1.2</li><li>.7</li><li>.4</li></ol><b></b></div>
+</header>
+
+<main>
+  <section class="work wrap" id="work">
+    <div class="slug mono"><span><i class="dot"></i>Selected work</span><span>SC 01 / 04</span></div>
+    <div class="head"><h2 class="cond">Shot slowly,<br><i>shown</i> quietly.</h2><p>Six films that are mostly weather. Move across a picture to run it, or open one to scrub it frame by frame.</p></div>
+    <div class="films" id="films"></div>
+  </section>
+
+  <section class="studio wrap" id="studio">
+    <div class="slug mono"><span><i class="dot"></i>The studio</span><span>SC 02 / 04</span></div>
+    <div class="duo">
+      <figure class="rise"><div class="pic big fr"><canvas data-still="rig" data-t="2" role="img" aria-label="A camera operator in silhouette against a sunlit wall"></canvas></div><div class="pic small fr" data-play><canvas data-still="lens" data-t="2" data-s=".3" role="img" aria-label="The front glass of a camera lens"></canvas></div></figure>
+      <div>
+        <h2 class="cond">Two rooms,<br><i>one darkroom,</i><br>no hurry.</h2>
+        <p class="lead">We are a crew of five with old lenses and good coats. We light with what is already in the room and take out what the picture can do without.</p>
+        <p>That means fewer set-ups in a day, longer takes, and a first cut that already looks like the last one.</p>
+        <ul class="rules" id="rules"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="takes" id="takes">
+    <div class="wrap"><div class="slug mono"><span><i class="dot"></i>The process</span><span>SC 03 / 04</span></div>
+    <div class="head"><h2 class="cond">What happens<br><i>between the takes.</i></h2><p>Prints on the line, a lamp in the smoke, the chair before anyone sits in it. Eight frames from the working day.</p></div></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="contact fr" id="contact">
+    <canvas data-still="leak" data-t="3" aria-hidden="true"></canvas><div class="shade"></div>
+    <div class="wrap">
+      <div class="ctr"><span class="mono"><i class="dot" style="margin-right:12px;vertical-align:2px"></i>SC 04 / 04 — Your turn</span>
+      <h2 class="cond mid">Tell us what you<br><i>keep on seeing.</i></h2><p>A place, a face, a bit of weather. One sentence is enough to start; we fill in the slate as you type.</p></div>
+      <div class="desk">
+        <form id="form" novalidate>
+          <div class="f"><label class="mono" for="n">Your name</label><input type="text" id="n" name="n" autocomplete="name" required><p class="err" id="n-e"></p></div>
+          <div class="f"><label class="mono" for="m">Email</label><input type="email" id="m" name="m" autocomplete="email" required><p class="err" id="m-e"></p></div>
+          <fieldset class="f w"><legend class="mono">What is it?</legend><div class="chips" id="kinds"></div></fieldset>
+          <div class="f w"><label class="mono" for="w">When</label><select id="w" name="w"></select></div>
+          <div class="f w"><label class="mono" for="d">The picture in your head</label><textarea id="d" name="d" rows="3" required></textarea><p class="err" id="d-e"></p></div>
+          <button class="btn cream">Clap the slate</button>
+        </form>
+        <div class="slate" aria-hidden="true"><div class="board" id="board"><div class="stick top"></div><div class="stick"></div>
+          <dl><div class="w"><dt>Picture</dt><dd id="b-d"></dd></div><div class="l"><dt>Roll</dt><dd id="b-r">A014</dd></div><div><dt>Scene</dt><dd id="b-k"></dd></div><div><dt>Take</dt><dd id="b-t">1</dd></div><div class="w"><dt>For</dt><dd id="b-n"></dd></div><div class="w"><dt>Date</dt><dd id="b-w" style="font-size:22px"></dd></div></dl></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="mono"><div class="wrap"><span>Meridew — an invented studio</span><span>Porto <time id="porto"></time></span><button class="mono" id="mail">hello@meridew.example</button><a href="#top">Back to the first frame ↑</a></div></footer>
+<p class="sr" id="live" role="status"></p>
+
+<dialog id="dlg" aria-labelledby="v-n">
+  <div class="v">
+    <div class="v-top"><span class="mono" id="v-no"></span><h2 class="cond" id="v-n" tabindex="-1"></h2><button class="ib" id="v-x" aria-label="Close the viewer"><svg viewBox="0 0 16 16"><path d="m2 2 12 12M14 2 2 14"/></svg></button></div>
+    <div class="stage"><div class="pic fr"><canvas id="v-c" role="img"></canvas><div class="hud mono"><span id="v-tc"></span><span id="v-st"></span></div></div></div>
+    <div class="reel">
+      <div class="grp"><button class="ib" id="v-p" aria-label="Play"><svg viewBox="0 0 16 16"><path d="M4 2v12M12 2v12"/></svg></button><button class="ib" id="v-b" aria-label="Back one frame"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button><button class="ib" id="v-f" aria-label="Forward one frame"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button></div>
+      <div class="strip" id="strip" role="slider" tabindex="0" aria-label="Scrub the film" aria-valuemin="0"><div class="fs"></div><b></b></div>
+      <div class="grp"><button class="btn plain" id="v-prev">Previous</button><button class="btn plain" id="v-next">Next</button></div>
+    </div>
+    <div class="notes"><p id="v-d"></p><dl class="mono" id="v-l"></dl></div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+"use strict";
+/* ── the film lab ─────────────────────────────────────────────────────
+   One hidden WebGL canvas develops every picture on the page. A scene is a
+   small piece of GLSL that fills in `vec3 shot(vec2 p)`: p is centred, y up,
+   and the frame is 1 unit high. The lab then adds what a lens and a film
+   stock add: glow, red halation round the highlights, grade, vignette, grain.
+   develop(name, target canvas, options) draws one frame; false = no WebGL. */
+const LENS = `precision highp float;
+uniform vec2 size; uniform float T, S; uniform vec4 A, B, M;
+uniform sampler2D plate, under;
+#define sm smoothstep
+float h1(float p){ p = fract(p * .1031); p *= p + 33.33; return fract(p * (p + p)); }
+float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 h22(vec2 p){ return vec2(h2(p), h2(p + 71.7)); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+float fb(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++) { s += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= .5; } return s; }
+float fb3(vec2 p){ return .57 * n2(p) + .29 * n2(p * 2.03 + 5.1) + .14 * n2(p * 4.1 + 2.7); }
+mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+float seg(vec2 p, vec2 a, vec2 b){ vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0., 1.)); }
+/* one out-of-focus light: an even disc, a little brighter at the rim */
+float bok(vec2 d, float r){ float l = length(d), e = .003 + r * .09; return sm(r + e, r - e, l) * (.62 + .5 * pow(min(l / r, 1.), 5.)); }
+vec3 enc(vec3 c){ c = max(c, 0.); return sqrt(c / (1. + c)); }
+vec3 dec(vec3 s){ s *= s; return s / max(1. - s, .004); }
+vec2 frame(){ return (gl_FragCoord.xy - .5 * size) / size.y; }
+`;
+const SHOOT = `
+void main(){ gl_FragColor = vec4(enc(shot(frame())) + (h2(gl_FragCoord.xy + 3.) - .5) / 255., 1.); }`;
+const GLOW = `uniform sampler2D src; uniform vec2 dir; uniform float cut;
+void main(){ vec2 u = gl_FragCoord.xy / size; vec3 s = vec3(0); float w = 0.;
+  for (float i = -6.; i <= 6.; i++) { float k = exp(-i * i / 14.); vec3 c = texture2D(src, u + dir * i).rgb;
+    if (cut > 0.) { c = dec(c); c = enc(c * sm(.35, 1.4, max(c.r, max(c.g, c.b)))); } s += c * k; w += k; }
+  gl_FragColor = vec4(s / w, 1.); }`;
+const PRINT = `uniform sampler2D src, glow; uniform vec4 stock; uniform vec3 lift, gain;
+void main(){ vec2 u = gl_FragCoord.xy / size, c = u - .5; float a = size.x / size.y;
+  vec2 k = c * dot(c, c) * .006;
+  vec3 col = dec(vec3(texture2D(src, u - k).r, texture2D(src, u).g, texture2D(src, u + k).b));
+  vec3 g = dec(texture2D(glow, u).rgb);
+  col += g * (.32 * stock.y + vec3(.3, .06, .02) * stock.y);
+  col *= stock.x * mix(1., 1. - 1.15 * dot(c * vec2(min(a, 1.5) * .75, 1.), c * vec2(min(a, 1.5) * .75, 1.)), stock.w);
+  col = max(col, 0.); col = (col * (2.51 * col + .03)) / (col * (2.43 * col + .59) + .14);
+  col = pow(col, vec3(1. / 2.2));
+  float l = dot(col, vec3(.3, .59, .11));
+  col = col * mix(vec3(1.), gain, sm(.1, .9, l)) + lift * (1. - l) * (1. - l);
+  vec2 q = gl_FragCoord.xy; float s = floor(T * 24.) * 17.3;
+  float n = h2(q + s) + h2(q + s + 9.1) - 1. + .9 * (h2(floor(q * .5 + s * .37) + s) - .5);
+  col += n * stock.z * (.35 + .65 * sm(0., .35, l)) * (1.1 - l);
+  gl_FragColor = vec4(col, 1.); }`;
+
+const lab = document.createElement("canvas"), SCENES = {}, PLATES = {}, STOCK = {};
+const gl = lab.getContext("webgl", { antialias: false, alpha: false, depth: false });
+const progs = {}, bins = {}, sheets = {};
+function program(key, code) {
+  if (progs[key]) return progs[key];
+  const pr = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, LENS + code]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(key + ": " + gl.getShaderInfoLog(s));
+    gl.attachShader(pr, s);
+  }
+  gl.bindAttribLocation(pr, 0, "p"); gl.linkProgram(pr);
+  return progs[key] = { pr, at: {} };
+}
+function texture(unit) {
+  const t = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  return t;
+}
+function bin(name, w, h) {                         // an off-screen frame to draw into
+  let b = bins[name];
+  if (!b) { b = bins[name] = { fb: gl.createFramebuffer(), tex: texture(7) }; }
+  if (b.w !== w || b.h !== h) {
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, b.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, b.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b.tex, 0);
+    b.w = w; b.h = h;
+  }
+  return b;
+}
+function pass(pr, to, w, h, vals) {
+  gl.useProgram(pr.pr); gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fb : null); gl.viewport(0, 0, w, h);
+  let unit = 0;
+  for (const [k, v] of Object.entries({ size: [w, h], ...vals })) {
+    if (!(k in pr.at)) pr.at[k] = gl.getUniformLocation(pr.pr, k);
+    const at = pr.at[k];
+    if (at === null || v === undefined) continue;
+    if (typeof v === "number") gl.uniform1f(at, v);
+    else if (v.length) gl[`uniform${v.length}fv`](at, v);
+    else { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v.tex); gl.uniform1i(at, unit++); }
+  }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+if (gl) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+}
+/* A plate is a silhouette drawn with canvas and handed to the scene as a texture. */
+function sheet(name, w, h, o) {
+  const p = PLATES[name]; if (!p) return undefined;
+  const s = sheets[name] ||= { cv: document.createElement("canvas"), tex: texture(6), key: "" };
+  const key = p.live ? NaN : `${w}x${h}${o.key || ""}`;
+  if (s.key === key) return s;
+  s.key = key; if (p.size) [w, h] = p.size; s.cv.width = w; s.cv.height = h;
+  const c = s.cv.getContext("2d");
+  c.setTransform(h, 0, 0, -h, w / 2, h / 2);       // same units as the scenes
+  p.draw(c, w / h, o);
+  gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s.cv);
+  return s;
+}
+function develop(name, target, o = {}) {
+  if (!gl || gl.isContextLost()) return false;
+  const W = target.width, H = target.height, q = o.scale || 1, w = Math.max(2, Math.round(W * q)), h = Math.max(2, Math.round(H * q));
+  if (lab.width < W || lab.height < H) { lab.width = Math.max(lab.width, W); lab.height = Math.max(lab.height, H); }
+  const st = { exp: 1, glow: 1, grain: .05, vig: 1, lift: [0, 0, 0], gain: [1, 1, 1], ...STOCK[name], ...o.stock };
+  const vals = { T: o.t || 0, S: o.s ?? .5, A: o.a || [0, 0, 0, 0], B: o.b || [0, 0, 0, 0], M: o.m || [0, 0, 0, 0], plate: sheet(name, w, h, o), ...o.u };
+  if (SCENES[name + "/under"]) {
+    const uw = Math.round(w * .6), uh = Math.round(h * .6);
+    vals.under = bin("under", uw, uh); pass(program(name + "/under", SCENES[name + "/under"] + SHOOT), vals.under, uw, uh, { ...vals, under: undefined });
+  }
+  const neg = bin("neg", w, h); pass(program(name, SCENES[name] + SHOOT), neg, w, h, vals);
+  const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2), g = program("glow", GLOW), a = bin("a", bw, bh), b = bin("b", bw, bh);
+  pass(g, a, bw, bh, { src: neg, dir: [1 / bh * bh / bw, 0], cut: 1 });
+  pass(g, b, bw, bh, { src: a, dir: [0, 1 / bh], cut: 0 });
+  pass(g, a, bw, bh, { src: b, dir: [2.6 / bw, 0], cut: 0 });
+  pass(g, b, bw, bh, { src: a, dir: [0, 2.6 / bh], cut: 0 });
+  pass(program("print", PRINT), null, W, H, { T: o.t || 0, src: neg, glow: b, stock: [st.exp, st.glow, st.grain, st.vig], lift: st.lift, gain: st.gain });
+  target.getContext("2d").drawImage(lab, 0, lab.height - H, W, H, 0, 0, W, H);
+  return true;
+}
+/* Silhouettes. Limbs are tapered strokes, clothes are soft shapes over them. `figure` takes the feet, a height and a pose. */
+function limb(c, pts) {                              // pts: x, y, radius, …
+  for (let i = 0; i + 5 < pts.length; i += 3) {
+    const [x, y, r, X, Y, R] = pts.slice(i, i + 6), a = Math.atan2(Y - y, X - x), s = Math.sin(a), k = Math.cos(a);
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.beginPath(); c.arc(X, Y, R, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(x - s * r, y + k * r); c.lineTo(X - s * R, Y + k * R); c.lineTo(X + s * R, Y - k * R); c.lineTo(x + s * r, y - k * r); c.fill();
+  }
+}
+function soft(c, p) {                                // a closed curve through the middles of its corners
+  const n = p.length / 2, mid = (i) => [(p[i % n * 2] + p[(i + 1) % n * 2]) / 2, (p[i % n * 2 + 1] + p[(i + 1) % n * 2 + 1]) / 2];
+  c.beginPath(); c.moveTo(...mid(0));
+  for (let i = 1; i <= n; i++) c.quadraticCurveTo(p[i % n * 2], p[i % n * 2 + 1], ...mid(i));
+  c.fill();
+}
+const FORM = {                                       // knee, foot; elbow, hand (left then right)
+  stand: { legs: [[-.05, .27, -.062, 0], [.052, .275, .085, .006]], arms: [[-.137, .635, -.118, .5], [.14, .64, .098, .545]], lean: .006 },
+  walk: { legs: [[-.01, .28, -.12, .03], [.07, .285, .1, 0]], arms: [[-.115, .64, -.135, .515], [.105, .64, .15, .54]], lean: .014 },
+  shoot: { legs: [[-.075, .27, -.115, 0], [.07, .28, .1, 0]], arms: [[.05, .66, .15, .755], [.15, .665, .225, .765]], lean: .0 },
+  point: { legs: [[-.05, .27, -.07, 0], [.045, .275, .06, .004]], arms: [[-.14, .64, -.1, .53], [.19, .735, .3, .79]], lean: -.004 },
+  boom: { legs: [[-.062, .27, -.1, 0], [.06, .275, .1, 0]], arms: [[-.17, .86, -.1, 1.0], [.165, .87, .1, 1.02]], lean: 0 },
+};
+function figure(c, x, y, h, form = "stand", o = {}) {
+  const f = FORM[form], w = o.wide || 1, L = f.lean;
+  c.save(); c.translate(x, y); c.scale(h * (o.flip ? -1 : 1), h);
+  f.legs.forEach((l, i) => { const s = i ? 1 : -1;
+    limb(c, [s * .042 * w, .47, .052 * w, l[0], l[1], .037, l[2], l[3] + .05, .027]);
+    soft(c, [l[2] - .03, l[3] + .06, l[2] + .026, l[3] + .06, l[2] + (s > 0 ? .055 : .03), l[3] - .006, l[2] - (s > 0 ? .03 : .055), l[3] - .006]); });
+  soft(c, [-.05, .86, .05, .86, .128 * w, .815, .122 * w, .66, .085 * w, .56, .1 * w, .43, -.1 * w, .43, -.088 * w, .56, -.122 * w, .66, -.128 * w, .815]);
+  if (o.coat) soft(c, [-.045, .86, .045, .86, .13, .82, .12, .6, .135, .36, .15, .21, .02, .2, -.02, .215, -.135, .2, -.125, .36, -.118, .6, -.13, .82]);
+  f.arms.forEach((a, i) => { const s = i ? 1 : -1; limb(c, [s * .1 * w, .79, .034, a[0], a[1], .028, a[2], a[3], .019]); limb(c, [a[2], a[3], .02, a[2] + (a[2] - a[0]) * .16, a[3] + (a[3] - a[1]) * .16, .015]); });
+  limb(c, [L * .5, .8, .036, L, .875, .026]);
+  soft(c, [L - .038, .99, L + .038, .99, L + .056, .93, L + .034, .862, L - .03, .862, L - .056, .93]);
+  if (o.hair) soft(c, [L - .05, 1.005, L + .045, 1.005, L + .072, .93, L + .066, .81, L + .01, .79, L - .07, .8, L - .076, .93]);
+  if (o.hat) { soft(c, [L - .11, .966, L + .11, .972, L + .11, .952, L - .11, .944]); soft(c, [L - .05, 1.025, L + .05, 1.03, L + .064, .945, L - .064, .94]); }
+  c.restore();
+}
+
+/* ── the pictures ─────────────────────────────────────────────────────── */
+/* Street lights through a wet train window. A = focus (0 glass … 1 far), aperture, shutter, speed */
+SCENES["train/under"] = `
+vec3 shot(vec2 p){
+  vec3 c = mix(vec3(.004, .009, .012), vec3(.003, .028, .038), sm(-.1, .55, p.y + .25 * fb3(p * 2.)));
+  c += vec3(.03, .013, .005) * exp(-abs(p.y + .02) * 8.);
+  float bl = 0.;                                              // dark building masses drifting by
+  float bx = p.x + T * A.w * .02; float id = floor(bx * 3.); float top = .1 + .38 * h1(id + 4.);
+  float soft = .02 + .16 * A.y * abs(.9 - A.x), ex = min(fract(bx * 3.), 1. - fract(bx * 3.)) / 3.;
+  c *= 1. - .62 * sm(top + soft, top - soft, p.y) * sm(-.12, .02, p.y) * sm(-soft * .1, soft * .8, ex);
+  for (float i = 0.; i < 64.; i++) {
+    float a = h1(i + 1.), b = h1(i * 1.7 + 9.), k = h1(i * 2.3 + 31.), z, y, s, pw; vec3 col;
+    float kind = mod(i, 4.);
+    if (kind < 1.) { s = .35 + .6 * a; z = s; y = .46 - .4 * s + .05 * b; pw = 2.7; col = mix(vec3(1., .4, .08), vec3(1., .66, .3), b); }     // lamps
+    else if (kind < 2.) { s = .8 + .2 * a; z = s; y = -.02 + .42 * b * b; pw = .6; col = mix(vec3(1., .74, .42), vec3(.35, .8, .95), step(.62, k)); }  // windows
+    else if (kind < 3.) { s = .4 + .5 * a; z = s; y = -.1 - .16 * (1. - s); pw = 1.7; col = mix(vec3(1., .08, .04), vec3(1., .9, .74), step(.5, k)); } // traffic
+    else { s = .5 + .5 * a; z = s; y = .02 + .16 * b; pw = .95; col = k < .3 ? vec3(.1, .85, .6) : k < .55 ? vec3(1., .16, .1) : k < .8 ? vec3(.1, .6, .85) : vec3(1., .42, .1); }
+    float v = A.w * (1.25 - s) * .32, x = mod(b * 7. + a * 3. - T * v, 2.8) - 1.4;
+    float r = .0035 + .105 * A.y * pow(abs(s - A.x), .85);
+    vec2 d = p - vec2(x, y); d.x = max(abs(d.x) - v * A.z * .5, 0.) * sign(d.x);
+    vec2 cat = d + (p - vec2(0., .0)) * r * .45;               // cat's-eye towards the corners
+    float e = pw * .0009 / (r * r + .0008), L = bok(d, r) * sm(r + .012, r - .006, length(cat));
+    c += col * L * min(e, 14.) * (.75 + .55 * step(.6, h1(i + 77.))) * (.8 + .2 * sin(T * 9. + i * 7.) * step(2.9, kind));
+    vec2 m = p - vec2(x, -.2 - y * .62 - .06); m.x = max(abs(m.x) - v * A.z * .5, 0.); m.y *= .3; m.x += .018 * (n2(vec2(p.y * 34., i)) - .5);
+    c += col * .16 * min(e, 5.) * sm(r * 1.15 + .01, r * .2, length(m)) * sm(-.03, -.16, p.y);  // wet ground
+  }
+  return c;
+}`;
+SCENES.train = `
+vec2 drop; float wet, edge;
+void grid(vec2 p, float n, float seed, float keep, float soft){
+  vec2 q = p * n, id = floor(q), f = fract(q) - .5, r = h22(id + seed);
+  if (h2(id * 1.3 + seed) > keep) return;
+  vec2 d = f - (r - .5) * .5; d.y *= .88; d += .05 * (n2(q * 3.) - .5);
+  float R = .07 + .19 * r.x * r.y, l = length(d) / R;
+  float m = sm(1. + soft, 1. - soft - .08, l);
+  if (m > 0.01) { drop = mix(drop, d / R, m); wet = max(wet, m); edge = max(edge * (1. - m), m * sm(.45, 1., l)); }
+}
+void run(vec2 p, float n, float seed, float soft){             // the ones that run down, and the beads they leave
+  vec2 q = p * vec2(n, 1.); float id = floor(q.x), a = h1(id + seed), sp = .05 + .09 * a;
+  float t = T * sp + a * 9.; float cyc = fract(t), head = .75 - 1.6 * (cyc + .06 * sin(cyc * 40. + a * 6.));
+  float x = (fract(q.x) - .5 - .24 * sin(p.y * 6. + a * 20.) * .8) / n; float dy = p.y - head;
+  float R = .011 + .009 * a; vec2 d = vec2(x, dy * (dy > 0. ? .55 : 1.)) / R; float l = length(d), m = sm(1. + soft, .9 - soft, l);
+  if (m > .01) { drop = mix(drop, d, m); wet = max(wet, m); edge = max(edge, m * sm(.45, 1., l)); }
+  float cell = floor(p.y * 26.); vec2 b = vec2(x, (fract(p.y * 26.) - .5) / 26.) / (.0032 + .0035 * h1(cell + id * 7.));
+  float mb = sm(1. + soft, .8 - soft, length(b)) * step(0., dy) * sm(.8, .1, dy) * step(.35, h1(cell * 3. + id));
+  if (mb > .01) { drop = mix(drop, b, mb); wet = max(wet, mb); edge = max(edge, mb * sm(.4, 1., length(b))); }
+}
+vec3 bg(vec2 p){ return dec(texture2D(under, clamp(p * vec2(size.y / size.x, 1.) + .5, .002, .998)).rgb); }
+vec3 shot(vec2 p){
+  drop = vec2(0.); wet = 0.; edge = 0.;
+  float off = A.y * A.x, soft = .04 + 1.1 * off;
+  grid(p, 34., 3., .5, soft); grid(p + .37, 17., 11., .42, soft); grid(p + .11, 8.5, 23., .3, soft * .8);
+  run(p, 5.5, 2., soft); run(p + vec2(.13, 0.), 8., 41., soft);
+  float amt = wet * mix(1., .4, sm(.1, .8, off));
+  vec3 plain = bg(p), haze = vec3(.002, .004, .005) + .1 * bg(p + vec2(0., .05));
+  plain = plain * .92 + haze * (.6 + .8 * fb3(p * 3.));
+  vec3 lens = bg(-drop * vec2(.62, .42) + p * .35 + vec2(0., .03));
+  lens = lens * (1.35 - 1.1 * edge * sm(-.6, .8, drop.y)) + .1 * sm(.5, .1, length(drop - vec2(-.35, .5))) * vec3(.8, .95, 1.) * (1. - off);
+  vec3 c = mix(plain, lens, amt);
+  float a = size.x / size.y, fr = .045 + .02 * A.y;           // the window's own edge, far too close to be sharp
+  float px = min(a * .5, 1.1) - .17; float post = sm(px - fr, px + fr, p.x + .02 * p.y);
+  c = mix(c, vec3(.006, .006, .007) + vec3(.035, .018, .008) * sm(px + .14, px, p.x), post * step(1., a));
+  c = mix(c, vec3(.005, .006, .007), sm(-.4, -.52, p.y - .015 * p.x));
+  c += vec3(.12, .06, .025) * exp(-dot((p - vec2(-.62, .33)) * vec2(1.4, 3.), (p - vec2(-.62, .33)) * vec2(1.4, 3.)) * 14.) * .3;  // carriage lamp in the glass
+  return c;
+}`;
+STOCK.train = { exp: 1.7, lift: [.006, .016, .02], gain: [1.03, 1, .94], grain: .055 };
+/* Sea at blue hour, a long exposure. S runs from the last red to full night. */
+SCENES.sea = `
+vec3 sky(vec2 p){
+  float d = 1. - S; vec3 c = mix(vec3(.05, .11, .2), vec3(.012, .03, .075), sm(0., .5, p.y)) * (.25 + 1.1 * d);
+  c += vec3(.9, .28, .12) * d * d * exp(-max(p.y, 0.) * 13.) * exp(-(p.x - .35) * (p.x - .35) * 2.2) * .8;
+  c += vec3(.5, .2, .24) * d * exp(-abs(p.y - .05) * 9.) * .35;
+  float k = fb(vec2(p.x * 1.3 + T * .012, p.y * 6.5) + 4.); k = sm(.42, .8, k);
+  c = mix(c, mix(vec3(.02, .03, .05), vec3(.4, .15, .12), exp(-p.y * 8.) * d) * (.3 + d), k * .85 * sm(.0, .1, p.y));
+  return c;
+}
+float rock(vec2 p, float x, float w, float h){ float u = (p.x - x) / w; return h * (1. - u * u) * (.55 + .9 * fb(vec2(p.x * 9. + x * 40., 3.))) ; }
+vec3 shot(vec2 p){
+  float hz = .06; vec2 q = p - vec2(0., hz); vec3 c;
+  vec2 lh = vec2(-.42, .055);
+  if (q.y > 0.) c = sky(q);
+  else {
+    float z = .13 / (-q.y + .004); vec2 w = vec2(p.x * z, z);
+    float n = fb(w * vec2(1.1, 2.1) + vec2(T * .05, T * .11)), m = fb(w * vec2(4., 9.) - vec2(T * .1, 0.));
+    float sl = (n - .5) * .7 + (m - .5) * .4 * sm(9., 1., z);
+    vec3 r = sky(vec2(p.x + sl * .16, abs(-q.y * .8 + sl * .34 * sm(0., -.2, q.y) + .01)));
+    float fr = mix(.32, .95, exp(q.y * 6.)); c = r * fr + vec3(.002, .012, .02);
+    float foam = sm(.5, .78, n + .3 * sm(-.15, -.45, q.y) * fb3(w * 3. + T * .06)); c += foam * vec3(.2, .3, .4) * (.18 + .5 * (1. - S)) * sm(-.06, -.4, q.y);
+    c += vec3(1., .75, .4) * .5 * exp(-abs(p.x - lh.x + sl * .05) * 60.) * sm(-.34, 0., q.y) * (.4 + n) * (.35 + .65 * S);
+  }
+  float far = .012 * fb3(vec2(p.x * 7., 1.)) * sm(-.05, -.5, p.x) * 3.2; c = mix(c, vec3(.004, .008, .014), sm(far + .003, far - .003, q.y) * step(0., q.y + .001));
+  float a = T * .5, bm = 0.; vec2 l = p - lh - vec2(0., hz * .0 + .035);
+  vec2 dir = vec2(cos(a), .06); bm = exp(-abs(l.y - l.x * .05 * sign(cos(a))) * (26. + 90. * abs(cos(a)))) * step(0., l.x * cos(a)) * exp(-abs(l.x) * 2.4);
+  c += vec3(1., .82, .52) * (bm * .32 * (.25 + S) + .00022 / (dot(l, l) + .00005));
+  float mist = 0.;
+  for (int i = 0; i < 4; i++) {
+    float f = float(i); vec2 b = vec2(.5 - f * .33 + .18 * sin(f * 5.), -.13 - f * .085); float w = .12 + .06 * f, h = .05 + .035 * f;
+    if (i == 2) b.x += .55; if (i == 3) { b.x -= .12; w = .3; }
+    float u = (p.x - b.x) / w, top = b.y + h * (1. - u * u) * (.35 + .95 * fb(vec2(p.x * 8. + f * 9., f))) - .02;
+    float s = .003 + (i == 3 ? .02 : 0.), mk = sm(top + s, top - s, p.y) * sm(1.1, .9, abs(u)) * sm(b.y - .05, b.y - .015, p.y);
+    vec3 st = vec3(.006, .008, .011) + vec3(.05, .07, .1) * (1. - S) * sm(.5, .8, fb(p * vec2(22., 40.))) * sm(top - .05, top, p.y);
+    c = mix(c, st, mk);
+    float fg = exp(-pow((p.y - b.y + .012) / .022, 2.)) * sm(1.5, .3, abs(u)) * (.4 + fb3(p * vec2(9., 24.) + T * .07 + f));
+    c = mix(c, vec3(.3, .42, .56) * (.1 + .6 * (1. - S)), fg * .6);
+  }
+  return c;
+}`;
+STOCK.sea = { exp: 1.05, lift: [0, .008, .03], gain: [1.02, .99, 1], grain: .045 };
+/* Silk in wind, lit from behind. */
+SCENES.silk = `
+float fold(vec2 p){
+  vec2 q = p + .3 * vec2(fb3(p * 1.3 + vec2(T * .11, 1.)), fb3(p * 1.3 + vec2(7., -T * .09)));
+  float v = q.y * 1.7 - q.x * .62 + .24 * sin(q.x * 2.3 + T * .25), g = n2(vec2(v * 2.2, q.x * .7 - T * .12));
+  float a = sin(v * 9. + 5. * g), b = sin(v * 21. + 7. * n2(q * vec2(1.3, 2.6) + 4.) - T * .1), c = sin(v * 47. + 9. * n2(q * vec2(1.6, 3.2)));
+  return .55 * a * (.5 + g) + .22 * b * (.4 + n2(q * 2.)) + .07 * c * n2(q * 3. + 8.);
+}
+vec3 shot(vec2 p){
+  p = p * rot(.16); vec2 e = vec2(.004, 0.); float h = fold(p), dx = (fold(p + e) - h) / e.x, dy = (fold(p + e.yx) - h) / e.x;
+  vec3 n = normalize(vec3(-dx * .085, -dy * .085, 1.));
+  float key = dot(n, normalize(vec3(-.5, .8, .3))) * .5 + .5, sp = pow(max(dot(n, normalize(vec3(-.28, .5, .9))), 0.), 34.), cool = pow(max(dot(n, normalize(vec3(.7, -.6, .35))), 0.), 2.);
+  float thin = sm(.1, .95, h * .5 + .5);
+  vec3 c = vec3(.78, .63, .47) * pow(key, 3.2) * .62 + vec3(1., .5, .22) * thin * thin * .16 + vec3(1., .9, .76) * sp * .42 + vec3(.05, .12, .17) * cool * .55;
+  c *= .55 + .45 * sm(-.4, .5, fb3(p * 1.4 + 3.) - .1 + p.y * .7 - p.x * .5); c *= .96 + .08 * sin(p.x * 900.) * sin(p.y * 900.);
+  float wv = sin(p.x * 2.2 + T * .33), top = .27 + .1 * wv + .1 * fb3(vec2(p.x * 2.4 - T * .2, 3.)) + .1 * p.x, bot = -.38 + .1 * sin(p.x * 2.7 - T * .27 + 1.) + .05 * h;
+  float blur = .006 + .05 * sm(.15, .85, p.x), m = sm(top + blur, top - blur, p.y) * sm(bot - blur, bot + blur, p.y);
+  c += vec3(1., .62, .34) * .5 * exp(-max(top - p.y, 0.) * 34.);
+  vec2 g = p - vec2(-.45, .42); float hz = exp(-dot(g, g) * 2.6);
+  vec3 bk = vec3(.004, .009, .012) + vec3(.16, .085, .04) * hz * (.45 + .8 * fb(p * 1.7 + T * .03));
+  c = mix(bk, c, m); return c + vec3(.16, .08, .035) * hz * .35;
+}`;
+STOCK.silk = { exp: 1.5, lift: [0, .012, .018], gain: [1.02, .99, .94], grain: .05 };
+/* Dunes at dusk, one small figure on a crest. S lowers the sun and moves the walker. */
+SCENES.dunes = `
+float dune(vec2 p){
+  float w = p.x * .33 + 1.5 * n2(p * vec2(.16, .22) + 3.) + p.y * .12, s = fract(w), id = floor(w);
+  float cr = s < .72 ? pow(sm(0., .72, s) * .5 + .5 * s / .72, 1.35) : pow(1. - (s - .72) / .28, 1.15);
+  return cr * (.35 + 1.15 * n2(p * .23 + 9.)) + .5 * n2(p * .1);
+}
+vec3 shot(vec2 p){
+  float sun = mix(.2, .035, S); vec3 L = normalize(vec3(.78, sun + .06, .42));
+  vec3 ro = vec3(3.4, 2.75, -5.), rd = normalize(vec3(p.x, p.y - .13, 1.25));
+  float t = .5, hit = 0.; vec3 q;
+  for (int i = 0; i < 90; i++) { q = ro + rd * t; float d = q.y - dune(q.xz); if (d < .002 * t) { hit = 1.; break; } t += d * .42 + .004 * t; if (t > 46.) break; }
+  vec2 sp = p - vec2(.42, mix(.3, .16, S));
+  vec3 sk = mix(vec3(.85, .33, .13), vec3(.12, .13, .22), sm(.1, .52, p.y)) * mix(1., .3, S);
+  sk = mix(sk, sk.bgr * vec3(.7, .8, 1.), .45 * S * sm(.02, .4, p.y));
+  sk += vec3(1., .5, .2) * (.5 * exp(-dot(sp, sp) * 9.) + 3. * exp(-dot(sp, sp) * 900.));
+  vec3 c = sk;
+  if (hit > .5) {
+    vec2 e = vec2(.01 + .004 * t, 0.); float h = dune(q.xz);
+    vec3 n = normalize(vec3(h - dune(q.xz + e), e.x * 1.1, h - dune(q.xz + e.yx)));
+    float rp = sin(dot(q.xz, vec2(21., 9.)) + 7. * n2(q.xz * 1.6)) * sm(9., 1., t); n = normalize(n + vec3(rp * .13, 0., rp * .05));
+    float df = max(dot(n, L), 0.), sh = 1.;
+    for (int i = 1; i < 14; i++) { float s = float(i) * .17; vec3 k = q + L * s; sh = min(sh, sm(-.02, .05, k.y - dune(k.xz) + .02)); }
+    vec3 sand = vec3(.95, .5, .24) * (.86 + .2 * h2(floor(q.xz * 120.)));
+    c = sand * (vec3(1., .62, .32) * df * sh * 1.7 * mix(1., .6, S) + vec3(.09, .085, .15) * mix(1., .6, S) * (.55 + .6 * n.y) * .55);
+    c = mix(c, sk * .8, 1. - exp(-t * t * .0011));
+  }
+  vec2 w = vec2(mix(.5, 1.45, S), 3.1); float best = -9.; vec2 at = w;       // the walker keeps to the crest
+  for (int i = 0; i < 24; i++) { vec2 g = w + vec2((float(i) - 12.) * .09, 0.); float h = dune(g); if (h > best) { best = h; at = g; } }
+  vec3 r = vec3(at.x, best, at.y) - ro; vec2 f = r.xy / r.z * 1.25 + vec2(0., .13); float H = .31 * 1.25 / r.z;
+  vec2 u = (p - f) / H; float st = .13 * sin(T * 5.);
+  float m = min(seg(u, vec2(0., .5), vec2(st, .02)) - .055, seg(u, vec2(0., .5), vec2(-st, .02)) - .055);
+  m = min(m, seg(u, vec2(0., .52), vec2(.02, .8)) - .1); m = min(m, length(u - vec2(.025, .95)) - .07); m = min(m, seg(u, vec2(-.02, .75), vec2(-.1, .45)) - .03);
+  c = mix(c, vec3(.02, .012, .012), sm(.05, -.02, m) * (r.z < t + .6 ? 1. : 0.));
+  c += vec3(1., .42, .14) * .1 * exp(-dot(sp, sp) * 2.4);
+  return c;
+}`;
+STOCK.dunes = { exp: .95, lift: [.012, .008, .03], gain: [1.04, 1, .93], grain: .05 };
+/* A mountain road held open for S × 4 minutes: the cars leave only their lights. */
+PLATES.switchback = { draw(c, a, o) {
+  const P = [[.62, -.6], [.3, -.36], [-.1, -.3], [-.5, -.27], [-.62, -.2], [-.36, -.155], [0, -.15], [.36, -.125], [.47, -.075], [.26, -.045], [-.04, -.04], [-.24, -.015], [-.26, .025], [-.06, .042], [.12, .045], [.2, .065], [.13, .087], [.02, .098], [-.03, .113], [.02, .128], [.09, .137]];
+  const pts = [];
+  for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < 16; k++) {
+    const u = k / 16, g = (j) => P[Math.max(0, Math.min(P.length - 1, i + j))], f = (d) => .5 * (2 * g(0)[d] + (g(1)[d] - g(-1)[d]) * u + (2 * g(-1)[d] - 5 * g(0)[d] + 4 * g(1)[d] - g(2)[d]) * u * u + (3 * g(0)[d] - g(-1)[d] - 3 * g(1)[d] + g(2)[d]) * u * u * u);
+    pts.push([f(0), f(1)]);
+  }
+  const S = o.s ?? .5, w = (y) => .0035 + Math.max(0, .15 - y) ** 1.55 * .075;
+  c.globalCompositeOperation = "lighter"; c.lineCap = "butt";
+  for (let n = 0; n < 11; n++) {                                // eleven cars: seven down (white), four up (red)
+    const up = n % 3 === 2, off = up ? .75 : -.55, jit = Math.sin(n * 7.1) * .3, end = Math.min(1, Math.max(0, S * 1.9 - n * .085 + .05));
+    if (end <= 0) continue;
+    const N = pts.length, from = up ? 0 : Math.floor(N * (1 - end)), to = up ? Math.floor(N * end) : N;
+    for (const side of [-.25, .25]) for (let i = Math.max(1, from); i < to; i++) {
+      const [x, y] = pts[i], [X, Y] = pts[i - 1], k = w(y) * 2.7, l = Math.hypot(x - X, y - Y) || 1, nx = -(y - Y) / l, ny = (x - X) / l * .5, m = off + jit + side;
+      const h = up ? .2 : .1; c.strokeStyle = up ? "rgba(255,34,16,.55)" : `rgba(255,${206 + n * 4},${150 + n * 8},.36)`; c.lineWidth = w(y) * (up ? .1 : .12);
+      c.beginPath(); c.moveTo(X + nx * k * m, Y + ny * k * m + h * k * .5); c.lineTo(x + (x - X) * .3 + nx * k * m, y + ny * k * m + h * k * .5); c.stroke();
+    }
+  }
+} };
+SCENES.switchback = `
+float ridge(float x, float f, float s){ return fb(vec2(x * f + s, s)); }
+vec3 shot(vec2 p){
+  vec3 c = mix(vec3(.07, .11, .17), vec3(.008, .016, .04), sm(.1, .5, p.y)); c += vec3(.2, .1, .07) * exp(-max(p.y - .16, 0.) * 12.) * exp(-p.x * p.x * 2.) * .7;
+  vec2 g = p * 70. * rot(.4); vec2 id = floor(g); float st = h2(id); g = fract(g) - .5 - (h22(id) - .5) * .6;
+  c += step(.93, st) * exp(-dot(g, g) * 90.) * (.4 + 2.2 * h2(id + 3.)) * sm(.18, .4, p.y) * mix(vec3(.7, .85, 1.), vec3(1., .8, .6), h2(id + 7.));
+  c += vec3(.05, .055, .08) * sm(.35, .8, fb(p * rot(.7) * vec2(1.4, 4.) + 3.)) * sm(.15, .5, p.y);
+  for (int i = 0; i < 3; i++) { float f = float(i), h = .3 - f * .055 + .3 * (ridge(p.x, 1.6 + f * .5, 3. + f * 6.) - .5) - (i == 2 ? .0 : 0.) + .1 * abs(p.x) * f;
+    vec3 m = mix(vec3(.035, .055, .085), vec3(.007, .011, .016), f / 2.); m += vec3(.04, .055, .08) * sm(.02, .5, fb(p * vec2(5., 9.) + f * 3.) - .35) * sm(h - .2, h, p.y) * .8;
+    c = mix(c, m, sm(h + .0025, h - .0025, p.y)); }
+  float n = fb(p * vec2(6., 13.)), r = fb(p * vec2(17., 40.) + 5.);
+  float ground = sm(.17 + .06 * n, .1, p.y); vec3 e = vec3(.004, .006, .008) + vec3(.012, .018, .025) * n * r * 2.;
+  vec2 uv = p * vec2(size.y / size.x, 1.) + .5; vec3 near = vec3(0.), far = vec3(0.); float W = 0.;
+  for (float i = 0.; i < 36.; i++) { float a = i * 2.4 + .9 * h2(gl_FragCoord.xy), q = sqrt((i + .5) / 36.); vec2 o = vec2(cos(a), sin(a) * .8) * q; float g = exp(-2.6 * q * q); W += g; near += g * texture2D(plate, uv + o * .034 * vec2(size.y / size.x, 1.)).rgb; far += g * texture2D(plate, uv + o * .13 * vec2(size.y / size.x, 1.) - vec2(0., .012)).rgb; }
+  near *= 36. / W; far *= 36. / W; c = mix(c, e, ground);
+  c += (near / 36. * 1.6 + far / 36. * 1.5) * (.05 + 1.5 * r * n) * (ground * .9 + .1) * vec3(1., .82, .62);
+  vec3 tr = texture2D(plate, uv).rgb; c += tr * tr * vec3(3.4, 2.9, 2.6) + near / 36. * .25;
+  float fog = sm(.35, .75, fb(p * vec2(1.6, 5.) + vec2(T * .02, 2.))) * exp(-pow((p.y - .07) / .09, 2.)); c = mix(c, vec3(.07, .085, .11) + far / 36. * 1.2, fog * .55);
+  return c;
+}`;
+STOCK.switchback = { exp: 1.35, glow: 1.25, lift: [0, .008, .022], gain: [1.03, 1, .94], grain: .05 };
+/* A room at five o'clock: window light on a wall, dust in the shaft. S walks the sun across. */
+PLATES.room = { draw(c, a) {
+  c.fillStyle = "#fff"; c.strokeStyle = "#fff"; c.lineCap = "round"; c.lineJoin = "round";
+  c.save(); c.translate(.33, -.42);                               // a bentwood chair
+  c.lineWidth = .013; c.beginPath(); c.moveTo(-.1, .185); c.quadraticCurveTo(-.115, .4, -.085, .47); c.quadraticCurveTo(-.03, .52, .03, .47); c.quadraticCurveTo(.04, .34, .035, .19); c.stroke();
+  c.lineWidth = .008; c.beginPath(); c.moveTo(-.075, .19); c.quadraticCurveTo(-.075, .36, -.055, .42); c.quadraticCurveTo(-.03, .44, 0, .42); c.quadraticCurveTo(.012, .34, .01, .19); c.stroke();
+  c.beginPath(); c.ellipse(.005, .185, .125, .022, 0, 0, 7); c.fill();
+  c.lineWidth = .013; for (const [x, X] of [[-.1, -.13], [-.055, -.065], [.06, .075], [.115, .14]]) { c.beginPath(); c.moveTo(x, .18); c.lineTo(X, -.06); c.stroke(); }
+  c.lineWidth = .006; c.beginPath(); c.ellipse(.005, .06, .115, .018, 0, 0, 7); c.stroke(); c.restore();
+} };
+SCENES.room = `
+float leaf(vec2 q){ return sm(.46, .62, fb(q * 3.4 + vec2(T * .06, sin(T * .5) * .05)) ); }
+float light(vec2 p, float s){
+  vec2 q = p - vec2(mix(-.38, .26, S), mix(.14, .03, S)); q.y += q.x * mix(.12, -.2, S); q.x += q.y * mix(-.1, .34, S);
+  vec2 w = vec2(.3, .29), a = abs(q); float o = sm(w.x + s, w.x - s, a.x) * sm(w.y + s, w.y - s, a.y);
+  float b = min(abs(q.x), min(abs(q.y - .1), abs(q.y + .1))); o *= sm(.004, .008 + s * 1.3, b - .002);
+  return o * (1. - .72 * leaf(q + 3.) * sm(-.05, .3, q.y + q.x * .4));
+}
+vec3 shot(vec2 p){
+  float floorY = -.31; bool fl = p.y < floorY; vec2 w = p;
+  float pl = fb(p * vec2(3., 3.4) + 2.), gr = fb(p * 26.);
+  vec3 wall = mix(vec3(.3, .22, .15), vec3(.42, .33, .22), pl) * (.86 + .28 * gr); wall *= .84 + .16 * sm(.5, .53, fb(p * vec2(1.7, 2.3) + 11.));
+  vec3 sun = vec3(1., .66, .33) * mix(2.6, 1.9, S); float L = light(p, .012 + .012 * S);
+  vec3 c = wall * (vec3(.02, .032, .042) + sun * L + vec3(.07, .045, .03) * exp(-pow(length(p - vec2(mix(-.38, .26, S), 0.)) * 1.7, 2.)));
+  if (fl) { float z = .3 / (floorY - p.y + .05); float bd = fract(p.x * z * 1.4); vec3 wd = vec3(.16, .085, .045) * (.7 + .5 * fb(vec2(p.x * z * 4., z * .7))) * sm(0., .03, bd);
+    c = wd * (.12 + 3. * sun * light(vec2(p.x, 2. * floorY - p.y + .02), .05) * .4) + vec3(.004, .006, .008); }
+  c *= mix(1., .35, sm(.018, 0., abs(p.y - floorY)));
+  vec2 k = vec2(size.y / size.x, 1.); vec2 so = vec2(mix(.13, -.17, S), -.015);
+  float ch = 0.; for (float i = 0.; i < 8.; i++) { float a = i * .785; ch += texture2D(plate, (p + so + vec2(cos(a), sin(a)) * .012) * k + .5).a; } ch /= 8.;
+  c *= 1. - .8 * ch * (fl ? .5 : 1.);
+  float m = texture2D(plate, p * k + .5).a, m2 = texture2D(plate, (p - vec2(mix(-.005, .005, S), .004)) * k + .5).a;
+  c = mix(c, vec3(.012, .009, .008) + sun * .16 * max(m - m2, 0.) * light(p, .1), m);
+  float sh = sm(.34, 0., abs((p.y - .5) + (p.x - mix(-1., .75, S)) * mix(-.75, .8, S) * -1. * .9 + .1)); c += vec3(.5, .32, .17) * .045 * sh * (.4 + fb(p * 3. + T * .05));
+  for (float i = 0.; i < 34.; i++) { vec2 a = h22(vec2(i, 4.)); vec2 g = vec2(mod(a.x * 2.4 + T * .012 * (a.y - .3), 2.) - 1., mod(a.y * 1.7 + .02 * sin(T * .3 + i) + T * .006, 1.1) - .55);
+    float r = .002 + .009 * h1(i + 3.) * h1(i + 8.); c += vec3(1., .75, .45) * bok(p - g, r) * .16 * (.0004 / (r * r + .0001) + .1) * (.15 + light(g + vec2(.1, -.04), .1)); }
+  return c;
+}`;
+STOCK.room = { exp: 1.15, lift: [.0, .012, .018], gain: [1.03, 1, .92], grain: .055 };
+/* The tower opposite, on a long lens. S is the hour: windows go out one after another. */
+SCENES.tenth = `
+vec3 shot(vec2 p){
+  vec2 q = p; q.x = p.x * (1. + .16 * p.y) + .1 * p.y; q.y += .1 * p.x;
+  vec2 g = q * vec2(6.6, 8.2) + vec2(.3, .35), id = floor(g), f = fract(g);
+  vec3 c = vec3(.007, .013, .018) * (.6 + .8 * fb(q * vec2(5., 22.)));
+  c += vec3(.012, .02, .026) * sm(.06, .0, abs(f.y - .04)) + vec3(.006, .011, .014) * sm(.05, 0., abs(f.x - .5) - .43);
+  vec2 w = abs(f - vec2(.5, .53)) - vec2(.36, .33); float in_ = sm(.012, -.012, max(w.x, w.y));
+  float a = h2(id + 2.), b = h2(id + 19.), k = h2(id + 41.), out_ = step(.3 + S * .66, a);
+  float hero = step(length(id - vec2(-1., 0.)), .1); out_ = max(out_, hero);
+  vec3 lamp = b < .5 ? vec3(1., .5, .17) : b < .82 ? vec3(1., .68, .36) : b < .93 ? vec3(.3, .62, .72) : vec3(.85, .24, .12);
+  vec2 lp = vec2(.25 + .5 * k, .25 + .4 * b); float glo = exp(-dot((f - lp) * vec2(1., 1.1), (f - lp)) * 5.);
+  vec3 room = lamp * (.1 + 1.25 * glo) * (.6 + .5 * b);
+  room *= mix(1., .3, sm(.24, .2, f.y) * step(.4, k)); room *= .55 + .45 * sm(.0, .5, fb3(f * 5. + id * 7.));                  // furniture, clutter
+  room += lamp * 2.5 * sm(.055, .03, length((f - lp) * vec2(1., 1.6))) * step(.45, b);
+  float cu = step(.55, h2(id + 5.)) * sm(.3 + .1 * k, .26 + .1 * k, abs(f.x - (k < .5 ? .1 : .9)) ); room = mix(room, lamp * (.2 + .1 * sin(f.x * 90.)), cu * .85);
+  float bl = step(.72, h2(id + 8.)); room = mix(room, lamp * .16 * (.7 + .3 * sin(f.y * 160.)), bl * step(.5 + .3 * k, f.y));
+  if (b > .82 && b < .93) room *= .7 + .3 * n2(vec2(T * 5., id.x));                                                                // television
+  if (hero > .5) { room = vec3(1., .55, .22) * (.16 + 1.3 * exp(-dot(f - vec2(.68, .62), f - vec2(.68, .62)) * 7.)); room += vec3(2.4, 1.7, 1.) * sm(.07, .05, length((f - vec2(.7, .72)) * vec2(1., 1.5)));
+    vec2 u = (f - vec2(.38 + .02 * sin(T * .7), .2)) * vec2(1.24, 1.); float m = min(seg(u, vec2(0., .0), vec2(0., .3)) - .085, length(u - vec2(.01, .43)) - .052); m = min(m, seg(u, vec2(-.07, .29), vec2(-.12, .05)) - .028); m = min(m, seg(u, vec2(.07, .29), vec2(.13, .19)) - .024);
+    room = mix(room, vec3(.02, .012, .01), sm(.015, -.01, m)); }
+  c = mix(c, vec3(.004, .009, .013) + vec3(.02, .035, .045) * sm(.4, .7, fb3(vec2(q.x * 2., q.y * 1.4) + 2.)), in_);
+  c += room * in_ * out_ * mix(1., .55, sm(.03, .0, abs(f.x - .5))) * 1.15;
+  c += lamp * out_ * .05 * exp(-max(max(w.x, w.y), 0.) * 9.);
+  c = mix(c, vec3(.012, .026, .034), .22 + .2 * p.y);
+  for (float i = 0.; i < 7.; i++) { vec2 o = vec2(h1(i + 3.) * 2.2 - 1.1, -.5 + .17 * h1(i + 9.)); c += mix(vec3(1., .36, .1), vec3(.9, .1, .06), step(.6, h1(i))) * bok(p - o, .07 + .05 * h1(i + 5.)) * .32; }
+  float rail = sm(.05, -.02, abs(p.x - .86 + .06 * p.y) - .07); c *= 1. - .93 * rail;
+  return c;
+}`;
+STOCK.tenth = { exp: 1.05, glow: 1.2, lift: [0, .012, .02], gain: [1.03, 1, .95], grain: .055 };
+/* An operator with a shoulder rig, black against a sunlit wall. */
+PLATES.rig = { draw(c, a) {
+  c.fillStyle = "#fff"; c.strokeStyle = "#fff"; c.lineCap = "round"; const x = .03, y = -.47, h = .8;
+  figure(c, x, y, h, "shoot", { wide: 1.12 });
+  c.save(); c.translate(x, y); c.scale(h, h); c.lineWidth = .02;
+  c.beginPath(); c.ellipse(.0, .945, .058, .06, 0, 0, 7); c.fill(); c.fillRect(-.005, .925, .085, .014);          // cap
+  c.fillRect(.09, .845, .17, .1); c.fillRect(.255, .862, .07, .068); c.fillRect(.32, .848, .022, .095);              // camera, lens, matte box
+  c.beginPath(); c.moveTo(.342, .9); c.lineTo(.375, .955); c.lineTo(.372, .962); c.lineTo(.33, .94); c.fill();
+  c.lineWidth = .013; c.strokeRect(.125, .95, .1, .05); c.fillRect(.02, .985, .075, .052); c.lineWidth = .009; c.beginPath(); c.moveTo(.1, .95); c.lineTo(.06, 1.0); c.stroke();
+  c.lineWidth = .016; c.beginPath(); c.moveTo(.3, .84); c.lineTo(-.13, .84); c.stroke(); c.fillRect(-.19, .8, .08, .085);   // rods, battery
+  c.lineWidth = .012; c.beginPath(); c.moveTo(.2, .84); c.lineTo(.225, .76); c.moveTo(.15, .84); c.lineTo(.16, .75); c.stroke();
+  c.lineWidth = .006; c.beginPath(); c.moveTo(-.15, .8); c.quadraticCurveTo(-.24, .6, -.1, .48); c.stroke(); c.fillRect(-.135, .42, .07, .09);
+  c.restore();
+} };
+SCENES.rig = `
+vec3 shot(vec2 p){
+  vec2 k = vec2(size.y / size.x, 1.); float fl = -.4 + .02 * p.x;
+  float a = fb(p * vec2(3.1, 2.6) + 1.), b = fb(p * 9. + 4.), cr = abs(fb(p * vec2(4., 3.) + 9.) - .5);
+  vec3 w = mix(vec3(.42, .25, .13), vec3(.78, .55, .33), sm(.3, .7, a)); w = mix(w, vec3(.5, .42, .34), sm(.52, .6, fb(p * 2.3 + 20.))); w *= .72 + .5 * b; w *= mix(.8, 1., sm(.0, .006, cr + .5 * sm(.45, .6, b))); w *= mix(.6, 1., sm(.0, .006, abs(p.y - .1 - .01 * a)));
+  float sun = sm(.02, -.03, p.x * .55 + p.y * 1.0 - .36 + .015 * b) * sm(-.72, -.6, p.x * 1. - p.y * .35); sun *= .82 + .18 * a;
+  float sh = 0.; for (float i = 0.; i < 10.; i++) { float g = i * .63; sh += texture2D(plate, (p + vec2(.21, .035) + vec2(cos(g), sin(g)) * .013) * k + .5).a; } sun *= 1. - .85 * sh / 10. * step(fl, p.y);
+  vec3 c = w * (vec3(1.5, 1.02, .62) * sun + vec3(.045, .055, .07));
+  if (p.y < fl) { float z = .2 / (fl - p.y + .06); c = vec3(.3, .2, .12) * (.5 + .7 * fb(vec2(p.x * z * 3., z * 6.))) * (vec3(1.3, .9, .55) * .55 * sm(.05, -.4, p.x - .2) + .06); }
+  c *= mix(.3, 1., sm(.0, .035, abs(p.y - fl)));
+  float m = texture2D(plate, p * k + .5).a, r = texture2D(plate, (p + vec2(-.0045, .005)) * k + .5).a;
+  c = mix(c, vec3(.012, .009, .008) + vec3(1.2, .7, .36) * max(m - r, 0.) * .55 * sm(-.3, .3, p.y) + vec3(.02, .014, .01) * b, m);
+  return c + vec3(.1, .055, .02) * exp(-dot(p - vec2(-.5, .5), p - vec2(-.5, .5)) * 2.);
+}`;
+STOCK.rig = { exp: .95, lift: [.012, .012, .012], gain: [1.02, 1, .92], grain: .05 };
+/* The front element of a prime, very close. */
+SCENES.lens = `
+vec3 shot(vec2 p){
+  vec2 q = p - vec2(.14, -.03); q = q * rot(.1); q.x *= 1.04; float r = length(q), a = atan(q.y, q.x);
+  vec3 c = vec3(.006, .007, .008) + vec3(.03, .02, .012) * exp(-dot(p - vec2(-.7, .4), p - vec2(-.7, .4)) * 3.);
+  float key = pow(.5 + .5 * cos(a - 2.25), 7.), fil = pow(.5 + .5 * cos(a + .5), 12.);
+  float bar = sm(.66, .655, r); c = mix(c, vec3(.011) + vec3(.4, .34, .28) * key * .28 + vec3(.05, .14, .18) * fil, bar);
+  float kn = sin(a * 150.) * .5 + .5; c = mix(c, vec3(.004) + (vec3(.7, .6, .5) * key + vec3(.05, .16, .2) * fil) * kn * .45, sm(.655, .65, r) * sm(.565, .57, r));
+  float ed = exp(-pow((r - .56) / .0035, 2.)) + .8 * exp(-pow((r - .425) / .003, 2.)) + .5 * exp(-pow((r - .47) / .0018, 2.)); c += (vec3(1.3, 1.1, .9) * key + vec3(.1, .3, .36) * fil) * ed * 1.5;
+  float tk = step(.5, h1(floor(a * 42.) + 3.)) * sm(.012, .006, abs(r - .515)) * step(.42, abs(fract(a * 42.) - .5) + .3) * step(abs(a - 1.6), .75); c += vec3(.9, .85, .75) * tk * .35 * (.3 + key);
+  c *= mix(1., .2, sm(.43, .42, r));
+  for (float i = 0.; i < 6.; i++) { float R = .405 - i * .052; float w = exp(-pow((r - R) / (.004 + .002 * i), 2.)); c += (vec3(.8, .66, .5) * pow(.5 + .5 * cos(a - 2.1 - i * .5), 9.) + vec3(.06, .2, .26) * pow(.5 + .5 * cos(a + .9 + i * .3), 14.)) * w * (.75 - i * .09); }
+  float gls = sm(.42, .41, r);
+  vec2 s = q - vec2(-.16, .2) + q * dot(q, q) * 1.1; vec2 sb = abs(s) - vec2(.095, .062); float win = sm(.008, -.008, max(sb.x, sb.y)) * sm(.004, .008, abs(s.x)) ;
+  c += gls * vec3(1., .86, .64) * win * 1.1;
+  vec2 s2 = -q * 1.25 - vec2(-.13, .15); sb = abs(s2) - vec2(.05, .034); c += gls * vec3(.2, .75, .5) * sm(.012, -.012, max(sb.x, sb.y)) * .4;
+  s2 = -q * 2.1 - vec2(-.2, .24); sb = abs(s2) - vec2(.05, .034); c += gls * vec3(.75, .2, .75) * sm(.016, -.016, max(sb.x, sb.y)) * .34;
+  c += gls * (vec3(.32, .07, .34) * exp(-dot(q - vec2(.12, -.15), q - vec2(.12, -.15)) * 34.) + vec3(.03, .2, .24) * exp(-dot(q - vec2(-.2, -.12), q - vec2(-.2, -.12)) * 26.) + vec3(.4, .19, .03) * exp(-dot(q - vec2(.2, .16), q - vec2(.2, .16)) * 40.)) * .55;
+  float n = 9., an = mod(a + T * .1, 6.283 / n) - 3.1416 / n, iris = r * cos(an); float hole = .06 + .1 * S;                         // the iris opens and closes
+  c = mix(c, vec3(.012, .013, .014) * (.4 + 1.2 * h1(floor((a + T * .1) / (6.283 / n)))) + vec3(.05) * key * sm(hole + .05, hole, iris), sm(.17, .165, r) * sm(hole - .002, hole + .002, iris) * .9);
+  c = mix(c, vec3(.0015), sm(hole + .002, hole - .002, iris) * sm(.18, .17, r) * .9);
+  float ds = h2(floor(p * 260.)); c += vec3(.8, .8, .75) * step(.9975, ds) * .1 * (key + .15);
+  return c;
+}`;
+STOCK.lens = { exp: 1.7, glow: 1.2, lift: [.002, .008, .012], gain: [1.02, 1, .95], grain: .05 };
+/* Prints drying under a safelight. */
+SCENES.darkroom = `
+float card(vec2 q, vec2 w, float s){ vec2 a = abs(q) - w; return sm(s, -s, max(a.x, a.y)); }
+vec3 shot(vec2 p){
+  vec2 l = p - vec2(-.52, .36); vec3 red = vec3(1., .055, .02);
+  vec3 c = red * (.012 + .1 * exp(-dot(l, l) * 3.)) * (.6 + .8 * fb(p * 3.));
+  c += vec3(1.6, .16, .05) * 2.6 * sm(.085, .06, length(l)) + red * .03 / (dot(l, l) + .02) * .12;
+  float sag = .3 - .06 * (1. - p.x * p.x * 1.4);
+  for (float i = 0.; i < 6.; i++) {
+    float x = -.86 + i * .33 + .03 * sin(i * 9.), far = abs(i - 3.) * .012 + .002, s = .003 + far * .55, z = 1. + .06 * sin(i * 4.);
+    float y0 = .3 - .06 * (1. - x * x * 1.4); vec2 q = p - vec2(x, y0); q = q * rot(.05 * sin(T * .8 + i * 1.7) + .03 * sin(i * 5.)); q.y += .19 * z; q.x += .02 * q.y * q.y * 9.;
+    float m = card(q, vec2(.125, .17) * z, s); float lit = .3 + .95 * exp(-dot(vec2(x, y0 - .19) - vec2(-.52, .36), vec2(x, y0 - .19) - vec2(-.52, .36)) * .9);
+    lit *= .75 + .35 * sin(q.x * 13. + i);
+    vec2 u = q / z; float im = card(u, vec2(.105, .15), .004 + far), tn;
+    if (mod(i, 3.) < 1.) { float h = .02 + .05 * fb3(vec2(u.x * 14. + i, 2.)); tn = u.y > h ? .75 - 1.4 * abs(u.y - h) : .14 + .25 * fb3(u * vec2(20., 60.)); tn = mix(tn, 1.2, sm(.028, .024, length(u - vec2(.04, .075)))); }
+    else if (mod(i, 3.) < 2.) { tn = .5 + .3 * sin(u.y * 60. + 9. * n2(u * 20.)) * sin(u.x * 30. + i); tn *= sm(.13, .04, length(u)); }
+    else { tn = .62 - .6 * sm(.02, .0, min(length(u - vec2(0., .04)) - .038, seg(u, vec2(0., -.02), vec2(0., -.15)) - .062)); tn += .15 * n2(u * 40.); }
+    c = mix(c, red * lit * mix(.95, .06 + .8 * tn, im), m);
+    vec2 cl = p - vec2(x, y0 + .005); c = mix(c, red * .02, card(cl, vec2(.008, .026), .004 + far));
+  }
+  c = mix(c, vec3(.004, .0, .0), .8 * sm(.003, .001, abs(p.y - sag)));
+  float t = sm(-.33, -.345, p.y); vec3 tray = red * .02 + red * .5 * pow(max(sin(p.x * 11. + fb(p * vec2(6., 40.) + T * .2) * 6.), 0.), 9.) * sm(-.5, -.37, p.y) * .5; c = mix(c, tray, t);
+  c += red * .4 * exp(-abs(p.y + .335) * 260.) * exp(-abs(p.x + .4) * 1.8);
+  return c;
+}`;
+STOCK.darkroom = { exp: 1.5, glow: .8, lift: [.012, 0, .004], grain: .06 };
+/* Negatives on a light table; the frames are the page's own stills. */
+PLATES.strips = { draw(c, a, o) {
+  c.fillStyle = "#fff"; c.fillRect(-1, -.5, 2, 1); let n = 0;
+  for (let r = -2; r < 3; r++) {
+    c.save(); c.rotate(-.21 + r * .012); c.translate(.06 * r, r * .225);
+    c.fillStyle = "#15100c"; c.fillRect(-1.4, -.098, 2.8, .196); c.fillStyle = "#fff";
+    for (let x = -1.4; x < 1.4; x += .0375) for (const y of [-.0895, .0725]) c.fillRect(x, y, .018, .017);
+    for (let x = -1.32 + r * .05; x < 1.4; x += .216) { const im = o.frames && o.frames[n++ % o.frames.length]; c.fillStyle = "#6b5a48"; c.fillRect(x, -.064, .204, .128); if (im) { c.save(); c.translate(x, .064); c.scale(1, -1); c.drawImage(im, 0, 0, .204, .128); c.restore(); } }
+    c.restore();
+  }
+} };
+SCENES.strips = `
+vec3 shot(vec2 p){
+  vec2 k = vec2(size.y / size.x, 1.), fo = p - vec2(.05, 0.); float r = .0008 + .032 * pow(abs(dot(fo, vec2(.3, 1.))) * 1.5, 1.6); vec3 c = vec3(0.);
+  vec2 lp = p - vec2(.27 + .1 * sin(T * .25), -.06 + .04 * cos(T * .3)); float L = length(lp), in_ = sm(.182, .178, L); vec2 at = mix(p, p - lp * .42 * (1. - L * L * 9.), in_); if (in_ > .5) r = .0008;
+  for (float i = 0.; i < 22.; i++) { float a = i * 2.4, q = sqrt((i + .5) / 22.); vec3 s = texture2D(plate, (at + vec2(cos(a), sin(a)) * q * r) * k + .5).rgb; s = pow(s, vec3(2.2)); c += s * s * 1.4 + s * .8; }
+  c /= 22.; c *= vec3(1., .9, .74) * (1.05 - .7 * dot(p, p));
+  float rim = exp(-pow((L - .19) / .011, 2.)); c = mix(c, vec3(.01), sm(.2, .197, L) * sm(.176, .18, L)); c += vec3(.8, .8, .75) * rim * .25 * pow(.5 + .5 * sin(atan(lp.y, lp.x) * 1. - .6), 6.) * 3.;
+  c *= 1. - .45 * sm(.3, .2, length(lp - vec2(-.02, -.03))) * (1. - in_) * sm(.19, .2, L);
+  return c;
+}`;
+STOCK.strips = { exp: .6, glow: .55, lift: [.012, .008, .004], gain: [1.03, 1, .92], grain: .05 };
+/* A night set: one big lamp behind the crew, everything else is smoke. */
+PLATES.crew = { draw(c) {
+  c.fillStyle = "#fff"; c.strokeStyle = "#fff"; c.lineCap = "round"; const g = -.37;
+  figure(c, -.47, g, .43, "stand", { coat: 1 }); figure(c, -.2, g - .02, .46, "boom"); figure(c, .28, g - .03, .45, "point", { flip: 1, hat: 1 }); figure(c, .5, g + .02, .43, "stand", { wide: 1.08, flip: 1 });
+  c.lineWidth = .006; c.beginPath(); c.moveTo(-.42, .13); c.lineTo(.09, .2); c.stroke(); c.lineWidth = .02; c.beginPath(); c.moveTo(.08, .2); c.lineTo(.12, .175); c.stroke();
+  c.lineWidth = .008; c.beginPath(); for (const x of [-.05, .0, .06]) { c.moveTo(.0, -.13); c.lineTo(.0 + x * 1.5, g - .02); } c.stroke();
+  c.fillRect(-.045, -.13, .085, .05); c.fillRect(.035, -.12, .035, .03); c.fillRect(-.03, -.08, .04, .025);
+  c.lineWidth = .007; c.beginPath(); c.moveTo(.75, g); c.lineTo(.75, .24); c.moveTo(.75, g + .1); c.lineTo(.69, g); c.moveTo(.75, g + .1); c.lineTo(.81, g); c.stroke(); c.fillRect(.68, .22, .14, .09);
+} };
+SCENES.crew = `
+vec3 shot(vec2 p){
+  vec2 k = vec2(size.y / size.x, 1.), l = p - vec2(.06, .16); float d = length(l), a = atan(l.y, l.x);
+  float sm_ = fb(p * 2.6 + vec2(T * .06, -T * .02)), hz = .035 / (d * d + .03) * (.4 + 1.1 * sm_);
+  float oc = 0.; for (float i = 1.; i < 25.; i++) oc += texture2D(plate, (vec2(.06, .16) + l * (1. - i * .022)) * k + .5).a; oc /= 24.;      // shadows the crew throw through the smoke
+  vec3 c = vec3(.35, .75, .85) * hz * .38 * (1. - .85 * oc) + vec3(.004, .009, .013);
+  c += vec3(1., .97, .85) * 6. * sm(.05, .035, d) + vec3(.7, .95, 1.) * .0012 / (d * d + .0006) * (.7 + .3 * sin(a * 9.) * sin(a * 5. + 1.));
+  c += vec3(.4, .8, .9) * .02 * exp(-abs(l.y) * 90.) * exp(-abs(l.x) * 2.) * 6.;
+  float g = sm(-.36, -.38, p.y); float w = fb(vec2(p.x * 7., p.y * 50.)); c = mix(c, vec3(.35, .7, .8) * exp(-l.x * l.x * 5.) * .22 * sm(.35, .7, w) * (1. - oc) + vec3(.003, .006, .008), g);
+  float m = 0.; for (float i = 0.; i < 6.; i++) m += texture2D(plate, (p + .0034 * vec2(cos(i), sin(i))) * k + .5).a; c = mix(c, vec3(.004, .007, .009) + vec3(.3, .65, .75) * .05 * hz, m / 6. * .96);
+  c += vec3(.35, .75, .85) * .05 * sm_ * exp(-p.y * p.y * 9.) * exp(-l.x * l.x * 3.);
+  return c;
+}`;
+STOCK.crew = { exp: 1.5, glow: 1.2, lift: [0, .01, .014], gain: [1.03, 1, .96], grain: .06 };
+/* A take-up reel turning, focus on the near rim. */
+SCENES.reel = `
+float disc(vec2 q, float b){
+  float r = length(q), an = atan(q.y, q.x) + T * .5, m = sm(.44 + b, .44 - b, r); float s = 6.2832 / 5., k = mod(an, s) - s * .5; vec2 h = r * vec2(cos(k), sin(k));
+  float hole = length(h - vec2(.265, 0.)) - .098; m *= sm(-b, b, hole); float k2 = mod(an + s * .5, s) - s * .5; m *= sm(-b, b, length(r * vec2(cos(k2), sin(k2)) - vec2(.36, 0.)) - .026);
+  return m * sm(.03 - b, .03 + b, r);
+}
+vec3 shot(vec2 p){
+  vec2 q = p - vec2(-.05, -.04); q = vec2(q.x * 1.5 - q.y * .1, q.y * 1.02 + q.x * .16); float r = length(q), a = atan(q.y, q.x);
+  vec3 c = vec3(.012, .009, .007); c += vec3(1., .5, .18) * (.09 * exp(-dot(p - vec2(.75, .3), p - vec2(.75, .3)) * 3.));
+  for (float i = 0.; i < 9.; i++) { vec2 o = vec2(.35 + .7 * h1(i + 2.), .45 - .7 * h1(i + 12.)); c += mix(vec3(1., .5, .15), vec3(.2, .6, .7), step(.7, h1(i + 5.))) * bok(p - o, .05 + .05 * h1(i + 7.)) * .14; }
+  float b = .004 + .03 * sm(-.1, .55, p.x);
+  float back = disc(q + vec2(-.11, .0), b * 1.6); c = mix(c, vec3(.03, .024, .02) + vec3(.5, .3, .14) * pow(.5 + .5 * cos(a * 2. + 1.), 6.) * .3, back);
+  vec2 f = q + vec2(-.06, 0.); float fr = length(f), wound = sm(.33 + b, .33 - b, fr) * sm(.09, .1, fr); float gr = .5 + .5 * sin(fr * 900.); c = mix(c, vec3(.05, .026, .016) * (.5 + gr * .6) + vec3(1., .55, .25) * pow(.5 + .5 * cos((atan(f.y, f.x) - .9) * 2.), 22.) * .75 * (.7 + .3 * gr), wound);
+  float m = disc(q, b); float br = .5 + .5 * sin(r * 700. + 3. * n2(q * 60.)); float an = pow(.5 + .5 * cos((a - 2.) * 2.), 5.) + .35 * pow(.5 + .5 * cos((a - .4) * 2.), 18.);
+  vec3 met = vec3(.05, .05, .05) + vec3(1., .84, .64) * an * (.45 + .2 * br); met *= .55 + .7 * sm(-.5, .5, p.y); c = mix(c, met, m);
+  float ed = max(disc(q + vec2(.007, -.008), b) - m, 0.) + max(m - disc(q + vec2(-.004, .004), b), 0.) * .7; c += vec3(1.3, 1.1, .85) * ed * .6 * (.3 + an);
+  c = mix(c, vec3(.01), sm(.03, .026, r)); c += vec3(1., .8, .5) * .9 * exp(-pow((r - .055) / .006, 2.)) * pow(.5 + .5 * cos(a - 2.), 4.) * (1. - .0);
+  float y = p.y - .37 + .22 * (p.x + .1); float fs = sm(.004, -.002, abs(y) - .018) * step(-.02, p.x); c = mix(c, vec3(.03, .015, .01) + vec3(1., .5, .2) * .3 * exp(-pow(p.x - .5, 2.) * 30.), fs * .95);
+  return c;
+}`;
+STOCK.reel = { exp: 1.35, lift: [.008, .008, .006], gain: [1.03, 1, .92], grain: .055 };
+/* A grading desk in the dark: rows of keys and dials running out of focus. */
+SCENES.desk = `
+vec3 shot(vec2 p){
+  p = p * rot(-.12); vec3 c = vec3(.004, .006, .008); float hz = .62, d = hz - p.y, z = .34 / max(d, .05); vec2 g = vec2(p.x * z * 3.1 + 1.4 + T * .0, z * 3.4);
+  float foc = .56, co = abs(z - foc) / z * .55; float s = .04 + co * .9;
+  vec2 q = g * vec2(3.2, 3.2), id = floor(q), f = fract(q) - .5; float r = h2(id + 3.);
+  vec2 a = abs(f) - .34; float key = sm(s, -s, max(a.x, a.y)); float lift = sm(s, -s, max(a.x, a.y) + .05);
+  c += vec3(.03, .036, .04) * key * (.5 + .9 * r) + vec3(.35, .3, .24) * .4 * key * sm(.2, .42, f.y) * (1. - co);
+  for (float j = -2.; j <= 2.; j++) for (float i = -2.; i <= 2.; i++) {
+    vec2 k = id + vec2(i, j); float h = h2(k + 3.), on = step(.72, h) * step(.12, fract(h * 7. + floor(T * (.3 + h)) * .37)); if (on < .5) continue;
+    float zz = (k.y + .5) / 10.88, cc = abs(zz - foc) / zz * 1.1; vec2 e = (q - k - .5); e.y *= .8; float rad = .1 + cc * 1.05; vec3 col = h < .86 ? vec3(1., .42, .08) : h < .9 ? vec3(1., .07, .04) : h < .94 ? vec3(.1, .8, .55) : vec3(1., .85, .6);
+    c += col * bok(e, rad) * min(.055 / (rad * rad), 3.2) + col * .03 * exp(-dot(e, e) * 2.5);
+  }
+  float far = sm(.34, .5, p.y); c = mix(c, vec3(.005, .008, .011), far);
+  vec2 m = p - vec2(-.25, .47); vec2 b = abs(m) - vec2(.48, .2); float mon = sm(.05, -.05, max(b.x, b.y)); vec3 im = mix(vec3(.5, .2, .08), vec3(.05, .2, .27), sm(-.2, .15, m.y + .1 * sin(m.x * 5. + T * .2))); im += vec3(1., .7, .4) * exp(-dot(m - vec2(.12, -.02), m - vec2(.12, -.02)) * 40.); c = mix(c, im * 1.2, mon);
+  c += vec3(.5, .25, .12) * .22 * exp(-abs(p.y - .24) * 9.) * exp(-pow(p.x + .25, 2.) * 3.) * (.3 + key);
+  return c;
+}`;
+STOCK.desk = { exp: 1.4, glow: 1.2, lift: [0, .008, .014], gain: [1.03, 1, .94], grain: .055 };
+/* A big soft source, and what it does to a sheet of smoke. */
+PLATES.octa = { draw(c) {
+  c.fillStyle = c.strokeStyle = "#fff"; c.lineCap = "round"; c.lineWidth = .012; c.beginPath(); c.moveTo(-.33, -.5); c.lineTo(-.3, .1); c.stroke();
+  figure(c, .36, -.55, .9, "stand", { coat: 1, hair: 1, wide: .92, flip: 1 });
+  c.lineWidth = .007; c.beginPath(); c.moveTo(1.1, .2); c.lineTo(.5, .455); c.stroke(); c.lineWidth = .026; c.beginPath(); c.moveTo(.5, .455); c.lineTo(.42, .47); c.stroke();
+} };
+SCENES.octa = `
+vec3 shot(vec2 p){
+  vec2 k = vec2(size.y / size.x, 1.), l = p - vec2(-.3, .14); vec2 q = l * rot(.12); q.x *= 1.18; float a = atan(q.y, q.x), n = 6.2832 / 8., o = length(q) * cos(mod(a, n) - n * .5) / .3;
+  float in_ = sm(1.012, .99, o); vec3 c = vec3(.012, .013, .016) + vec3(.9, .72, .52) * .05 / (dot(l, l) + .22) * (.55 + .8 * fb(p * 2.3 + vec2(-T * .05, T * .03)));
+  float gx = sm(.045, .02, abs(fract(q.x * 15.) - .5) ) + sm(.045, .02, abs(fract(q.y * 15.) - .5)); vec3 f = vec3(1., .86, .66) * (3.4 - 2.4 * o * o) * (1. - .55 * min(gx, 1.)); f *= mix(1., .7, sm(.03, .0, abs(mod(a, n) - n * .5) * length(q)));
+  c = mix(c, f, in_); c = mix(c, vec3(.006), sm(.02, .0, abs(o - 1.02) - .02) * .9);
+  float m = 0., rim = 0.; for (float i = 0.; i < 8.; i++) { vec2 e = vec2(cos(i * .785), sin(i * .785)); m += texture2D(plate, (p + e * .003) * k + .5).a; rim += texture2D(plate, (p + e * .003 + vec2(-.0055, .002)) * k + .5).a; } m /= 8.; rim /= 8.;
+  c = mix(c, vec3(.009, .008, .008) + vec3(1., .72, .46) * max(m - rim, 0.) * 1.1 * step(0., p.x), m);
+  c += vec3(1., .75, .5) * .02 / (dot(l, l) + .3) * fb(p * 3. + T * .04);
+  return c;
+}`;
+STOCK.octa = { exp: .95, glow: 1., lift: [.006, .01, .016], gain: [1.02, 1, .94], grain: .055 };
+/* An empty floor, one lamp straight down, a chair on its mark. */
+PLATES.stage = { draw(c) {
+  c.fillStyle = c.strokeStyle = "#fff"; c.lineCap = "round"; c.lineJoin = "round"; c.save(); c.translate(.06, -.27); c.scale(.72, .72);
+  c.lineWidth = .016; c.beginPath(); c.moveTo(-.075, .2); c.lineTo(-.09, .47); c.lineTo(.03, .49); c.lineTo(.035, .2); c.moveTo(-.083, .36); c.lineTo(.032, .375); c.moveTo(-.086, .42); c.lineTo(.032, .435); c.stroke();
+  c.lineWidth = .022; c.beginPath(); c.moveTo(-.09, .195); c.lineTo(.09, .185); c.stroke(); c.lineWidth = .014;
+  c.beginPath(); for (const [x, X, Y] of [[-.08, -.095, -.02], [-.035, -.04, .03], [.045, .055, .04], [.085, .1, -.005]]) { c.moveTo(x, .19); c.lineTo(X, Y); } c.stroke();
+  c.lineWidth = .02; c.beginPath(); c.moveTo(-.07, .43); c.quadraticCurveTo(-.11, .3, -.1, .18); c.quadraticCurveTo(-.04, .26, -.03, .42); c.fill(); c.restore();
+} };
+SCENES.stage = `
+vec3 shot(vec2 p){
+  vec2 k = vec2(size.y / size.x, 1.), l = p - vec2(.05, .6); float w = l.x / (.62 - p.y + .02), sm_ = fb(p * vec2(2.6, 1.7) + vec2(T * .03, T * .05));
+  float beam = sm(.36, .1, abs(w - .02)) * sm(-.36, -.2, p.y); vec3 warm = vec3(1., .74, .46);
+  vec3 c = vec3(.007, .009, .012) + warm * beam * (.05 + .36 * sm_ * sm_) * (.5 + .9 * sm(-.3, .5, p.y));
+  float fy = -.13; if (p.y < fy) {
+    float z = .3 / (fy - p.y + .12); vec2 f = vec2((p.x - .05) * z, z); vec2 e = vec2((p.x - .05) / .37, (p.y + .285) / .105); float pool = sm(1.12, .72, length(e));
+    float bd = sm(.0, .03, abs(fract(f.x * 3.2 + .3) - .5)); vec3 wd = vec3(.32, .2, .12) * (.45 + .8 * fb(vec2(f.x * 5., f.y * 2.6 + floor(f.x * 3.2 + .3) * 7.))) * (.4 + .6 * bd);
+    c = wd * (warm * pool * 1.7 + vec3(.016, .018, .024)) + warm * beam * .05;
+    float tp = min(max(abs(p.x - .25) - .035, abs(p.y + .305) - .005), max(abs(p.x - .25) - .005, abs(p.y + .32) - .018)); c = mix(c, vec3(1., .85, .5) * (.12 + pool * .9), sm(.003, 0., tp));
+    vec2 s = p; s.y = -.27 - (p.y + .27) * 2.6; s.x += (p.y + .27) * .3; float sh = 0.; for (float i = 0.; i < 6.; i++) sh += texture2D(plate, (vec2(s.x, s.y - .02) + .008 * vec2(cos(i), sin(i))) * k + .5).a; c *= 1. - .85 * sh / 6. * step(p.y, -.26);
+  }
+  float m = texture2D(plate, p * k + .5).a, u = texture2D(plate, (p + vec2(0., .006)) * k + .5).a; c = mix(c, vec3(.02, .014, .01) + warm * max(m - u, 0.) * 1.5, m * .97);
+  c += warm * 2.2 * sm(.05, .03, length(l * vec2(.6, 1.) - vec2(0., -.07)));
+  for (float i = 0.; i < 22.; i++) { vec2 a = h22(vec2(i, 9.)); vec2 g = vec2(.05 + (a.x - .5) * .45 + .02 * sin(T * .2 + i), mod(a.y - T * .012, .8) - .3); c += warm * bok(p - g, .0018 + .004 * a.x * a.y) * .3 * beam; }
+  return c;
+}`;
+STOCK.stage = { exp: 1.25, glow: 1.2, lift: [.0, .008, .014], gain: [1.03, 1, .94], grain: .06 };
+/* Lighting gels hung against a window. */
+SCENES.gels = `
+vec3 shot(vec2 p){
+  vec2 w = p - vec2(.1, .02); vec3 c = vec3(1.25, 1.2, 1.1) * (.75 + .5 * sm(-.5, .5, p.y + .3 * p.x)); vec2 o = vec2(0.);
+  for (float i = 0.; i < 14.; i++) { vec2 a = h22(vec2(i, 21.)); c += vec3(1.4, 1.35, 1.2) * bok(p - (a - .5) * vec2(2., 1.1), .05 + .06 * a.x) * .4; }
+  c *= .55 + .45 * sm(.03, .06, abs(w.x + .02)) * sm(.02, .05, abs(w.y - .08));
+  for (float i = 0.; i < 6.; i++) {
+    vec2 q = p - vec2(-.72 + i * .29, .02 + .07 * sin(i * 3.)); q = q * rot(.1 * sin(i * 2.3) + .03 * sin(T * .5 + i * 1.3)); q.x += .012 * sin(q.y * 9. + T * .6 + i);
+    vec2 a = abs(q) - vec2(.215, .36); float d = max(a.x, a.y), m = sm(.004, -.004, d), wr = fb3(q * vec2(5., 2.) + i * 4.);
+    vec3 col = i < 1. ? vec3(.85, .06, .03) : i < 2. ? vec3(1., .45, .03) : i < 3. ? vec3(.02, .4, .5) : i < 4. ? vec3(.95, .2, .06) : i < 5. ? vec3(.05, .16, .6) : vec3(.9, .72, .12);
+    c *= mix(vec3(1.), col * (.7 + .55 * wr), m); float g = sm(.1, .0, abs(wr - .5)) * sm(-.3, .4, q.y); c += m * g * .05 + .3 * exp(-abs(d) * 420.) * vec3(1., .9, .8) * .4;
+    vec2 cp = q - vec2(0., .355); c = mix(c, vec3(.01), sm(.004, -.004, max(abs(cp.x) - .016, abs(cp.y) - .035)));
+  }
+  c *= .85 + .3 * fb(p * 2.); return c * 1.15;
+}`;
+STOCK.gels = { exp: .42, glow: .6, lift: [.01, .008, .012], gain: [1.02, 1, .95], grain: .05 };
+/* The last metre of a roll: fogged stock, light leaking in from the door of the camera. */
+SCENES.leak = `
+vec3 shot(vec2 p){
+  float a = size.x / size.y; vec3 c = vec3(.006, .008, .01) + vec3(.02, .03, .035) * fb(p * 2.);
+  float f = fb(vec2(p.x * .8 + T * .05, p.y * 1.6 - T * .04)), g = fb(vec2(p.x * 1.7 - T * .03, p.y * .7 + 5.));
+  float r = sm(.18, 1., p.x / a * 1.5 + .5 * f - .12 + .06 * sin(T * .7)), l = sm(.35, 1.05, -p.x / a * 1.7 + .45 * g - .1);
+  c += vec3(1., .16, .03) * r * r * .9 + vec3(1., .62, .2) * pow(r, 5.) * 2.2; c += vec3(.9, .08, .05) * l * l * .5 + vec3(1., .4, .12) * pow(l, 5.);
+  c += vec3(.5, .1, .03) * .3 * sm(.55, .8, f) * sm(.5, -.4, p.y);
+  float s = h1(floor(p.x * 700.)); c += vec3(.7, .6, .45) * step(.998, s) * .1 * sm(-.2, .3, sin(T * 3. + s * 900.));
+  return c;
+}`;
+STOCK.leak = { exp: 1.1, glow: 1.3, lift: [.006, .008, .012], gain: [1.02, 1, .95], grain: .08 };
+
+/* ── stills ───────────────────────────────────────────────────────────
+   <canvas data-still="scene" data-t="4" data-s=".5"> is developed once, when it comes near the screen, and kept.
+   Hold the pointer over a [data-play] element and its still runs at 24 frames a second. */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const DPR = Math.min(devicePixelRatio || 1, 1.5);
+const stills = new Map(), queue = [];
+function fitCanvas(cv, max = 1500) {
+  const r = cv.getBoundingClientRect(), k = Math.min(DPR, max / Math.max(r.width, 1)), w = Math.round(r.width * k), h = Math.round(r.height * k);
+  if (!w || !h) return false;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; return true; }
+  return false;
+}
+function frameOf(cv) {
+  const st = stills.get(cv), d = cv.dataset;
+  return { t: +(d.t || 3) + (st ? st.run : 0), s: d.s === undefined ? .5 : +d.s, key: d.s || "", ...(window.extra ? extra(d.still, cv) : {}) };
+}
+function shootStill(cv) { fitCanvas(cv); try { develop(cv.dataset.still, cv, frameOf(cv)); } catch (e) { console.error(e.message); } }
+const near = new IntersectionObserver((list) => {
+  for (const e of list) { const st = stills.get(e.target); st.near = e.isIntersecting; if (st.near && !st.done && !queue.includes(e.target)) queue.push(e.target); }
+}, { rootMargin: "500px 0px" });
+function addStill(cv) { if (!stills.has(cv)) { stills.set(cv, { run: 0, done: false }); near.observe(cv); } }
+let resizing = 0;
+addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => { for (const [cv, st] of stills) { st.done = false; if (st.near && !queue.includes(cv)) queue.push(cv); } }, 180); });
+let playing = null;
+function playable(el) {
+  const cv = $("canvas[data-still]", el), on = () => { if (!calm.matches) playing = cv; }, off = () => { if (playing === cv) playing = null; };
+  el.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && on()); el.addEventListener("pointerleave", off);
+  el.addEventListener("focus", () => el.matches(":focus-visible") && on()); el.addEventListener("blur", off);
+}
+
+/* ── one loop, 24 frames a second like the real thing ─────────────────── */
+const eachFrame = [];
+let last = 0, clock = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (document.hidden) { last = now; return; }
+  const gap = now - last; if (gap < 1000 / 24 - 4) return;
+  last = now; const dt = Math.min(gap, 100) / 1000; clock += dt;
+  for (const f of eachFrame) f(clock, dt);
+  if (playing && stills.get(playing)?.done) { stills.get(playing).run += dt; shootStill(playing); }
+  const due = performance.now();                              // develop what is waiting, a few milliseconds at a time
+  while (queue.length && performance.now() - due < 14) { const cv = queue.shift(); shootStill(cv); if (cv.width > 1) stills.get(cv).done = true; }
+}
+const tc = (s) => [s / 3600, s / 60 % 60, s % 60, s * 24 % 24].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
+
+/* Measure the serif this machine has and squeeze it to the same condensed width. */
+function squeeze() {
+  const c = document.createElement("canvas").getContext("2d"), fam = getComputedStyle(document.documentElement).getPropertyValue("--serif");
+  c.font = `100px ${fam}`; const m = c.measureText("H"), cap = m.actualBoundingBoxAscent || 68, w = c.measureText("THE QUICK BROWN FRAMES").width;
+  const k = Math.max(.5, Math.min(1, 13.7 * cap / w)); document.documentElement.style.setProperty("--sx", k.toFixed(3));
+}
+squeeze();
+document.documentElement.classList.add("js");
+
+const FILMS = [
+  { id: "sea", n: "Salt hours", k: "Short film", y: "2026", t: 4, s: .22, d: "One evening off a lighthouse point, held open until the water turned to smoke. Scrub it and the last red goes out of the sky.", l: { Stock: "500T, pushed one", Lens: "35 mm", Exposure: "40 s a frame" } },
+  { id: "silk", n: "Nine metres", k: "Fashion film", y: "2026", t: 9, s: .5, d: "Nine metres of raw silk, one fan and a window. Nobody wears it. That was the brief we talked them into.", l: { Stock: "250D", Lens: "85 mm", Speed: "96 fps" } },
+  { id: "dunes", n: "The far walker", k: "Documentary", y: "2025", t: 4, s: .2, d: "A surveyor who still paces out his distances. We followed him from the next ridge until the sun went.", l: { Stock: "50D", Lens: "180 mm", Walked: "11 km" } },
+  { id: "switchback", n: "Eleven cars", k: "Long exposure", y: "2026", t: 4, s: .62, d: "The shutter stayed open for four minutes while eleven cars crossed the pass. Scrub to let them through one at a time.", l: { Stock: "500T", Lens: "24 mm", Exposure: "4 min" } },
+  { id: "room", n: "Room at five", k: "Photographs", y: "2024", t: 3, s: .8, d: "The same wall from four until six. The sun does the camera move; we only had to keep the chair still.", l: { Stock: "250D", Lens: "50 mm", Lamps: "None" } },
+  { id: "tenth", n: "Tenth floor", k: "Music film", y: "2025", t: 3, s: .1, d: "The tower across from the studio, one night, one long lens. The windows go out one by one and somebody stays up.", l: { Stock: "800T", Lens: "300 mm", Take: "1 of 1" } },
+];
+const TAKES = [
+  ["darkroom", "Prints on the line", "Second wash, eleven at night. The safelight is the only lamp we never argue about.", 2],
+  ["strips", "Picking the negative", "Contact strips on the light table. The loupe always stops on the frame nobody planned.", 2],
+  ["crew", "Smoke, take two", "One lamp behind everybody, and a boom that nearly stayed out of shot.", 3],
+  ["reel", "The take-up reel", "Four hundred feet, about eleven minutes. We listen to it more than we look at it.", 2],
+  ["stage", "The mark", "Tape on the floor and a chair, an hour before the call.", 3],
+  ["desk", "Grading by hand", "Rows of keys in the dark. The cat has its own shortcut.", 2],
+  ["gels", "Testing gels", "Six sheets of colour pegged to the window. Two of them made it to the set.", 3],
+  ["octa", "The big soft one", "It takes two people to carry and it makes everyone look rested.", 3],
+].map(([id, n, d, t]) => ({ id, n, d, t, s: .5, k: "Process", y: "", l: { Kind: "Working still", Room: "Porto, 02" } }));
+const ALL = [...FILMS, ...TAKES], LEN = 30;
+
+let frames;                                                   // small prints for the light table
+window.extra = (name) => {
+  if (name !== "strips" || !gl) return {};
+  frames ||= FILMS.map((f) => { const c = document.createElement("canvas"); c.width = 204; c.height = 128; develop(f.id, c, { t: f.t, s: f.s, key: "thumb" }); return c; });
+  return { frames };
+};
+
+$("#films").innerHTML = FILMS.map((f, i) => `<button class="film rise" data-open="${i}" data-play><span class="pic fr" style="display:block"><canvas data-still="${f.id}" data-t="${f.t}" data-s="${f.s}" role="img" aria-label="Still from ${f.n}"></canvas><span class="no mono"><span>0${i + 1}</span><span>${f.y}</span></span><span class="head-line"></span></span><span class="cap"><span style="flex:1;min-width:0"><span class="cond ft">${f.n}</span></span><span class="mono">${f.k}</span></span></button>`).join("");
+$("#grid").innerHTML = TAKES.map((f, i) => `<button class="fr" data-open="${i + FILMS.length}" data-play aria-label="${f.n}"><canvas data-still="${f.id}" data-t="${f.t}"></canvas><span class="t mono">${f.n}</span></button>`).join("");
+$$("canvas[data-still]").forEach(addStill); $$("[data-play]").forEach(playable);
+
+/* running the pointer across a film scrubs it */
+$$(".film").forEach((el) => {
+  const cv = $("canvas", el), line = $(".head-line", el), f = FILMS[+el.dataset.open], pic = $(".pic", el);
+  el.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const r = pic.getBoundingClientRect(), s = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); cv.dataset.s = s.toFixed(3); line.style.transform = `scaleX(${s})`; if (calm.matches) shootStill(cv); });
+  el.addEventListener("pointerleave", () => { cv.dataset.s = f.s; if (stills.get(cv).done) shootStill(cv); });
+});
+
+/* ── the camera in the hero ───────────────────────────────────────────── */
+const view = $("#view"), hero = $(".hero"), scale = $("#focus"), ret = $("#ret");
+const DIST = [.4, .7, 1.2, 2.5, 5, 12, 30, Infinity];
+const cam = { focus: .02, want: .02, open: 1, openTo: 1, iso: 2, f: 0, sh: 2, run: true, lock: false, film: 0, t: 3, exp: 1, q: 1, seen: true, slow: 0, idle: 0 };
+const ISO = [200, 400, 800, 1600, 3200, 6400], FN = ["1.4", "2", "2.8", "4", "5.6", "8", "11"], SH = [["1/250", .004], ["1/125", .008], ["1/48", .02], ["1/15", .07], ["1/4", .28], ["1″", 1.1]];
+const DIAL = [["iso", "ISO", (i) => "ISO " + ISO[i], ISO.length], ["sh", "Shutter", (i) => SH[i][0], SH.length], ["f", "Aperture", (i) => "f/" + FN[i], FN.length]];
+$("#expo").innerHTML = DIAL.map(([k, n]) => `<div class="step" role="group" aria-label="${n}"><button data-k="${k}" data-d="-1" aria-label="${n}: previous"><svg viewBox="0 0 10 10"><path d="M7 1 3 5l4 4"/></svg></button><output id="o-${k}" aria-live="polite"></output><button data-k="${k}" data-d="1" aria-label="${n}: next"><svg viewBox="0 0 10 10"><path d="m3 1 4 4-4 4"/></svg></button></div>`).join("");
+const stops = () => (cam.iso - 2) - cam.f + [-2.4, -1.4, 0, 1.6, 3.4, 5][cam.sh];
+function readout() {
+  for (const [k, , fmt, n] of DIAL) { $("#o-" + k).textContent = fmt(cam[k]); $(`[data-k="${k}"][data-d="-1"]`).disabled = cam[k] === 0; $(`[data-k="${k}"][data-d="1"]`).disabled = cam[k] === n - 1; }
+  cam.openTo = [1, .7, .48, .33, .22, .14, .08][cam.f]; $("#ev").style.top = `${50 - Math.max(-3, Math.min(3, stops())) / 6 * 100}%`; dirty = true;
+}
+let dirty = true;
+$("#expo").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const [, , , n] = DIAL.find((d) => d[0] === b.dataset.k); cam[b.dataset.k] = Math.max(0, Math.min(n - 1, cam[b.dataset.k] + +b.dataset.d)); readout(); });
+const metres = (v) => { const x = v * 7, i = Math.min(6, Math.floor(x)), u = x - i; if (v > .985) return "∞"; const b = DIST[i + 1] === Infinity ? 90 : DIST[i + 1]; const m = DIST[i] * (b / DIST[i]) ** u; return (m < 10 ? m.toFixed(1) : Math.round(m)) + " m"; };
+function setFocus(v) { cam.want = Math.max(0, Math.min(1, v)); dirty = true; cam.idle = 0; }
+hero.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "mouse" || cam.lock || cam.drag) return;
+  const r = hero.getBoundingClientRect(), y = (e.clientY - r.top) / r.height; setFocus(1.12 - y * 1.24);
+  ret.style.transform = `translate(${e.clientX - r.left}px, ${e.clientY - r.top}px)`; ret.classList.toggle("on", !e.target.closest("a, button, .scale"));
+});
+hero.addEventListener("pointerleave", () => { ret.classList.remove("on"); });
+hero.addEventListener("click", (e) => { if (e.target.closest("a, button, .scale")) return; const r = hero.getBoundingClientRect(); setFocus(1.12 - (e.clientY - r.top) / r.height * 1.24); ret.style.transform = `translate(${e.clientX - r.left}px, ${e.clientY - r.top}px)`; ret.classList.add("on"); clearTimeout(cam.rt); if (e.pointerType !== "mouse") cam.rt = setTimeout(() => ret.classList.remove("on"), 1400); });
+const drag = (e) => { const r = scale.getBoundingClientRect(); setFocus(1 - (e.clientY - r.top) / r.height); lock(true); };
+scale.addEventListener("pointerdown", (e) => { cam.drag = true; try { scale.setPointerCapture(e.pointerId); } catch {} drag(e); });
+scale.addEventListener("pointermove", (e) => cam.drag && drag(e)); for (const n of ["pointerup", "pointercancel"]) scale.addEventListener(n, () => { cam.drag = false; });
+scale.addEventListener("keydown", (e) => { const d = { ArrowUp: .05, ArrowRight: .05, ArrowDown: -.05, ArrowLeft: -.05, PageUp: .2, PageDown: -.2 }[e.key]; if (d) setFocus(cam.want + d); else if (e.key === "Home") setFocus(0); else if (e.key === "End") setFocus(1); else return; e.preventDefault(); lock(true); });
+function lock(v) { cam.lock = v; $("#af").setAttribute("aria-pressed", v); $("#af-t").textContent = v ? "AF lock" : "AF pointer"; ret.classList.toggle("lock", v); }
+$("#af").addEventListener("click", () => lock(!cam.lock)); lock(false);
+$("#rec").addEventListener("click", () => { cam.run = !cam.run; $("#rec").setAttribute("aria-pressed", cam.run); $("#rec-t").textContent = cam.run ? "REC" : "STBY"; });
+new IntersectionObserver(([e]) => { cam.seen = e.isIntersecting; }).observe(hero);
+addEventListener("resize", () => { dirty = true; });
+readout();
+
+function shootHero() {
+  const k = Math.min(DPR, 1600 / hero.clientWidth) * cam.q, w = Math.round(hero.clientWidth * k), h = Math.round(hero.clientHeight * k);
+  if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
+  const e = Math.max(-3, Math.min(3, stops()));
+  develop("train", view, { t: cam.t, scale: .8, a: [cam.focus, cam.open, SH[cam.sh][1], 1], stock: { exp: 1.7 * 2 ** (e * .42), grain: .03 + .014 * cam.iso } });
+}
+let was = 0;
+eachFrame.push((t, dt) => {
+  if (!cam.seen || dlg.open) return;
+  const go = cam.run && !calm.matches; cam.idle += dt;
+  const df = cam.want - cam.focus, da = cam.openTo - cam.open; cam.focus += calm.matches ? df : df * Math.min(1, dt * 4.2); cam.open += calm.matches ? da : da * Math.min(1, dt * 6);
+  if (!go && !dirty && Math.abs(df) + Math.abs(da) < .002) return;
+  if (go) { cam.t += dt; cam.film += dt; }
+  dirty = false; $("#tc").textContent = tc(cam.film); $("#frame").textContent = `Frame ${String(Math.floor(cam.film * 24) % 2880).padStart(4, "0")} / 2880`;
+  $("b", scale).style.top = `${(1 - cam.focus) * 100}%`; $("span", ret).textContent = metres(cam.focus); scale.setAttribute("aria-valuenow", Math.round(cam.focus * 100)); scale.setAttribute("aria-valuetext", metres(cam.focus));
+  const t0 = performance.now(); if (gl) shootHero();
+  const gap = t0 - was; was = t0; if (go && gap > 85 && gap < 1000) { if (++cam.slow > 14 && cam.q > .45) { cam.q *= .8; cam.slow = 0; } } else cam.slow = Math.max(0, cam.slow - 1);
+});
+
+/* ── the viewer ───────────────────────────────────────────────────────── */
+const dlg = $("#dlg"), vc = $("#v-c"), strip = $("#strip"), fs = $(".fs", strip);
+const V = { i: 0, u: 0, play: false, from: null, thumbs: [] };
+fs.innerHTML = "<canvas></canvas>".repeat(9);
+const at = (f, u) => ({ t: f.t + u * LEN, s: u, key: "v" + u.toFixed(3), ...extra(f.id) });
+function shootView() {
+  const f = ALL[V.i]; fitCanvas(vc, 1300); develop(f.id, vc, { ...at(f, V.u), scale: f.id === "dunes" ? .7 : 1 });
+  $("#v-tc").textContent = tc(V.u * LEN); $("b", strip).style.left = `${V.u * 100}%`; strip.setAttribute("aria-valuenow", Math.round(V.u * LEN)); strip.setAttribute("aria-valuetext", `${Math.round(V.u * LEN)} of ${LEN} seconds`);
+}
+function setPlay(v) { V.play = v; $("#v-p").setAttribute("aria-label", v ? "Pause" : "Play"); $("#v-p path").setAttribute("d", v ? "M5 2v12M11 2v12" : "M4 2l10 6-10 6z"); $("#v-st").textContent = v ? "Play 24 fps" : "Pause"; }
+function openFilm(i, from) {
+  V.i = (i + ALL.length) % ALL.length; const f = ALL[V.i]; if (from) V.from = from; V.u = V.i < FILMS.length ? 0 : .02;
+  $("#v-no").textContent = `${String(V.i + 1).padStart(2, "0")} / ${ALL.length}`; $("#v-n").textContent = f.n; $("#v-d").textContent = f.d; vc.setAttribute("aria-label", `${f.n}, moving picture`);
+  $("#v-l").innerHTML = Object.entries({ Kind: f.k, ...f.l }).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).filter((x, j, a) => a.findIndex((y) => y.split("</dt>")[0] === x.split("</dt>")[0]) === j).join("");
+  strip.setAttribute("aria-valuemax", LEN); V.thumbs = [...fs.children].map((c, j) => [c, (j + .5) / 9]); V.thumbs.forEach(([c]) => { c.width = c.width; });
+  if (!dlg.open) { dlg.showModal(); document.documentElement.style.overflow = "hidden"; $("#v-n").focus({ preventScroll: true }); }
+  setPlay(!calm.matches); shootView();
+}
+eachFrame.push((t, dt) => {
+  if (!dlg.open) return;
+  if (V.play) { V.u = (V.u + dt / LEN) % 1; shootView(); }
+  if (V.thumbs.length) { const [c, u] = V.thumbs.shift(); if (fitCanvas(c, 240) || c.width) develop(ALL[V.i].id, c, at(ALL[V.i], u)); }
+});
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) openFilm(+b.dataset.open, b); });
+dlg.addEventListener("close", () => { document.documentElement.style.overflow = ""; setPlay(false); V.from?.focus({ preventScroll: true }); });
+$("#v-x").addEventListener("click", () => dlg.close());
+$("#v-p").addEventListener("click", () => setPlay(!V.play));
+const seek = (u) => { V.u = Math.max(0, Math.min(.9999, u)); shootView(); }, nudge = (n) => { setPlay(false); seek(V.u + n / 24 / LEN); };
+$("#v-b").addEventListener("click", () => nudge(-1)); $("#v-f").addEventListener("click", () => nudge(1));
+$("#v-prev").addEventListener("click", () => openFilm(V.i - 1)); $("#v-next").addEventListener("click", () => openFilm(V.i + 1));
+let pull = false; const pullTo = (e) => { const r = strip.getBoundingClientRect(); seek((e.clientX - r.left) / r.width); };
+strip.addEventListener("pointerdown", (e) => { pull = true; setPlay(false); try { strip.setPointerCapture(e.pointerId); } catch {} pullTo(e); });
+strip.addEventListener("pointermove", (e) => pull && pullTo(e)); for (const n of ["pointerup", "pointercancel"]) strip.addEventListener(n, () => { pull = false; });
+dlg.addEventListener("keydown", (e) => {
+  if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); setPlay(!V.play); }
+  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); setPlay(false); seek(V.u + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? .1 : .02)); }
+  else if (e.target === strip && (e.key === "Home" || e.key === "End")) { e.preventDefault(); setPlay(false); seek(e.key === "Home" ? 0 : 1); }
+});
+addEventListener("resize", () => dlg.open && shootView());
+
+/* ── house rules ──────────────────────────────────────────────────────── */
+$("#rules").innerHTML = [["We scout at the real hour", "If the scene is at four in the morning, so is the scout. Half of our ideas come from being cold in the right place."], ["One lamp fewer", "Every set-up starts with a lamp taken away. If the picture gets worse, it comes back."], ["You see everything", "Contact sheets the same night, all of them, including the frames we would rather hide."]]
+  .map(([q, a], i) => `<li><button aria-expanded="false" aria-controls="r${i}"><span class="mono">0${i + 1}</span><span>${q}</span></button><div class="ans" id="r${i}"><p>${a}</p></div></li>`).join("");
+$("#rules").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const on = b.parentElement.classList.toggle("open"); b.setAttribute("aria-expanded", on); });
+
+/* ── the slate ────────────────────────────────────────────────────────── */
+const form = $("#form"), KINDS = ["Photographs", "Film", "Both", "Not sure"], MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+$("#kinds").innerHTML = KINDS.map((k, i) => `<label><input type="radio" name="k" value="${k}"${i === 1 ? " checked" : ""}><span>${k}</span></label>`).join("");
+const now = new Date(); $("#w").innerHTML = "<option>No date yet</option>" + Array.from({ length: 9 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() + 1 + i, 1); return `<option>${MON[d.getMonth()]} ${d.getFullYear()}</option>`; }).join("");
+const fill = () => { const v = new FormData(form); $("#b-d").textContent = v.get("d").trim() || "…"; $("#b-n").textContent = v.get("n").trim() || "…"; $("#b-k").textContent = { Photographs: "Stills", Film: "Film", Both: "Both", "Not sure": "?" }[v.get("k")]; $("#b-w").textContent = v.get("w"); };
+const RULE = { n: (v) => v.trim() ? "" : "Add your name, so we know who to call.", m: (v) => /^\S+@\S+\.\S{2,}$/.test(v.trim()) ? "" : "That email doesn’t look complete.", d: (v) => v.trim().length > 7 ? "" : "Give us one sentence to picture." };
+const mark = (k) => { const i = $("#" + k), er = RULE[k](i.value); $(`#${k}-e`).textContent = er; i.setAttribute("aria-invalid", !!er); i.setAttribute("aria-describedby", k + "-e"); return !er; };
+form.addEventListener("input", (e) => { fill(); if (e.target.getAttribute("aria-invalid") === "true") mark(e.target.id); }); fill();
+form.addEventListener("submit", (e) => {
+  e.preventDefault(); const bad = Object.keys(RULE).filter((k) => !mark(k)); if (bad.length) { $("#" + bad[0]).focus(); return; }
+  const board = $("#board"); board.classList.add("clap"); $("#b-r").textContent = "A015"; const kids = [...form.children], who = $("#n").value.trim().split(" ")[0];
+  setTimeout(() => {
+    kids.forEach((k) => { k.hidden = true; k.style.display = "none"; }); const d = document.createElement("div"); d.className = "done"; d.innerHTML = `<span class="mono"><i class="dot" style="margin-right:12px;vertical-align:2px"></i>Roll A015, marked</span><h3 class="cond" tabindex="-1" style="font-size:64px"></h3><p>The slate is filled in and would now be on our wall. This is a demo page, so nothing has been sent anywhere.</p><button type="button" class="btn">Write another</button>`;
+    $("h3", d).textContent = `Speed, ${who}.`; form.append(d); $("h3", d).focus({ preventScroll: true });
+    $("button", d).addEventListener("click", () => { d.remove(); kids.forEach((k) => { k.hidden = false; k.style.display = ""; }); form.reset(); fill(); board.classList.remove("clap"); $("#b-t").textContent = +$("#b-t").textContent + 1; $("#n").focus(); });
+  }, 260);
+});
+$("#mail").addEventListener("click", async (e) => { const b = e.currentTarget, a = "hello@meridew.example"; try { await navigator.clipboard.writeText(a); b.textContent = "Address copied"; } catch { getSelection().selectAllChildren(b); $("#live").textContent = "Address selected"; return; } $("#live").textContent = "Address copied"; setTimeout(() => { b.textContent = a; }, 1800); });
+const porto = () => { $("#porto").textContent = new Date().toLocaleTimeString("en-GB", { timeZone: "Europe/Lisbon", hour: "2-digit", minute: "2-digit" }); }; porto(); setInterval(porto, 20000);
+
+const seen = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" }); $$(".rise").forEach((e) => seen.observe(e));
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

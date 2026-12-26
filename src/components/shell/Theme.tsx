@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/client";
 import { Moon, Sun } from "../ui/icons";
 
 /** a rail item's word: read out but not drawn where the window is too short for all of them */
-export const RAIL_LABEL = "[@media(max-height:720px)]:sr-only";
+export const RAIL_LABEL = "[@media(max-height:764px)]:sr-only";
 
 export const THEME_SCRIPT = `try{var t=localStorage.getItem('uiv.theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}`;
 
@@ -50,7 +50,7 @@ export function ThemeToggle({ rail = false }: { rail?: boolean }) {
         onClick={next}
         aria-label={label}
         title={label}
-        className="flex flex-col items-center gap-1.5 py-2.5 text-[10.5px] text-text transition-colors hover:text-accent-ink [@media(max-height:990px)]:gap-1 [@media(min-height:771px)_and_(max-height:990px)]:py-1.5 [@media(max-height:770px)]:py-1"
+        className="flex flex-col items-center gap-1.5 py-2.5 text-[10.5px] text-text transition-colors hover:text-accent-ink [@media(max-height:1056px)]:gap-1 [@media(min-height:821px)_and_(max-height:1056px)]:py-1.5 [@media(max-height:820px)]:py-1"
       >
         {theme === "dark" ? <Sun size={21} /> : <Moon size={21} />}
         <span className={RAIL_LABEL}>{theme === "dark" ? t.theme.light : t.theme.dark}</span>

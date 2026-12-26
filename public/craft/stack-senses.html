@@ -1,0 +1,586 @@
+<!doctype html>
+<!-- Senses, a personal analytics pile — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Eight glowing cards overlap like a deck: wind, balance, time outside, pulse, light, sleep, noise and water.
+     Drag, scroll or use the arrow keys to roll the pile, tap a card to open its live instrument, then touch the
+     drawing: blow the wind, tip the stones, tap your own pulse. "Read" takes a new reading and saves it to the week. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Senses</title>
+<style>
+  :root { --sans: "Helvetica Neue", "Inter", Helvetica, Arial, system-ui, sans-serif; --zest: #e9ff2e; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: #000; color: #fff; font: 400 15px/20px var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 3px solid var(--zest); outline-offset: 2px; }
+  svg { display: block; }
+  .i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .phone { position: relative; height: 100%; max-width: 430px; margin: 0 auto; overflow: hidden; overflow: clip; user-select: none; -webkit-user-select: none;
+    background: radial-gradient(circle, #232326 1px, transparent 1.4px) 5px 3px / 10px 10px #000; }
+  .status { position: absolute; inset: 0 0 auto; z-index: 300; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0 30px; font-size: 15px; font-weight: 600; pointer-events: none; }
+  .status span { display: flex; gap: 6px; align-items: center; }
+  .status svg { fill: currentColor; }
+  header { position: absolute; z-index: 200; inset: 44px 0 auto; height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px 0 24px; }
+  h1 { font-size: 32px; line-height: 38px; font-weight: 700; letter-spacing: -.02em; }
+  .chev { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+  .chev .i { transition: transform .35s cubic-bezier(.3, 1.5, .5, 1); }
+  .chev[aria-pressed="true"] .i { transform: rotate(180deg); }
+
+  .pile { position: absolute; inset: 0; touch-action: none; }
+  .card, .ghost { position: absolute; inset: 0; border-radius: 34px 34px 0 0; overflow: hidden; overflow: clip; transform-origin: 50% 0; will-change: transform; background: var(--edge); }
+  .card { box-shadow: 0 -14px 34px -14px rgba(0, 0, 0, .55); }
+  .glow { position: absolute; inset: 0; transform-origin: 50% 0;
+    background: radial-gradient(250px 292px at 50% 300px, var(--core) 0, var(--core) 24%, var(--mid) 56%, var(--edge) 88%, transparent 100%), radial-gradient(130% 130px at 50% 0, var(--edge) 40%, var(--rim) 100%); }
+  .card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 1.5px 1px -.5px rgba(255, 255, 255, .34), inset 0 0 26px -6px var(--rim); }
+  .card canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .face { position: absolute; inset: 0; width: 100%; text-align: left; }
+  .face:focus-visible { outline-offset: -6px; border-radius: 34px 34px 0 0; }
+  .name { position: absolute; left: 26px; top: 14px; font-size: 21px; line-height: 26px; font-weight: 700; letter-spacing: -.01em; transform-origin: 0 50%; will-change: transform; }
+  .in { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+  .open .in { visibility: visible; }
+  .open .face { visibility: hidden; }
+  .open .name { visibility: visible; }
+  .grab { position: absolute; inset: 44px 0 auto; height: 58px; pointer-events: auto; touch-action: none; cursor: grab; }
+  .shut { position: absolute; right: 14px; top: 7px; }
+  .touch { position: absolute; inset: 102px 0 236px; pointer-events: auto; touch-action: none; cursor: crosshair; }
+  .hint { position: absolute; inset: auto 24px 194px; text-align: center; font-size: 14px; }
+  .stats { position: absolute; inset: auto 20px 116px; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .stats div { text-align: center; padding: 4px 0; display: flex; flex-direction: column-reverse; }
+  .stats div + div { border-left: 1px solid rgba(255, 255, 255, .24); }
+  .stats dt { font-size: 13px; line-height: 18px; }
+  .stats dd { font-size: 25px; line-height: 30px; font-weight: 400; letter-spacing: -.02em; }
+  .week { position: absolute; inset: auto 20px 232px; height: min(34vh, 290px); display: grid; grid-template-columns: repeat(7, 1fr); opacity: 0; visibility: hidden; transform: translateY(24px); transition: opacity .25s, transform .4s cubic-bezier(.2, 1.3, .4, 1), visibility 0s .25s; }
+  .past .week { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; pointer-events: auto; }
+  .day { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; min-width: 40px; font-size: 14px; font-weight: 500; border-radius: 14px; opacity: .68; }
+  .day i { width: 27px; background: radial-gradient(circle, #fff 2.7px, transparent 3.3px) 0 100% / 9px 9px; transition: height .5s cubic-bezier(.2, 1.2, .4, 1); }
+  .day[aria-pressed="true"] { opacity: 1; }
+  .day[aria-pressed="true"] i { background-image: radial-gradient(circle, var(--zest) 3.4px, transparent 4px); }
+
+  .dock { position: absolute; z-index: 310; inset: auto 20px 34px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+  .dock button { pointer-events: auto; }
+  .round { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: rgba(10, 12, 24, .34); border: 1.5px solid rgba(255, 255, 255, .26); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), background .2s; }
+  .round[aria-pressed="true"] { background: #fff; color: #0a0c18; }
+  .round:active, .read:active { transform: scale(.93); }
+  .read { position: relative; width: 124px; height: 52px; border-radius: 26px; background: var(--zest); color: #11140a; font-size: 16px; font-weight: 700; overflow: hidden; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+  .read canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .read span { position: relative; background: var(--zest); padding: 2px 7px; border-radius: 10px; }
+  .home-bar { position: absolute; z-index: 311; left: 50%; bottom: 9px; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: #fff; pointer-events: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-height: 700px) {
+    .dock { bottom: 26px; }
+    .stats { bottom: 92px; } .hint { bottom: 156px; } .touch { bottom: 184px; } .week { bottom: 184px; }
+  }
+  @media (max-width: 350px) { .round { width: 52px; height: 52px; } .hint { inset-inline: 14px; font-size: 13px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="status" aria-hidden="true"><span>9:41</span><span><svg width="18" height="12" viewBox="0 0 18 12"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" width="3" height="12" rx="1"/></svg><svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 9.2l2 2a2.8 2.8 0 0 0-4 0zM8.5 5.6c1.7 0 3.2.7 4.4 1.7l1.4-1.5a8.3 8.3 0 0 0-11.6 0l1.4 1.5c1.2-1 2.7-1.7 4.4-1.7zM8.5 2c2.7 0 5 1 6.8 2.7L16.7 3.2A11.9 11.9 0 0 0 .3 3.2l1.4 1.5A9.9 9.9 0 0 1 8.5 2z"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect width="23" height="12" rx="3.5"/><rect x="24.5" y="4" width="1.5" height="4" rx=".7"/></svg></span></div>
+  <header id="top"><h1>Senses</h1><button type="button" class="chev" id="spread" aria-label="Spread the pile" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button></header>
+  <main class="pile" id="pile" aria-label="Your readings, a pile of eight cards"></main>
+  <div class="dock">
+    <button type="button" class="round" id="past" aria-label="This week" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-5M9.7 19V9M14.3 19v-7M19 19V5" stroke-width="2.6"/></svg></button>
+    <button type="button" class="read" id="read"><canvas aria-hidden="true"></canvas><span>Read</span></button>
+    <button type="button" class="round" id="next" aria-label="Next card"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="3" fill="currentColor"/><path d="M6.5 7.2h11M8.5 3.7h7"/></svg></button>
+  </div>
+  <div class="home-bar" aria-hidden="true"></div>
+  <p class="sr" id="say" role="status"></p>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const { sin, cos, abs, min, max, PI, hypot, exp, round, floor, random } = Math;
+  const TAU = PI * 2, mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => min(b, max(a, v));
+  const hash = (n) => { const s = sin(n * 127.1) * 43758.5453; return s - floor(s); };
+  const wob = (a, b) => sin(a * 1.3 + b) * .5 + sin(a * 2.9 - b * 1.7) * .3 + sin(a * 5.3 + b * 2.3) * .2; // smooth noise, -1 to 1
+  const phone = $("phone"), pile = $("pile");
+  let W = 390, H = 844, now = 0;
+
+  /* ---------- springs: every moving thing keeps its speed, so it can be caught half way ---------- */
+  const spring = (x, k = 210, c = 25) => ({ x, v: 0, to: x, k, c });
+  const aim = (s, to) => { s.to = to; if (still.matches) { s.x = to; s.v = 0; } wake(); };
+  function step(s, dt) {
+    for (let n = 4, h = dt / n; n--;) { s.v += (s.k * (s.to - s.x) - s.c * s.v) * h; s.x += s.v * h; }
+    if (abs(s.v) < .0005 && abs(s.to - s.x) < .0005) { s.x = s.to; s.v = 0; }
+  }
+
+  /* ---------- dot-matrix numerals: each digit is a pen line on an 8 × 13 grid ---------- */
+  const PEN = {
+    0: ["2,0 5,0 7,2 7,10 5,12 2,12 0,10 0,2 2,0", "1,9 6,3"], 1: ["1,3 4,0 4,12", "1,12 7,12"], 2: ["0,2 2,0 5,0 7,2 7,4 0,11 0,12 7,12"],
+    3: ["0,2 2,0 5,0 7,2 7,4 5,6 2,6", "5,6 7,8 7,10 5,12 2,12 0,10"], 4: ["5,12 5,0 0,7 0,8 7,8"], 5: ["7,0 0,0 0,5 5,5 7,7 7,10 5,12 2,12 0,10"],
+    6: ["6,0 4,0 0,4 0,10 2,12 5,12 7,10 7,8 5,6 2,6 0,8"], 7: ["0,0 7,0 7,2 3,7 3,12"], 8: ["2,0 5,0 7,2 7,4 5,6 2,6 0,4 0,2 2,0", "2,6 0,8 0,10 2,12 5,12 7,10 7,8 5,6"],
+    9: ["1,12 3,12 7,8 7,2 5,0 2,0 0,2 0,4 2,6 5,6 7,4"], ".": ["0,12 1,12 1,11 0,11"], ":": ["0,4 1,4 1,3 0,3", "0,9 1,9 1,8 0,8"]
+  };
+  const GLYPH = {};
+  for (const ch in PEN) {
+    const on = new Set();
+    for (const line of PEN[ch]) {
+      const pts = line.split(" ").map((p) => p.split(",").map(Number));
+      for (let i = 1; i < pts.length; i++) {
+        const [x, y] = pts[i - 1], [X, Y] = pts[i], n = max(abs(X - x), abs(Y - y));
+        for (let j = 0; j <= n; j++) on.add(round(mix(x, X, j / n)) + "," + round(mix(y, Y, j / n)));
+      }
+    }
+    GLYPH[ch] = { w: ".:".includes(ch) ? 2 : 8, dots: [...on].map((p) => p.split(",").map(Number)) };
+  }
+  // seen remembers how bright each dot was, so digits melt into one another
+  function digits(c, text, cx, cy, u, seen, dt, right) {
+    const g = [...text].map((ch) => GLYPH[ch]), wide = g.reduce((n, q) => n + q.w + 2, -2);
+    let x0 = right ? cx - wide * u : cx - (wide * u) / 2;
+    const y0 = cy - 6 * u;
+    if (seen) {
+      const lit = new Set();
+      let col = -floor(wide / 2);
+      for (const q of g) { for (const [x, y] of q.dots) lit.add((col + x) * 100 + y); col += q.w + 2; }
+      for (const k of lit) if (!seen.has(k)) seen.set(k, 0);
+      const pace = still.matches ? 1 : min(1, dt * 14);
+      for (const [k, a] of seen) {
+        const b = a + ((lit.has(k) ? 1 : 0) - a) * pace;
+        if (b < .02 && !lit.has(k)) { seen.delete(k); continue; }
+        seen.set(k, b);
+        const y = ((k % 100) + 100) % 100, x = (k - y) / 100;
+        dot(c, cx + (x + (wide % 2 ? 0 : .5)) * u, y0 + y * u, u * .43 * b);
+      }
+    } else for (const q of g) { for (const [x, y] of q.dots) dot(c, x0 + x * u, y0 + y * u, u * .46); x0 += (q.w + 2) * u; }
+  }
+  const dot = (c, x, y, r) => { if (r > .12) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); } };
+
+  /* ---------- the eight instruments ----------
+     draw(c, x, y, R, t, dt, s): centre, radius, clock, frame time, the card. s.at is the finger ({ x, y, dx, dy }) or null. */
+  const pebble = (c, r) => { // one stone in wire, spinning on its axis
+    c.beginPath(); c.ellipse(0, 0, r.w, r.h, 0, 0, TAU); c.fill(); c.stroke();
+    c.lineWidth = 1;
+    for (const l of [-.62, -.2, .24, .66]) { const q = Math.sqrt(1 - l * l); c.beginPath(); c.ellipse(0, l * r.h, r.w * q, r.h * q * .26, 0, 0, PI); c.stroke(); }
+    for (let k = 0; k < 5; k++) { const a = ((r.spin + k / 5) % 1) * PI, q = cos(a); c.beginPath(); c.ellipse(0, 0, abs(q) * r.w, r.h, 0, q > 0 ? -PI / 2 : PI / 2, q > 0 ? PI / 2 : PI * 1.5); c.stroke(); }
+  };
+  const SENSES = [
+    { id: "water", name: "Water", unit: "litres today", say: "litres", hint: "Drag up to pour, sideways to slosh", v: 1.6, dec: 1, lo: 1.2, hi: 2.4, goal: "2.2", week: [1.9, 2.1, 1.4, 2.3, 1.8, 2, 1.6], c: ["#58dcf3", "#0a8dad", "#064a66", "#01121c"],
+      init(s) { s.level = spring(.5, 90, 7); s.tip = spring(0, 60, 3.4); },
+      draw(c, x, y, R, t, dt, s) {
+        if (s.at) { s.v = clamp(s.v - s.at.dy * .011, .1, 3); s.tip.v += s.at.dx * .05; }
+        s.level.to = s.v / 3; step(s.level, dt); s.tip.to = still.matches ? 0 : sin(t * .8) * .03; step(s.tip, dt);
+        const top = y + R * (1 - 2 * s.level.x), surf = (X) => top + (X - x) * clamp(s.tip.x, -.6, .6) + sin(X * .035 + t * 2.2) * (4 + abs(s.tip.v) * 5) + sin(X * .06 - t * 1.5) * 2.5;
+        c.save(); c.beginPath(); c.arc(x, y, R, 0, TAU); c.clip();
+        const g = c.createLinearGradient(0, top, 0, y + R);
+        g.addColorStop(0, "rgba(90,226,255,.75)"); g.addColorStop(1, "rgba(0,70,120,.15)");
+        c.fillStyle = g; c.beginPath(); c.moveTo(x - R, y + R);
+        for (let X = x - R; X <= x + R + 6; X += 6) c.lineTo(X, surf(X));
+        c.lineTo(x + R, y + R); c.fill();
+        c.fillStyle = "#fff";
+        for (let gy = 0; gy < 2 * R; gy += 10) for (let gx = -R; gx < R; gx += 10) {
+          const X = x + gx + sin(gy * .05 + t * 1.3) * 3, Y = y + R - gy + cos(gx * .04 + t) * 3, under = Y - surf(X);
+          if (under > 5) { c.globalAlpha = clamp(1 - under / (R * 1.7), .12, .95); dot(c, X, Y, 1 + 1.9 * exp(-under / 34)); }
+        }
+        for (let k = 0; k < 9; k++) { const q = (hash(k) + t * (.09 + hash(k + 9) * .1)) % 1, X = x + (hash(k + 3) - .5) * R * 1.3 + sin(t * 2 + k) * 5, Y = mix(y + R, surf(X), q); c.globalAlpha = .9 * (1 - q * .5); c.beginPath(); c.arc(X, Y, 2 + hash(k) * 4, 0, TAU); c.strokeStyle = "#fff"; c.lineWidth = 1.2; c.stroke(); }
+        c.globalAlpha = 1; c.lineWidth = 3; c.beginPath(); for (let X = x - R; X <= x + R + 6; X += 6) c.lineTo(X, surf(X)); c.stroke(); c.restore();
+        c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, R + 5, 0, TAU); c.stroke();
+        c.beginPath(); c.arc(x, y, R - 9, PI * 1.12, PI * 1.36); c.strokeStyle = "rgba(255,255,255,.8)"; c.lineWidth = 3; c.lineCap = "round"; c.stroke();
+      } },
+    { id: "noise", name: "Noise", unit: "decibels", say: "decibels", hint: "Press the ring to make some noise", v: 43, dec: 0, lo: 28, hi: 74, goal: "Under 55", week: [48, 52, 61, 44, 57, 39, 43], c: ["#e39a4e", "#b05d1c", "#5b3012", "#150902"],
+      init(s) { s.bars = Array.from({ length: 60 }, () => 0); s.loud = 0; },
+      draw(c, x, y, R, t, dt, s) {
+        if (s.at) s.loud = min(1, s.loud + dt * 2.5); else s.loud *= exp(-dt * 1.8);
+        const a0 = s.at ? Math.atan2(s.at.y - y, s.at.x - x) : 0, r0 = R * .46;
+        s.live = s.v + s.loud * 46 + (still.matches ? 0 : wob(t * 2, 1) * 1.5);
+        for (let i = 0; i < 60; i++) {
+          const a = (i / 60) * TAU, near = s.at ? exp(-((Math.atan2(sin(a - a0), cos(a - a0)) / .5) ** 2)) : 0;
+          const want = clamp(.3 + .5 * abs(wob(i * .55, t * 1.6)) + .16 * abs(wob(i * 2.1, t * 4)) + s.loud * .22 + near * .6 + s.busy * .3 * random());
+          s.bars[i] += (want - s.bars[i]) * (still.matches ? 1 : min(1, dt * 12));
+          const n = round(s.bars[i] * 9);
+          for (let k = 0; k <= 9; k++) {
+            const r = r0 + (k / 9) * (R - r0) * 1.08, q = k <= n;
+            c.fillStyle = q ? (k > 6 ? "#ffe9c9" : k > 3 ? "#ffb35c" : "#ff8b2e") : "rgba(255,196,140,.22)";
+            dot(c, x + cos(a + t * .05) * r, y + sin(a + t * .05) * r, q ? 1.3 + k * .24 : .8 + k * .06);
+          }
+        }
+        const r = r0 * (.72 + s.loud * .16 + (still.matches ? 0 : abs(wob(t * 3, 2)) * .05)), g = c.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r);
+        g.addColorStop(0, "#fff1da"); g.addColorStop(.35, "#ffab4f"); g.addColorStop(1, "#8d3c05");
+        c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+      } },
+    { id: "sleep", name: "Sleep", unit: "hours last night", say: "hours", hint: "Slide along the night", v: 462, time: 1, lo: 380, hi: 505, goal: "8:00", week: [431, 455, 402, 488, 497, 440, 462], c: ["#ff62a8", "#e30d6c", "#86043f", "#1c000e"],
+      init(s) { s.lift = 0; s.px = .4; s.py = .5; },
+      draw(c, x, y, R, t, dt, s) {
+        if (s.at) { s.px = clamp(s.at.x / W); s.py = clamp((s.at.y - y + R) / (2 * R)); }
+        s.lift += ((s.at ? 1 : 0) - s.lift) * min(1, dt * 9);
+        if (s.at) { const m = 1390 + s.px * 462; s.shown = m % 1440; s.note = ["Drifting off", "Light sleep", "Deep sleep", "Dreaming", "Deep sleep", "Light sleep", "Dreaming", "Waking up"][min(7, floor(s.px * 8))]; } else s.shown = null;
+        const rows = 15, n = 46, w = min(W * .46, R * 1.35); // the night as a landscape of dots, nearest hour in front
+        for (let i = 0; i < rows; i++) {
+          const v = i / (rows - 1), Y = y - R * .62 + v * R * 1.55, wide = w * mix(.78, 1, v), pts = [];
+          for (let j = 0; j <= n; j++) {
+            const u = j / n, X = x - wide + u * 2 * wide, slope = exp(-(((u - .5 - sin(i * .9) * .12) / .22) ** 2));
+            const near = s.lift * exp(-(((X - s.px * W) / (w * .24)) ** 2) - ((v - s.py) / .24) ** 2);
+            pts.push([X, slope * (.3 + .7 * abs(wob(u * 5 + i * .35, t * .35 + i * .22))) * R * (.55 + s.busy * .3) + near * R * .6]);
+          }
+          c.globalCompositeOperation = "destination-out"; c.fillStyle = "#000"; c.beginPath();
+          for (const [X, h] of pts) c.lineTo(X, Y - h); c.lineTo(x + wide, Y + 12); c.lineTo(x - wide, Y + 12); c.fill();
+          c.globalCompositeOperation = "source-over";
+          for (const [X, h] of pts) { const k = clamp(h / (R * .5)); c.fillStyle = `rgb(255,${round(mix(96, 255, k))},${round(mix(168, 250, k))})`; dot(c, X, Y - h, mix(1.2, 2.9, k) * mix(.8, 1.1, v)); }
+        }
+      } },
+    { id: "light", name: "Light", unit: "lux", say: "lux", hint: "Move the lamp around the ball", v: 640, dec: 0, lo: 90, hi: 980, goal: "500+", week: [420, 710, 380, 820, 905, 560, 640], c: ["#7fccb6", "#37806d", "#1b453b", "#050f0d"],
+      init(s) { s.lx = spring(-.5, 120, 14); s.ly = spring(-.6, 120, 14); },
+      draw(c, x, y, R, t, dt, s) {
+        if (s.at) { s.lx.to = (s.at.x - x) / R; s.ly.to = (s.at.y - y) / R; } else if (!still.matches) { s.lx.to = cos(t * .5 + 3.7) * .85; s.ly.to = -.42 + sin(t * .5 + 3.7) * .4; }
+        step(s.lx, dt); step(s.ly, dt);
+        const lx = s.lx.x, ly = s.ly.x, d = hypot(lx, ly), lz = 1.15, L = hypot(lx, ly, lz), lamp = { x: x + lx * R * 1.02, y: y + ly * R * 1.02 };
+        if (s.at) s.live = clamp(1080 * exp(-d * .75), 60, 999); else s.live = s.v + (still.matches ? 0 : wob(t, 0) * 9);
+        const r = R * .92, q = max(6.5, R / 15);
+        for (let gy = -r; gy <= r; gy += q) for (let gx = -r + ((round((gy + r) / q) % 2) * q) / 2; gx <= r; gx += q) {
+          const n = gx * gx + gy * gy; if (n > r * r) continue;
+          const nz = Math.sqrt(1 - n / (r * r)), lit = clamp((gx / r * lx + gy / r * ly + nz * lz) / L), sh = lit ** 1.7 * (1 + s.busy * .3 * sin(t * 20 + gy));
+          c.fillStyle = `rgb(${round(mix(96, 255, sh))},${round(mix(180, 255, sh))},${round(mix(158, 232, sh))})`;
+          dot(c, x + gx, y + gy, q * (.1 + .42 * sh));
+        }
+        const g = c.createRadialGradient(lamp.x, lamp.y, 0, lamp.x, lamp.y, 46);
+        g.addColorStop(0, "rgba(255,255,220,.95)"); g.addColorStop(.18, "rgba(240,255,190,.6)"); g.addColorStop(1, "rgba(200,255,220,0)");
+        c.fillStyle = g; c.beginPath(); c.arc(lamp.x, lamp.y, 46, 0, TAU); c.fill();
+        c.fillStyle = "#fffef0"; dot(c, lamp.x, lamp.y, 9);
+      } },
+    { id: "pulse", name: "Pulse", unit: "beats a minute", say: "beats a minute", hint: "Tap along with your heartbeat", v: 68, dec: 0, lo: 54, hi: 131, goal: "60 to 80", week: [66, 71, 64, 69, 75, 63, 68], c: ["#e0245c", "#9c0032", "#51001e", "#140008"],
+      init(s) { s.beats = [-.35, -1.2]; s.due = .5; s.taps = []; },
+      down(s) {
+        s.beats.push(now); s.due = now + 60 / s.v; s.taps = s.taps.filter((b) => now - b < 4).concat(now);
+        const n = s.taps.length; if (n > 2) { s.v = round(clamp((60 * (n - 1)) / (now - s.taps[0]), 35, 199)); s.note = "Counting your taps"; }
+      },
+      draw(c, x, y, R, t, dt, s) {
+        if (!still.matches && t > s.due) { s.beats.push(t); s.due = t + 60 / (s.busy > .3 ? 130 : s.v); }
+        s.beats = s.beats.filter((b) => t - b < 2.4);
+        const pts = [];
+        for (let ring = 0; ring < 11; ring++) {
+          const r = ring / 10, n = ring ? 8 + ring * 6 : 1;
+          let z = 0; for (const b of s.beats) { const age = t - b; z += exp(-(((r - age * .8) / .15) ** 2)) * exp(-age * 1.1); }
+          for (let k = 0; k < n; k++) { const a = (k / n) * TAU + ring * .3 + t * .08; pts.push([cos(a) * r, sin(a) * r, z]); }
+        }
+        pts.sort((a, b) => a[1] - b[1]);
+        c.lineWidth = 1;
+        for (const [px, py, z] of pts) {
+          const near = 1 + py * .22, X = x + px * R * 1.18 * near, Y0 = y + R * .28 + py * R * .52, Y = Y0 - z * R * .78;
+          if (z > .06) { c.strokeStyle = `rgba(255,110,150,${min(.5, z * .6)})`; c.beginPath(); c.moveTo(X, Y0); c.lineTo(X, Y); c.stroke(); }
+          c.fillStyle = z > .25 ? "#fff" : `rgb(255,${round(110 + z * 400)},${round(146 + z * 340)})`;
+          dot(c, X, Y, (1.7 + z * 3.2) * near);
+        }
+      } },
+    { id: "outside", name: "Outside", unit: "minutes in the open", say: "minutes", hint: "Run a hand through the grass", v: 47, dec: 0, lo: 12, hi: 96, goal: "45", week: [32, 58, 18, 64, 91, 74, 47], c: ["#a9e010", "#558f00", "#2a5600", "#091900"],
+      init(s) { s.blades = Array.from({ length: 120 }, (_, i) => ({ u: (i + hash(i) * .9) / 120, h: .55 + hash(i + 50) * .75, z: hash(i + 7), b: 0, v: 0 })).sort((a, b) => a.z - b.z); },
+      draw(c, x, y, R, t, dt, s) {
+        const sy = y - R * .34, q = max(6.5, R / 14), r = R * .74;
+        for (let gy = -r; gy <= r; gy += q) for (let gx = -r; gx <= r; gx += q) { const d = hypot(gx, gy) / r; if (d < 1) { c.fillStyle = "#f4ffb0"; dot(c, x + gx, sy + gy, q * .48 * (1 - d * d) ** .55 * (.86 + .14 * sin(t * 2 - d * 7 + s.busy * t * 9))); } }
+        const base = y + R * 1.12, wide = min(W * .47, R * 1.6);
+        for (const b of s.blades) {
+          const X = x + (b.u * 2 - 1) * wide, h = b.h * R * .92 * (1 - abs(b.u * 2 - 1) ** 3 * .5);
+          let push = still.matches ? 0 : wob(b.u * 4, t * .9 + b.z) * .22 + sin(t * 1.4 + b.u * 5) * .1;
+          if (s.at) { const d = X - s.at.x, near = exp(-((d / (R * .34)) ** 2)) * clamp((base - s.at.y + 40) / R); push += (d < 0 ? -1 : 1) * near * 1.15 + clamp(s.at.dx * .03, -.6, .6) * near; }
+          b.v += ((push - b.b) * 130 - b.v * 9) * dt; b.b += b.v * dt; if (still.matches) b.b = push;
+          const a = b.b, tx = X + sin(a) * h, ty = base - cos(a) * h, mx = X + sin(a * .3) * h * .6, my = base - h * .6, w = 1.8 + b.z * 3;
+          c.fillStyle = `rgb(${round(mix(38, 196, b.z))},${round(mix(92, 250, b.z))},${round(mix(6, 60, b.z))})`;
+          c.beginPath(); c.moveTo(X - w, base); c.quadraticCurveTo(mx - w * .8, my, tx, ty); c.quadraticCurveTo(mx + w * .8, my, X + w, base); c.fill();
+          if (b.z > .86) { c.fillStyle = "#fff"; dot(c, tx, ty, 2.6); }
+        }
+        const fade = c.createLinearGradient(0, base - R * .42, 0, base); fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(1, "#000");
+        c.globalCompositeOperation = "destination-out"; c.fillStyle = fade; c.fillRect(0, base - R * .42, W, R * .5); c.globalCompositeOperation = "source-over";
+      } },
+    { id: "balance", name: "Balance", unit: "degrees of sway", say: "degrees", hint: "Tip the stones and let them right themselves", v: 1.4, dec: 1, lo: .6, hi: 4.2, goal: "Under 2", week: [2.1, 1.8, 2.6, 1.9, 1.2, 1.5, 1.4], c: ["#ffab96", "#dc5f49", "#8f6a31", "#1f6e10"],
+      init(s) { s.lean = spring(.03, 34, 1.9); s.off = 0; },
+      draw(c, x, y, R, t, dt, s) {
+        if (s.at) s.off = clamp(s.off + s.at.dx / (R * 2.2), -.5, .5); else s.off = 0;
+        s.lean.to = s.at ? s.off : still.matches ? .05 : sin(t * 1.2) * s.v * .024 + sin(t * 2.7) * s.v * .01; s.lean.k = s.at ? 160 : 34; s.lean.c = s.at ? 18 : 1.9; step(s.lean, dt);
+        const L = clamp(s.lean.x, -.62, .62);
+        s.live = s.at || abs(s.lean.v) > .25 ? abs(L) * 57.3 : s.v;
+        let px = x, py = y + R * 1.02, a = 0;
+        c.strokeStyle = "rgba(238,255,60,.75)"; c.lineWidth = 1.2;
+        for (const k of [1, .74, .5]) { c.beginPath(); c.ellipse(x, py + 3, R * .98 * k, R * .15 * k, 0, 0, TAU); c.stroke(); }
+        [[.6, .23], [.46, .2], [.35, .155], [.24, .125], [.13, .13]].forEach(([w, h], i) => {
+          a += L * (.22 + i * .13);
+          const X = px + sin(a) * h * R, Y = py - cos(a) * h * R;
+          c.save(); c.translate(X, Y); c.rotate(a * .9);
+          const g = c.createRadialGradient(-w * R * .3, -h * R * .5, 0, 0, 0, w * R);
+          g.addColorStop(0, i === 4 ? "#f8ff7a" : "#6c9f2a"); g.addColorStop(1, i === 4 ? "#d8e81c" : "#1d5c0c");
+          c.fillStyle = g; c.strokeStyle = "#effc3c"; c.lineWidth = 1.7;
+          pebble(c, { w: w * R, h: h * R, spin: (t * .09 * (i % 2 ? -1 : 1) + 5 + i * .13 + s.busy * t * .2) % 1 });
+          c.restore();
+          px = X + sin(a) * h * R * .97; py = Y - cos(a) * h * R * .97;
+        });
+      } },
+    { id: "wind", name: "Wind", unit: "miles an hour", say: "miles an hour", hint: "Swipe across to blow", v: 9, dec: 0, pad: 2, lo: 3, hi: 31, goalName: "Feels like", goal: "Breeze", week: [14, 22, 11, 6, 8, 17, 9], c: ["#6db4ff", "#0c56ea", "#0a268f", "#01020c"],
+      init(s) { s.gust = 0; s.turn = .55; s.dir = 1; s.run = 0; },
+      draw(c, x, y, R, t, dt, s) {
+        if (s.at) { s.gust = min(62, s.gust + abs(s.at.dx) * .22); if (abs(s.at.dx) > 2) s.dir = s.at.dx > 0 ? 1 : -1; }
+        s.gust *= exp(-dt * .7);
+        s.live = s.v + s.gust + (still.matches ? 0 : wob(t * .8, 0) * 1.2);
+        if (!still.matches) { const v = (s.live + s.busy * 22) * dt; s.turn += v * .16 * s.dir; s.run += v * 7 * s.dir; }
+        const turb = .5 + min(1, s.live / 40), hx = y - R * .42; // the air, as rows of dots that swell and part around the cups
+        for (let row = 0; row < 19; row++) {
+          const y0 = y - R * 1.3 + (row / 18) * R * 2.7; if (y0 < s.clear) continue; const e = (y0 - hx) / (R * .62), k = 22 * Math.sign(e || 1) * exp(-e * e);
+          for (let X = (((s.run * .5 + row * 5) % 9) + 9) % 9 - 9; X < W + 9; X += 9) {
+            const u = X - s.run * (.9 + hash(row) * .5), a = clamp(.5 + wob(u * .021, row * 1.9) * .95), d = (X - x) / (R * .95);
+            if (a < .1) continue;
+            c.globalAlpha = a * .85; c.fillStyle = a > .7 ? "#e4f0ff" : "#6fa9ff";
+            dot(c, X, y0 + k * exp(-d * d) + sin(X * .02 + row * .5 + t * .8) * 5 * turb, .5 + a * a * 1.9);
+          }
+        }
+        c.globalAlpha = 1;
+        const hy = y - R * .42, foot = y + R * 1.25; // a mast, lit from the left
+        for (const [side, a, b] of [[-1, "#ffffff", "#a9ccff"], [1, "#2f86ea", "#0a3a9c"]]) {
+          const g = c.createLinearGradient(0, hy, 0, foot); g.addColorStop(0, a); g.addColorStop(1, b);
+          c.fillStyle = g; c.beginPath(); c.moveTo(x, hy); c.lineTo(x + side * R * .3, foot); c.quadraticCurveTo(x + side * R * .14, foot + R * .09, x, foot + R * .09); c.fill();
+        }
+        const cups = [0, 1, 2].map((k) => { const a = s.turn + (k * TAU) / 3; return { a, x: x + cos(a) * R * .82, y: hy + sin(a) * R * .24, z: sin(a) }; }).sort((a, b) => a.z - b.z);
+        const hub = () => { const g = c.createRadialGradient(x - 4, hy - 5, 1, x, hy, R * .13); g.addColorStop(0, "#fff"); g.addColorStop(1, "#7fb0f2"); c.fillStyle = g; c.beginPath(); c.arc(x, hy, R * .12, 0, TAU); c.fill(); };
+        let done = false;
+        for (const p of cups) {
+          if (p.z > 0 && !done) { hub(); done = true; }
+          c.strokeStyle = p.z > 0 ? "#fff" : "#9cc4f5"; c.lineWidth = R * .045; c.beginPath(); c.moveTo(x, hy); c.lineTo(p.x, p.y); c.stroke();
+          const r = R * .25 * (1 + p.z * .2), nx = -sin(p.a), nz = cos(p.a), side = nx < 0 ? 1 : -1; // the way the cup opens
+          c.save(); c.translate(p.x, p.y);
+          const g = c.createLinearGradient(-r, -r, r * .7, r); g.addColorStop(0, "#fff"); g.addColorStop(.5, "#cfe2ff"); g.addColorStop(1, "#2a6fd6");
+          c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, -PI / 2, PI / 2, side < 0); c.fill(); c.beginPath(); c.ellipse(0, 0, abs(nz) * r, r, 0, 0, TAU); c.fill();
+          if (nz > 0) { const d = c.createLinearGradient(0, -r, 0, r); d.addColorStop(0, "#071c5e"); d.addColorStop(1, "#2f7be6"); c.fillStyle = d; c.beginPath(); c.ellipse(0, 0, nz * r, r, 0, 0, TAU); c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 1.5; c.stroke(); }
+          c.restore();
+        }
+        if (!done) hub();
+      } }
+  ];
+  const N = SENSES.length, DAYS = ["M", "T", "W", "T", "F", "S", "S"], LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const show = (s, v) => s.time ? floor(v / 60) + ":" + String(round(v % 60)).padStart(2, "0") : v.toFixed(s.dec).padStart(s.pad || 0, "0");
+
+  /* ---------- build the cards ---------- */
+  SENSES.forEach((s, i) => {
+    const el = document.createElement("section");
+    el.className = "card"; el.id = s.id; el.setAttribute("aria-label", s.name);
+    ["rim", "edge", "mid", "core"].forEach((k, j) => el.style.setProperty("--" + k, s.c[j]));
+    el.innerHTML = `<div class="glow"></div><canvas aria-hidden="true"></canvas>
+      <button type="button" class="face"><span class="name">${s.name}</span></button>
+      <div class="in"><div class="touch"></div><p class="hint">${s.hint}</p>
+        <div class="week" role="group" aria-label="${s.name} this week">${DAYS.map((d, k) => `<button type="button" class="day" data-k="${k}" aria-pressed="${k === 6}"><i></i>${d}</button>`).join("")}</div>
+        <dl class="stats"><div><dt>Lowest</dt><dd>${show(s, s.lo)}</dd></div><div><dt>${s.goalName || "Goal"}</dt><dd>${s.goal}</dd></div><div><dt>Highest</dt><dd>${show(s, s.hi)}</dd></div></dl>
+        <div class="grab"><button type="button" class="chev shut" aria-label="Close ${s.name}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button></div></div>`;
+    pile.append(el);
+    Object.assign(s, { i, el, y: spring(0), o: spring(0, 190, 23), depth: 0, busy: 0, seen: new Map(), at: null, note: "", live: null, shown: null, day: 6, dirty: 9 });
+    const q = (k) => el.querySelector(k);
+    s.cv = q("canvas"); s.c2 = s.cv.getContext("2d"); s.glow = q(".glow"); s.label = q(".name"); s.hintEl = q(".hint"); s.face = q(".face"); s.inner = q(".in");
+    s.init(s); s.inner.inert = true;
+    s.face.addEventListener("click", () => { if (!moved) open(s); });
+    s.face.addEventListener("focus", () => { if (s.face.matches(":focus-visible") && !list && !still.matches && s.depth > 5) roll(-round(s.depth)); });
+    q(".shut").addEventListener("click", () => { if (!moved) shut(); });
+    q(".week").addEventListener("click", (e) => { const b = e.target.closest(".day"); if (b) { s.day = +b.dataset.k; week(s); wake(); } });
+    play(s, q(".touch")); pull(s, q(".grab")); week(s);
+  });
+  const ghost = document.createElement("div"); ghost.className = "ghost"; ghost.setAttribute("aria-hidden", "true"); pile.prepend(ghost);
+
+  function week(s) {
+    const top = max(...s.week), room = min(innerHeight * .34, 290) - 40;
+    s.el.querySelectorAll(".day").forEach((b, k) => {
+      b.setAttribute("aria-pressed", k === s.day); b.setAttribute("aria-label", `${LONG[k]}, ${show(s, s.week[k])} ${s.say}`);
+      b.firstChild.style.height = max(1, round((s.week[k] / top) * room / 9)) * 9 + "px";
+    });
+    s.face.setAttribute("aria-label", `Open ${s.name}, ${show(s, s.week[6])} ${s.say}`);
+  }
+
+  /* ---------- the pile ----------
+     at.x says which card is in front. It has no ends: the card that drops off the bottom comes back at the top. */
+  const at = spring(N - 1, 150, 21), fan = spring(0, 170, 21);
+  let list = false, active = null, past = false, held = null, moved = false, frontY = 500, top0 = 102, reading = 0;
+  const front = () => SENSES[((round(at.to) % N) + N) % N];
+  const TAIL = exp(-.3 * (N - 1)), curve = (d) => (exp(-.3 * d) - TAIL) / (1 - TAIL); // strips narrow toward the back
+  const rowY = (d) => top0 + (N - 1 - d) * ((H - top0 - (H < 700 ? 96 : 112)) / N);
+  const pileY = (d) => d >= 0 ? top0 + (frontY - top0) * curve(d) : frontY - d * (H - frontY + 30);
+  function depthOf(i) { let d = ((at.x - i) % N + N) % N; return d > N - 1 + 1e-6 ? d - N : d; }
+
+  function place(dt) {
+    const f = fan.x;
+    step(at, dt); step(fan, dt);
+    let spare = 0;
+    for (const s of SENSES) {
+      const was = s.depth, d = (s.depth = depthOf(s.i));
+      s.y.to = mix(pileY(d), rowY(d < 0 ? d + N : d), clamp(f, -.05, 1.05));
+      s.y.k = held ? 900 - max(0, d) * 95 : 420 - max(0, d) * 32; s.y.c = 2 * Math.sqrt(s.y.k) * .74; // the back of the pile lags a little
+      if (abs(was - d) > N / 2 || still.matches || !place.ready) { s.y.x = s.y.to; s.y.v = 0; }
+      step(s.y, dt); step(s.o, dt);
+      if (d < 0) spare = s;
+    }
+    place.ready = 1;
+    const open1 = SENSES.reduce((n, s) => max(n, s.o.x), 0);
+    for (const s of SENSES) {
+      let y = mix(s.y.x, 0, s.o.x), size = 1 - max(0, s.depth) * .011 * (1 - s.o.x) - clamp(open1 - s.o.x) * .05;
+      for (const k of SENSES) if (k !== s && k.o.x > .001) y += k.o.x * (s.depth < k.depth ? H - s.y.x + 60 : -46);
+      s.top = y;
+      s.el.style.transform = `translate3d(0,${y.toFixed(2)}px,0) scale(${size.toFixed(4)})`;
+      s.el.style.zIndex = 100 - round(s.depth * 10);
+      s.el.style.borderRadius = `${mix(34, 0, clamp(s.o.x)).toFixed(1)}px ${mix(34, 0, clamp(s.o.x)).toFixed(1)}px 0 0`;
+      s.glow.style.transform = `scale(1.02,${(1 + .5 * s.o.x * (H / 844)).toFixed(4)})`;
+    }
+    const byTop = [...SENSES].sort((a, b) => b.depth - a.depth);
+    byTop.forEach((s, k) => {
+      const next = byTop[k + 1]; s.gap = s.o.x > .02 ? H : next ? next.top - s.top : H - s.top;
+      s.label.style.opacity = s.o.x > .02 ? 1 : clamp((s.gap - 25) / 5);
+      s.label.style.transform = `translateY(${(s.o.x * 44 - (1 - s.o.x) * clamp((44 - s.gap) / 18) * 4).toFixed(2)}px) scale(${mix(1, 1.3, s.o.x).toFixed(3)})`;
+    });
+    ghost.hidden = !spare;
+    if (spare) { ghost.style.background = spare.c[1]; ghost.style.transform = `translate3d(0,${(mix(top0, rowY(N - 1), f) - open1 * 46).toFixed(2)}px,0) scale(${1 - (N - 1) * .011 - open1 * .05})`; }
+    $("top").style.opacity = 1 - clamp(open1 * 1.6); $("top").style.transform = `translateY(${-24 * open1}px)`;
+  }
+
+  /* ---------- drawing ---------- */
+  function paint(s, dt) {
+    const seen = s.gap > 74 && s.top < H, o = clamp(s.o.x, 0, 1.05), c = s.c2;
+    if (!seen && s.dirty-- < 1 && fan.v === 0) return;
+    if (seen) s.dirty = 2;
+    const dpr = min(2, devicePixelRatio || 1);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const small = clamp((H - 560) / 284, 0, 1), mini = clamp(1 - o * 3) * clamp((s.depth - 1.1 + fan.x * 3) * 2) * clamp((s.gap - 25) / 5);
+    const p = s.past = s.past || 0, wantP = past && s === active ? 1 : 0;
+    s.past += (wantP - s.past) * (still.matches ? 1 : min(1, dt * 10));
+    s.busy += ((s.reading ? 1 : 0) - s.busy) * (still.matches ? 1 : min(1, dt * 6));
+    const ny = mix(119, mix(168, 206, small), o), u = mix(3.5, mix(5.8, 7.4, small), o), big = max(o, clamp((1.7 - s.depth) * 2) * (1 - fan.x) + clamp(o * 2));
+    const gy = mix(262, mix(H * .505, H * .535, small), o), R = mix(86, mix(88, 128, small) * min(1, W / 350), o);
+    s.clear = ny + u * 6 + 14;
+    if (big > .02 && s.gap > 160) {
+      c.save(); c.globalAlpha = clamp(big) * (1 - p) * (seen ? 1 : 0);
+      if (c.globalAlpha > .02) {
+        const a = c.globalAlpha, off = a < .99; // fade the whole drawing, not each stroke
+        c.globalAlpha = 1; s.draw(c, W / 2, gy, R, now, dt, s);
+        if (off) { c.globalCompositeOperation = "destination-in"; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = a; c.fillStyle = "#000"; c.fillRect(0, 0, s.cv.width, s.cv.height); }
+      }
+      c.restore();
+    } else if (s.live == null) s.live = s.v;
+    if (s.at) s.at.dx = s.at.dy = 0;
+    let text = show(s, past && s === active ? s.week[s.day] : s.shown != null ? s.shown : s.live != null && s.o.x > .5 && !s.time ? s.live : s.v);
+    if (s.reading && !still.matches) { if (now > (s.tick || 0)) { s.tick = now + .07; s.fake = text.replace(/\d/g, () => floor(random() * 10)); } text = s.fake || text; }
+    c.fillStyle = "#fff"; c.textAlign = "center";
+    if (big > .02) {
+      c.globalAlpha = clamp(big) * .92; c.font = `500 ${mix(12.5, 15, o)}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+      c.fillText(past && s === active ? LONG[s.day] : s.shown != null ? "at this moment" : s.unit, W / 2, ny - u * 6 - mix(13, 18, o));
+      c.globalAlpha = clamp(big); digits(c, text, W / 2, ny, u, s.seen, dt);
+    }
+    if (mini > .02) { c.globalAlpha = mini; digits(c, show(s, s.v), W - 28, 27 - clamp((44 - s.gap) / 18) * 4, 1.72, null, dt, true); }
+    c.globalAlpha = 1;
+    if (o > .02) { // a pool of the card's darkest colour behind the small print, so it reads on every glow
+      c.save(); c.globalCompositeOperation = "destination-over"; c.globalAlpha = o > 1 ? 1 : o; c.translate(W / 2, H - (H > 700 ? 162 : 130)); c.scale(W * .62, 118);
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, s.c[3]); g.addColorStop(.45, s.c[3] + "b0"); g.addColorStop(1, s.c[3] + "00"); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
+    }
+    const line = past && s === active ? "Tap a day to compare" : s.note && s.at ? s.note : s.saved || s.hint;
+    if (s.hintEl.textContent !== line) s.hintEl.textContent = line;
+  }
+  const pill = $("read").firstChild, pc = pill.getContext("2d");
+  function paintPill() {
+    const w = 124, h = 52; pc.setTransform(2, 0, 0, 2, 0, 0); pc.clearRect(0, 0, w, h); pc.fillStyle = "#5e6b00";
+    const e = reading ? 1 : 0;
+    for (let y = 4; y < h; y += 4) for (let x = 4; x < w; x += 4) {
+      const d = hypot((x - w / 2) / 52, (y - h / 2) / 23), r = (1 - d) * 1.9 + sin(x * .13 - now * (e ? 11 : 2)) * (.3 + e * .7) + sin(y * .3 + now * 1.7) * .2;
+      if (r > .15) dot(pc, x, y, min(1.8, r));
+    }
+  }
+
+  /* ---------- the clock ---------- */
+  let last = 0, raf = 0, more = 0; // with reduced motion it paints a few frames after each change, then rests
+  function frame(ms) {
+    raf = 0; if (document.hidden) return;
+    const dt = last ? min(.034, (ms - last) / 1000) : .016; last = ms; now += dt;
+    if (reading && now > reading) finish();
+    place(dt); for (const s of SENSES) paint(s, dt); paintPill();
+    if (!still.matches || more-- > 0) raf = requestAnimationFrame(frame);
+  }
+  function wake() { more = 3; if (!raf && !document.hidden) raf = requestAnimationFrame(frame); }
+  document.addEventListener("visibilitychange", () => { last = 0; wake(); });
+
+  function size() {
+    W = phone.clientWidth; H = phone.clientHeight; frontY = H - clamp(H * .405, 316, 346);
+    const dpr = min(2, devicePixelRatio || 1);
+    for (const s of SENSES) { s.cv.width = W * dpr; s.cv.height = H * dpr; s.dirty = 9; week(s); }
+    pill.width = 248; pill.height = 104; place.ready = 0; wake();
+  }
+  addEventListener("resize", size);
+
+  /* ---------- moving the pile: drag, wheel, keys ---------- */
+  const REACH = 210; // pixels of drag for one card
+  function roll(n) { if (active || list) return; aim(at, round(at.to) + n); tell(`${front().name}, ${show(front(), front().v)} ${front().say}`); }
+  const tell = (m) => { $("say").textContent = m; };
+  pile.addEventListener("pointerdown", (e) => { moved = false; if (active || e.button) return; held = { y: e.clientY, from: at.x, id: e.pointerId, t: e.timeStamp, last: e.clientY, v: 0 }; });
+  addEventListener("pointermove", (e) => {
+    if (!held || e.pointerId !== held.id) return;
+    const dy = e.clientY - held.y;
+    if (!moved && abs(dy) < 7) return;
+    if (!moved) { moved = true; pile.setPointerCapture(held.id); if (list) spread(false); }
+    const dt = max(1, e.timeStamp - held.t); held.v = mix(held.v, (e.clientY - held.last) / dt, .5); held.last = e.clientY; held.t = e.timeStamp;
+    at.x = at.to = held.from - dy / REACH; at.v = 0; wake();
+  });
+  function drop(e) {
+    if (!held || e.pointerId !== held.id) return;
+    const h = held; held = null;
+    if (moved) { const v = -h.v * 1000 / REACH; at.v = still.matches ? 0 : clamp(v, -12, 12); aim(at, round(at.x + clamp(v * .16, -1.5, 1.5))); tell(front().name + " in front"); setTimeout(() => { moved = false; }, 0); }
+  }
+  addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
+  let wheel = 0, rest = 0;
+  phone.addEventListener("wheel", (e) => {
+    e.preventDefault(); if (active) return; if (list) { spread(false); return; }
+    clearTimeout(rest); wheel = clamp(wheel + e.deltaY / 260, -.9, .9);
+    if (abs(wheel) > .3) { const n = Math.sign(wheel); wheel = 0; if (abs(at.to - at.x) < 1.2) roll(n); }
+    rest = setTimeout(() => { wheel = 0; }, 160);
+  }, { passive: false });
+  addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { if (past && active) history(false); else if (active) shut(); else if (list) spread(false); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!active) { e.preventDefault(); roll(e.key === "ArrowDown" ? 1 : -1); front().face.focus({ preventScroll: true }); } }
+  });
+
+  /* ---------- opening a card, and playing with it ---------- */
+  function setInert() {
+    for (const s of SENSES) { const on = s === active; s.el.classList.toggle("open", on); s.inner.inert = !on; s.face.inert = !!active; }
+    $("top").inert = !!active; $("next").setAttribute("aria-label", active ? "Next instrument" : "Next card");
+  }
+  function open(s, quiet) {
+    if (active && active !== s) aim(active.o, 0);
+    active = s; if (list) spread(false);
+    const d = round(depthOf(s.i)); aim(at, round(at.x) - d); // the opened card is the one in front when it closes
+    aim(s.o, 1); setInert(); if (!quiet) s.el.querySelector(".shut").focus({ preventScroll: true });
+    tell(`${s.name}, ${show(s, s.v)} ${s.say}. ${s.hint}`);
+  }
+  function shut() { const s = active; if (!s) return; history(false); active = null; s.at = null; s.shown = null; aim(s.o, 0); setInert(); s.face.focus({ preventScroll: true }); }
+  function spread(on) { list = on; aim(fan, on ? 1 : 0); for (const s of SENSES) s.dirty = 9; $("spread").setAttribute("aria-pressed", on); $("spread").setAttribute("aria-label", on ? "Gather the pile" : "Spread the pile"); }
+  function history(on) { past = on; $("past").setAttribute("aria-pressed", on); if (active) { active.el.classList.toggle("past", on); active.day = 6; week(active); } wake(); }
+  function play(s, el) {
+    const pos = (e) => { const b = phone.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    el.addEventListener("pointerdown", (e) => { const [x, y] = pos(e); el.setPointerCapture(e.pointerId); s.at = { x, y, dx: 0, dy: 0 }; s.saved = ""; s.note = ""; if (s.down) s.down(s); wake(); });
+    el.addEventListener("pointermove", (e) => { if (!s.at) return; const [x, y] = pos(e); s.at.dx += x - s.at.x; s.at.dy += y - s.at.y; s.at.x = x; s.at.y = y; wake(); });
+    const up = () => { if (!s.at) return; s.at = null; if (s.id === "water" || s.id === "pulse") { s.week[6] = s.v; week(s); } wake(); };
+    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  }
+  function pull(s, el) { // drag the open card down by its title to tuck it away
+    let p = null;
+    el.addEventListener("pointerdown", (e) => { moved = false; p = { y: e.clientY, last: e.clientY, t: e.timeStamp, v: 0 }; });
+    el.addEventListener("pointermove", (e) => {
+      if (!p) return; const dy = e.clientY - p.y; if (!moved && abs(dy) < 6) return;
+      if (!moved) { moved = true; el.setPointerCapture(e.pointerId); }
+      p.v = (e.clientY - p.last) / max(1, e.timeStamp - p.t); p.last = e.clientY; p.t = e.timeStamp;
+      s.o.x = s.o.to = clamp(1 - max(0, dy) / (frontY * 1.02), 0, 1); s.o.v = 0; wake();
+    });
+    const up = () => { if (!p) return; const v = p.v; p = null; if (moved) { if (s.o.x < .74 || v > .5) shut(); else aim(s.o, 1); setTimeout(() => { moved = false; }, 0); } };
+    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  }
+
+  $("spread").addEventListener("click", () => spread(!list));
+  $("next").addEventListener("click", () => { if (list) spread(false); if (!active) return roll(1); const was = past; history(false); const n = SENSES[(active.i + 1) % N]; open(n, true); if (was) history(true); });
+  $("past").addEventListener("click", () => { if (!active) { open(front(), true); history(true); } else history(!past); });
+  $("read").addEventListener("click", () => {
+    if (reading) return; const s = active || front(); if (list) spread(false); if (past) history(false);
+    s.reading = true; s.saved = "Reading, hold still"; s.note = ""; reading = now + (still.matches ? 0 : 1.7); $("read").lastChild.textContent = "Reading"; $("read").setAttribute("aria-disabled", "true"); wake();
+  });
+  function finish() {
+    reading = 0; const s = SENSES.find((q) => q.reading); s.reading = false; s.tick = 0;
+    const span = s.hi - s.lo; let v = clamp(s.v + (random() - .5) * span * .3, s.lo, s.hi); v = +v.toFixed(s.dec || 0);
+    if (v === s.v) v += v > s.lo ? -(s.dec ? .1 : 1) : s.dec ? .1 : 1;
+    s.v = v; s.live = v; s.week[6] = v; s.day = 6; week(s); s.saved = "Saved to this week"; s.dirty = 9;
+    $("read").lastChild.textContent = "Read"; $("read").removeAttribute("aria-disabled"); tell(`${s.name}, ${show(s, v)} ${s.say}. Saved to this week`);
+  }
+
+  size();
+})();
+</script>
+</body>
+</html>

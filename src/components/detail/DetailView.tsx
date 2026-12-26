@@ -5,7 +5,7 @@ import { Link, useI18n } from "@/i18n/client";
 import { blockLabel, itemTitle, liveAbout, ruleText, sourceAbout } from "@/i18n/content";
 import { an, fill, fillNodes, lower, plural } from "@/i18n/format";
 import type { Item } from "@/lib/data";
-import { name, CATEGORIES, INDUSTRIES, STYLES, TECHNOLOGIES } from "@/lib/taxonomy";
+import { name, CATEGORIES, INDUSTRIES, LIFESTYLE, LOOKS, STYLES, TECHNOLOGIES } from "@/lib/taxonomy";
 import { SCOPES } from "@/lib/filters";
 import { responsiveRules } from "@/lib/spec";
 import { MockScreen } from "../mock/MockScreen";
@@ -230,6 +230,8 @@ export function DetailView({
             <Meta label={t.detail.meta.type} value={name(CATEGORIES, item.category, lang)} href={`${feed}?category=${item.category}`} />
             <Meta label={t.detail.meta.industry} value={name(INDUSTRIES, item.industry, lang)} href={`${feed}?industry=${item.industry}`} />
             <Meta label={t.detail.meta.style} value={name(STYLES, item.style, lang)} href={`${feed}?style=${item.style}`} />
+            {item.look ? <Meta label={t.detail.meta.look} value={name(LOOKS, item.look, lang)} href={`/looks/${item.look}`} /> : null}
+            {item.life ? <Meta label={t.detail.meta.life} value={name(LIFESTYLE, item.life, lang)} href={`/lifestyle/${item.life}`} /> : null}
             <Meta label={t.detail.meta.platform} value={item.platform === "web" ? t.detail.web : item.platform.toUpperCase()} />
             <Meta
               label={t.detail.meta.stack}

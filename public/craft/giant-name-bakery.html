@@ -1,0 +1,742 @@
+<!doctype html>
+<!-- Giant name bakery — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A neighbourhood bakery whose name fills the window, with the morning's bake set out in front of it. Every bun and
+     loaf is a 3D shape in the shader below. The page knows the time: it says whether the shop is open, what is warm and
+     when the next batch is due. Filter the counter, leave out allergens, fill a box and pick a time to collect it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Crumbelow — Bakery, four steps down</title>
+<style>
+  :root {
+    --bg: #fff; --ink: #2b070d; --soft: #7a5258; --line: #f0dfe2; --red: #d8162c; --pink: #ffc4d6; --blush: #fff1f4; --leaf: #1c7a45;
+    --face: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.2, .7, .2, 1); --pad: 24px; --sec: 128px; --gap: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--face); -webkit-font-smoothing: antialiased; overflow-x: hidden; font-variant-numeric: tabular-nums; }
+  button, input { font: inherit; color: inherit; } button { border: 0; background: none; cursor: pointer; text-align: inherit; }
+  a { color: inherit; text-decoration: none; } ul, ol { list-style: none; } canvas, svg { display: block; } p, em { text-wrap: pretty; }
+  :focus-visible { outline: 3px solid #2456e6; outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .wrap { padding-inline: var(--pad); }
+  .soft { color: var(--soft); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 24px; background: var(--red); color: #fff; font-weight: 600; transition: background .2s, transform .2s var(--ease); }
+  .btn:hover { background: var(--ink); } .btn:active { transform: scale(.97); }
+
+  .top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 72px; font-size: 15px; font-weight: 500; }
+  .top nav { display: flex; gap: 28px; } .top nav a { min-height: 44px; display: flex; align-items: center; } .top nav a:hover { color: var(--red); }
+  .state { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; }
+  .dot { position: relative; width: 10px; height: 10px; border-radius: 50%; background: var(--red); flex: none; }
+  .is-open .dot { background: var(--leaf); } .is-open .dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: ping 2.4s ease-out infinite; }
+  @keyframes ping { to { transform: scale(2.8); opacity: 0; } }
+  .bag { justify-self: end; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px 0 18px; border-radius: 22px; background: var(--ink); color: #fff; transition: background .2s; }
+  .bag:hover { background: var(--red); } .bag b { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 14px; background: #fff; color: var(--ink); font-size: 14px; }
+  .bag.hop b { animation: hop .4s var(--ease); } @keyframes hop { 40% { transform: scale(1.35); } }
+
+  /* the name, and the counter in front of it */
+  .name { line-height: 0; color: var(--red); }
+  .name .word { display: inline-block; font-weight: 800; font-size: 19vw; line-height: .74; letter-spacing: -.034em; white-space: nowrap; }
+  .name i { display: inline-block; font-style: normal; animation: puff .9s var(--ease) both; animation-delay: calc(var(--i) * 35ms); transform-origin: 50% 90%; }
+  @keyframes puff { from { transform: translateY(.18em) scale(1, .55); } 60% { transform: scale(1, 1.04); } }
+  .stand { position: relative; --h: max(43vw, 330px); --edge: .478; --drop: 0px; height: calc(var(--h) * .405 + var(--drop)); clip-path: inset(-100vh 0 0); }
+  .stand canvas { position: absolute; left: 0; top: calc(var(--h) * var(--edge) * -1 + var(--drop)); width: 100%; height: var(--h); }
+  .stand::before { content: ""; position: absolute; inset: var(--drop) 0 0; background: #f7bed0; }
+  .meta { display: grid; grid-template-columns: 1fr 1fr 1fr; padding-block: 18px 0; font-size: 14px; line-height: 1.45; }
+  .meta p:nth-child(2) { text-align: center; } .meta p:last-child { text-align: right; }
+  .say { max-width: 19em; margin: 72px auto 0; text-align: center; font-weight: 700; font-size: clamp(27px, 3.5vw, 56px); line-height: 1.06; letter-spacing: -.035em; word-spacing: .06em; text-wrap: balance; }
+
+  section { padding-top: var(--sec); scroll-margin-top: -56px; }
+  h2 { font-weight: 800; font-size: clamp(42px, 6.4vw, 104px); line-height: .94; letter-spacing: -.05em; word-spacing: .05em; }
+
+  /* counter */
+  .menu-head { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 24px; margin-bottom: 28px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips + .chips { margin-top: 6px; } .tools { display: grid; justify-items: end; }
+  .chips button { min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--blush); font-weight: 500; font-size: 15px; transition: background .2s, color .2s; }
+  .chips button:hover { background: var(--pink); } .chips [aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .counter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px var(--gap); }
+  .item { min-width: 0; transition: opacity .3s; } .item.w2 { grid-column: span 2; }
+  .tile canvas { transition: opacity .3s; } .item.no .tile { background: var(--blush) !important; } .item.no canvas { opacity: .16; } .item.no h3 + p + p { color: var(--red); font-weight: 600; }
+  .tile { position: relative; height: clamp(260px, 27vw, 520px); border-radius: 20px; overflow: hidden; }
+  .tile canvas { width: 100%; height: 100%; touch-action: pan-y; }
+  .warm { position: absolute; left: 14px; top: 14px; padding: 7px 12px; border-radius: 16px; background: #fff; font-size: 13px; line-height: 18px; font-weight: 600; }
+  .warm.hot { background: var(--red); color: #fff; }
+  .item h3 { font-size: 20px; line-height: 1.2; letter-spacing: -.03em; } .item .row { display: flex; justify-content: space-between; gap: 12px; padding-top: 14px; }
+  .item p { font-size: 14px; line-height: 1.4; color: var(--soft); margin-top: 3px; }
+  .price { font-weight: 600; font-size: 18px; line-height: 24px; }
+  .put { flex: none; position: relative; display: inline-flex; align-items: center; height: 44px; border-radius: 22px; background: var(--pink); font-weight: 600; font-size: 15px; }
+  .put button { display: grid; place-items: center; min-width: 44px; height: 44px; border-radius: 22px; padding: 0 18px; transition: background .2s, color .2s; } .put button:hover { background: var(--red); color: #fff; }
+  .put.has button { padding: 0; font-size: 20px; } .put output { min-width: 20px; text-align: center; }
+
+  /* the box */
+  .order { background: var(--blush); margin-top: var(--sec); padding-block: 96px; scroll-margin-top: 0; }
+  .order .wrap { display: grid; grid-template-columns: 5fr 6fr; gap: 24px 64px; align-items: start; }
+  .order h2 { grid-column: 1 / -1; margin-bottom: 20px; }
+  .lines li { display: grid; grid-template-columns: 84px 1fr auto 64px; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid #f1d6dc; }
+  .lines canvas { width: 84px; height: 72px; border-radius: 12px; } .lines b { display: block; font-size: 17px; line-height: 1.25; letter-spacing: -.02em; } .lines span { font-size: 14px; color: var(--soft); } .lines .sum { text-align: right; font-weight: 600; color: var(--ink); font-size: 16px; } .lines .put { background: #fff; }
+  .none { padding: 28px; border-radius: 20px; background: #fff; } .none p { margin-bottom: 16px; max-width: 26em; } .none b { display: block; font-size: 22px; letter-spacing: -.03em; margin-bottom: 4px; }
+  .total { display: flex; justify-content: space-between; padding: 18px 0; border-top: 2px solid var(--ink); font-weight: 700; font-size: 24px; letter-spacing: -.03em; }
+  .when { background: #fff; border-radius: 24px; padding: 28px; }
+  .when h3 { font-size: 17px; letter-spacing: -.02em; margin-bottom: 10px; } .when > div + div, .when > label { margin-top: 24px; }
+  .days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .days button { min-height: 64px; padding: 8px 12px; border-radius: 14px; background: var(--blush); font-weight: 600; line-height: 1.25; } .days small { display: block; font-weight: 400; font-size: 13px; color: var(--soft); }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; } .slots button { min-height: 44px; text-align: center; border-radius: 12px; background: var(--blush); font-weight: 500; }
+  .days button:hover, .slots button:hover { background: var(--pink); } .when [aria-pressed="true"] { background: var(--ink) !important; color: #fff; } .when [aria-pressed="true"] small { color: #f2cfd6; }
+  .who { display: block; font-weight: 600; font-size: 17px; letter-spacing: -.02em; } .who input { display: block; width: 100%; height: 52px; margin-top: 10px; padding: 0 16px; border: 1.5px solid #c9a5ac; border-radius: 14px; background: #fff; font-size: 17px; font-weight: 400; } .who input:focus { outline: 0; border-color: var(--red); box-shadow: 0 0 0 3px var(--pink); }
+  .oops { min-height: 24px; padding: 8px 0; font-size: 14px; line-height: 1.4; color: #b30d22; } .when .btn { width: 100%; min-height: 54px; }
+  .ticket { position: relative; background: var(--red); color: #fff; border-radius: 24px; padding: 32px; } .ticket b { display: block; font-weight: 800; font-size: clamp(64px, 9vw, 132px); line-height: .9; letter-spacing: -.06em; margin: 14px 0 18px; } .ticket p + p { margin-top: 12px; } .ticket .btn { margin-top: 24px; background: #fff; color: var(--ink); } .ticket .btn:hover { background: var(--pink); }
+  .ticket.new { animation: slip .6s var(--ease); } @keyframes slip { from { transform: translateY(-26px) rotate(-2deg); } }
+
+  /* hours */
+  .hours { display: grid; grid-template-columns: 5fr 6fr; gap: 24px 64px; align-items: start; }
+  .hours h2 { color: var(--leaf); } .hours h2.shut { color: var(--red); } .hours .lead { margin-top: 22px; font-size: 20px; line-height: 1.4; letter-spacing: -.015em; max-width: 24em; }
+  .week li { display: grid; grid-template-columns: 104px 1fr 112px; gap: 16px; align-items: center; min-height: 48px; border-top: 1px solid var(--line); font-size: 15px; } .week li:last-child { border-bottom: 1px solid var(--line); }
+  .week .bar { position: relative; height: 12px; border-radius: 6px; background: var(--blush); } .week .bar i { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: var(--pink); } .week span:last-child { text-align: right; }
+  .week .now { font-weight: 700; } .week .now .bar i { background: var(--red); } .bar u { position: absolute; top: -9px; bottom: -9px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--ink); }
+  .ovens { grid-column: 1 / -1; margin-top: 40px; } .ovens h3 { font-size: 24px; letter-spacing: -.035em; margin-bottom: 16px; }
+  .ovens ol { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--gap); } .ovens li { padding: 18px; border-radius: 18px; background: var(--blush); min-height: 148px; display: flex; flex-direction: column; justify-content: space-between; }
+  .ovens b { font-weight: 800; font-size: 34px; line-height: 1; letter-spacing: -.05em; } .ovens p { font-size: 15px; line-height: 1.35; } .ovens .gone { color: var(--soft); } .ovens .last { color: var(--ink); background: var(--pink); } .ovens .next { background: #ffd84a; }
+
+  /* ways */
+  .ways li { border-top: 1px solid var(--line); } .ways li:last-child { border-bottom: 1px solid var(--line); }
+  .ways > li > button { display: grid; grid-template-columns: 8.3% 1fr auto 44px; gap: 16px; align-items: center; width: 100%; padding: 20px 0; }
+  .ways strong { font-weight: 800; font-size: clamp(27px, 3.5vw, 56px); line-height: 1; letter-spacing: -.05em; transition: transform .35s var(--ease); display: block; } .ways > li > button:hover strong { transform: translateX(10px); color: var(--red); }
+  .thumbs { display: grid; grid-template-columns: repeat(3, 104px); gap: 6px; } .thumbs canvas { width: 100%; height: 84px; border-radius: 12px; }
+  .pm { position: relative; justify-self: end; width: 18px; height: 18px; } .pm::before, .pm::after { content: ""; position: absolute; inset: 7.500px 0; border-radius: 2px; background: currentColor; transition: transform .3s var(--ease); } .pm::after { transform: rotate(90deg); } [aria-expanded="true"] .pm::after { transform: rotate(0); }
+  .fold { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .4s var(--ease), visibility 0s .4s; } .open > .fold { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .4s var(--ease); } .fold > div { overflow: hidden; min-height: 0; }
+  .ways .fold p { margin-left: calc(8.3% + 16px); max-width: 38em; padding-bottom: 28px; font-size: 18px; line-height: 1.45; }
+
+  /* overheard */
+  .heard { overflow: hidden; } .talk { display: flex; gap: var(--gap); width: max-content; animation: drift 60s linear infinite; } .heard:hover .talk, .heard.hold .talk { animation-play-state: paused; } @keyframes drift { to { transform: translateX(calc(-50% - var(--gap) / 2)); } }
+  .talk ul { display: contents; } .talk li { display: flex; flex-direction: column; justify-content: space-between; width: 340px; min-height: 260px; padding: 24px; border-radius: 24px; font-weight: 700; font-size: 26px; line-height: 1.12; letter-spacing: -.04em; } .talk small { font-weight: 400; font-size: 14px; letter-spacing: 0; line-height: 1.4; }
+  .heard-head { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 28px; } .round { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--pink); transition: background .2s; } .round:hover { background: var(--red); color: #fff; }
+
+  .faq { display: grid; grid-template-columns: 5fr 6fr; gap: 24px 64px; } .faq li { border-bottom: 1px solid var(--line); } .faq li > button { display: flex; justify-content: space-between; align-items: center; gap: 24px; width: 100%; min-height: 68px; padding: 14px 0; font-weight: 700; font-size: 21px; line-height: 1.2; letter-spacing: -.03em; } .faq .fold p { max-width: 36em; padding-bottom: 24px; color: var(--soft); }
+
+  footer { margin-top: var(--sec); background: var(--pink); padding-top: 72px; overflow: hidden; }
+  .find { display: grid; grid-template-columns: 5fr 3fr 3fr; gap: 32px 64px; } .find .big { font-weight: 800; font-size: clamp(30px, 3.6vw, 56px); line-height: 1; letter-spacing: -.05em; } .find h3 { font-size: 14px; font-weight: 400; margin-bottom: 6px; } .find a, .find button { display: flex; align-items: center; min-height: 40px; font-weight: 600; font-size: 17px; } .find a:hover, .find button:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .fine { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; margin-top: 64px; padding: 16px 0 34px; border-top: 1px solid #eea3b9; font-size: 14px; }
+  footer .name .word { padding-bottom: .03em; }
+
+  @media (max-width: 1100px) { :root { --sec: 104px; } .counter { grid-template-columns: repeat(2, 1fr); } .item.w2 { grid-column: auto; } .item.odd { grid-column: span 2; } .tile { height: 40vw; } .ovens ol { grid-template-columns: repeat(3, 1fr); } .ways > li > button { grid-template-columns: 40px 1fr auto 24px; } .thumbs { grid-template-columns: repeat(3, 72px); } .thumbs canvas { height: 64px; } .ways .fold p { margin-left: 56px; } }
+  @media (max-width: 820px) {
+    :root { --sec: 88px; } .top { grid-template-columns: 1fr auto; } .top nav { display: none; }
+    .stand { --drop: 3.500vw; } .order .wrap, .hours, .faq { grid-template-columns: 1fr; } .menu-head { grid-template-columns: 1fr; } .tools { justify-items: start; } .find { grid-template-columns: 1fr 1fr; } .find > :first-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 560px) {
+    :root { --pad: 16px; --sec: 80px; } .top { height: 64px; } .stand { --drop: 30px; } .say { margin-top: 48px; } .meta { font-size: 13px; }
+    .counter { grid-template-columns: 1fr; } .item.w2, .item.odd { grid-column: auto; } .tile { height: 72vw; }
+    .order { padding-block: 64px; } .lines li { grid-template-columns: 60px 1fr auto; gap: 12px; } .lines canvas { width: 60px; height: 60px; } .lines .sum { display: none; } .when { padding: 20px 16px; } .days { grid-template-columns: 1fr 1fr; }
+    .week li { grid-template-columns: 82px 1fr 108px; gap: 8px; font-size: 14px; } .week span:last-child { white-space: nowrap; } .ovens ol { grid-template-columns: 1fr 1fr; } .ovens li { min-height: 124px; }
+    .ways > li > button { grid-template-columns: 1fr 24px; } .ways > li > button > span:first-child { display: none; } .thumbs { grid-row: 2; grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); } .thumbs canvas { height: 22vw; } .ways .fold p { margin-left: 0; font-size: 17px; }
+    .talk li { width: 270px; min-height: 220px; font-size: 22px; } .faq li > button { font-size: 18px; } .find { gap: 32px 16px; }
+  }
+  @media (max-width: 400px) { .meta { grid-template-columns: 1fr 1fr; row-gap: 10px; } .meta p:nth-child(2) { text-align: right; } .meta p:last-child { grid-column: 1 / -1; text-align: left; } }
+  @media (max-width: 350px) { .put:not(.has) button { padding: 0 14px; } .bag { padding-left: 14px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } .heard { overflow-x: auto; } }
+</style>
+</head>
+<body>
+<header id="home">
+  <div class="top wrap">
+    <a class="state" id="state" href="#hours"><i class="dot"></i><span></span></a>
+    <nav aria-label="Main"><a href="#counter">Counter</a><a href="#hours">Hours</a><a href="#more">Cakes and classes</a><a href="#questions">Questions</a></nav>
+    <a class="bag" id="bag" href="#order">Your box <b>0</b></a>
+  </div>
+  <h1 class="name wrap" data-fit="Crumbelow"><span class="word">Crumbelow</span></h1>
+  <div class="stand"><canvas id="stand" role="img" aria-label="Today's bake on a pink counter: a cardamom roll, two doughnuts, a croissant, a round loaf, an iced bun, a slice of sponge and a raspberry tart."></canvas></div>
+  <div class="meta wrap"><p>Neighbourhood bakery<br>since the winter the pub shut</p><p>7 Lantern Row, Wexcombe<br>down four steps, mind your head</p><p id="metaNow"></p></div>
+  <p class="say wrap">We start at three so you can start at seven. Bread, buns and cake from one small oven under the street.</p>
+</header>
+
+<main>
+<section id="counter" class="wrap">
+  <div class="menu-head"><h2>On the counter</h2><div class="tools"><div class="chips" id="kinds" role="group" aria-label="Show"></div><div class="chips" id="without" role="group" aria-label="Leave out"></div></div></div>
+  <ul class="counter" id="items"></ul>
+</section>
+
+<section id="order" class="order"><div class="wrap">
+  <h2 id="boxTitle">Your box</h2>
+  <div><div id="none" class="none"><b>Nothing in it yet</b><p>Add something from the counter, or start with what most people carry back up the steps.</p><button class="btn" type="button" id="usual">Add the usual</button></div><div id="full" hidden><ul class="lines" id="lines"></ul><div class="total"><span>To pay at the till</span><span id="total"></span></div></div></div>
+  <div><form class="when" id="when" novalidate><div><h3>Which day?</h3><div class="days" id="days"></div></div><div><h3>What time?</h3><div class="slots" id="slots"></div></div><label class="who">Name for the box<input id="who" autocomplete="given-name" aria-describedby="oops"></label><p class="oops" id="oops" role="alert"></p><button class="btn" type="submit" id="place">Keep it for me</button></form><div class="ticket" id="ticket" tabindex="-1" hidden></div></div>
+</div></section>
+
+<section id="hours" class="wrap hours">
+  <div><h2 id="openTitle"></h2><p class="lead" id="openText"></p></div>
+  <ul class="week" id="week"></ul>
+  <div class="ovens"><h3 id="ovenTitle"></h3><ol id="ovens"></ol></div>
+</section>
+
+<section id="more" class="wrap"><h2 style="margin-bottom:36px">Also from<br>below</h2><ol class="ways" id="ways"></ol></section>
+
+<section id="heard"><div class="wrap heard-head"><h2>Overheard<br>in the queue</h2><button class="round" id="hush" type="button" aria-label="Pause the row" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 14 14" fill="currentColor"><path d="M3 2h3v10H3zM8 2h3v10H8z"/></svg></button></div><div class="heard"><div class="talk" id="talk"></div></div></section>
+
+<section id="questions" class="wrap faq"><h2>Good<br>questions</h2><ul id="faq"></ul></section>
+</main>
+
+<footer><div class="wrap">
+  <div class="find"><p class="big">7 Lantern Row.<br>Follow the smell,<br>then look down.</p><div><h3>Say hello</h3><button type="button" data-copy="hello@crumbelow.example">hello@crumbelow.example</button><button type="button" data-copy="01632 960 417">01632 960 417</button><p id="copied" role="status" style="font-size:14px;min-height:21px"></p></div><div><h3>Go to</h3><a href="#counter">The counter</a><a href="#order">Your box</a><a href="#hours">Opening hours</a><a href="#home">Back up the steps</a></div></div>
+  <div class="fine"><span>© 2026 Crumbelow</span><span>A sample bakery: the shop, the street and the quotes are invented.</span></div>
+  <div class="name" data-fit="Crumbelow" aria-hidden="true"><span class="word">Crumbelow</span></div>
+</div></footer>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+// ---------- the name fits the page, edge to edge ----------
+// Measure the word, take off the empty space inside its first and last letters, then scale so the ink itself touches
+// both margins. System fonts change their spacing with size, so the second round measures at the size the first found.
+function fit(el) {
+  const word = el.firstElementChild, pen = (fit.pen ||= document.createElement("canvas").getContext("2d")), text = el.dataset.fit;
+  const box = getComputedStyle(el), room = el.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+  word.style.marginLeft = "0";
+  for (let size = 200, turn = 0; turn < 3; turn++) {
+    word.style.fontSize = size + "px";
+    const style = getComputedStyle(word), gap = parseFloat(style.letterSpacing) || 0;
+    pen.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
+    const a = pen.measureText(text[0]), z = pen.measureText(text.at(-1));
+    const left = -a.actualBoundingBoxLeft, right = word.getBoundingClientRect().width - gap - (z.width - z.actualBoundingBoxRight);
+    if (turn === 2) { word.style.marginLeft = -left + "px"; break; }
+    size *= room / (right - left);
+  }
+}
+const fitAll = () => document.querySelectorAll("[data-fit]").forEach(fit);
+{ const w = document.querySelector("h1 .word"), t = w.textContent; w.innerHTML = `<span class="sr">${t}</span><span aria-hidden="true">${[...t].map((c, i) => `<i style="--i:${i}">${c}</i>`).join("")}</span>`; }
+fitAll(); new ResizeObserver(fitAll).observe(document.documentElement); document.fonts?.ready.then(fitAll);
+
+// ---------- 3D bakes, in GLSL ----------
+const LIB = `#version 300 es
+precision highp float;
+// ---- shared by every picture: shapes, camera, light ----
+uniform vec2 size, jit, lens, look;      // pixels, sub-pixel shift, aperture shift, pointer
+uniform vec3 blur, aim;                  // light + gloss shift, camera target
+uniform vec4 cam;                        // yaw, pitch, distance, focal length
+uniform float time, kind;
+uniform vec3 c1, c2, c3, c4, c5;         // the colourway
+uniform sampler2D tex;
+out vec4 o;
+struct Mat { vec3 col; float rough, metal, wrap; vec3 glow; };
+#define Z min(0, int(size.x))
+mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float hash3(vec3 p) { return hash(p.xy + p.z * 37.7); }
+float noise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  vec2 e = vec2(0, 1);
+  return mix(mix(mix(hash3(i), hash3(i + e.yxx), f.x), mix(hash3(i + e.xyx), hash3(i + e.yyx), f.x), f.y),
+             mix(mix(hash3(i + e.xxy), hash3(i + e.yxy), f.x), mix(hash3(i + e.xyy), hash3(i + e.yyy), f.x), f.y), f.z);
+}
+float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
+float ball(vec3 p, vec3 r) { float k = length(p / r); return k * (k - 1.) / length(p / (r * r)); }
+float box(vec3 p, vec3 b, float r) { vec3 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.) - r; }
+float rod(vec3 p, vec3 a, vec3 b, float r) { p -= a; b -= a; return length(p - b * clamp(dot(p, b) / dot(b, b), 0., 1.)) - r; }
+float ring(vec3 p, float R, float r) { return length(vec2(length(p.xy) - R, p.z)) - r; }                       // around z
+float can(vec3 p, float R, float h, float e) { vec2 q = vec2(length(p.xz) - R, abs(p.y) - h) + e; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - e; }
+float slab(vec3 p, vec2 b, float r, float h, float e) {                                                       // a rounded card facing z
+  vec2 q = abs(p.xy) - b + r; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
+  vec2 w = vec2(d, abs(p.z) - h) + e; return min(max(w.x, w.y), 0.) + length(max(w, 0.)) - e;
+}
+vec2 near(vec2 a, vec2 b) { return a.x < b.x ? a : b; }
+vec3 pic(vec2 uv) { vec3 t = texture(tex, uv).rgb; return t * t; }
+`, LIGHT = `// ---- light: a key lamp, a bright studio around it, one mirror bounce ----
+vec3 normal(vec3 p, float e) {
+  vec3 n = vec3(0);
+  for (int i = Z; i < 4; i++) { vec3 k = .5773 * (2. * vec3((((i + 3) >> 1) & 1), ((i >> 1) & 1), (i & 1)) - 1.); n += k * map(p + k * e).x; }
+  return normalize(n);
+}
+// what shiny things see: a dim studio with a tall soft window on the left, a strip on the right, a light overhead
+vec3 around(vec3 d) {
+  vec3 c = mix(BOUNCE * .5, SKY * .75, smoothstep(-.5, .7, d.y));
+  c += 5. * smoothstep(.06, 0., abs(d.x + .62) - .2) * smoothstep(.06, 0., abs(d.y - .32) - .4) * smoothstep(-.1, .1, d.z);
+  c += 2.6 * smoothstep(.05, 0., abs(d.x - .8) - .05) * smoothstep(.1, 0., abs(d.y - .15) - .5);
+  return c + 1.6 * smoothstep(.8, .95, d.y);
+}
+vec2 march(vec3 ro, vec3 rd, int steps, float far) {
+  float t = .02, id = -1.;
+  for (int i = Z; i < steps; i++) { vec2 h = map(ro + rd * t); if (h.x < .0007 * t) { id = h.y; break; } t += h.x; if (t > far) return vec2(far, -1.); if (i == steps - 1 && h.x < .02) id = h.y; }
+  return vec2(t, id);
+}
+float shadow(vec3 ro, vec3 rd) {
+  float k = 1., t = .03;
+  for (int i = Z; i < 32; i++) { float h = map(ro + rd * t).x; k = min(k, SOFT * h / t); t += clamp(h, .035, .26); if (k < .005 || t > 6.) break; }
+  k = clamp(k, 0., 1.); return k * k * (3. - 2. * k);
+}
+float nook(vec3 p, vec3 n) {
+  float a = 0., s = 1.;
+  for (int i = Z; i < 4; i++) { float h = .03 + .13 * float(i); a += (h - map(p + n * h).x) * s; s *= .62; }
+  return clamp(1. - 1.5 * a, 0., 1.);
+}
+vec3 lit(vec3 p, vec3 rd, vec3 n, Mat m, bool full) {
+  vec3 L = normalize(SUN + blur * .16), h = normalize(L - rd);
+  float nl = dot(n, L), sh = nl > -m.wrap ? shadow(p + n * .012, L) : 0., ao = full ? nook(p, n) : .75;
+  sh *= gobo(p, L);
+  float dif = clamp((nl + m.wrap) / (1. + m.wrap), 0., 1.) * sh;
+  vec3 amb = mix(BOUNCE, SKY, .5 + .5 * n.y) * ao;
+  vec3 c = m.col * (1. - m.metal) * (KEY * dif + amb);
+  float a = max(m.rough * m.rough, .004), d = max(dot(n, h), 0.); d = d * d * (a * a - 1.) + 1.;
+  c += mix(vec3(.04), m.col, m.metal) * KEY * max(nl, 0.) * sh * min(a * a / (d * d) * .3, 9.);
+  return c + m.glow;
+}
+Mat stuff(float id, vec3 p, inout vec3 n) { Mat m = Mat(vec3(.8), .6, 0., 0., vec3(0)); paint(id, p, n, m); return m; }
+void main() {
+  vec2 uv = (2. * (gl_FragCoord.xy + jit) - size) / min(size.y, size.x * WIDE);
+  vec2 a = cam.xy; float cp = cos(a.y);
+  vec3 f = -vec3(sin(a.x) * cp, sin(a.y), cos(a.x) * cp), r = normalize(vec3(-f.z, 0, f.x)), u = cross(r, f);
+  vec3 ro = aim - f * cam.z, rd = normalize(uv.x * r + uv.y * u + cam.w * f);
+  vec3 focus = ro + rd * cam.z / dot(rd, f); ro += (lens.x * r + lens.y * u) * LENS; rd = normalize(focus - ro);
+  vec2 hit = march(ro, rd, 96, 24.);
+  vec3 c; float alpha = 1.;
+  if (hit.y < 0.) { c = room(rd); alpha = CUT; }
+  else {
+    vec3 p = ro + rd * hit.x, n = normal(p, .0012 + .0006 * hit.x);
+    Mat m = stuff(hit.y, p, n);
+    c = lit(p, rd, n, m, true);
+    float fr = pow(1. - max(dot(n, -rd), 0.), 5.); vec3 k = mix(vec3(.04), m.col, m.metal); k += (1. - k) * fr * (1. - m.rough * .8);
+    k *= 1. - m.rough * m.rough;
+    if (m.rough < .62) {
+      vec3 q = reflect(rd, normalize(n + blur * m.rough * m.rough * .7)), e = around(q);
+      if (m.rough < .4) { vec2 b = march(p + n * .02, q, 40, 9.); if (b.y >= 0.) { vec3 s = p + n * .02 + q * b.x, w = normal(s, .004); e = lit(s, q, w, stuff(b.y, s, w), false); } }
+      c += e * k * mix(nook(p, n), 1., .4);
+    }
+    c = mix(c, room(rd), HAZE * smoothstep(7., 20., hit.x));
+  }
+  c = max(c, 0.); c = mix(c, .62 + .38 * (1. - exp((.62 - c) / .38)), step(.62, c));          // true colour up to a point, then highlights roll off
+  o = vec4(pow(c, vec3(.4545)) * alpha, alpha);
+}`;
+// Everything on the counter. Each bake is a shape plus a skin; one shader holds them all and \`kind\` picks one.
+const BAKES = `
+const vec3 SUN = vec3(-.7, .85, .45), KEY = vec3(1.72, 1.6, 1.43), SKY = vec3(.4, .4, .45), BOUNCE = vec3(.27, .22, .21);
+#define SOFT 8.
+#define LENS .035
+#define HAZE 0.
+float gobo(vec3 p, vec3 L) { return 1.; }
+vec3 room(vec3 d) { return c1; }
+float saw(float x) { x = fract(x); return x * smoothstep(1., .86, x); }
+// 1 doughnut: ring, dripping icing, sprinkles
+vec2 donut(vec3 p) {
+  p.y -= .36; float a = atan(p.x, p.z), R = .66; vec2 q = vec2(length(p.xz) - R, p.y * 1.06);
+  float dough = length(q) - .36, ice = max(length(q - vec2(0, .012)) - .385, .04 + .06 * sin(a * 5. + kind) + .035 * sin(a * 11. + 2.) - p.y);
+  vec2 d = vec2(dough, 1.);
+  ice = max(ice, -dough + .01) * .85; d = near(d, vec2(ice - .012, 2.));
+  if (ice < .12) for (int i = Z; i < 3; i++) {
+    float w = (float(i) - 1.) * .72, n = 13. + float(i) * 4., c = (floor(a / 6.2832 * n) + .5) / n * 6.2832, h = hash(vec2(c * 7.3, float(i) + 3.));
+    w += (h - .5) * .5; float r = R + sin(w) * .395; vec3 m = vec3(sin(c) * r, cos(w) * .39 + .012, cos(c) * r), t = vec3(cos(h * 9.), sin(w) * -.4 * sin(h * 9.), sin(h * 9.));
+    d = near(d, vec2(rod(p, m - t * .055, m + t * .055, .022), 3. + floor(h * 2.99) * .1));
+  }
+  return d;
+}
+// 2 croissant: a rolled crescent, fat in the middle
+vec2 croissant(vec3 p) {
+  p.y -= .36; p.z += .55; float R = 1.02, a = clamp(atan(p.x, p.z), -1.28, 1.28); vec3 c = vec3(sin(a), 0, cos(a)) * R, v = p - c;
+  float around = atan(v.y, length(p.xz) - R), t = abs(a) * 2.7 + .12 - .3 * cos(around - .8), r = .43 * pow(max(cos(a * 1.08), 0.), .62) + .07;
+  r *= .88 + .24 * (1. - saw(t));
+  return vec2((length(v * vec3(1, 1.12, 1)) - r) * .55, 4.);
+}
+// 3 country loaf: flour rings from the basket, one long cut
+float cut3(vec3 p) { return p.x * .92 + p.z * .3 - .24 * p.z * p.z + .1; }
+vec2 loaf(vec3 p) {
+  p.y -= .5; float d = ball(p, vec3(1.12, .72, 1.02)); d = max(d, -p.y - .48);
+  float c = cut3(p), z = smoothstep(.86, .5, abs(p.z)) * smoothstep(0., .3, p.y);
+  d += .075 * z * smoothstep(.17, .03, abs(c)) - .06 * z * smoothstep(.12, .0, abs(c - .17)); d -= .018 * noise(p * 7.);
+  return vec2(d * .7, 5.);
+}
+// 4 cardamom roll: a flat spiral
+float coil(vec3 p) { return length(p.xz) / .2 - atan(p.x, p.z) / 6.2832; }
+vec2 bunRoll(vec3 p) {
+  p.y -= .33; float r = length(p.xz), g = abs(fract(coil(p)) - .5);
+  float d = can(p * vec3(1, 1, 1), .92, .31 + .1 * smoothstep(.9, .0, r), .2); d += .13 * smoothstep(.2, .5, g) * smoothstep(.0, .25, p.y) * smoothstep(1., .8, r);
+  return vec2(d * .62, 6.);
+}
+// 5 iced bun with a cherry
+vec2 cherry(vec3 p) {
+  float s = length(p) - .2 + .03 * smoothstep(.12, 0., length(p - vec3(0, .2, 0)));
+  return near(vec2(s, 9.), vec2(rod(p, vec3(0, .15, 0), vec3(.1, .52, -.05), .014), 10.));
+}
+vec2 iced(vec3 p) {
+  p.y -= .4; float a = atan(p.x, p.z), b = max(ball(p, vec3(.96, .62, .96)), -p.y - .36);
+  float top = max(ball(p, vec3(1., .67, 1.)), .1 + .07 * sin(a * 6. + 1.) + .05 * sin(a * 9.) - p.y);
+  vec2 d = near(vec2(b, 7.), vec2(smin(top, 9., .1) * .9 - .012, 8.));
+  return near(d, cherry(p - vec3(.02, .79, .02)));
+}
+// 6 slice of layer cake
+vec2 slice(vec3 p) {
+  p.z -= .95; float s = max(dot(vec3(abs(p.x), 0, p.z), vec3(.906, 0, .423)), length(p.xz) - 1.9); vec2 w = vec2(s, abs(p.y - .62) - .62) + .035;
+  float d = min(max(w.x, w.y), 0.) + length(max(w, 0.)) - .035; d += .006 * noise(p * 24.);
+  vec2 e = vec2(d * .9, 11.);
+  for (int i = Z; i < 2; i++) { vec3 q = p - vec3(0, 1.28, -1.45 + float(i) * .62); e = near(e, i == 0 ? vec2(length((q - vec3(0, .05, 0)) * vec3(1., 1.25, 1.)) - .23 + .03 * cos(atan(q.x, q.z) * 6. + q.y * 9.), 12.) : vec2(8., 0.)); }
+  return near(e, cherry(p - vec3(0, 1.57, -1.45)));
+}
+// 7 raspberry tart in a fluted case
+vec2 tart(vec3 p) {
+  float a = atan(p.x, p.z), r = length(p.xz), k = .82 + p.y * .32;
+  float s = max(abs(r - k) - .05 - .028 * cos(a * 26.), abs(p.y - .25) - .25) * .8 - .012; s = min(s, max(r - .84, abs(p.y - .06) - .05));
+  vec2 d = near(vec2(s, 13.), vec2(max(r - .88, abs(p.y - .3) - .09), 14.));
+  for (int i = Z; i < 8; i++) {
+    float f = float(i), t = f * .8976; vec3 c = i == 7 ? vec3(0, .6, 0) : vec3(sin(t) * .57, .5, cos(t) * .57), q = p - c; float m = length(q) - .27;
+    if (m < .15) { float la = asin(clamp(q.y / length(q), -1., 1.)) * 2.2, ro = floor(la) + .5, n = max(3., floor(10. * cos(ro / 2.2))); vec2 b = vec2((fract(atan(q.x, q.z) / 6.2832 * n + ro * .5) - .5) * .9, la - ro); m = (m + .06 - .085 * sqrt(max(0., 1. - 3.6 * dot(b, b)))) * .62; }
+    d = near(d, vec2(m, 15.));
+  }
+  return d;
+}
+// 8 baguette with four slashes
+vec2 stick(vec3 p) {
+  p.y -= .3; p.xz *= rot(.35); float u = clamp(p.x, -1.55, 1.55), r = .34 * (1. - .16 * u * u * .4); vec3 v = p - vec3(u, 0, 0);
+  float d = length(v * vec3(1, 1.12, .95)) - r, c = (p.x + p.z * 1.7) / .78, g = abs(fract(c) - .5), on = smoothstep(.05, .2, p.y) * smoothstep(1.45, 1.2, abs(p.x));
+  d += on * (.075 * smoothstep(.16, .02, g) - .05 * smoothstep(.13, .0, abs(g - .22))); return vec2(d * .6, 16.);
+}
+void paint(float id, vec3 p, inout vec3 n, inout Mat m) {
+  vec3 w = where(p); float g = noise(w * 9.), f = noise(w * 38.);
+  vec3 gold = vec3(.72, .34, .09), dark = vec3(.3, .09, .022), pale = vec3(.9, .66, .34);
+  m.wrap = .15;
+  if (id < .5) { m.col = c1 * GROUND; m.rough = TABLE; m.wrap = 0.; }
+  else if (id < 1.5) { m.col = mix(pale, gold, smoothstep(.0, .28, abs(w.y - .36)) * .85 + g * .15); m.rough = .55; }
+  else if (id < 2.5) { m.col = c2; m.rough = .2; }
+  else if (id < 3.5) { m.col = id < 3.05 ? c3 : id < 3.15 ? vec3(.95) : c4; m.rough = .3; }
+  else if (id < 4.5) {
+    vec3 q = w - vec3(0, .36, -.55); float a = atan(q.x, q.z), t = abs(a) * 2.7 + .12 - .3 * cos(atan(q.y, length(q.xz) - 1.02) - .8), s = fract(t);
+    float lay = noise(vec3(t * 26., w.y * 4., a * 3.)); m.col = mix(vec3(.34, .1, .02), vec3(.72, .32, .075), smoothstep(.0, .5, s)); m.col = mix(m.col, vec3(.88, .56, .24), smoothstep(.6, .95, s) * (.45 + .5 * lay)); m.col *= .78 + .42 * lay; m.rough = .34;
+  }
+  else if (id < 5.5) {
+    vec3 q = w - vec3(0, .5, 0); float c = cut3(q), z = smoothstep(.86, .5, abs(q.z)) * smoothstep(.0, .3, q.y), open = z * smoothstep(.16, .08, abs(c));
+    m.col = mix(vec3(.5, .2, .06), dark, smoothstep(.35, .75, g) * .6); m.rough = .75;
+    float fl = smoothstep(.25, .95, .5 + .5 * sin(length(q.xz) * 34. + g * 1.2)) * smoothstep(.02, .5, q.y) * (.65 + .5 * f); m.col = mix(m.col, vec3(.95, .9, .82), fl * (.5 + .4 * smoothstep(.3, .6, noise(w * 4.))));
+    m.col = mix(m.col, vec3(.86, .6, .32) * (.8 + .3 * f), open); m.col = mix(m.col, dark * .9, z * smoothstep(.07, .02, abs(c - .19)) * .8);
+  }
+  else if (id < 6.5) {
+    float k = abs(fract(coil(w)) - .5); m.col = mix(gold * 1.05, vec3(.2, .07, .025), smoothstep(.24, .46, k)); m.col = mix(m.col, dark, .3 * g); m.rough = .32;
+    vec2 s = fract(w.xz * 7. + noise(w * 5.)) - .5; if (w.y > .5 && length(s) < .26 * hash(floor(w.xz * 7. + noise(w * 5.)))) { m.col = vec3(.97); m.rough = .5; }
+  }
+  else if (id < 7.5) { m.col = mix(gold, dark, .35 * g + .25 * smoothstep(.45, .0, w.y)); m.rough = .42; }
+  else if (id < 8.5) { m.col = c2; m.rough = .16; }
+  else if (id < 9.5) { m.col = vec3(.62, .008, .03); m.rough = .08; }
+  else if (id < 10.5) { m.col = vec3(.2, .3, .05); m.rough = .5; }
+  else if (id < 11.5) {
+    float y = w.y; bool side = length(w.xz - vec2(0, .95)) < 1.86 && y < 1.19; m.rough = .75;
+    if (!side) { m.col = c2; m.rough = .4; }
+    else { float l = abs(fract(y / .4) - .5); m.col = l > .37 ? vec3(1., .86, .88) : vec3(.93, .62, .2) * (.72 + .5 * f); m.wrap = .3; if (l > .37) m.rough = .4; else n = normalize(n + (vec3(noise(w * 30.), noise(w * 30. + 9.), noise(w * 30. + 17.)) - .5) * .7); }
+  }
+  else if (id < 12.5) { m.col = vec3(.98, .93, .88); m.rough = .4; m.wrap = .3; }
+  else if (id < 13.5) { m.col = mix(vec3(.78, .45, .16), dark, .3 * g + .35 * smoothstep(.36, .5, w.y)); m.rough = .6; }
+  else if (id < 14.5) { m.col = vec3(1., .74, .22); m.rough = .2; }
+  else if (id < 15.5) { m.col = vec3(.72, .02, .07); m.rough = .22; m.wrap = .3; }
+  else {
+    vec3 q = w - vec3(0, .3, 0); q.xz *= rot(.35); float k = abs(fract((q.x + q.z * 1.7) / .78) - .5), on = smoothstep(.05, .2, q.y) * smoothstep(1.45, 1.2, abs(q.x));
+    m.col = mix(vec3(.66, .29, .075), dark, .55 * smoothstep(.3, .7, g)); m.col = mix(m.col, vec3(.93, .73, .43) * (.85 + .25 * f), on * smoothstep(.2, .1, k)); m.col = mix(m.col, dark, on * .8 * smoothstep(.05, .0, abs(k - .24)));
+    m.col = mix(m.col, vec3(.95, .9, .82), .5 * smoothstep(.55, .85, f) * smoothstep(.2, .5, q.y)); m.rough = .6;
+  }
+}
+`;
+const SCENES = {
+  // one bake on a coloured sweep, turning with look.x
+  one: `#define WIDE 1.
+#define CUT 1.
+#define TABLE .55
+#define GROUND .8
+vec3 where(vec3 p) { p.xz *= rot(look.x); return p; }
+vec2 map(vec3 p);
+void paint(float id, vec3 p, inout vec3 n, inout Mat m);
+` + BAKES + `
+vec2 map(vec3 p) {
+  vec2 d = vec2(smin(p.y, p.z + 6., 3.), 0.); vec3 q = where(p);
+  float b = length(q - vec3(0, .6, 0)) - 2.05; if (b > .8) return near(d, vec2(b, 1.));
+  return near(d, kind < 1.5 ? donut(q) : kind < 2.5 ? croissant(q) : kind < 3.5 ? loaf(q) : kind < 4.5 ? bunRoll(q) : kind < 5.5 ? iced(q) : kind < 6.5 ? slice(q) : kind < 7.5 ? tart(q) : stick(q));
+}`,
+  // the whole counter, on a table whose far edge is the line under the name
+  counter: `#define WIDE 9.
+#define CUT 0.
+#define TABLE .42
+#define GROUND .74
+const vec4 AT[9] = vec4[9](vec4(0, 0, -.55, 1.5), vec4(2.35, 0, .1, 1.12), vec4(-2.35, 0, .15, 1.15), vec4(-4.5, 0, -.45, 1.16), vec4(4.45, 0, -.45, 1.2), vec4(-6.35, 0, .3, 1.2), vec4(6.4, 0, .35, 1.1), vec4(.95, 0, 1.55, .72), vec4(-4.5, .85, -.45, 1.02));
+vec3 place(vec3 p, int i) { p -= AT[i].xyz; p.xz *= rot(float(i) * 1.3 + (i == 0 ? .5 : i == 4 ? -4.7 : i == 6 ? -7.45 : 0.)); return p / AT[i].w; }
+int slot(vec3 p) { int k = 0; float b = 99.; for (int i = Z; i < 9; i++) { float d = length(p - AT[i].xyz - vec3(0, .5, 0)) - AT[i].w; if (d < b) { b = d; k = i; } } return k; }
+vec3 where(vec3 p) { return place(p, slot(p)); }
+` + BAKES + `
+vec2 item(vec3 p, int i) { return i == 0 ? loaf(p) : i == 1 ? iced(p) : i == 2 ? croissant(p) : i == 3 || i == 8 ? donut(p) : i == 4 ? slice(p) : i == 5 ? bunRoll(p) : i == 6 ? tart(p) : cherry((p - vec3(0, .32, 0)) / 1.6) * vec2(1.6, 1.); }
+vec2 map(vec3 p) {
+  vec2 d = vec2(max(p.y, -p.z - 5.9), 0.);
+  for (int i = Z; i < 9; i++) { float w = AT[i].w, b = length(p - AT[i].xyz - vec3(0, .7 * w, 0)) - 1.75 * w; if (b > .8) d = near(d, vec2(b, 1.)); else { vec2 e = item(place(p, i), i); d = near(d, vec2(e.x * w, e.y)); } }
+  return d;
+}`,
+};
+// ---------- the studio ----------
+// One WebGL2 context draws every picture on the page. A picture is a small 3D scene in a fragment shader. It is drawn
+// once straight away, then again with tiny shifts of the camera, lamp and lens, and the frames are averaged: that gives
+// smooth edges, soft shadows and blurred reflections. Once smooth it is copied to its own canvas and costs nothing.
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const studio = (() => {
+  const cv = document.createElement("canvas"), gl = cv.getContext("webgl2", { alpha: true, antialias: false, preserveDrawingBuffer: true });
+  const float = gl && (gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
+  const pics = [], progs = {}, skins = new Map();
+  let slow = 0, moved = 0, looping = false, owner = null, sum, fbo;
+  const compile = (frag) => {
+    const p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, "#version 300 es\nin vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, frag]]) {
+      const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x);
+      if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x));
+    }
+    gl.bindAttribLocation(p, 0, "p"); gl.linkProgram(p); p.at = {};
+    return p;
+  };
+  const use = (p, values) => {
+    gl.useProgram(p);
+    for (const k in values) {
+      const v = values[k], at = k in p.at ? p.at[k] : (p.at[k] = gl.getUniformLocation(p, k));
+      if (at) typeof v === "number" ? gl.uniform1f(at, v) : gl[`uniform${v.length}fv`](at, v);
+    }
+  };
+  let finish;
+  if (gl) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    sum = gl.createTexture(); fbo = gl.createFramebuffer();
+finish = compile("#version 300 es\nprecision highp float; uniform sampler2D tex; uniform float n; out vec4 o; void main() { vec4 c = texelFetch(tex, ivec2(gl_FragCoord.xy), 0) / n; float g = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5; o = vec4(c.rgb + g * .012 * c.a, c.a); }");
+  }
+  const halton = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+
+  function sample(pic) {
+    const { width, height } = pic.box, quick = pic.moving || !pic.shown, soft = slow > 150, dpr = Math.min(devicePixelRatio || 1, 2);
+    // how sharp this machine can afford to draw: `slow` is ms per million pixels, measured on the first picture
+    const budget = slow ? (soft ? (quick ? 260 : 1500 * (pic.first || 1)) : quick ? 13 : 55) : 0;
+    const scale = Math.min(soft ? 1 : dpr, Math.sqrt((slow ? budget / slow * 1e6 : 2e5) / (width * height)));
+    const w = Math.max(2, Math.round(width * scale)), h = Math.max(2, Math.round(height * scale));
+    if (cv.width !== w || cv.height !== h || owner !== pic) {
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      if (float) {
+        gl.bindTexture(gl.TEXTURE_2D, sum);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sum, 0);
+      }
+      owner = pic; pic.n = 0;
+    }
+    const prog = progs[pic.scene] ||= compile(LIB + SCENES[pic.scene] + LIGHT), i = pic.n;
+    if (pic.art) {
+      gl.activeTexture(gl.TEXTURE1);
+      const art = pic.art();
+      if (skins.has(art)) gl.bindTexture(gl.TEXTURE_2D, skins.get(art));
+      else {
+        const t = gl.createTexture(); skins.set(art, t); gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art); gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        const sharp = gl.getExtension("EXT_texture_filter_anisotropic"); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      }
+    }
+    const t = performance.now(), j = (b) => i ? halton(i, b) - .5 : 0, th = j(5) * 6.283, ra = i ? Math.sqrt(halton(i, 7)) : 0;
+    use(prog, { time: 0, kind: 0, look: [0, 0], ...pic.set, size: [w, h], jit: [j(2), j(3)], lens: [Math.cos(th) * ra, Math.sin(th) * ra], blur: [j(3) * 2, j(5) * 2, j(2) * 2] });
+    gl.uniform1i(gl.getUniformLocation(prog, "tex"), 1);
+    gl.viewport(0, 0, w, h);
+    if (float) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      if (!i) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sum);
+      use(finish, { n: i + 1 }); gl.uniform1i(gl.getUniformLocation(finish, "tex"), 0);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!slow) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); slow = Math.max(1, (performance.now() - t) / (w * h) * 1e6 * .8); }
+    for (const c of pic.all) {
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      const x = c.getContext("2d"); x.globalCompositeOperation = "copy"; x.drawImage(cv, 0, 0);
+    }
+    pic.shown = true;
+    pic.n++;
+  }
+  const goal = (pic) => !float ? 1 : slow > 150 ? 4 : 28;
+  function frame(now) {
+    looping = false;
+    if (document.hidden) return;
+    for (const p of pics) if (p.on && p.step) { const m = p.step(p, now); if (m) { p.n = 0; p.moving = true; } else if (p.moving) { p.moving = false; p.n = 0; } }
+    const live = pics.filter((p) => p.on && p.box.width > 1);
+    const next = live.find((p) => p.moving) || live.find((p) => !p.shown) || (now - moved > 140 && (live.find((p) => p.n && p.n < goal(p) && owner === p) || live.find((p) => p.n < goal(p))));
+    if (next) sample(next);
+    if (next || now - moved < 200 || live.some((p) => p.n < goal(p) )) kick();
+  }
+  function kick() { if (!looping && gl) { looping = true; requestAnimationFrame(frame); } }
+  const seen = new IntersectionObserver((es) => { for (const e of es) { const p = pics.find((q) => q.all.includes(e.target)); if (p) { p.seen[e.isIntersecting ? "add" : "delete"](e.target); p.on = p.seen.size > 0; } } kick(); }, { rootMargin: "300px" });
+  const sized = new ResizeObserver((es) => { for (const e of es) { const p = pics.find((q) => q.canvas === e.target); if (p) { const b = e.contentRect; if (Math.abs(b.width - p.box.width) > .5 || Math.abs(b.height - p.box.height) > .5) { p.box = { width: b.width, height: b.height }; p.n = 0; if (!gl) fallback(p); } } } kick(); });
+  addEventListener("scroll", () => { moved = performance.now(); kick(); }, { passive: true });
+  document.addEventListener("visibilitychange", kick);
+  return {
+    gl, kick, get soft() { return slow > 150; },
+    // add a picture: { canvas, scene, art, set: uniforms, step(pic, now) → true while it moves }
+    add(pic) {
+      Object.assign(pic, { n: 0, on: false, all: [pic.canvas, ...(pic.copies || [])], seen: new Set(), box: pic.canvas.getBoundingClientRect() }); pics.push(pic);
+      sized.observe(pic.canvas); if (gl) pic.all.forEach((c) => seen.observe(c)); else fallback(pic);
+      return pic;
+    },
+    redraw(pic) { pic.n = 0; if (!gl) fallback(pic); kick(); },
+    drop(pic) { const i = pics.indexOf(pic); if (i >= 0) pics.splice(i, 1); pic.all.forEach((c) => seen.unobserve(c)); sized.unobserve(pic.canvas); }
+  };
+})();
+const hex = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
+const colours = (list) => Object.fromEntries(list.split(" ").map((h, i) => ["c" + (i + 1), hex(h)]));
+const COUNTER = { cam: [0, .2, 11, 3.1], aim: [0, .95, 0], ...colours("#ffb3cb #ff7fae #ffd23a #3aa6ff #ffd9a0") };
+// kind: colours (ground, icing, detail, detail), yaw, pitch, distance, height
+const BAKE = {
+  1: ["#8fd3ff #ff6fa5 #ffe14a #2a55ff", .1, .72, 4.7, .28, .3],
+  2: ["#ffd84a #ffffff", 0, .62, 5.4, .3, .3],
+  3: ["#e2402f #ffffff", .1, .6, 5.6, .42, .5],
+  4: ["#bfe07a #ffffff", 0, .85, 4.8, .3, .4],
+  5: ["#ff9fc2 #fff4f7", 0, .34, 5.2, .62, 0],
+  6: ["#b79bff #ff8fb5 #fff1f4 #f6c765", 0, .3, 6, .82, -.95],
+  7: ["#2f6bff #ffffff", 0, .6, 4.7, .34, .2],
+  8: ["#ff8a3d #ffffff", 0, .7, 6.2, .2, .15],
+};
+const bake = (k) => { const [c, yaw, pitch, dist, y, spin] = BAKE[k]; return { kind: k, cam: [yaw, pitch, dist, 3.6], aim: [0, y, 0], look: [spin, 0], ...colours(c) }; };
+// no WebGL: each bake as a flat, friendly shape
+function fallback(pic) {
+  const { width: w, height: h } = pic.box, x = pic.canvas.getContext("2d"); if (!w) return;
+  const css = (v) => `rgb(${v.map((n) => Math.round(n ** .4545 * 255))})`, blob = (c, a, b, r, k = .8) => { x.fillStyle = c; x.beginPath(); x.ellipse(a, b, r, r * k, 0, 0, 7); x.fill(); };
+  pic.canvas.width = w; pic.canvas.height = h;
+  const one = (a, b, r, k) => { const ice = [0, "#ff6fa5", "#d99a4a", "#f2e3c8", "#a8602a", "#fff", "#ff8fb5", "#c8102e", "#e0a45a"][k]; blob("rgba(60,0,20,.16)", a, b + r * .75, r, .22); blob("#c07a34", a, b, r); blob(ice, a, b - r * .12, r * .88, .68); if (k === 1) blob(pic.scene === "one" ? css(pic.set.c1) : "#c07a34", a, b - r * .12, r * .28, .6); if (k > 4 && k < 8) blob("#c8102e", a, b - r * .82, r * .2, 1); };
+  if (pic.scene === "one") { x.fillStyle = css(pic.set.c1); x.fillRect(0, 0, w, h); one(w / 2, h * .56, Math.min(w, h) * .3, pic.set.kind); }
+  else for (let i = 0; i < 7; i++) one(w / 2 + (i - 3) * h * .34, h * .56, h * .15, [4, 1, 2, 3, 5, 6, 7][i]);
+}
+studio.add({ canvas: $("stand"), scene: "counter", set: COUNTER, first: 2.4 });
+
+// ---------- the clock ----------
+const HOURS = [[8, 13], null, [7, 17], [7, 17], [7, 17], [7, 17], [7.5, 16]], DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const hm = (t) => `${String(Math.floor(t)).padStart(2, "0")}:${String(Math.round(t % 1 * 60)).padStart(2, "0")}`;
+const clock = () => { const d = new Date(); return { d: d.getDay(), t: d.getHours() + d.getMinutes() / 60 }; };
+const nextOpen = ({ d, t }) => { for (let i = 0; i < 8; i++) { const k = (d + i) % 7, h = HOURS[k]; if (h && (i || t < h[0])) return { k, i, at: h[0] }; } };
+const isOpen = ({ d, t }) => !!HOURS[d] && t >= HOURS[d][0] && t < HOURS[d][1];
+const BATCH = [[7, ["loaf", "croissant"]], [8, ["roll", "bun"]], [9.5, ["stick", "tart"]], [11, ["donut", "slice"]], [13, ["loaf", "roll"]], [15, ["stick", "donut"]]];
+
+// ---------- what we bake ----------
+const M = {
+  loaf: { k: 3, name: "Cellar loaf", about: "Slow sourdough, dark crust, 900 g", price: 4.6, kind: "Bread", has: [] },
+  croissant: { k: 2, name: "Butter croissant", about: "Three days, twenty-seven layers", price: 2.7, kind: "Morning", has: ["milk", "egg"] },
+  donut: { k: 1, name: "Birthday doughnut", about: "Raspberry icing, too many sprinkles", price: 2.9, kind: "Sweet", has: ["milk", "egg"] },
+  roll: { k: 4, name: "Cardamom roll", about: "Wound tight, pearl sugar on top", price: 3.2, kind: "Morning", has: ["milk"] },
+  bun: { k: 5, name: "Cherry top bun", about: "Soft white bun, lemon icing", price: 3.1, kind: "Sweet", has: ["milk", "egg"] },
+  tart: { k: 7, name: "Raspberry tart", about: "Almond case, custard, whole fruit", price: 4.2, kind: "Sweet", has: ["milk", "egg", "nuts"] },
+  stick: { k: 8, name: "Baguette", about: "Loud crust, open crumb, gone by four", price: 2.4, kind: "Bread", has: [] },
+  slice: { k: 6, name: "Sunday sponge", about: "A proper slice, every day of the week", price: 3.9, kind: "Sweet", has: ["milk", "egg"] },
+};
+const box = new Map(), money = (n) => "£" + n.toFixed(2), pics = {};
+const stepper = (id) => { const n = box.get(id) || 0, name = M[id].name; return n ? `<button type="button" data-less="${id}" aria-label="One less ${name}">−</button><output>${n}</output><button type="button" data-more="${id}" aria-label="One more ${name}">+</button>` : `<button type="button" data-more="${id}" aria-label="Add ${name}">Add</button>`; };
+$("items").innerHTML = Object.entries(M).map(([id, p]) => `<li class="item" data-id="${id}"><div class="tile" style="background:${BAKE[p.k][0].slice(0, 7)}"><canvas></canvas><span class="warm"></span></div><div class="row"><div><h3>${p.name}</h3><p>${p.about}</p><p>${p.has.length ? "Contains gluten, " + p.has.join(", ") : "Contains gluten only"}</p></div><span class="price">${money(p.price)}</span></div><div class="row"><div class="put" data-put="${id}"></div></div></li>`).join("");
+for (const li of $("items").children) {
+  const id = li.dataset.id, k = M[id].k, canvas = li.querySelector("canvas"), base = bake(k), pic = pics[id] = studio.add({ canvas, scene: "one", set: { ...base }, copies: [] });
+  let goal = base.look[0], at = goal, last = 0;                  // a bake turns to follow the pointer, or a drag
+  pic.step = (p, t) => { const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; const d = goal - at; at += d * (1 - Math.exp(-dt * 7)); p.set.look = [at, 0]; return Math.abs(d) > .004; };
+  if (!still.matches) {
+    li.addEventListener("pointermove", (e) => { const b = canvas.getBoundingClientRect(); if (e.pointerType === "touch" && !e.buttons) return; goal = base.look[0] - ((e.clientX - b.left) / b.width - .5) * 1.7; studio.kick(); });
+    li.addEventListener("pointerleave", () => { goal = base.look[0]; studio.kick(); });
+  }
+}
+
+// ---------- filters ----------
+let kind = "Everything"; const off = new Set();
+$("kinds").innerHTML = ["Everything", "Bread", "Morning", "Sweet"].map((k) => `<button type="button" aria-pressed="${k === kind}">${k}</button>`).join("");
+$("without").innerHTML = ["milk", "egg", "nuts"].map((k) => `<button type="button" aria-pressed="false" data-off="${k}">Without ${k}</button>`).join("");
+function lay() {
+  const all = [...$("items").children], on = all.filter((li) => kind === "Everything" || M[li.dataset.id].kind === kind);
+  const wide = { 8: [0, 5, 6, 7], 4: [0, 1, 2, 3], 2: [0, 1], 3: [0] }[on.length] || [];
+  const pattern = on.length === 4 ? [] : wide;
+  for (const li of all) { li.hidden = !on.includes(li); li.classList.toggle("no", M[li.dataset.id].has.some((h) => off.has(h))); li.classList.toggle("w2", pattern.includes(on.indexOf(li))); li.classList.toggle("odd", on.length % 2 === 1 && li === on[0]); }
+}
+$("kinds").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; kind = b.textContent; for (const x of $("kinds").children) x.setAttribute("aria-pressed", x === b); lay(); });
+$("without").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const k = b.dataset.off, has = off.has(k); has ? off.delete(k) : off.add(k); b.setAttribute("aria-pressed", !has); lay(); });
+lay();
+
+// ---------- the box ----------
+const count = () => [...box.values()].reduce((a, b) => a + b, 0), sum = () => [...box].reduce((a, [id, n]) => a + M[id].price * n, 0);
+function change(id, by) {
+  if (!$("ticket").hidden) { $("ticket").hidden = true; $("when").hidden = false; }          // the box changed, so the old ticket no longer counts
+  const n = Math.max(0, Math.min(12, (box.get(id) || 0) + by)); n ? box.set(id, n) : box.delete(id);
+  drawBox(); $("bag").classList.remove("hop"); void $("bag").offsetWidth; $("bag").classList.add("hop");
+}
+function drawBox() {
+  document.querySelectorAll("#items [data-put]").forEach((p) => { p.innerHTML = stepper(p.dataset.put); p.classList.toggle("has", box.has(p.dataset.put)); });
+  const n = count(); $("bag").querySelector("b").textContent = n; $("bag").setAttribute("aria-label", `Your box, ${n} ${n === 1 ? "thing" : "things"}`); $("boxTitle").textContent = n ? `${n} in your box` : "Your box";
+  $("none").hidden = n > 0; $("full").hidden = !n; $("total").textContent = money(sum());
+  $("lines").innerHTML = [...box].map(([id, q]) => `<li><canvas data-mini="${id}" style="background:${BAKE[M[id].k][0].slice(0, 7)}"></canvas><div><b>${M[id].name}</b><span>${money(M[id].price)} each</span></div><div class="put has" data-put="${id}">${stepper(id)}</div><span class="sum">${money(M[id].price * q)}</span></li>`).join("");
+  document.querySelectorAll("[data-mini]").forEach((c) => { const s = pics[c.dataset.mini].canvas; c.width = 168; c.height = 144; const k = Math.min(s.width / 168, s.height / 144) * .92; if (s.width > 2) c.getContext("2d").drawImage(s, (s.width - 168 * k) / 2, (s.height - 144 * k) / 2, 168 * k, 144 * k, 0, 0, 168, 144); });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-more], [data-less]"); if (!b) return;
+  const id = b.dataset.more || b.dataset.less, inBox = b.closest("#lines"), more = !!b.dataset.more; change(id, more ? 1 : -1);
+  const root = inBox ? $("lines") : $("items"), next = root.querySelector(`[data-${more ? "more" : "less"}="${id}"]`) || root.querySelector(`[data-more="${id}"]`) || (count() ? $("lines").querySelector("button") : $("usual")); next?.focus({ preventScroll: true });
+});
+$("usual").addEventListener("click", () => { box.set("loaf", 1); box.set("croissant", 2); change("roll", 1); $("lines").querySelector("button").focus({ preventScroll: true }); });
+
+// ---------- when to collect: only times the shop is really open ----------
+const pick = { day: 0, at: null };
+const collectDays = () => { const { d, t } = clock(), out = []; for (let i = 0; out.length < 4; i++) { const k = (d + i) % 7, h = HOURS[k]; if (h && (i || t < h[1] - .75)) out.push({ i, k, h, from: i ? h[0] : Math.max(h[0], Math.ceil((t + .5) * 2) / 2) }); } return out; };
+const dayName = ({ i, k }) => i === 0 ? "Today" : i === 1 ? "Tomorrow" : DAY[k];
+const paint = (el, html) => { if (el.was !== html) el.innerHTML = el.was = html; };   // the clock redraws this every minute: leave it alone unless it changed
+function drawWhen() {
+  const days = collectDays(); if (!days[pick.day]) pick.day = 0; const c = days[pick.day];
+  paint($("days"), days.map((d, n) => `<button type="button" data-day="${n}" aria-pressed="${n === pick.day}">${dayName(d)}<small>${hm(d.h[0])} to ${hm(d.h[1])}</small></button>`).join(""));
+  const times = []; for (let t = c.from; t < c.h[1]; t += c.h[1] - c.from > 7 ? 1 : .5) times.push(t);
+  if (!times.includes(pick.at)) pick.at = null;
+  paint($("slots"), times.map((t) => `<button type="button" data-at="${t}" aria-pressed="false">${hm(t)}</button>`).join(""));
+  for (const x of $("slots").children) x.setAttribute("aria-pressed", +x.dataset.at === pick.at);
+}
+$("days").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; pick.day = +b.dataset.day; pick.at = null; drawWhen(); $("days").children[pick.day].focus(); });
+$("slots").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; pick.at = +b.dataset.at; for (const x of $("slots").children) x.setAttribute("aria-pressed", x === b); $("oops").textContent = ""; });
+$("who").addEventListener("input", () => { $("oops").textContent = ""; });
+$("when").addEventListener("submit", (e) => {
+  e.preventDefault(); const who = $("who").value.trim(), wrong = !count() ? ["The box is empty. Add something first.", $("usual")] : pick.at === null ? ["Pick a time to collect it.", $("slots").firstElementChild] : !who ? ["Whose name goes on the box?", $("who")] : null;
+  if (wrong) { $("oops").textContent = wrong[0]; wrong[1].focus(); return; }
+  const day = collectDays()[pick.day], t = $("ticket"), n = 100 + Math.floor(sum() * 7 + count()) % 900; t.replaceChildren();
+  const put = (tag, text, cls) => { const x = document.createElement(tag); x.textContent = text; if (cls) x.className = cls; t.append(x); return x; };
+  put("p", `Box for ${who}`); put("b", `No. ${n}`); put("p", `${dayName(day)} at ${hm(pick.at)}. ${count()} ${count() === 1 ? "thing" : "things"}, ${money(sum())} at the till.`); put("p", "This is a sample shop, so nothing was really ordered.");
+  const again = put("button", "Start another box", "btn"); again.type = "button"; again.addEventListener("click", () => { box.clear(); pick.at = null; drawBox(); drawWhen(); t.hidden = true; $("when").hidden = false; $("usual").focus(); });
+  $("when").hidden = true; t.hidden = false; t.classList.add("new"); t.focus();
+});
+
+// ---------- open or shut, warm or not ----------
+function tell() {
+  const now = clock(), open = isOpen(now), h = HOURS[now.d], nx = nextOpen(now), day = nx.i === 0 ? "today" : nx.i === 1 ? "tomorrow" : `on ${DAY[nx.k]}`;
+  const left = open ? Math.round((h[1] - now.t) * 60) : 0, span = left >= 60 ? `${Math.floor(left / 60)} h ${left % 60} min` : `${left} min`;
+  $("state").classList.toggle("is-open", open); $("state").lastElementChild.textContent = open ? `Open until ${hm(h[1])}` : `Opens ${nx.i > 1 ? DAY[nx.k].slice(0, 3) : nx.i ? "tomorrow" : "today"} ${hm(nx.at)}`;
+  $("metaNow").innerHTML = `${DAY[now.d]}, ${hm(now.t)}<br>${open ? "the door is open" : "the door is shut"}`;
+  $("openTitle").textContent = open ? "Open now" : "Shut for now"; $("openTitle").classList.toggle("shut", !open);
+  $("openText").textContent = open ? `You have ${span} before we wash the floor. ${left < 90 ? "The good loaves go early, so hurry." : "Come down, the kettle is on."}` : `We open again ${day} at ${hm(nx.at)}. You can fill a box now and it will be waiting for you.`;
+  const at = (t) => (t - 6) / 12 * 100;
+  $("week").innerHTML = [1, 2, 3, 4, 5, 6, 0].map((k) => { const w = HOURS[k], on = k === now.d; return `<li${on ? ' class="now"' : ""}><span>${DAY[k]}</span><span class="bar">${w ? `<i style="left:${at(w[0])}%;right:${100 - at(w[1])}%"></i>` : ""}${on && now.t > 6 && now.t < 18 ? `<u style="left:${at(now.t)}%"></u>` : ""}</span><span>${w ? `${hm(w[0])} to ${hm(w[1])}` : "Shut"}</span></li>`; }).join("");
+  const baking = !!h && now.t < h[1], list = BATCH.filter(([t]) => { const w = baking ? h : HOURS[nx.k]; return t >= w[0] - .5 && t < w[1]; }), next = baking ? list.find(([t]) => t > now.t) : list[0];
+  $("ovenTitle").textContent = baking ? "Out of the oven today" : `Out of the oven ${day}`;
+  const out = list.filter((b) => baking && b[0] <= now.t), name = (ids) => { const [a, b] = ids.map((id) => M[id].name); return `${a} and ${b.startsWith("Sunday") ? b : b[0].toLowerCase() + b.slice(1)}`; };
+  $("ovens").innerHTML = list.map((b) => `<li class="${b === next ? "next" : out.includes(b) ? b === out.at(-1) ? "gone last" : "gone" : ""}"><b>${hm(b[0])}</b><p>${name(b[1])}${b === next ? ", next up" : b === out.at(-1) ? ", just out" : ""}</p></li>`).join("");
+  for (const li of $("items").children) {
+    const mine = list.filter((b) => b[1].includes(li.dataset.id)), last = baking && mine.findLast?.((b) => b[0] <= now.t), soon = mine.find((b) => !baking || b[0] > now.t), w = li.querySelector(".warm");
+    const hot = last && now.t - last[0] < .75; w.classList.toggle("hot", !!hot); w.textContent = hot ? "Warm now" : last ? `Baked at ${hm(last[0])}` : soon ? `${baking ? "Ready" : nx.i > 1 ? DAY[nx.k] : nx.i ? "Tomorrow" : "Today"} ${hm(soon[0])}` : "Back soon";
+  }
+  drawWhen();
+}
+
+// ---------- cakes, classes, queue, questions ----------
+const WAYS = [
+  ["Celebration cakes", "Feeds twelve to sixty. Tell us the age, the colour and the one flavour nobody in the family can agree on. Two weeks is comfortable, five days is possible, tomorrow is a slice of sponge with a candle in it.", [[6, "#ff8fb5 #fff4f7", .5], [5, "#ffd84a #ff6fa5", 0], [6, "#8fd3ff #ffffff", -1.4]]],
+  ["A loaf every week", "Pick your days and we put a loaf aside with your name on it. Pay at the end of the month, skip a week by sending a text, and stop whenever you like.", [[3, "#ffb03a #ffffff", .2], [8, "#e2402f #ffffff", .6], [3, "#7ec9b1 #ffffff", 1.1]]],
+  ["Saturday class", "Six people, one table, three hours. You make a loaf from flour to crust and take home a jar of the starter, which is older than two of our bakers.", [[2, "#b79bff #ffffff", -.2], [4, "#ff9fc2 #ffffff", .9], [2, "#6fb7ff #ffffff", .8]]],
+  ["For cafés and kitchens", "Bread and morning pastry to your door by half past six, by cargo bike inside the ring road. Minimum twenty pieces, same price all year.", [[1, "#ffe14a #7a4dff #ffffff #ff6fa5", .4], [7, "#ff7a9e #ffffff", 0], [1, "#bfe07a #fff4f7 #ff5a3c #2a55ff", 0]]],
+];
+$("ways").innerHTML = WAYS.map(([t, d], i) => `<li><button type="button" aria-expanded="false" aria-controls="w${i}"><span class="soft">${i + 1}</span><strong>${t}</strong><span class="thumbs"><canvas></canvas><canvas></canvas><canvas></canvas></span><i class="pm"></i></button><div class="fold" id="w${i}"><div><p>${d}</p></div></div></li>`).join("");
+[...$("ways").children].forEach((li, i) => li.querySelectorAll("canvas").forEach((c, k) => { const [n, col, spin] = WAYS[i][2][k], s = bake(n); c.style.background = col.slice(0, 7); studio.add({ canvas: c, scene: "one", set: { ...s, ...colours(col), look: [spin, 0], cam: [s.cam[0], s.cam[1], s.cam[2] * .95, 3.6] } }); }));
+$("faq").innerHTML = [
+  ["Do you bake anything without gluten?", "No. There is flour in the air down here, and we would rather be honest than sorry. The bakery is not a safe place for anyone with coeliac disease."],
+  ["Is anything vegan?", "The cellar loaf and the baguette always are. Use the buttons above the counter to leave out milk or egg and the rest will fade."],
+  ["What happens to the bread you do not sell?", "At closing it goes to the kitchen at St. Osyth's hall. What they cannot use becomes breadcrumbs, and those go back into the treacle tart."],
+  ["Can I get a pushchair down the steps?", "Ring the bell at street level and one of us comes up, for a pushchair, a wheelchair or a bad knee. We will bring the tray with us."],
+  ["Can I freeze the loaf?", "Slice it first, freeze it the same day and toast it from frozen. It will forgive you."],
+].map(([q, a], i) => `<li${i ? "" : ' class="open"'}><button type="button" aria-expanded="${!i}" aria-controls="q${i}">${q}<i class="pm"></i></button><div class="fold" id="q${i}"><div><p>${a}</p></div></div></li>`).join("");
+for (const b of document.querySelectorAll("#ways > li > button, #faq > li > button")) b.addEventListener("click", () => { const li = b.parentElement, open = !li.classList.contains("open"); for (const o of li.parentElement.children) { o.classList.toggle("open", o === li && open); o.firstElementChild.setAttribute("aria-expanded", o === li && open); } });
+const TALK = [["I only came for a baguette. That was four buns ago.", "#ffd84a"], ["My dog knows what day the roll is.", "#ffb3cb"], ["She said mind your head and I did not.", "#bfe4ff"], ["If they are out of croissants I am going back to bed.", "#d3ec9a"], ["It is not breakfast if it has sprinkles. It is better.", "#dccbff"], ["I have been told to bring home one loaf. One.", "#ffc89a"]];
+$("talk").innerHTML = [0, 1].map((n) => `<ul${n ? ' aria-hidden="true"' : ""}>${TALK.map(([t, c]) => `<li style="background:${c}">${t}<small>Sample quote</small></li>`).join("")}</ul>`).join("");
+$("hush").addEventListener("click", () => { const h = document.querySelector(".heard").classList.toggle("hold"); $("hush").setAttribute("aria-pressed", h); $("hush").setAttribute("aria-label", h ? "Start the row" : "Pause the row"); $("hush").querySelector("path").setAttribute("d", h ? "M3 1.500 12.500 7 3 12.500z" : "M3 2h3v10H3zM8 2h3v10H8z"); });
+document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => { let ok = true; try { await navigator.clipboard.writeText(b.dataset.copy); } catch { const r = document.createRange(), s = getSelection(); r.selectNodeContents(b); s.removeAllRanges(); s.addRange(r); try { ok = document.execCommand("copy"); } catch { ok = false; } } $("copied").textContent = ok ? "Copied" : "Selected, press copy"; setTimeout(() => { $("copied").textContent = ""; }, 2600); }));
+drawBox(); tell(); let minute = new Date().getMinutes();
+setInterval(() => { const m = new Date().getMinutes(); if (m !== minute && !document.hidden) { minute = m; tell(); } }, 1000);
+</script>
+</body>
+</html>

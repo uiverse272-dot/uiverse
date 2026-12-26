@@ -1,5 +1,5 @@
 import { facetRoute } from "@/components/feed/FeedPage";
-import { COMPONENT_TYPES, INDUSTRIES, STYLES, TECHNOLOGIES } from "@/lib/taxonomy";
+import { COMPONENT_TYPES, INDUSTRIES, LOOKS, STYLES, TECHNOLOGIES } from "@/lib/taxonomy";
 
 const route = facetRoute(
   "components",
@@ -12,6 +12,7 @@ const route = facetRoute(
     { param: "component", label: t.filters.component, options: COMPONENT_TYPES },
     { param: "industry", label: t.filters.industry, options: INDUSTRIES },
     { param: "style", label: t.filters.style, options: STYLES },
+    { param: "look", label: t.filters.look, options: LOOKS },
     { param: "tech", label: t.filters.framework, options: TECHNOLOGIES },
   ],
 );

@@ -1,0 +1,440 @@
+<!doctype html>
+<!-- Surf forecast app — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     The screen is a cut through the sea. Wave height, period, wind, tide and light come from the forecast and
+     change the drawing, to scale. Scrub through 48 hours, compare three beaches, get the best window for your
+     level and board, and log sessions in a journal that keeps the totals. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Surf forecast</title>
+<style>
+  :root {
+    --deep: #071f1a; --bottle: #0d3a30; --mid: #1f5f50; --glass: #67b79b; --foam: #f3faf6; --soft: #a9cabd; --line: #1b4a3f;
+    --coral: #ff8a6b; /* only at dawn and dusk */
+    --num: "DIN Condensed", "Bahnschrift Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+    --font: "DIN Alternate", Bahnschrift, "Roboto", "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: #04120f; color: var(--foam); font: 500 15px/20px var(--font); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button, input, textarea { font: inherit; color: inherit; border: 0; background: none; }
+  button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 3px solid var(--glass); outline-offset: 2px; }
+  .ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .app { position: relative; height: 100%; max-width: 430px; margin: 0 auto; overflow: hidden; background: var(--deep); display: flex; flex-direction: column; }
+  .status { position: absolute; inset: 0 0 auto; z-index: 5; height: 40px; display: flex; justify-content: space-between; align-items: center; padding: 6px 26px 0; }
+  .status svg { fill: currentColor; }
+  .view { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden auto; scrollbar-width: none; }
+  .view::-webkit-scrollbar { display: none; }
+  .view[hidden] { display: none; }
+
+  /* the sea */
+  .sea { position: relative; flex: 1; min-height: 330px; overflow: hidden; color: var(--foam); transition: color .5s; }
+  .app.bright .sea, .app.bright .status { color: #04211c; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .surfer { position: absolute; left: 0; top: 0; width: 46px; height: 54px; overflow: visible; pointer-events: none; will-change: transform; }
+  .head { position: absolute; inset: 42px 0 auto; padding: 0 18px; display: flex; justify-content: space-between; align-items: flex-start; }
+  .spot { display: flex; align-items: center; margin-left: -10px; }
+  .spot button { width: 40px; height: 44px; display: grid; place-items: center; }
+  .spot h1 { font-size: 21px; line-height: 24px; font-weight: 600; min-width: 128px; text-align: center; }
+  .when { text-align: right; padding-top: 3px; font-size: 14px; line-height: 17px; }
+  .when b { display: block; font: 600 25px/25px var(--num); }
+  .big { position: absolute; left: 18px; top: 88px; display: flex; align-items: flex-end; gap: 16px; }
+  .big strong { font: 700 92px/76px var(--num); letter-spacing: -.02em; } .big strong small { font-size: 34px; letter-spacing: 0; margin-left: 4px; }
+  .big dl { display: flex; gap: 14px; padding-bottom: 5px; } .big dt { font-size: 13px; line-height: 15px; } .big dd { font: 600 25px/25px var(--num); display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .vane { width: 18px; height: 18px; transition: transform .4s; }
+  .staff { position: absolute; right: 0; width: 34px; top: 0; bottom: 0; pointer-events: none; font: 600 14px/14px var(--num); }
+  .staff i { position: absolute; right: 0; height: 1.500px; width: 9px; background: currentColor; } .staff i.m { width: 16px; } .staff span { position: absolute; right: 20px; translate: 0 -50%; white-space: nowrap; }
+
+  /* below the sand: the forecast */
+  .panel { position: relative; flex: none; padding: 0 0 10px; background: var(--deep); }
+  .call { display: flex; align-items: center; gap: 12px; padding: 2px 18px 10px; min-height: 54px; }
+  .call p { flex: 1; font-size: 14px; line-height: 18px; color: var(--soft); } .call b { display: block; font-size: 18px; line-height: 23px; color: var(--foam); font-weight: 600; }
+  .mark { flex: none; width: 48px; height: 48px; display: grid; place-items: center; font: 700 29px/29px var(--num); border: 2px solid var(--glass); border-radius: 50%; padding-top: 3px; }
+  .chart { position: relative; height: 142px; touch-action: none; cursor: ew-resize; background: #0a2a23; }
+  .chart > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+  .chart text { font: 500 12px var(--font); fill: var(--soft); }
+  .hand { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
+  .hand::before { content: ""; position: absolute; left: -9px; top: -9px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  .chart:focus-visible { outline-offset: -3px; }
+  .best { display: flex; align-items: center; gap: 10px; padding: 12px 18px 0; }
+  .btn { min-height: 46px; padding: 2px 16px 0; border-radius: 4px; background: var(--foam); color: #06241d; font-weight: 600; font-size: 16px; line-height: 18px; }
+  .btn:active { transform: scale(.98); }
+  .btn.line { background: none; color: var(--foam); box-shadow: inset 0 0 0 1.5px var(--glass); }
+  .best .btn { flex: 1; } .best .go { flex: 1.500; text-align: left; } .best small { display: block; font-size: 13px; line-height: 15px; font-weight: 500; }
+
+  .tabs { position: relative; z-index: 3; flex: none; display: grid; grid-template-columns: repeat(3, 1fr); background: #04150f; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .tabs button { height: 50px; font-size: 16px; color: var(--soft); border-top: 3px solid transparent; }
+  .tabs button[aria-current="page"] { color: var(--foam); border-color: var(--foam); }
+
+  .pad { padding: 46px 0 24px; } .pad > h1, .pad > p { padding: 0 18px; }
+  .pad h1 { font: 700 40px/40px var(--num); }
+  .sub { color: var(--soft); margin: 2px 0 14px; }
+  .beach { position: relative; display: block; width: 100%; height: 200px; text-align: left; overflow: hidden; border-top: 1px solid var(--deep); }
+  .beach canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .beach::after { content: ""; position: absolute; inset: auto 0 0; height: 74px; background: linear-gradient(180deg, rgba(4,21,15,0), rgba(4,21,15,.94) 45%); }
+  .beach b { position: absolute; left: 18px; top: 12px; font-size: 20px; line-height: 24px; font-weight: 600; } .beach em { position: absolute; right: 18px; top: 10px; font: 700 40px/40px var(--num); }
+  .beach span { position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 10px; font-size: 14px; line-height: 18px; color: #d8ebe3; } .beach span strong { color: #fff; font-size: 16px; font-weight: 600; display: block; line-height: 20px; }
+  .app.bright .beach b, .app.bright .beach em { color: #04211c; }
+
+  .totals { display: flex; justify-content: space-between; padding: 0 18px; margin-bottom: 14px; } .totals dt { font-size: 14px; color: var(--soft); } .totals dd { font: 700 54px/46px var(--num); }
+  .share { margin: 0 18px 18px; } .share div { display: grid; grid-template-columns: 104px 1fr 44px; align-items: center; gap: 10px; min-height: 26px; font-size: 14px; } .share i { height: 10px; background: var(--glass); border-radius: 0 5px 5px 0; min-width: 2px; transition: width .5s var(--ease); } .share span:last-child { text-align: right; }
+  .log { list-style: none; } .log li { display: grid; grid-template-columns: 44px 1fr; gap: 12px; padding: 12px 18px; border-top: 1px solid var(--line); align-items: start; }
+  .log .d { font: 700 30px/26px var(--num); } .log .d small { display: block; font: 500 13px/16px var(--font); color: var(--soft); } .log b { font-size: 17px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; } .log p { font-size: 14px; line-height: 18px; color: var(--soft); }
+  .log li.new { animation: glow 1.8s; } @keyframes glow { 0%, 60% { background: var(--mid); } }
+  .waves { display: flex; gap: 1px; } .waves svg { width: 17px; height: 13px; fill: none; stroke: #2c6254; stroke-width: 2.400; stroke-linecap: round; } .waves svg.on { stroke: var(--foam); }
+
+  dialog { position: fixed; inset: auto 0 0; width: 100%; max-width: 430px; max-height: 94%; margin: 0 auto; border: 0; background: var(--bottle); color: var(--foam); padding: 18px 18px 20px; overflow: hidden auto; scrollbar-width: none; }
+  dialog[open] { animation: rise .38s var(--ease); } @keyframes rise { from { transform: translateY(30%); opacity: 0; } }
+  dialog::backdrop { background: rgba(2,14,11,.6); }
+  h2 { font: 700 32px/34px var(--num); }
+  .shut { position: absolute; right: 8px; top: 10px; width: 44px; height: 44px; display: grid; place-items: center; }
+  fieldset { border: 0; margin-top: 14px; } legend, .lab { font-size: 15px; font-weight: 600; margin-bottom: 6px; display: block; }
+  .opts { display: grid; gap: 6px; } .opts.three { grid-template-columns: repeat(3, 1fr); } .opts.two { grid-template-columns: repeat(2, 1fr); } .opts.five { grid-template-columns: repeat(5, 1fr); }
+  .opts label { position: relative; min-height: 46px; padding: 4px 8px; display: grid; place-items: center; text-align: center; font-size: 15px; line-height: 18px; background: rgba(4,21,15,.5); border-radius: 4px; cursor: pointer; }
+  .opts input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } .opts label:has(:checked) { background: var(--foam); color: #06241d; font-weight: 600; } .opts label:has(:focus-visible) { outline: 3px solid var(--glass); outline-offset: 2px; }
+  .opts svg { height: 58px; width: 100%; display: block; }
+  .pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .field { width: 100%; height: 46px; padding: 0 12px; font-size: 17px; background: rgba(4,21,15,.5); border-radius: 4px; box-shadow: inset 0 0 0 1px #4c8a78; color-scheme: dark; } textarea.field { height: 66px; padding: 10px 12px; resize: none; }
+  .field[aria-invalid="true"] { box-shadow: inset 0 0 0 2px #ffd38a; } .err { color: #ffd38a; font-size: 14px; line-height: 18px; margin-top: 4px; }
+  .step { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; text-align: center; background: rgba(4,21,15,.5); border-radius: 4px; } .step button { height: 46px; font-size: 24px; } .step output { font-size: 17px; font-weight: 600; }
+  .tiny { font-size: 13px; line-height: 17px; color: var(--soft); margin-top: 12px; }
+  dialog > .btn, dialog form > .btn { width: 100%; margin-top: 14px; }
+  @media (max-height: 760px) { .chart { height: 104px; } .big strong { font-size: 66px; line-height: 56px; } .big strong small { font-size: 26px; } .big { top: 86px; } .call { padding-bottom: 6px; min-height: 48px; } .best { padding-top: 8px; } .sea { min-height: 270px; } }
+  @media (max-width: 340px) { .big { gap: 10px; } .big dl { gap: 10px; } .big dd { font-size: 21px; } .best { padding-inline: 12px; gap: 8px; } .btn { padding-inline: 10px; font-size: 15px; } .spot h1 { font-size: 19px; min-width: 112px; } .totals dd { font-size: 44px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="status"><span>07:50</span><svg width="66" height="14" viewBox="0 0 66 14" aria-hidden="true"><path d="M0 9h3v4H0zM5 7h3v6H5zM10 4h3v9h-3zM15 1h3v12h-3z"/><path d="M31 3c3 0 5.600 1.100 7.500 3l-1.400 1.500A8.700 8.700 0 0 0 31 5a8.700 8.700 0 0 0-6.100 2.500L23.500 6A10.700 10.700 0 0 1 31 3zm0 4.500c1.700 0 3.200.7 4.300 1.800L31 13.500l-4.300-4.200A6 6 0 0 1 31 7.500z"/><path d="M45 3.500A2.500 2.500 0 0 1 47.500 1h13A2.500 2.500 0 0 1 63 3.500v7a2.500 2.500 0 0 1-2.500 2.500h-13a2.500 2.500 0 0 1-2.500-2.500zm1.500.5v6a1.500 1.500 0 0 0 1.500 1.500h12a1.500 1.500 0 0 0 1.500-1.500V4A1.500 1.500 0 0 0 60 2.500H48A1.500 1.500 0 0 0 46.500 4zM64 5.200c1 .3 1.600 1 1.600 1.800S65 8.500 64 8.800z"/><rect x="48" y="4" width="8" height="6" rx="1"/></svg></div>
+
+  <main class="view" id="seaView">
+    <section class="sea" id="sea" aria-label="The sea at the chosen hour">
+      <canvas id="gl"></canvas>
+      <svg class="surfer" id="surfer" viewBox="0 0 46 54" aria-hidden="true"><path d="M2 45.500C13 43.500 28 38 42.500 25.500 44.300 24.200 45 25.400 44 27 33 41.500 15 47.500 2 45.500Z" fill="#f3faf6"/><path d="M4 45.800C17 46.500 33 40 43.500 27.500" stroke="#1f5f50" stroke-width="1.100" fill="none"/><path d="M17 41C15 36 15 31 17 25 18 20 20 17 23.500 17 27 17 28.500 20 28 25 27.700 30 27 34 27 37L33 41C35 43 35 48 34 53L30 53C30 49 29.500 46 28 45L20 43Z" fill="#0a1512"/><path d="M24 20C27 23 28 28 32 32L36 33 35 35.500 30.500 35C26.500 32 23.500 27 22 23Z" fill="#14231f"/><circle cx="25" cy="11.500" r="5.200" fill="#6b4632"/><path d="M19.500 13C18 8 21 5 25.500 5.500 28.500 5.800 30 8 29.500 9.500 27 9 25 9 23.500 11.500 23 14 22 15.500 20.500 16Z" fill="#17120f"/><path d="M17 27C17.500 22 19.500 18.500 22.500 18" stroke="#67b79b" stroke-width="1.200" fill="none" stroke-linecap="round" opacity=".8"/></svg>
+      <div class="staff" id="staff" aria-hidden="true"></div>
+      <div class="head"><div class="spot"><button data-b="-1" aria-label="Previous beach"><svg class="ic" viewBox="0 0 24 24"><path d="m14.500 5-7 7 7 7"/></svg></button><h1 id="name"></h1><button data-b="1" aria-label="Next beach"><svg class="ic" viewBox="0 0 24 24"><path d="m9.500 5 7 7-7 7"/></svg></button></div><p class="when"><b id="hour"></b><span id="day"></span></p></div>
+      <div class="big"><strong><span id="ht"></span><small>m</small></strong><dl><div><dt>Period</dt><dd id="per"></dd></div><div><dt id="windWord"></dt><dd><svg class="vane" id="vane" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1.500 14 16 9 12.800 4 16Z" fill="currentColor"/></svg><span id="wind"></span></dd></div></dl></div>
+    </section>
+    <section class="panel">
+      <div class="call" id="call" role="status"></div>
+      <div class="chart" id="chart" role="slider" tabindex="0" aria-label="Hour of the forecast" aria-valuemin="0" aria-valuemax="48"></div>
+      <div class="best"><button class="btn go" id="go"></button><button class="btn line" id="you"></button></div>
+    </section>
+  </main>
+  <main class="view pad" id="beachView" hidden><h1>Beaches</h1><p class="sub" id="beachSub"></p><div id="beaches"></div><p class="tiny">Invented beaches and a made-up forecast. Never surf on a drawing: check the real sea and local warnings.</p></main>
+  <main class="view pad" id="logView" hidden><h1>Journal</h1><p class="sub" id="logSub"></p><dl class="totals" id="totals"></dl><div class="share" id="share"></div><p style="margin-bottom:18px"><button class="btn" id="add" style="width:100%">Log a session</button></p><ul class="log" id="log"></ul><p class="tiny">Sample sessions. New ones stay on this page and go when you close it.</p></main>
+
+  <nav class="tabs" id="tabs" aria-label="Main"><button data-v="sea" aria-current="page">Forecast</button><button data-v="beach">Beaches</button><button data-v="log">Journal</button></nav>
+  <dialog id="youSheet" aria-labelledby="youT"></dialog>
+  <dialog id="logSheet" aria-labelledby="logT"></dialog>
+</div>
+
+<!-- A cut through the sea, drawn per pixel. Distances are CSS pixels; y grows downwards. -->
+<script type="x-shader" id="frag">
+uniform vec2 size; uniform float dpr, time, H, lam, phase, lvl, wind, sun, sunx, k, rock, vw, seed;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * noise(p); p = p * 2.03 + 17.; a *= .5; } return s; }
+
+float bed(float x) { // the sea floor, shallow at the left
+  float u = max(x, -40.) / vw, sand = 312. + 205. * sign(u) * pow(abs(u), .9) + 2. * sin(x * .16 + 1.) * smoothstep(0., .4, u);
+  float reef = 306. + 215. * smoothstep(.02, .82, u) + 26. * (noise(vec2(x * .035, 3.)) - .5) + 9. * (noise(vec2(x * .16, 9.)) - .5);
+  return mix(sand, reef, rock) * k;
+}
+/* Sea height above the mean level. st = steepening, broken, distance to the crest. y lets the lip lean over the face. */
+float wave(float x, float y, float z, out vec3 st) {
+  float h = 0., cell = floor((x + phase) / lam), near = 1e4; st = vec3(0., 0., 1e4);
+  for (int j = -1; j < 2; j++) {
+    float X = (cell + float(j) + .5) * lam - phase, r = (bed(X + z * 22.) - lvl) / H;
+    float b = 1. - smoothstep(1.15, 2.4, r), q = 1. - smoothstep(.45, 1.12, r);
+    float A = H * mix(.58, .92, b) * mix(1., .48, q) * smoothstep(-.15, .4, r);
+    float v = clamp((lvl - y) / max(A, 1.), 0., 1.15), s = x - X + A * .40 * b * (1. - q * .8) * v * v;
+    float w = s < 0. ? lam * mix(.21, .1, b) : lam * mix(.24, .2, b);
+    float e = exp(-pow(abs(s) / w, mix(2., 1.55, b)));
+    h += A * e;
+    if (abs(s) < near) { near = abs(s); st = vec3(b, q, s); }
+  }
+  return h - H * .16;
+}
+/* Rolls the top of a breaking wave forward: turns the space around a point inside the face, most at its centre. */
+vec2 curl(vec2 p) {
+  float X = (floor((p.x + phase) / lam) + .5) * lam - phase, r = (bed(X) - lvl) / H, b = 1. - smoothstep(1.02, 1.62, r), q = 1. - smoothstep(.45, 1.02, r);
+  float A = H * .86; vec2 c = vec2(X - A * .40, lvl - A * .42), d = p - c; float t = 1.9 * b * (1. - q) * exp(-dot(d, d) / (A * A * .30));
+  return c + vec2(d.x * cos(t) - d.y * sin(t), d.x * sin(t) + d.y * cos(t));
+}
+vec3 skyAt(vec2 p, float hor) {
+  float up = clamp((hor - p.y) / (330. * k), 0., 1.), day = smoothstep(-.14, .42, sun), low = exp(-pow((sun - .07) / .21, 2.));
+  vec3 night = mix(vec3(.10, .225, .20), vec3(.022, .07, .062), up), noon = mix(vec3(.90, .955, .925), vec3(.60, .765, .705), up);
+  vec3 c = mix(night, noon, day);
+  vec3 glow = mix(vec3(1., .56, .43), mix(vec3(.93, .70, .60), vec3(.58, .72, .67), smoothstep(.35, 1., up)), smoothstep(0., .5, up)); // coral, dawn and dusk only
+  float dusk = smoothstep(.0, -.07, sun); c = mix(c, glow, low * (1. - .25 * up) * mix(1., 1.5 * exp(-up * 6.), dusk)); // after sunset only the horizon stays warm
+  float cl = smoothstep(.5, .78, fbm(vec2(p.x * .006 + time * .006 + seed, p.y * .032)));
+  c = mix(c, mix(c * 1.12 + .05, vec3(1., .70, .58), low * .8 * (1. - dusk)), cl * .55 * (1. - up * .5) * max(day, low));
+  vec2 sp = vec2(sunx, hor - sun * 235. * k); float d = length(p - sp);
+  c += (vec3(1., .80, .66) * exp(-d * .022 / k) * .55 + vec3(1., .9, .8) * smoothstep(17. * k, 14.5 * k, d) * .9) * max(low, day * .35) * step(-.09, sun);
+  if (sun < -.1) c += step(.9965, hash(floor(p * .8))) * smoothstep(-.1, -.3, sun) * smoothstep(.1, .5, up) * .7;
+  return c;
+}
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) / dpr;
+  float hor = lvl - 30. * k, day = smoothstep(-.14, .42, sun), low = exp(-pow((sun - .07) / .21, 2.)), lit = mix(.34, 1., max(day, low * .55));
+  float chop = .7 + abs(wind) * 2.2 + max(wind, 0.) * 1.6; vec3 st;
+  float rip = (fbm(vec2(p.x * .07 + time * .5, time * .35)) - .5) * chop * 3. * k + sin(p.x * .19 + time * 1.7) * .35 * chop;
+  vec2 c = curl(p); float surf = lvl - wave(c.x, c.y, 0., st) + rip, F = c.y - surf, B = bed(p.x), bl = 1. - smoothstep(1.15, 2.4, (B - lvl) / H);
+  vec3 foamC = mix(vec3(.30, .42, .39), vec3(.955, .985, .965), max(day, low * .8)); foamC = mix(foamC, vec3(1., .86, .79), low * .55);
+  vec3 col = skyAt(p, hor), sky0 = skyAt(vec2(p.x, hor - 6.), hor);
+
+  if (F < 0.) { // above the cut: look back over the sea to the horizon
+    float vx = vw * .42, pz = 0., pd = -1., hit = -1.;
+    for (int j = 0; j < 20; j++) {
+      float z = pow(float(j) / 19., 1.7) * 15., sc = 1. / (1. + z * .55), xw = vx + (p.x - vx) / sc; vec3 t;
+      float top = min(lvl - wave(xw, lvl, z, t), bed(xw) - 1.), d = p.y - (hor + (top - hor) * sc);
+      if (d > 0.) { hit = j == 0 ? 0. : mix(pz, z, clamp(pd / (pd - d), 0., 1.)); break; }
+      pz = z; pd = d;
+    }
+    if (hit >= 0.) {
+      float z = hit, sc = 1. / (1. + z * .55), xw = vx + (p.x - vx) / sc; vec3 t, t2;
+      float h0 = wave(xw, lvl, z, t), sl = (wave(xw + 4., lvl, z, t2) - wave(xw - 4., lvl, z, t2)) / 8.;
+      float tex = fbm(vec2(xw * .05 + time * .25, z * 5. + time * .1)), fine = noise(vec2(xw * .22 - time * .6, z * 22.));
+      vec3 face = mix(vec3(.035, .20, .165), vec3(.17, .47, .385), clamp(h0 / H * .9 + .1, 0., 1.)), back = mix(vec3(.05, .24, .20), sky0, .24 + .2 * tex);
+      vec3 w = mix(back, face, smoothstep(-.12, .34, sl)); w *= mix(.55, 1.12, tex) * mix(.55, 1., max(day, low * .75)); w += (fine - .5) * .06 * lit;
+      float g = exp(-abs(p.x - sunx) * .03) * low + day * .12; w += vec3(1., .72, .56) * g * smoothstep(.55, .85, fine + tex * .3) * .75;
+      float foam = t.y * smoothstep(-lam * .2, -2., t.z) * smoothstep(lam * .34, 0., t.z) * smoothstep(.34, .56, tex + .12) + t.x * (1. - t.y) * smoothstep(9., 0., abs(t.z + 2.)) * .85 + smoothstep(.60, .66, tex) * t.y * .55 + smoothstep(.70 - max(wind, 0.) * .13, .78, tex) * max(wind, 0.) * .8;
+      w = mix(w, foamC * mix(.82, 1.04, fine), clamp(foam, 0., 1.));
+      if (hit == 0.) w = mix(vec3(.02, .13, .11), vec3(.10, .36, .29), smoothstep(H * .8, 0., lvl - p.y)) * mix(.3, 1., max(day, low * .7)); // inside the barrel
+      if (bed(xw) - 1. < lvl - h0) { float wet = smoothstep(26. * k, 0., lvl - bed(xw)); w = mix(vec3(.80, .77, .67), vec3(.40, .45, .38), wet) * mix(.9, 1.06, fine) * lit; w = mix(w, w * vec3(1.2, .86, .74), low * .6); }
+      col = mix(w, sky0, 1. - exp(-z * .1));
+    }
+    // spray off the lip: held up by an offshore wind, blown flat by an onshore one
+    float up = -F, thr = st.x * (1. - st.y * .6), dir = wind < 0. ? 1. : -1.;
+    float sp = fbm(vec2((p.x - dir * time * 46.) * .055, (p.y + time * 10.) * .10 + p.x * .02 * dir)), reach = (7. + 26. * abs(wind)) * k * thr;
+    col = mix(col, foamC, clamp(smoothstep(reach, 0., up) * smoothstep(.40, .66, sp) * thr * smoothstep(-16. * k, 2., st.z * dir) * smoothstep(lam * .34, 0., st.z * dir), 0., .92));
+  }
+
+  if (F >= 0. && p.y < B) { // inside the water
+    float dep = p.y - lvl, below = F, hi = clamp((lvl - p.y) / max(H, 1.), 0., 1.);
+    vec3 deepC = vec3(.012, .115, .098), midC = vec3(.035, .285, .232), topC = vec3(.215, .60, .478);
+    vec3 w = mix(topC, midC, smoothstep(0., 34. * k, below + (1. - hi) * 9. * k)); w = mix(w, deepC, smoothstep(10. * k, 165. * k, below));
+    w = mix(w, vec3(.46, .82, .66), hi * hi * smoothstep(42. * k, 0., below) * .85); // light through the thin top of the wave
+    w = mix(w, vec3(.95, .62, .46), low * .30 * smoothstep(50. * k, 0., below) * (.4 + hi));
+    float flow = fbm(vec2((p.x + phase) * .020 + time * .05, below * .105 + bl * 1.5)); w *= mix(.80, 1.24, smoothstep(.28, .72, flow)); // water drawn up the face
+    float ray = fbm(vec2((p.x + dep * .42) * .045 + time * .05, time * .08)); w += vec3(.16, .34, .27) * smoothstep(.48, .8, ray) * exp(-max(dep, 0.) * .011 / k) * .7 * smoothstep(0., 22. * k, below);
+    float cloud = fbm(vec2(p.x * .05 + time * .22, p.y * .062 - time * .16)); // bubbles pushed under the broken wave
+    w = mix(w, vec3(.60, .84, .75), st.y * smoothstep(lam * .30, 0., abs(st.z - lam * .06)) * smoothstep(58. * k * (.4 + cloud), 0., below) * smoothstep(.26, .66, cloud) * .85);
+    vec2 bp = p * .30 + vec2(sin(p.y * .05 + time) * .6, time * 1.6); float bb = hash(floor(bp)), br = length(fract(bp) - .5); w += step(.965, bb) * smoothstep(.34, .2, br) * smoothstep(.1, .22, br) * .28 * smoothstep(80. * k, 0., below) * (.25 + st.y);
+    w *= mix(.42, 1., max(day, low * .62));
+    // white water rolling in front, a thrown lip, and a skin of light on the surface
+    float body = fbm(p * .085 + vec2(time * .7, -time * .5)), curl = fbm(p * .2 + vec2(time * 1.3, time * .4));
+    float roll = st.y * smoothstep(-lam * .15, -lam * .05, st.z) * smoothstep(lam * .24, -lam * .02, st.z) * smoothstep(H * (.34 + body * .7), H * .05, below);
+    float lip = st.x * (1. - st.y) * smoothstep(-H * .5, -H * .05, st.z + H * .25) * smoothstep(H * .30, 0., st.z) * smoothstep(4. + 13. * k * body, 0., below);
+    float caps = max(wind, 0.) * smoothstep(.52, .70, fbm(vec2(p.x * .05 + time * .2, 4.))) * smoothstep(9. * k, 0., below);
+    vec3 fc = foamC * mix(.70, 1.06, smoothstep(.25, .72, curl * .6 + body * .4 + (1. - below / max(H, 1.)) * .16));
+    w = mix(w, fc, clamp(max(max(roll * 1.25, lip * .95), caps * .8), 0., 1.));
+    w += mix(vec3(.35, .55, .47), foamC, .55) * smoothstep(2.2, 0., below) * .55 * lit;
+    col = w;
+  }
+  if (p.y >= B) { // sand or rock, sinking into the dark where the forecast is
+    float g = p.y - B, grain = hash(floor(p * 1.6)), lay = fbm(vec2(p.x * .012, (p.y - B * .72) * .11)), sea = clamp((B - lvl) / (200. * k), 0., 1.);
+    vec3 s = mix(vec3(.83, .80, .69), vec3(.27, .40, .33), smoothstep(0., .5, sea)); s = mix(s, vec3(.13, .20, .175) * (.7 + noise(p * .11) * .9), rock * smoothstep(-.02, .1, (B - lvl) / (200. * k) + .03));
+    s *= mix(.88, 1.08, grain) * mix(.72, 1.14, lay) * mix(.36, 1., max(day, low * .6)); s = mix(s, s * vec3(1.18, .86, .74), low * .5 * (1. - sea));
+    float ca = pow(1. - abs(noise(vec2(p.x * .075 + time * .4, B * .03 - time * .2)) * 2. - 1.), 4.); s += vec3(.5, .66, .52) * ca * smoothstep(5., 0., g) * smoothstep(0., 12., B - lvl) * lit * .55;
+    col = mix(s, vec3(.0275, .1216, .102), smoothstep(4. * k, (60. + 120. * (1. - sea)) * k, g));
+  }
+  gl_FragColor = vec4(mix(col, vec3(.0275, .1216, .102), smoothstep(size.y / dpr - 16., size.y / dpr - 1., p.y)) + (hash(p) - .5) * .012, 1.);
+}
+</script>
+<script>
+/* Runs a fragment shader over a canvas; returns null where WebGL is off. */
+function shader(canvas, code) {
+  const gl = canvas.getContext("webgl", { antialias: false, preserveDrawingBuffer: true }); if (!gl) return null;
+  const prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, "precision highp float;\n" + code]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); gl.attachShader(prog, s);
+  }
+  gl.linkProgram(prog); gl.useProgram(prog); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, "p"); gl.vertexAttribPointer(gl.getAttribLocation(prog, "p"), 2, gl.FLOAT, false, 0, 0);
+  const at = {};
+  return (values) => { gl.viewport(0, 0, canvas.width, canvas.height); for (const [n, v] of Object.entries({ size: [canvas.width, canvas.height], ...values })) { const u = at[n] ??= gl.getUniformLocation(prog, n); typeof v === "number" ? gl.uniform1f(u, v) : gl.uniform2fv(u, v); } gl.drawArrays(gl.TRIANGLES, 0, 3); };
+}
+</script>
+<script>
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const START = new Date(2026, 8, 18, 6), NOW = 1 + 50 / 60; // forecast starts Friday 18 September 2026, 06:00; it is 07:50
+const RISE = 6.850, SET = 19.200, at = (t) => new Date(+START + Math.round(t * 60) * 6e4);
+const hm = (t) => at(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), dayName = (t, w = "long") => at(t).toLocaleDateString("en-GB", { weekday: w });
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, f) => a + (b - a) * f, smooth = (a, b, v) => { const x = clamp((v - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, bump = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+/* ---------- the made-up forecast: every number on the screen comes from here ---------- */
+const beaches = [
+  { id: "gannet", name: "Gannet Sands", about: "Open sand, room for everyone", size: .92, faces: 270, rock: 0, tide: 1.3, seed: 1 },
+  { id: "kettle", name: "Kettle Reef", about: "Fast wave over rock", size: 1.28, faces: 285, rock: 1, tide: 1.9, seed: 7 },
+  { id: "harbour", name: "Low Harbour", about: "Sheltered, slow and small", size: .55, faces: 190, rock: 0, tide: 1.1, seed: 4 },
+];
+function sea(b, t) {
+  const h = (((6 + t) % 24) + 24) % 24, breeze = bump(h, 15, 3.800);
+  const swell = 1.240 + .72 * bump(t, 27, 11) + .10 * Math.sin(t / 3.100), period = 8.600 + 4.800 * smooth(7, 19, t) - 3 * smooth(30, 47, t);
+  const tide = 1.300 + .85 * Math.cos((t - 5.200) / 12.420 * 2 * Math.PI), from = mix(85, 262, smooth(.12, .6, breeze)), kn = 4 + 13 * breeze + 5 * bump(t, 44, 6);
+  const on = Math.cos((from - b.faces) * Math.PI / 180) * kn; // knots blowing from the sea to the land
+  const height = swell * b.size * (1 - .16 * Math.abs(tide - b.tide)), sun = Math.sin((h - RISE) / (SET - RISE) * Math.PI) * (h > SET + 4 || h < RISE - 4 ? .6 : 1);
+  return { t, h, height, period, tide, from, kn, on, sun: h > RISE - 3 && h < SET + 3 ? sun : -.6 };
+}
+const LEVEL = { first: { name: "First-timer", lo: .3, hi: .75, max: 1 }, mid: { name: "Improver", lo: .7, hi: 1.300, max: 1.700 }, sure: { name: "Confident", lo: 1.100, hi: 2.300, max: 3.200 } };
+const BOARD = { foam: { name: "8'0 foam", d: -.1, per: 7 }, long: { name: "9'2 longboard", d: -.15, per: 9 }, short: { name: "6'2 shortboard", d: .25, per: 10 } };
+const you = { level: "mid", board: "foam" };
+function rate(b, s) {
+  const L = LEVEL[you.level], B = BOARD[you.board], why = [], lo = L.lo + B.d, hi = L.hi + B.d * .6, H = s.height;
+  if (s.h < RISE - .35 || s.h > SET + .15) return { n: 0, word: "Dark", why: "Wait for daylight." };
+  if (b.rock && you.level === "first") return { n: 0, word: "Not here", why: "Shallow rock. Pick a sandy beach." };
+  if (H > L.max) return { n: 1, word: "Too big for you", why: `${H.toFixed(1)} m is past ${L.max} m, a sensible limit at your level.` };
+  let n = 10 * (H < lo ? clamp(1 - (lo - H) / .55, .1, 1) : H > hi ? clamp(1 - (H - hi) / (L.max - hi) * .6, .3, 1) : 1);
+  if (H < lo) why.push("a bit small"); else if (H > hi) why.push("on the big side"); else why.push("right size");
+  const w = s.on > 3 ? 1 - clamp((s.on - 3) / 16, 0, .7) : s.kn > 14 ? .8 : 1; n *= w; why.push(w < .8 ? "wind chopping it up" : s.on < -2 ? "wind holding it clean" : "light wind");
+  const td = Math.abs(s.tide - b.tide); n *= 1 - clamp(td - .35, 0, 1) * (b.rock ? .75 : .32); if (td > .8) why.push(b.rock && s.tide < b.tide ? "too shallow over the rock" : "tide is off");
+  n *= clamp(.75 + (s.period - B.per + 2) * .08, .7, 1); n = clamp(Math.round(n), 1, 10);
+  return { n, word: n >= 8 ? "Very good" : n >= 6 ? "Good" : n >= 4 ? "Fair" : "Poor", why: why.join(", ").replace(/^./, (c) => c.toUpperCase()) + "." };
+}
+function best(b, from = NOW) { // the best stretch of up to three hours still to come
+  let top = null;
+  for (let a = Math.ceil(from * 2) / 2; a <= 46; a += .5) for (let len = 3; len >= 1.500; len -= .5) {
+    const ns = []; for (let x = a; x <= a + len; x += .5) ns.push(rate(b, sea(b, x)).n);
+    const low = Math.min(...ns), v = ns.reduce((p, c) => p + c, 0) / ns.length + low * .5 + len * .12; if (low >= 4 && (!top || v > top.v + 1e-6)) top = { v, a, b: a + len, n: Math.round(ns.reduce((p, c) => p + c, 0) / ns.length) };
+  }
+  return top;
+}
+const state = { t: NOW, beach: 0, view: "sea" };
+
+/* ---------- the drawing ---------- */
+const canvas = $("#gl"), box = $("#sea"); let paint; try { paint = shader(canvas, $("#frag").textContent); } catch (e) { console.error(e.message); }
+const M = 47; // pixels in a metre, for waves, tide and the surfer alike
+let W = 390, Hh = 500, k = 1, live = null, phase = 0, clock = 0;
+const target = () => { const b = beaches[state.beach], s = sea(b, state.t); return { H: s.height * M, lam: 21 * s.period + 30, period: s.period, lvl: 330 - (s.tide - 1.300) * M, wind: clamp(s.on / 16, -1, 1), sun: s.sun, sunx: s.h < 13 ? .80 : .66, rock: b.rock, seed: b.seed }; };
+const uniforms = (v, w, kk) => ({ time: clock, H: v.H * kk, lam: v.lam, phase, lvl: v.lvl * kk, wind: v.wind, sun: v.sun, sunx: v.sunx * w, k: kk, rock: v.rock, vw: w, seed: v.seed });
+const bedY = (x, v) => { const u = Math.max(x, 0) / W; return mix(312 + 205 * u ** .9, 306 + 215 * smooth(.02, .82, u), v.rock) * k; };
+function heightAt(x, v) { // the same sum as in the shader, for things that float
+  let h = 0; const c = Math.floor((x + phase) / v.lam), H = v.H * k;
+  for (let j = -1; j < 2; j++) { const X = (c + j + .5) * v.lam - phase, r = (bedY(X, v) - v.lvl * k) / H, b = 1 - smooth(1.150, 2.400, r), q = 1 - smooth(.45, 1.120, r), s = x - X, w = v.lam * (s < 0 ? mix(.21, .1, b) : mix(.24, .2, b)); h += H * mix(.58, .92, b) * mix(1, .48, q) * smooth(-.15, .4, r) * Math.exp(-((Math.abs(s) / w) ** mix(2, 1.550, b))); }
+  return h - H * .16;
+}
+const breakAt = (v) => { for (let x = 20; x < W + 80; x += 4) if (bedY(x, v) - v.lvl * k > v.H * k * 1.250) return x; return W + 40; };
+let surferX = 0;
+function frame(dt) {
+  const T = target(); live ??= { ...T };
+  for (const n in T) live[n] = still.matches ? T[n] : mix(live[n], T[n], 1 - Math.exp(-dt * 5));
+  clock += dt; phase += dt * live.lam / live.period; // so a wave arrives every period, in real seconds
+  if (paint) paint({ dpr: canvas.width / W, ...uniforms(live, W, k) }); else flat();
+  const x = clamp(breakAt(live) + 74, 70, W - 74); surferX = surferX && !still.matches ? mix(surferX, x, 1 - Math.exp(-dt * 2)) : x;
+  const y = live.lvl * k - heightAt(surferX, live), tilt = clamp((heightAt(surferX + 8, live) - heightAt(surferX - 8, live)) * -2.200, -20, 20), sc = M * k * 1.150 / 54;
+  $("#surfer").style.transform = `translate(${surferX - 23}px, ${y - 42}px) scale(${sc.toFixed(3)}) rotate(${tilt.toFixed(1)}deg)`; $("#surfer").style.transformOrigin = "23px 42px"; $("#surfer").style.opacity = smooth(-.12, .02, live.sun);
+}
+function flat() { // no WebGL: a plain filled wave
+  const c = canvas.getContext("2d"), r = canvas.width / W; if (!c) return; c.setTransform(r, 0, 0, r, 0, 0); c.fillStyle = live.sun > .2 ? "#cfe3da" : live.sun > -.1 ? "#f0a48c" : "#0a2a23"; c.fillRect(0, 0, W, Hh);
+  c.fillStyle = "#1f5f50"; c.beginPath(); c.moveTo(0, Hh); for (let x = 0; x <= W; x += 3) c.lineTo(x, live.lvl * k - heightAt(x, live)); c.lineTo(W, Hh); c.fill(); c.fillStyle = "#071f1a"; c.beginPath(); c.moveTo(0, Hh); for (let x = 0; x <= W; x += 6) c.lineTo(x, bedY(x, live)); c.lineTo(W, Hh); c.fill();
+}
+let last = 0; function loop(now) { if (!document.hidden && !still.matches && state.view === "sea") frame(Math.min(.05, (now - last) / 1000)); last = now; requestAnimationFrame(loop); }
+function size() {
+  W = box.clientWidth || W; Hh = box.clientHeight || Hh; k = Math.min(1.120, Hh / 520); const r = Math.min(devicePixelRatio || 1, 1.500); canvas.width = Math.round(W * r); canvas.height = Math.round(Hh * r);
+  ruler(); if (still.matches) frame(0);
+}
+function ruler() { const y0 = target().lvl * k; $("#staff").innerHTML = [1, 2, 3, 4, 5, 6].map((i) => `<i class="${i % 2 ? "" : "m"}" style="top:${y0 - i * .5 * M * k}px"></i>${i % 2 ? "" : `<span style="top:${y0 - i * .5 * M * k}px">${i / 2}${i === 6 ? " m" : ""}</span>`}`).join(""); }
+
+/* ---------- the chart: bars are wave height, brighter when better for you; the line is the tide ---------- */
+let CW = 390, CH = 142; const X = (t) => t / 48 * CW;
+function drawChart() {
+  const el = $("#chart"), b = beaches[state.beach]; CW = el.clientWidth || CW; CH = el.clientHeight || CH; const base = CH - 22, w = best(b), bw = CW / 48;
+  const nights = [[SET - 6, RISE + 18], [SET + 18, 48]].map(([a, z]) => `<rect x="${X(a)}" width="${X(z) - X(a)}" height="${base}" fill="#04150f"/>`).join(""), suns = [RISE - 6, SET - 6, RISE + 18, SET + 18].map((t) => `<path d="M${X(t)} 0V${base}" stroke="#ff8a6b" stroke-width="2"/>`).join("");
+  const bars = Array.from({ length: 48 }, (_, i) => { const s = sea(b, i + .5), n = rate(b, s).n, h = s.height / 2.700 * (base - 26); return `<rect x="${(X(i) + 1).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${h.toFixed(1)}" fill="${n >= 8 ? "#f3faf6" : n >= 6 ? "#a6d6c4" : n >= 4 ? "#549b85" : n ? "#2b6153" : "#19423a"}"/>`; }).join("");
+  const tide = Array.from({ length: 97 }, (_, i) => `${X(i / 2).toFixed(1)} ${(base - 12 - (sea(b, i / 2).tide - .45) / 1.700 * (base - 40)).toFixed(1)}`).join("L");
+  const labels = [[6, "12"], [12, "18"], [18, "Sat"], [24, "06"], [30, "12"], [36, "18"], [42, "Sun"]].map(([t, l]) => `<text x="${X(t)}" y="${CH - 7}" text-anchor="middle" ${isNaN(l) ? 'style="fill:#fff"' : ""}>${l}</text>`).join("");
+  el.innerHTML = `<svg viewBox="0 0 ${CW} ${CH}" aria-hidden="true">${nights}${bars}${suns}<path d="M${tide}" fill="none" stroke="#04150f" stroke-width="5" opacity=".55"/><path d="M${tide}" fill="none" stroke="#67b79b" stroke-width="2"/>${w ? `<path d="M${X(w.a)} 14V8H${X(w.b)}V14" fill="none" stroke="#fff" stroke-width="2"/>` : ""}<text x="${CW - 5}" y="${CH - 7}" text-anchor="end" style="fill:#7fcbb0">Tide</text>${labels}</svg><div class="hand"></div>`;
+}
+function draw(full) {
+  const b = beaches[state.beach], s = sea(b, state.t), r = rate(b, s), w = best(b);
+  $("#app").classList.toggle("bright", state.view === "sea" && s.sun > -.02);
+  $("#name").textContent = b.name; $("#hour").textContent = hm(state.t); $("#day").textContent = Math.abs(state.t - NOW) < .01 ? "Now" : dayName(state.t);
+  $("#ht").textContent = s.height.toFixed(1); $("#per").textContent = Math.round(s.period) + " s"; $("#wind").textContent = Math.round(s.kn) + " kn"; $("#windWord").textContent = s.on > 3 ? "Onshore" : s.on < -3 ? "Offshore" : "Cross wind"; $("#vane").style.transform = `rotate(${s.on > 0 ? -90 : 90}deg)`;
+  const later = sea(b, state.t + .3).tide > s.tide;
+  $("#call").innerHTML = `<div class="mark" aria-label="${r.n} out of 10" style="border-color:${r.n >= 6 ? "#f3faf6" : "#2f6b5b"}">${r.n}</div><p><b>${r.word}</b>${r.why} Tide ${s.tide.toFixed(1)} m, ${later ? "rising" : "falling"}.</p>`;
+  if (full) { drawChart(); ruler(); $("#go").innerHTML = w ? `${dayName(w.a, "short")} ${hm(w.a)} to ${hm(w.b)}<small>Best for you, ${w.n} of 10</small>` : `No good window<small>Try another beach</small>`; $("#you").innerHTML = `${LEVEL[you.level].name}<small>${BOARD[you.board].name}</small>`; $("#you").setAttribute("aria-label", `Change your level and board, now ${LEVEL[you.level].name}, ${BOARD[you.board].name}`); }
+  $(".hand").style.left = X(state.t) + "px"; $("#chart").setAttribute("aria-valuenow", state.t.toFixed(1)); $("#chart").setAttribute("aria-valuetext", `${dayName(state.t)} ${hm(state.t)}, ${s.height.toFixed(1)} metres, ${r.word}`);
+  const y0 = target().lvl * k; $$("#staff > *").forEach((n, i) => { const m = n.tagName === "I" ? ($$("#staff i").indexOf(n) + 1) * .5 : parseFloat(n.textContent); n.style.top = y0 - m * M * k + "px"; });
+  if (still.matches) frame(0);
+}
+const jump = (t) => { state.t = clamp(t, 0, 48); draw(); };
+const chart = $("#chart"), scrub = (e) => { const r = chart.getBoundingClientRect(); jump(Math.round((e.clientX - r.left) / r.width * 48 * 4) / 4); };
+chart.addEventListener("pointerdown", (e) => { chart.setPointerCapture(e.pointerId); scrub(e); }); chart.addEventListener("pointermove", (e) => chart.hasPointerCapture(e.pointerId) && scrub(e));
+chart.addEventListener("keydown", (e) => { const by = { ArrowLeft: -.5, ArrowDown: -.5, ArrowRight: .5, ArrowUp: .5, PageUp: 3, PageDown: -3, Home: -99, End: 99 }[e.key]; if (by) { e.preventDefault(); jump(Math.round((state.t + by) * 2) / 2); } });
+$("#go").addEventListener("click", () => { const w = best(beaches[state.beach]); if (w) jump((w.a + w.b) / 2); else go("beach"); });
+$(".spot").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { state.beach = (state.beach + +b.dataset.b + 3) % 3; surferX = 0; draw(true); } });
+
+/* ---------- you: level and board ---------- */
+const boards = { foam: '<path d="M30 4C38 12 41 26 41 38 41 50 37 56 33 57H27C23 56 19 50 19 38 19 26 22 12 30 4Z" fill="#67b79b"/><path d="M30 8V56" stroke="#0d3a30" stroke-width="1.500"/><path d="M21 26H39" stroke="#f3faf6" stroke-width="4"/><path d="M33 9C37 17 39 28 38.500 40" stroke="#fff" stroke-width="1.500" fill="none" opacity=".6"/>', long: '<path d="M30 1C37 5 39.500 18 39.500 34 39.500 48 36 56 33 57H27C24 56 20.500 48 20.500 34 20.500 18 23 5 30 1Z" fill="#e7dcc2"/><path d="M30 2V57" stroke="#8a6a3c" stroke-width="1.500"/><path d="M22 14Q30 18 38 14M21 44Q30 48 39 44" stroke="#1f5f50" stroke-width="2.500" fill="none"/>', short: '<path d="M30 6C36 16 39 28 38 40 37.500 48 35 54 33 57L30 53 27 57C25 54 22.500 48 22 40 21 28 24 16 30 6Z" fill="#f3faf6" stroke="#1f5f50" stroke-width=".8"/><path d="M30 8V53" stroke="#a9cabd" stroke-width="1"/><path d="M26 46H34M26.500 49H33.500" stroke="#1f5f50" stroke-width="1.500"/>' };
+const X_ICON = '<button class="shut" type="button" aria-label="Close"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
+$("#you").addEventListener("click", () => {
+  $("#youSheet").innerHTML = `<h2 id="youT">You and your board</h2>${X_ICON}<fieldset><legend>Level</legend><div class="opts three">${Object.entries(LEVEL).map(([id, l]) => `<label><input type="radio" name="level" value="${id}" ${you.level === id ? "checked" : ""}>${l.name}</label>`).join("")}</div></fieldset><fieldset><legend>Board today</legend><div class="opts three">${Object.entries(BOARD).map(([id, l]) => `<label><input type="radio" name="board" value="${id}" ${you.board === id ? "checked" : ""}><svg viewBox="0 0 60 60" aria-hidden="true">${boards[id]}</svg>${l.name}</label>`).join("")}</div></fieldset><p class="tiny" id="youSay" role="status"></p><button class="btn" type="button" data-shut>Done</button>`;
+  youSay(); $("#youSheet").showModal();
+});
+const youSay = () => { const w = best(beaches[state.beach]); $("#youSay").textContent = w ? `Best at ${beaches[state.beach].name}: ${dayName(w.a)} ${hm(w.a)} to ${hm(w.b)}, ${w.n} of 10.` : `Nothing suitable at ${beaches[state.beach].name} in the next 48 hours.`; };
+$("#youSheet").addEventListener("change", (e) => { you[e.target.name] = e.target.value; draw(true); youSay(); });
+
+/* ---------- beaches: the same drawing, three times ---------- */
+function drawBeaches() {
+  $("#beachSub").textContent = `${dayName(state.t)} ${hm(state.t)}, for ${/^[AI]/.test(LEVEL[you.level].name) ? "an" : "a"} ${LEVEL[you.level].name.toLowerCase()} on ${/^8/.test(BOARD[you.board].name) ? "an" : "a"} ${BOARD[you.board].name}`;
+  $("#beaches").innerHTML = beaches.map((b, i) => { const s = sea(b, state.t), r = rate(b, s), w = best(b); return `<button class="beach" data-i="${i}"><canvas></canvas><b>${b.name}</b><em>${s.height.toFixed(1)} m</em><span><strong>${r.word}, ${r.n} of 10</strong>${w ? `Best ${dayName(w.a, "short")} ${hm(w.a)} to ${hm(w.b)}` : "No good window in 48 hours"}. ${b.about}.</span></button>`; }).join("");
+  $("#app").classList.toggle("bright", false); const keep = [state.beach, phase]; const cw = W, ch = 520;
+  if (paint) { const r = 1.500; canvas.width = cw * r; canvas.height = ch * r; }
+  $$(".beach").forEach((el, i) => { state.beach = i; const v = target(), kk = .92, K = k; k = kk; phase = v.lam * 1.500 - ((v.lam * 1.500 - (breakAt(v) - 6)) % v.lam) ; phase = v.lam * 2.500 - breakAt(v) + 4; if (paint) paint({ dpr: 1.500, ...uniforms(v, cw, kk) }); else { live = v; flat(); } k = K;
+    const c = $("canvas", el); c.width = cw * 1.500; c.height = 300; const top = 195 * 1.500 * kk - 20; c.getContext("2d").drawImage(canvas, 0, top, c.width, c.height, 0, 0, c.width, c.height); el.classList.toggle("light", v.sun > -.02); if (v.sun > -.02) $$("b, em", el).forEach((n) => n.style.color = "#04211c"); });
+  [state.beach, phase] = keep; size();
+}
+$("#beaches").addEventListener("click", (e) => { const b = e.target.closest(".beach"); if (b) { state.beach = +b.dataset.i; live = null; surferX = 0; go("sea"); $(".spot button").focus({ preventScroll: true }); } });
+
+/* ---------- journal ---------- */
+const sessions = [ // t is hours from the start of the forecast
+  { b: "gannet", t: -60.500, min: 90, waves: 11, rate: 4, note: "Clean until the breeze came up." }, { b: "harbour", t: -138, min: 60, waves: 14, rate: 3, note: "Small, good for practising turns." }, { b: "gannet", t: -205.500, min: 105, waves: 9, rate: 5, note: "First proper green wave to the beach." }, { b: "kettle", t: -300, min: 45, waves: 3, rate: 2, note: "Too shallow. Got out early." }];
+const glyph = (on) => `<svg viewBox="0 0 17 13" class="${on ? "on" : ""}" aria-hidden="true"><path d="M1.500 11C4 11 5 9.500 6 6.500 7 3.500 9 2 11 2.500 13 3 13.500 5 12.500 6 11 5.500 10 6.500 10.300 8 10.600 10 12.500 11 15.500 11"/></svg>`, dur = (m) => `${Math.floor(m / 60) ? Math.floor(m / 60) + " h" : ""} ${m % 60 ? (m % 60) + " min" : ""}`.trim();
+function drawLog(fresh) {
+  sessions.sort((a, b) => b.t - a.t); const sum = (f) => sessions.reduce((n, s) => n + f(s), 0), min = sum((s) => s.min), per = beaches.map((b) => [b.name, sessions.filter((s) => s.b === b.id).reduce((n, s) => n + s.min, 0)]), top = Math.max(...per.map((p) => p[1]), 1);
+  $("#logSub").textContent = `Since ${at(Math.min(...sessions.map((s) => s.t))).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`;
+  $("#totals").innerHTML = [[sessions.length, "sessions"], [(min / 60).toFixed(1), "hours"], [sum((s) => s.waves), "waves"], [(sum((s) => s.waves) / (min / 60)).toFixed(1), "waves an hour"]].map(([n, l]) => `<div><dd>${n}</dd><dt>${l}</dt></div>`).join("");
+  $("#share").innerHTML = per.map(([n, m]) => `<div><span>${n}</span><i style="width:${m / top * 100}%"></i><span>${(m / 60).toFixed(1)} h</span></div>`).join("");
+  $("#log").innerHTML = sessions.map((s) => { const b = beaches.find((x) => x.id === s.b), c = sea(b, s.t); return `<li class="${s === fresh ? "new" : ""}"><div class="d">${at(s.t).getDate()}<small>${at(s.t).toLocaleDateString("en-GB", { month: "short" })}</small></div><div><b>${b.name}<span class="waves" role="img" aria-label="${s.rate} out of 5">${[1, 2, 3, 4, 5].map((i) => glyph(i <= s.rate)).join("")}</span></b><p>${hm(s.t)}, ${dur(s.min)}, ${s.waves} ${s.waves === 1 ? "wave" : "waves"}. ${c.height.toFixed(1)}&nbsp;m at ${Math.round(c.period)}&nbsp;s.</p>${s.note ? `<p style="color:var(--foam)"></p>` : ""}</div></li>`; }).join("");
+  $$("#log li").forEach((li, i) => { const n = $("p + p", li); if (n) n.textContent = sessions[i].note; });
+}
+const form = { min: 60, waves: 8 };
+$("#add").addEventListener("click", () => {
+  Object.assign(form, { min: 60, waves: 8 });
+  $("#logSheet").innerHTML = `<form novalidate><h2 id="logT">Log a session</h2>${X_ICON}<fieldset><legend>Beach</legend><div class="opts three">${beaches.map((b, i) => `<label><input type="radio" name="b" value="${b.id}" ${i === state.beach ? "checked" : ""}>${b.name}</label>`).join("")}</div></fieldset>
+  <div class="pairs"><fieldset style="margin:0"><legend>Day</legend><div class="opts two"><label><input type="radio" name="d" value="0">Today</label><label><input type="radio" name="d" value="1" checked>Yesterday</label></div></fieldset><div><label class="lab" for="tm">Started</label><input class="field" id="tm" type="time" value="17:30" aria-describedby="tmE"></div></div><p class="err" id="tmE" role="alert"></p>
+  <div class="pairs">${[["min", "Time in the water"], ["waves", "Waves caught"]].map(([f, l]) => `<div><span class="lab">${l}</span><div class="step"><button type="button" data-f="${f}" data-by="-1" aria-label="Less">−</button><output id="o-${f}" aria-live="polite"></output><button type="button" data-f="${f}" data-by="1" aria-label="More">+</button></div></div>`).join("")}</div>
+  <fieldset><legend>How was it, out of 5?</legend><div class="opts five">${[1, 2, 3, 4, 5].map((i) => `<label><input type="radio" name="r" value="${i}" ${i === 4 ? "checked" : ""}>${i}</label>`).join("")}</div></fieldset>
+  <div style="margin-top:14px"><label class="lab" for="nt">Note</label><textarea class="field" id="nt" maxlength="90" placeholder="What worked, what did not"></textarea></div><button class="btn">Save to the journal</button><p class="tiny">In a real app this would go to your account. Here it stays on the page.</p></form>`;
+  steps(); $("#logSheet").showModal();
+});
+const steps = () => { $("#o-min").textContent = dur(form.min); $("#o-waves").textContent = form.waves; };
+$("#logSheet").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; const f = b.dataset.f; form[f] = f === "min" ? clamp(form.min + b.dataset.by * 15, 15, 240) : clamp(form.waves + +b.dataset.by, 0, 60); steps(); });
+$("#logSheet").addEventListener("submit", (e) => {
+  e.preventDefault(); const f = e.target, tm = $("#tm"), [h, m] = tm.value.split(":").map(Number), t = h + m / 60 - 6 - 24 * +f.d.value, hh = h + m / 60;
+  const bad = !tm.value ? "Add the time you started." : t + form.min / 60 > NOW + .01 ? "That session would end after 07:50 today. Check the day, start or length." : hh < 5 || hh > 21 ? "It was dark then. Check the start time." : "";
+  tm.setAttribute("aria-invalid", !!bad); $("#tmE").textContent = bad; if (bad) return tm.focus();
+  const s = { b: f.b.value, t, min: form.min, waves: form.waves, rate: +f.r.value, note: $("#nt").value.trim() }; sessions.push(s); $("#logSheet").close(); drawLog(s); $("#add").focus();
+});
+$$("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d && e.clientY < d.getBoundingClientRect().top || e.target.closest(".shut, [data-shut]")) d.close(); }));
+
+/* ---------- shell ---------- */
+function go(v) {
+  state.view = v; for (const n of ["sea", "beach", "log"]) { $(`#${n}View`).hidden = n !== v; const b = $(`#tabs [data-v="${n}"]`); if (n === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
+  if (v === "sea") { size(); draw(true); if (still.matches) frame(0); } else $("#app").classList.remove("bright");
+  if (v === "beach") drawBeaches(); if (v === "log") drawLog();
+}
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) go(b.dataset.v); });
+new ResizeObserver(() => { if (state.view === "sea") { size(); draw(true); } }).observe(box);
+size(); { const v = target(); live = { ...v }; phase = v.lam * 2.500 - breakAt(v) - 26; } // start with a wave about to break
+draw(true); frame(0); requestAnimationFrame(loop);
+</script>
+</body>
+</html>

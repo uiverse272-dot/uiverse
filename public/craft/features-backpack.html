@@ -1,0 +1,388 @@
+<!doctype html>
+<!-- Travel backpack features — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A drawn backpack that opens, turns round or covers itself to show the feature you choose, with a line
+     to the exact spot and one measurement. Click, tap, swipe or use the arrow keys.
+     The state lives in data-show on the section; CSS moves the bag, the script draws the line. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Travel backpack features</title>
+<style>
+body { margin: 0; min-height: 100vh; display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); background: #9aabb9; -webkit-font-smoothing: antialiased; }
+.uv-fbag { --ground: #9aabb9; --light: #bccad4; --ink: #131d26; --orange: #ff5a1f; --trim: #25313c; --line: #fff;
+  --cond: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+  container-type: inline-size; position: relative; overflow: hidden; color: var(--ink);
+  background: radial-gradient(62% 70% at 50% 44%, var(--light), transparent), linear-gradient(transparent 79%, rgb(19 29 38 / .12) 82%, transparent), var(--ground);
+  font: 17px/1.5 "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+.uv-fbag, .uv-fbag :where(*) { box-sizing: border-box; }
+.uv-fbag :where(h2, p, ul, li, button) { margin: 0; padding: 0; }
+.uv-fbag :where(button) { border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.uv-fbag :where(ul) { list-style: none; }
+.uv-fbag :where(svg) { display: block; }
+.uv-fbag-in { position: relative; display: grid; grid-template: "head bag spec" auto "list bag spec" 1fr / minmax(250px, 1fr) minmax(0, 620px) minmax(210px, 1fr); gap: 0 12px; max-width: 1360px; min-height: max(860px, min(100vh, 960px)); margin: 0 auto; padding: 64px 48px 56px; }
+.uv-fbag h2 { font: 700 clamp(46px, 5cqi, 70px)/.94 var(--cond); letter-spacing: -.02em; text-wrap: balance; }
+.uv-fbag-head p { max-width: 26ch; margin-top: 16px; }
+.uv-fbag-head small { display: block; margin-top: 6px; font-size: 14px; }
+
+/* the list */
+.uv-fbag-list { align-self: end; }
+.uv-fbag-list button { position: relative; display: block; width: 100%; padding: 11px 0; border-top: 2px solid rgb(19 29 38 / .22); font: 600 24px/1.2 var(--cond); transition: padding .25s; }
+.uv-fbag-list button::before { content: ""; position: absolute; inset: -2px auto auto 0; width: 100%; height: 2px; background: var(--ink); scale: 0 1; transform-origin: 0 0; transition: scale .4s; }
+.uv-fbag-list button:hover { padding-inline-start: 8px; }
+.uv-fbag-list [aria-pressed="true"] { font-weight: 700; }
+.uv-fbag-list [aria-pressed="true"]::before { scale: 1; }
+.uv-fbag-list span { display: grid; grid-template-rows: 0fr; font: 16px/1.45 "Avenir Next", "Segoe UI", Roboto, sans-serif; opacity: 0; transition: grid-template-rows .35s, opacity .35s; }
+.uv-fbag-list span i { overflow: hidden; font-style: normal; }
+.uv-fbag-list [aria-pressed="true"] span { grid-template-rows: 1fr; opacity: 1; }
+.uv-fbag :focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+/* the measurement and its line */
+.uv-fbag-spec { grid-area: spec; align-self: start; margin-top: 60px; padding-inline-start: 18px; transform: translateY(var(--drop, 60px)); transition: transform .8s cubic-bezier(.4, 0, .2, 1); }
+.uv-fbag-spec b { display: block; font: 700 clamp(64px, 8.2cqi, 108px)/.86 var(--cond); letter-spacing: -.035em; font-variant-numeric: lining-nums; white-space: nowrap; }
+.uv-fbag-spec b small { margin-inline-start: .1em; font-size: .4em; letter-spacing: 0; }
+.uv-fbag-spec p { max-width: 21ch; margin-top: 14px; font-weight: 500; }
+.uv-fbag-wire { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--line); stroke-width: 2; }
+.uv-fbag-wire circle { fill: var(--ink); }
+
+/* the bag: flat drawings stacked in one 3D space, 640 by 760 */
+.uv-fbag-stage { grid-area: bag; align-self: start; margin-top: -30px; position: relative; container-type: inline-size; aspect-ratio: 640 / 760; cursor: pointer; touch-action: pan-y; }
+.uv-fbag-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.uv-fbag-view { position: absolute; inset: 0; perspective: 230cqi; perspective-origin: 50% 54%; }
+.uv-fbag-view div { position: absolute; inset: 0; }
+.uv-fbag-lean, .uv-fbag-turn { transform-style: preserve-3d; }
+.uv-fbag-lean { transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .3s ease-out; }
+.uv-fbag-turn { transform-origin: 50% 91.3%; transition: transform .9s cubic-bezier(.5, .05, .2, 1); }
+.uv-fbag-turn > * { backface-visibility: hidden; }
+.uv-fbag-turn > .uv-fbag-back { transform: rotateY(180deg); }
+.uv-fbag-front > .uv-fbag-flap { transform-origin: 50% 91%; transform: perspective(230cqi) translateZ(4px); transition: transform .55s cubic-bezier(.5, 0, .9, .7) , visibility 0s .5s; }
+.uv-fbag-front > .uv-fbag-lining { transform-origin: 50% 91%; transform: scaleY(0); transition: transform .3s; }
+.uv-fbag-zip { stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset .4s; }
+.uv-fbag-lap, .uv-fbag-lip, .uv-fbag-harness, .uv-fbag-pass { transition: transform .8s cubic-bezier(.3, .9, .3, 1); }
+.uv-fbag-cover { clip-path: inset(100% -20% -5% -20%); transition: clip-path .8s cubic-bezier(.5, 0, .2, 1); }
+.uv-fbag-rain { position: absolute; inset: -14% -14% 6%; opacity: 0; overflow: hidden; transition: opacity .5s; pointer-events: none; mask: linear-gradient(transparent, #000 25% 70%, transparent); }
+.uv-fbag-rain path { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
+.uv-fbag-rain path + path { stroke-width: 1; opacity: .7; }
+.uv-fbag-dim { opacity: 0; transition: opacity .2s; fill: none; stroke: var(--line); stroke-width: 2.5; }
+.uv-fbag-shade { transition: transform .9s, opacity .5s; transform-origin: 50% 92%; }
+.uv-fbag-sway { transform-box: fill-box; transform-origin: 50% 0; animation: uv-fbag-sway 3.4s ease-in-out infinite alternate; }
+@keyframes uv-fbag-sway { from { rotate: -3deg; } to { rotate: 4deg; } }
+@keyframes uv-fbag-rain { to { transform: translate(-120px, 800px); } }
+
+[data-show="open"] .uv-fbag-turn { transform: scale(.96); }
+[data-show="open"] .uv-fbag-front > .uv-fbag-flap { transform: perspective(230cqi) translateZ(4px) rotateX(-89.5deg); visibility: hidden; transition-delay: .25s, .8s; }
+[data-show="open"] .uv-fbag-front > .uv-fbag-lining { transform: none; transition: transform .4s .78s cubic-bezier(.1, .6, .3, 1); }
+[data-show="open"] .uv-fbag-zip { stroke-dashoffset: 0; }
+[data-show="laptop"] .uv-fbag-turn { transform: scale(.84); }
+[data-show="laptop"] .uv-fbag-lap { transform: translateY(-206px); }
+[data-show="laptop"] .uv-fbag-lip { transform: translateY(-16px); }
+[data-show="rain"] .uv-fbag-cover { clip-path: inset(-5% -20% -5% -20%); }
+[data-show="rain"] .uv-fbag-rain { opacity: 1; }
+[data-show="rain"] .uv-fbag-rain path { animation: uv-fbag-rain .9s linear infinite; }
+[data-show="rain"] .uv-fbag-rain path + path { animation-duration: 1.3s; }
+[data-show="pocket"] .uv-fbag-turn, [data-show="straps"] .uv-fbag-turn { transform: rotateY(-180deg); }
+[data-show="pocket"] .uv-fbag-turn { transform: scale(1.1) rotateY(-180deg); }
+[data-show="pocket"] .uv-fbag-pass { transform: translate(-4px, -56px) rotate(-3deg); transition-delay: .6s; }
+[data-show="straps"] .uv-fbag-harness { transform: translateY(-34px); transition-delay: .6s; }
+.uv-fbag[data-show="laptop"] { --drop: 20px; } .uv-fbag[data-show="rain"] { --drop: 400px; } .uv-fbag[data-show="pocket"] { --drop: 430px; } .uv-fbag[data-show="straps"] { --drop: 110px; }
+[data-show="open"] [data-dim="open"], [data-show="laptop"] [data-dim="laptop"], [data-show="pocket"] [data-dim="pocket"], [data-show="straps"] [data-dim="straps"] { opacity: 1; transition-delay: .9s; }
+
+@container (max-width: 960px) {
+  .uv-fbag-in { grid-template: "head spec" auto "bag bag" auto "list list" auto / minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 24px; padding: 48px 0 40px; min-height: 0; }
+  .uv-fbag-head { padding-inline-start: 32px; }
+  .uv-fbag-spec { margin-top: 0; padding-inline: 0 32px; transform: none; }
+  .uv-fbag-spec p { margin-top: 8px; }
+  .uv-fbag-stage { width: min(100%, 540px); margin: 20px auto 76px; }
+  .uv-fbag-list { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 6px calc(50% - 150px); }
+  .uv-fbag-list li { flex: 0 0 300px; scroll-snap-align: center; }
+  .uv-fbag-list button { height: 100%; padding: 14px 16px 16px; border: 2px solid rgb(19 29 38 / .3); border-radius: 4px; transition: background-color .25s, color .25s; }
+  .uv-fbag-list button:hover { padding-inline-start: 16px; }
+  .uv-fbag-list button::before { display: none; }
+  .uv-fbag-list span { grid-template-rows: 1fr; margin-top: 4px; opacity: 1; }
+  .uv-fbag-list [aria-pressed="true"] { background: var(--ink); color: #fff; }
+}
+@container (max-width: 560px) {
+  .uv-fbag-in { grid-template: "head" auto "spec" auto "bag" auto "list" auto / minmax(0, 1fr); padding: 36px 0 28px; }
+  .uv-fbag-head { padding-inline: 20px; } .uv-fbag-head p { max-width: none; margin-top: 8px; font-size: 16px; } .uv-fbag-head small { display: inline; }
+  .uv-fbag-stage { width: min(84%, 340px); margin: 6px auto 52px; }
+  .uv-fbag-spec { display: grid; grid-template-columns: auto 1fr; gap: 0 16px; align-items: center; min-height: 84px; padding: 14px 20px 6px; }
+  .uv-fbag-spec b { font-size: 62px; } .uv-fbag-spec p { margin: 0; font-size: 15px; line-height: 1.35; max-width: none; }
+  .uv-fbag-list { padding-inline: calc(50% - 130px); } .uv-fbag-list li { flex-basis: 260px; }
+}
+@media (prefers-reduced-motion: reduce) { .uv-fbag *, .uv-fbag *::before, .uv-fbag *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<section class="uv-fbag" data-show="open" aria-labelledby="uv-fbag-h">
+  <div class="uv-fbag-in">
+    <div class="uv-fbag-head">
+      <h2 id="uv-fbag-h">Open it before you buy it</h2>
+      <p>Pick a part of the Tern 38 and the bag shows you. <small>Sample product and figures.</small></p>
+    </div>
+    <div class="uv-fbag-stage" aria-hidden="true">
+      <!-- paints and shared parts -->
+      <svg viewBox="0 0 640 760">
+        <defs>
+          <linearGradient id="fb-body" x1="0" x2="1"><stop offset="0" stop-color="#e8470f"/><stop offset=".12" stop-color="#ff6f33"/><stop offset=".5" stop-color="#f4511a"/><stop offset=".86" stop-color="#c83a0b"/><stop offset="1" stop-color="#942705"/></linearGradient>
+          <linearGradient id="fb-panel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a50"/><stop offset=".35" stop-color="#ff611f"/><stop offset=".75" stop-color="#ee4c10"/><stop offset="1" stop-color="#c93b08"/></linearGradient>
+          <linearGradient id="fb-trim" x1="0" x2="1"><stop offset="0" stop-color="#2b3843"/><stop offset=".2" stop-color="#3d4c59"/><stop offset=".7" stop-color="#26323d"/><stop offset="1" stop-color="#141c24"/></linearGradient>
+          <linearGradient id="fb-steel" x1="0" x2="1"><stop offset="0" stop-color="#6f8290"/><stop offset=".22" stop-color="#f2f6f8"/><stop offset=".4" stop-color="#b5c2cb"/><stop offset=".8" stop-color="#7d8f9c"/><stop offset="1" stop-color="#4d5d69"/></linearGradient>
+          <linearGradient id="fb-alu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1f4f6"/><stop offset=".5" stop-color="#c6ced4"/><stop offset="1" stop-color="#97a3ac"/></linearGradient>
+          <linearGradient id="fb-cover" x1="0" x2="1"><stop offset="0" stop-color="#cfd9df"/><stop offset=".25" stop-color="#fafcfd"/><stop offset=".65" stop-color="#dfe7ec"/><stop offset="1" stop-color="#8fa1ae"/></linearGradient>
+          <linearGradient id="fb-fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3c0d00" stop-opacity=".34"/></linearGradient>
+          <pattern id="fb-weave" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 .5h9M.5 0v9" stroke="#fff" stroke-opacity=".09"/><path d="M0 5h9M5 0v9" stroke="#401000" stroke-opacity=".05"/></pattern>
+          <pattern id="fb-mesh" width="7" height="8" patternUnits="userSpaceOnUse"><rect width="7" height="8" fill="#2c3944"/><ellipse cx="1.8" cy="2" rx="1.3" ry="1.5" fill="#121a21"/><ellipse cx="5.3" cy="6" rx="1.3" ry="1.5" fill="#121a21"/></pattern>
+          <pattern id="fb-net" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 0l5 5M5 0L0 5" stroke="#101a22" stroke-opacity=".55"/></pattern>
+          <filter id="fb-soft" filterUnits="userSpaceOnUse" x="0" y="0" width="640" height="920"><feGaussianBlur stdDeviation="9"/></filter>
+          <filter id="fb-soft2" filterUnits="userSpaceOnUse" x="0" y="0" width="640" height="920"><feGaussianBlur stdDeviation="3.5"/></filter>
+          <path id="fb-shell" d="M196 124c40-14 208-14 248 0 44 12 62 58 66 130l10 340c4 68-20 98-72 102H192c-52-4-76-34-72-102l10-340c4-72 22-118 66-130z"/>
+          <path id="fb-door" d="M158 634l6-378c2-66 32-104 88-108h136c56 4 86 42 88 108l6 378c0 8-4 12-12 12H170c-8 0-12-4-12-12z"/>
+          <clipPath id="fb-shellc"><use href="#fb-shell"/></clipPath>
+          <clipPath id="fb-doorc"><use href="#fb-door"/></clipPath>
+          <!-- a ladder lock with its webbing tail -->
+          <g id="fb-buckle"><rect x="-15" y="-13" width="30" height="26" rx="4" fill="#0f161c"/><rect x="-15" y="-13" width="30" height="5" rx="2.5" fill="#53636f"/><rect x="-10" y="-5" width="20" height="5" rx="1" fill="#33414c"/><rect x="-10" y="4" width="20" height="4" rx="1" fill="#33414c"/></g>
+        </defs>
+        <g class="uv-fbag-shade"><ellipse cx="340" cy="700" rx="250" ry="24" fill="#131d26" opacity=".34" filter="url(#fb-soft)"/><ellipse cx="322" cy="696" rx="196" ry="9" fill="#0b1218" opacity=".6" filter="url(#fb-soft2)"/></g>
+      </svg>
+      <div class="uv-fbag-view"><div class="uv-fbag-lean"><div class="uv-fbag-turn">
+        <div class="uv-fbag-front">
+          <svg viewBox="0 0 640 760">
+            <!-- straps behind, grab handle -->
+            <path d="M204 128c-40 26-62 66-74 128M436 128c40 26 62 66 74 128" fill="none" stroke="#18212a" stroke-width="30" stroke-linecap="round"/>
+            <path d="M262 122c4-50 112-50 116 0" fill="none" stroke="#10171d" stroke-width="17"/><path d="M262 118c4-50 112-50 116 0" fill="none" stroke="#475663" stroke-width="4"/>
+            <!-- laptop sleeve -->
+            <path class="uv-fbag-lip" d="M172 210c0-70 20-104 62-106h172c42 2 62 36 62 106z" fill="#1b252e" stroke="#465663" stroke-width="3"/>
+            <g class="uv-fbag-lap">
+              <rect x="184" y="126" width="272" height="396" rx="17" fill="#6e7b85"/><rect x="184" y="126" width="269" height="393" rx="16" fill="url(#fb-alu)"/>
+              <path d="M186 300L400 127h38c10 0 14 6 14 14v2L186 370z" fill="#fff" opacity=".28"/><rect x="186.500" y="128.500" width="264" height="388" rx="14" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.500"/>
+              <circle cx="320" cy="222" r="15" fill="none" stroke="#7d8993" stroke-width="4"/>
+              <g class="uv-fbag-dim" data-dim="laptop"><path d="M472 128v390M463 128h18"/><circle data-spot="laptop" cx="472" cy="190" r="1"/></g>
+            </g>
+            <!-- bottle in the side pocket -->
+            <g id="fb-bottle"><path d="M88 366h40v-16c0-6-3-9-8-9H96c-5 0-8 3-8 9z" fill="#18212a"/><path d="M92 343h10v22H92z" fill="#4c5c69"/><path d="M84 384c0-12 6-18 14-18h22c8 0 14 6 14 18v200H84z" fill="url(#fb-steel)"/><path d="M84 420h50v5H84z" fill="#465663" opacity=".5"/></g>
+            <use href="#fb-shell" fill="url(#fb-body)"/><use href="#fb-shell" fill="url(#fb-weave)"/><use href="#fb-shell" fill="url(#fb-fall)"/>
+            <g clip-path="url(#fb-shellc)">
+              <path d="M100 610c60 18 380 18 440 0v100H100z" fill="url(#fb-trim)"/><path d="M100 610c60 18 380 18 440 0" fill="none" stroke="#0c1217" stroke-width="3"/>
+              <path d="M142 260c-4 120-8 240-10 340M500 240c4 120 10 250 10 350" stroke="#5b1500" stroke-width="16" opacity=".42" fill="none" filter="url(#fb-soft)"/>
+              <path d="M134 300c20 10 24 10 34 4M132 420c14 10 24 8 34 0M508 330c-14 12-22 10-30 2M512 470c-14 12-22 8-30 0" stroke="#7c1f02" stroke-width="6" opacity=".55" fill="none" filter="url(#fb-soft2)"/>
+              <path d="M196 124c40-14 208-14 248 0 20 6 36 18 46 40" fill="none" stroke="#ffc09c" stroke-width="5" opacity=".7" filter="url(#fb-soft2)"/>
+            </g>
+            <g id="fb-net-pocket"><path d="M72 452c18-10 58-10 74 2l-4 150c-2 14-10 22-24 22H94c-12 0-20-8-20-22z" fill="url(#fb-mesh)"/><path d="M72 452c18-10 58-10 74 2" fill="none" stroke="#0e151b" stroke-width="9"/><path d="M72 450c18-10 58-10 74 2" fill="none" stroke="#5a6a76" stroke-width="2"/></g>
+            <!-- side compression straps -->
+            <g><path d="M476 318l44 6v20l-44-4zM478 512l46 4v20l-46-2z" fill="#1a242d"/><use href="#fb-buckle" transform="translate(506 331) rotate(6)"/><use href="#fb-buckle" transform="translate(510 525) rotate(4)"/><path class="uv-fbag-sway" d="M514 342l13 2-2 62-12 4z" fill="#2c3944"/><path class="uv-fbag-sway" d="M518 536l13 2 2 44-12 5z" fill="#2c3944"/></g>
+            <!-- inside: lining, then what is packed -->
+            <use href="#fb-door" fill="#7f919e"/>
+            <g clip-path="url(#fb-doorc)">
+              <path d="M150 140h340v510H150z" fill="url(#fb-weave)"/>
+              <!-- rolled clothes -->
+              <g id="fb-rolls">
+                <g transform="translate(176 186)"><rect width="140" height="50" rx="24" fill="#f3e6cc"/><path d="M20 4c-10 14-10 28 0 42M34 8h96M36 20h98M34 36h98" stroke="#c9b48b" stroke-width="2.500" fill="none"/><circle cx="22" cy="25" r="13" fill="#e4d1a9"/><path d="M22 25m-7 0a7 7 0 1 1 7 7M22 25a3 3 0 1 1 3-3" stroke="#ab9468" stroke-width="2" fill="none"/></g>
+                <g transform="translate(322 184)"><rect width="142" height="54" rx="26" fill="#27506e"/><path d="M36 7h92M38 20h98M36 38h96" stroke="#173650" stroke-width="3" fill="none"/><path d="M34 13h96" stroke="#5788a8" stroke-width="3"/><circle cx="24" cy="27" r="14" fill="#1e4159"/><path d="M24 27m-8 0a8 8 0 1 1 8 8M24 27a4 4 0 1 1 4-4" stroke="#6d9cba" stroke-width="2" fill="none"/></g>
+                <g transform="translate(174 242)"><rect width="132" height="52" rx="25" fill="#f6b429"/><path d="M34 7h84M36 22h90M34 38h88" stroke="#c98509" stroke-width="2.500" fill="none"/><circle cx="23" cy="26" r="13" fill="#e09d17"/><path d="M23 26m-7 0a7 7 0 1 1 7 7M23 26a3 3 0 1 1 3-3" stroke="#8f5c00" stroke-width="2" fill="none"/></g>
+                <g transform="translate(312 244)"><rect width="154" height="50" rx="24" fill="#eef2f4"/><path d="M42 2v46M58 1v48M74 1v48M90 1v48M106 1v48M122 2v46" stroke="#35607f" stroke-width="5"/><circle cx="22" cy="25" r="13" fill="#d5dee3"/><path d="M22 25m-7 0a7 7 0 1 1 7 7M22 25a3 3 0 1 1 3-3" stroke="#6b8291" stroke-width="2" fill="none"/></g>
+              </g>
+              <!-- packing cube -->
+              <g transform="translate(174 304)"><rect width="184" height="206" rx="20" fill="#3f5a6c"/><rect x="14" y="16" width="156" height="174" rx="12" fill="#22333f"/>
+                <g><rect x="22" y="26" width="140" height="36" rx="13" fill="#f3e6cc"/><rect x="20" y="62" width="144" height="30" rx="12" fill="#ff8c57"/><rect x="24" y="92" width="136" height="34" rx="13" fill="#d8e3ea"/><rect x="20" y="126" width="144" height="28" rx="12" fill="#f6b429"/><rect x="23" y="154" width="138" height="32" rx="12" fill="#5d8aa5"/><path d="M30 40c40 5 90-4 124 2M28 76c50 5 80-5 128 0M32 104h120M32 112h120M28 140c40-5 90 5 128-1M32 170c40 5 80-4 122 0" stroke="#22333f" stroke-opacity=".3" stroke-width="2" fill="none"/></g>
+                <rect x="14" y="16" width="156" height="174" rx="12" fill="url(#fb-net)"/><path d="M22 60L70 20M20 110L128 20" stroke="#fff" stroke-width="7" opacity=".16"/><rect x="7" y="9" width="170" height="188" rx="16" fill="none" stroke="#18242d" stroke-width="6"/><rect x="7" y="9" width="170" height="188" rx="16" fill="none" stroke="#a9b7c1" stroke-width="2" stroke-dasharray="3 2.500"/><path d="M150 4h20l5 26h-13z" fill="#ff5a1f"/></g>
+              <!-- shoes, sole to sole -->
+              <g transform="translate(368 306)"><path d="M6 14C12-2 38-4 44 14c6 20-2 42 0 64 2 34 8 60 0 92-6 24-34 24-40 0-8-32 0-58 0-92 0-24-6-44 2-64z" fill="#efe9dc"/><path d="M14 18c4-10 18-10 22 0 5 18-2 36-1 58 2 34 6 60 0 88-4 14-20 14-24 0-6-28 0-54 1-88 0-22-4-40 2-58z" fill="#cbbfa6"/><path d="M12 28h27M12 40h27M12 52h26M13 64h24M12 120h27M11 132h28M11 144h28M12 156h26" stroke="#9c8d6d" stroke-width="3"/>
+                <path d="M54 30c2-18 32-20 40 0 8 22 0 40 4 66 4 34 4 58-2 78-8 22-32 20-38-2-8-30-2-52-4-80-2-22-4-40 0-62z" fill="#dfd7c5"/><path d="M62 34c4-10 18-10 24 0 6 20 0 38 3 62 3 32 4 54-1 72-4 12-20 12-23-2-6-26-2-48-3-74-1-22-4-38 0-58z" fill="#b9ab8e"/><path d="M62 46h27M62 58h27M62 70h27M63 82h26M64 136h28M64 148h28M65 160h26" stroke="#8c7c5c" stroke-width="3"/></g>
+              <!-- wash bag and a book -->
+              <g transform="translate(176 520)"><path d="M0 18C0 6 6 0 18 0h160c12 0 18 6 18 18v76H0z" fill="#c9d6de"/><path d="M0 18C0 6 6 0 18 0h160c12 0 18 6 18 18v10H0z" fill="#e9f0f4"/><path d="M4 28h188" stroke="#2f4250" stroke-width="5"/><path d="M150 26h10l5 30h-13z" fill="#25313c"/><path d="M20 50c40 8 70-4 110 4" stroke="#9db0bc" stroke-width="4" fill="none"/></g>
+              <g transform="translate(384 502)"><rect width="84" height="122" rx="4" fill="#173f45"/><path d="M8 0v122" stroke="#0c2a2f" stroke-width="3"/><circle cx="48" cy="44" r="18" fill="#f6b429"/><path d="M12 78c20-18 40-18 68 0v40H12z" fill="#2f7a78"/></g>
+              <!-- hold-down straps -->
+              <path d="M150 216L490 470M490 216L150 470" stroke="#1b252e" stroke-width="13"/><path d="M150 212L490 466M490 212L150 466" stroke="#53636f" stroke-width="2"/><rect x="298" y="318" width="44" height="50" rx="7" fill="#0f161c"/><path d="M308 318v18h24v-18M306 350h28" stroke="#5f707d" stroke-width="3" fill="none"/>
+              <use href="#fb-door" fill="none" stroke="#0b1319" stroke-width="42" opacity=".5" filter="url(#fb-soft)"/>
+            </g>
+            <use href="#fb-door" fill="none" stroke="#1b242c" stroke-width="10"/><use href="#fb-door" fill="none" stroke="#a9b7c1" stroke-width="3" stroke-dasharray="3 3"/>
+            <g class="uv-fbag-dim" data-dim="open"><path d="M500 150v490M490 150h20M490 640h20"/><circle data-spot="open" cx="500" cy="250" r="1"/></g>
+          </svg>
+          <!-- the front panel, hinged at the base -->
+          <svg class="uv-fbag-flap" viewBox="0 0 640 760">
+            <use href="#fb-door" fill="url(#fb-panel)"/><use href="#fb-door" fill="url(#fb-weave)"/><use href="#fb-door" fill="url(#fb-fall)"/>
+            <g clip-path="url(#fb-doorc)">
+              <use href="#fb-door" fill="none" stroke="#6d1a00" stroke-width="26" opacity=".5" filter="url(#fb-soft)"/>
+              <path d="M190 200c30-40 120-44 170-36-60 10-120 20-160 90z" fill="#ffd0b3" opacity=".5" filter="url(#fb-soft)"/>
+              <path d="M214 330c40-16 70 10 110-4M330 322c40 10 80-12 110 2" stroke="#a92e05" stroke-width="7" opacity=".45" fill="none" filter="url(#fb-soft2)"/>
+              <!-- top pocket -->
+              <path d="M206 252h228" stroke="#7a1f02" stroke-width="15" opacity=".5" filter="url(#fb-soft2)"/><path d="M204 246h232" stroke="#1a242d" stroke-width="13" stroke-linecap="round"/><path d="M206 246h228" stroke="#8b9ba7" stroke-width="3" stroke-dasharray="3 2.500"/><path d="M200 236c80-7 160-7 240 0v7H200z" fill="#ff7a3e"/>
+              <!-- big pocket -->
+              <path d="M184 378c2-20 10-28 30-28h212c20 0 28 8 30 28l8 252H176z" fill="#6d1a00" opacity=".55" filter="url(#fb-soft)"/>
+              <path d="M184 372c2-20 10-28 30-28h212c20 0 28 8 30 28l8 262H176z" fill="url(#fb-panel)"/><path d="M184 372c2-20 10-28 30-28h212c20 0 28 8 30 28l8 262H176z" fill="url(#fb-weave)"/>
+              <path d="M190 372c2-16 8-22 24-22h212c16 0 22 6 24 22" fill="none" stroke="#ffb48c" stroke-width="3"/>
+              <path d="M196 412c60 14 190 12 248-14" stroke="#7a1f02" stroke-width="14" opacity=".5" fill="none" filter="url(#fb-soft2)"/><path d="M194 404c60 14 190 12 250-14" stroke="#1a242d" stroke-width="13" fill="none"/><path d="M194 404c60 14 190 12 250-14" stroke="#8b9ba7" stroke-width="3" stroke-dasharray="3 2.500" fill="none"/>
+              <path d="M190 390c60 16 194 14 256-12l2 8c-60 26-196 28-258 14z" fill="#ff7a3e"/>
+              <path d="M200 470c20 40 10 90-6 140M446 460c-20 50-10 100 4 150" stroke="#8d2502" stroke-width="12" opacity=".45" fill="none" filter="url(#fb-soft)"/><path d="M206 440c60 20 160 20 232-4M262 500c40 10 80 6 116-6" stroke="#ffb48c" stroke-width="15" opacity=".5" fill="none" filter="url(#fb-soft)"/><path d="M186 590c70 22 200 22 270 0" stroke="#7a1f02" stroke-width="22" opacity=".5" fill="none" filter="url(#fb-soft)"/><path d="M258 566c14-30 10-60-4-92M374 580c-10-34-4-70 10-100" stroke="#a92e05" stroke-width="7" opacity=".5" fill="none" filter="url(#fb-soft2)"/>
+              <path d="M150 614c70 12 270 12 340 0v40H150z" fill="url(#fb-trim)"/><path d="M150 614c70 12 270 12 340 0" fill="none" stroke="#0c1217" stroke-width="3"/>
+            </g>
+            <!-- lash straps -->
+            <g><path d="M236 293h22v316h-22zM394 293h22v316h-22z" fill="#5b1500" opacity=".5" filter="url(#fb-soft2)"/><path d="M230 284h22v364h-22zM388 284h22v364h-22z" fill="#26323d"/><path d="M234 284v364M392 284v364" stroke="#53636f" stroke-width="1.500"/><path d="M230 300h22M230 340h22M230 560h22M388 300h22M388 340h22M388 560h22" stroke="#0f161c" stroke-width="3"/><use href="#fb-buckle" x="241" y="456"/><use href="#fb-buckle" x="399" y="456"/><path class="uv-fbag-sway" d="M233 470h16v72l-8 6-8-6z" fill="#3b4a56"/><path class="uv-fbag-sway" d="M391 470h16v58l-8 6-8-6z" fill="#3b4a56"/></g>
+            <!-- badge: a tern -->
+            <g transform="translate(320 196)"><rect x="-31" y="-19" width="62" height="38" rx="4" fill="#1a242d"/><rect x="-28" y="-16" width="56" height="32" rx="2.500" fill="none" stroke="#7d8e9a" stroke-dasharray="3 2"/><path d="M-21-4C-10-9-3-5 1 1 6-6 13-9 22-8 13-4 8 1 4 9 1 6-1 5-6 6-3 3-4 1-21-4z" fill="#fff"/></g>
+            <!-- zip pulls -->
+            <use href="#fb-door" fill="none" stroke="#1b242c" stroke-width="10"/><use href="#fb-door" fill="none" stroke="#a9b7c1" stroke-width="3" stroke-dasharray="3 3"/>
+            <path class="uv-fbag-zip" pathLength="100" d="M158 634l6-378c2-66 32-104 88-108h136c56 4 86 42 88 108l6 378" fill="none" stroke="#0b1116" stroke-width="7"/>
+            <path d="M294 143h20v11h-20zM324 143h20v11h-20z" fill="#dfe7ec"/><path class="uv-fbag-sway" d="M300 152h8l3 38h-13z" fill="#131d26"/><path class="uv-fbag-sway" d="M330 152h8l2 34h-13z" fill="#131d26"/>
+          </svg>
+          <!-- the same panel lying open, drawn in perspective -->
+          <svg class="uv-fbag-lining" viewBox="0 0 640 760">
+            <path d="M120 716h400l40 112c-60 26-420 26-480 0z" fill="#131d26" opacity=".4" filter="url(#fb-soft)"/>
+            <path id="fb-tray" d="M156 692h328l50 104c14 26-6 40-54 42H160c-48-2-68-16-54-42z" fill="#8a9ba8"/><use href="#fb-tray" fill="url(#fb-weave)"/><path d="M160 692h320l10 22H150z" fill="#1b252e"/>
+            <path d="M172 716h296l24 66H148z" fill="url(#fb-mesh)" stroke="#25313c" stroke-width="4"/><path d="M160 748h320" stroke="#25313c" stroke-width="5"/><path d="M147 783h346" stroke="#131d26" stroke-width="9"/><path d="M147 783h346" stroke="#c3ced6" stroke-width="2.500" stroke-dasharray="3 3"/>
+            <path d="M286 800h68l3 20h-74z" fill="#ff5a1f"/><path d="M298 806h44M297 812h46" stroke="#fff" stroke-width="2.500"/>
+            <path d="M152 700L106 796c-14 26 6 40 54 42h320c48-2 68-16 54-42L488 700" fill="none" stroke="#1b242c" stroke-width="10"/><path d="M152 700L106 796c-14 26 6 40 54 42h320c48-2 68-16 54-42L488 700" fill="none" stroke="#dbe3e8" stroke-width="3" stroke-dasharray="3 3"/>
+          </svg>
+          <!-- rain cover -->
+          <svg class="uv-fbag-cover" viewBox="0 0 640 760">
+            <path d="M190 100c60-20 200-20 260 0 52 14 76 70 82 150l18 352c4 72-20 106-80 112H150c-66-4-92-40-88-112l8-196c4-60 26-90 34-156 6-80 34-136 86-150z" fill="url(#fb-cover)"/><path d="M190 100c60-20 200-20 260 0 52 14 76 70 82 150l18 352c4 72-20 106-80 112H150c-66-4-92-40-88-112l8-196c4-60 26-90 34-156 6-80 34-136 86-150z" fill="url(#fb-weave)" opacity=".4"/>
+            <path d="M170 170c40 60 20 160 50 240M470 160c-50 70-20 180-60 260M130 480c60-20 100 10 150-20M510 470c-60-10-90 30-150 0M250 640c10-60-20-90 0-150M400 650c-10-50 20-90 0-140" stroke="#7d919f" stroke-width="15" opacity=".5" fill="none" filter="url(#fb-soft)"/><path d="M190 180c40 60 24 150 52 230M448 180c-40 70-20 160-52 240M160 460c50-10 90 14 130-10" stroke="#fff" stroke-width="10" opacity=".9" fill="none" filter="url(#fb-soft2)"/>
+            <path d="M71 398c150 28 320 26 469-4l2 34c-150 30-324 32-473 4z" fill="#48596a"/><path d="M71 398c150 28 320 26 469-4l2 34c-150 30-324 32-473 4z" fill="url(#fb-steel)" opacity=".6"/>
+            <path d="M68 654c12 34 40 56 82 58h318c42-4 66-24 78-58" fill="none" stroke="#33434f" stroke-width="9" stroke-dasharray="10 3"/><path d="M104 690l14-40M136 700l10-44M170 702l6-44M220 706l2-40M270 708l-2-34M330 708l4-40M390 706l-4-36M440 704l-6-44M490 692l-12-34" stroke="#8699a6" stroke-width="5" opacity=".7" filter="url(#fb-soft2)"/>
+            <path transform="translate(320 250) scale(2.300)" d="M-21-4C-10-9-3-5 1 1 6-6 13-9 22-8 13-4 8 1 4 9 1 6-1 5-6 6-3 3-4 1-21-4z" fill="#ff5a1f"/>
+            <g fill="#fff" stroke="#6f8492" stroke-width="1.200"><path d="M214 204c5 9 7 12 7 17a7 7 0 1 1-14 0c0-5 2-8 7-17zM420 300c4 8 6 10 6 14a6 6 0 1 1-12 0c0-4 2-6 6-14zM170 330c4 8 6 10 6 14a6 6 0 1 1-12 0c0-4 2-6 6-14zM472 520c5 9 7 12 7 17a7 7 0 1 1-14 0c0-5 2-8 7-17zM280 540c4 8 6 10 6 14a6 6 0 1 1-12 0c0-4 2-6 6-14z"/><circle cx="372" cy="180" r="4"/><circle cx="250" cy="330" r="3.500"/><circle cx="380" cy="480" r="4"/><circle cx="180" cy="560" r="4"/><circle cx="440" cy="230" r="3"/><circle cx="330" cy="600" r="3.500"/></g>
+            <circle data-spot="rain" cx="536" cy="560" r="1" fill="none"/>
+          </svg>
+        </div>
+        <!-- the side that sits on your back -->
+        <svg class="uv-fbag-back" viewBox="0 0 640 760">
+          <g transform="matrix(-1 0 0 1 640 0)"><use href="#fb-bottle"/><use href="#fb-net-pocket"/></g>
+          <path d="M262 122c4-50 112-50 116 0" fill="none" stroke="#10171d" stroke-width="17"/><path d="M262 118c4-50 112-50 116 0" fill="none" stroke="#475663" stroke-width="4"/>
+          <use href="#fb-shell" fill="url(#fb-body)"/><use href="#fb-shell" fill="url(#fb-weave)"/><use href="#fb-shell" fill="url(#fb-fall)"/><path clip-path="url(#fb-shellc)" d="M100 610c60 18 380 18 440 0v100H100z" fill="url(#fb-trim)"/>
+          <path d="M160 260c2-70 30-106 84-110h152c54 4 82 40 84 110l6 330c2 54-14 74-54 76H208c-40-2-56-22-54-76z" fill="url(#fb-trim)"/>
+          <!-- padded mesh panels and the air channel -->
+          <g fill="url(#fb-mesh)" stroke="#0d1419" stroke-width="3"><path d="M184 196c20-26 70-30 116-26v284H176l4-230zM456 196c-20-26-70-30-116-26v284h124l-4-230z"/><path d="M174 470h292l4 110c2 44-10 62-46 64H216c-36-2-48-20-46-64z"/></g>
+          <g fill="none" stroke-linecap="round" filter="url(#fb-soft2)"><path d="M192 214c20-24 60-28 98-24M350 190c40-4 78 0 98 24M186 486h268" stroke="#8fa1ae" stroke-width="7" opacity=".5"/><path d="M296 250v196M344 250v196M190 440h106M344 440h106M200 632h240" stroke="#05090c" stroke-width="10" opacity=".7"/></g>
+          <!-- height ladder -->
+          <path d="M306 176h28v250h-28z" fill="#141c23"/><path d="M306 206h28M306 232h28M306 258h28M306 284h28M306 310h28M306 336h28M306 362h28M306 388h28" stroke="#ff5a1f" stroke-width="7"/>
+          <!-- hidden pocket -->
+          <g>
+            <path d="M222 520h196l-6 56H228z" fill="#070c10"/>
+            <g class="uv-fbag-pass"><rect x="258" y="518" width="84" height="112" rx="6" fill="#16324a"/><path d="M264 518v112" stroke="#0d2233" stroke-width="3"/><circle cx="302" cy="562" r="19" fill="none" stroke="#e8c36a" stroke-width="3"/><path d="M283 562h38M302 543c-13 12-13 26 0 38M302 543c13 12 13 26 0 38" stroke="#e8c36a" stroke-width="2" fill="none"/><path d="M280 602h44M288 611h28" stroke="#e8c36a" stroke-width="4"/>
+              <path d="M348 530h48c4 0 6 2 6 6v94h-60v-94c0-4 2-6 6-6z" fill="#f4e7c6"/><path d="M350 546h42M350 558h42M350 570h30" stroke="#b39a62" stroke-width="3"/></g>
+            <path d="M214 548c70 10 142 10 212 0l6 72c0 10-6 16-14 16H222c-8 0-14-6-14-16z" fill="url(#fb-mesh)"/><path d="M214 548c70 10 142 10 212 0" fill="none" stroke="#0d1419" stroke-width="11"/><path d="M214 548c70 10 142 10 212 0" fill="none" stroke="#a9b7c1" stroke-width="3" stroke-dasharray="3 2.500"/><path d="M420 545h14l4 28h-12z" fill="#ff5a1f"/>
+            <g class="uv-fbag-dim" data-dim="pocket"><path d="M210 656h220M210 646v20M430 646v20"/><circle data-spot="pocket" cx="430" cy="656" r="1"/></g>
+          </g>
+          <!-- harness -->
+          <g class="uv-fbag-harness">
+            <path d="M150 610C96 560 82 470 104 380" fill="none" stroke="#1a242d" stroke-width="15"/><path d="M490 610c54-50 68-140 46-230" fill="none" stroke="#1a242d" stroke-width="15"/>
+            <path id="fb-strap" d="M296 176c-60-34-128-14-164 46-34 56-50 116-44 176 2 18 30 20 36 2 14-56 32-96 62-132 30-34 64-46 104-46z" fill="#131b22"/>
+            <path d="M292 180c-60-30-118-10-152 48-32 54-46 110-42 166 2 10 14 10 17 0 14-56 34-98 64-134 32-36 68-48 110-48z" fill="url(#fb-mesh)"/><path d="M280 184c-54-18-104 4-134 54-28 48-42 98-42 146" fill="none" stroke="#ff5a1f" stroke-width="5"/>
+            <g transform="matrix(-1 0 0 1 640 0)"><use href="#fb-strap" fill="#131b22"/><path d="M292 180c-60-30-118-10-152 48-32 54-46 110-42 166 2 10 14 10 17 0 14-56 34-98 64-134 32-36 68-48 110-48z" fill="url(#fb-mesh)"/><path d="M280 184c-54-18-104 4-134 54-28 48-42 98-42 146" fill="none" stroke="#ff5a1f" stroke-width="5"/></g>
+            <use href="#fb-buckle" transform="translate(104 400) rotate(6) scale(1.150)"/><use href="#fb-buckle" transform="translate(536 400) rotate(-6) scale(1.150)"/><path class="uv-fbag-sway" d="M96 414h15l-2 96-12 4z" fill="#2c3944"/><path class="uv-fbag-sway" d="M529 414h15l-1 86-12 4z" fill="#2c3944"/>
+            <path d="M156 300c100 24 228 24 328 0" fill="none" stroke="#1a242d" stroke-width="11"/><rect x="298" y="304" width="44" height="26" rx="6" fill="#0c1217" stroke="#53636f" stroke-width="2"/>
+            <rect x="284" y="168" width="72" height="62" rx="9" fill="#1b252e" stroke="#53636f" stroke-width="2.500"/><path d="M296 184h48M296 199h48M296 214h48" stroke="#53636f" stroke-width="3"/>
+            <g class="uv-fbag-dim" data-dim="straps"><path d="M538 262l-54 40M543 270l-11-15M490 310l-11-15"/><circle data-spot="straps" cx="538" cy="262" r="1"/></g>
+          </g>
+        </svg>
+      </div></div></div>
+      <div class="uv-fbag-rain"><svg viewBox="0 0 740 800" preserveAspectRatio="xMidYMin slice"><path/><path/></svg></div>
+    </div>
+    <div class="uv-fbag-spec" aria-live="polite"><b></b><p></p></div>
+    <ul class="uv-fbag-list">
+      <li><button type="button" data-f="open" aria-pressed="true">Main opening<span><i>The front unzips on three sides and lies flat, like a suitcase.</i></span></button></li>
+      <li><button type="button" data-f="laptop" aria-pressed="false">Laptop sleeve<span><i>Slides out of the top, so the packing stays shut at security.</i></span></button></li>
+      <li><button type="button" data-f="rain" aria-pressed="false">Rain cover<span><i>Lives in the base. Pull it up and over in ten seconds.</i></span></button></li>
+      <li><button type="button" data-f="pocket" aria-pressed="false">Hidden pocket<span><i>Flat against your lower back. Passport, card, spare cash.</i></span></button></li>
+      <li><button type="button" data-f="straps" aria-pressed="false">Straps<span><i>The harness climbs a ladder of loops to fit your back.</i></span></button></li>
+    </ul>
+    <svg class="uv-fbag-wire" aria-hidden="true"><path/><circle r="5.500"/></svg>
+  </div>
+</section>
+<script>
+const bag = document.querySelector(".uv-fbag"), stage = bag.querySelector(".uv-fbag-stage"), spec = bag.querySelector(".uv-fbag-spec");
+const list = bag.querySelector(".uv-fbag-list"), picks = [...list.querySelectorAll("button")];
+const wire = bag.querySelector(".uv-fbag-wire"), still = matchMedia("(prefers-reduced-motion: reduce)");
+const SPECS = {
+  "": ["38", "litres", "Closed, it is cabin size: 55 by 35 by 22 cm."],
+  open: ["43", "cm", "from the top of the opening to the hinge."],
+  laptop: ["36", "cm", "deep, padded all round. Takes a 16-inch laptop."],
+  rain: ["92", "g", "for the whole cover, with a drawcord at the hem."],
+  pocket: ["19", "cm", "wide, with the zip hidden under the lumbar pad."],
+  straps: ["7", "cm", "wide, in 12 mm foam. Back length goes from 43 to 53 cm."],
+};
+
+function show(name, scroll = true) {
+  bag.dataset.show = name;
+  const [n, unit, text] = SPECS[name];
+  spec.firstElementChild.innerHTML = `${n}<small>${unit}</small>`;
+  spec.querySelector("p").textContent = text;
+  for (const b of picks) {
+    b.setAttribute("aria-pressed", String(b.dataset.f === name));
+    if (scroll && b.dataset.f === name && list.scrollWidth > list.clientWidth + 1) {
+      const li = b.parentElement;
+      list.scrollTo({ left: li.offsetLeft - list.offsetLeft - (list.clientWidth - li.offsetWidth) / 2, behavior: still.matches ? "auto" : "smooth" });
+    }
+  }
+  follow(1900);
+}
+
+// rain: streaks that repeat every 800 units, so the loop has no seam
+for (const path of bag.querySelectorAll(".uv-fbag-rain path")) {
+  let d = "";
+  for (let i = 0; i < 46; i++) {
+    const x = Math.random() * 900, y = Math.random() * 800, len = 26 + Math.random() * 44;
+    for (const up of [0, 800, 1600]) d += `M${(x + up * .15).toFixed()} ${(y - up).toFixed()}l${(-len * .15).toFixed(1)} ${len.toFixed()}`;
+  }
+  path.setAttribute("d", d);
+}
+
+// the line: from the spot on the bag to the number, redrawn while things move
+let until = 0, looping = false;
+function follow(ms) { until = Math.max(until, performance.now() + ms); if (!looping) { looping = true; requestAnimationFrame(draw); } }
+function draw(now) {
+  const spot = bag.querySelector(`[data-spot="${bag.dataset.show}"]`);
+  wire.style.visibility = spot ? "visible" : "hidden";
+  if (spot) {
+    const o = wire.getBoundingClientRect(), a = spot.getBoundingClientRect(), t = spec.firstElementChild.getBoundingClientRect(), g = stage.getBoundingClientRect();
+    const x = a.left - o.left, y = a.top - o.top;
+    if (t.left > a.left && t.left > g.right - 20) { // number beside the bag
+      const tx = t.left - o.left - 14, ty = t.top + t.height / 2 - o.top;
+      wire.firstElementChild.setAttribute("d", `M${x} ${y}L${Math.max(x, tx - Math.abs(ty - y) * .5 - 24)} ${ty}H${tx}`);
+    } else { // number above the bag: come down its right-hand side
+      const tx = g.right - g.width * .06 - o.left;
+      wire.firstElementChild.setAttribute("d", `M${x} ${y}L${tx} ${y - (tx - x) * .7}V${spec.getBoundingClientRect().bottom - o.top + 2}`);
+    }
+    wire.lastElementChild.setAttribute("cx", x); wire.lastElementChild.setAttribute("cy", y);
+  }
+  if (now < until && !document.hidden) requestAnimationFrame(draw); else looping = false;
+}
+
+list.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) show(b.dataset.f === bag.dataset.show ? "" : b.dataset.f); });
+bag.addEventListener("keydown", (e) => {
+  const at = picks.indexOf(document.activeElement), by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+  if (e.key === "Escape") show("");
+  if (at < 0 || !by) return;
+  e.preventDefault();
+  const b = picks[(at + by + picks.length) % picks.length];
+  b.focus({ preventScroll: true }); show(b.dataset.f);
+});
+// tapping the bag goes to the next feature
+stage.addEventListener("click", () => show(picks[(picks.findIndex((b) => b.dataset.f === bag.dataset.show) + 1) % picks.length].dataset.f));
+stage.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "mouse" || still.matches) return;
+  const r = stage.getBoundingClientRect();
+  stage.style.setProperty("--ry", ((e.clientX - r.left) / r.width - .5) * 14 + "deg");
+  stage.style.setProperty("--rx", (.5 - (e.clientY - r.top) / r.height) * 6 + "deg");
+  follow(400);
+});
+stage.addEventListener("pointerleave", () => { stage.style.removeProperty("--ry"); stage.style.removeProperty("--rx"); follow(500); });
+// on phones, the card you swipe to the middle is the one you see
+let settle, swiping = false;
+list.addEventListener("pointerdown", () => { swiping = true; });
+list.addEventListener("wheel", () => { swiping = true; }, { passive: true });
+list.addEventListener("scroll", () => {
+  clearTimeout(settle);
+  settle = setTimeout(() => {
+    if (!swiping) return;
+    swiping = false;
+    const mid = list.getBoundingClientRect().left + list.clientWidth / 2;
+    const near = picks.reduce((m, b) => { const r = b.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid); return d < m[0] ? [d, b] : m; }, [1e9])[1];
+    if (near.dataset.f !== bag.dataset.show) show(near.dataset.f, false);
+  }, 120);
+});
+new ResizeObserver(() => follow(100)).observe(bag);
+show("open", false);
+</script>
+</body>
+</html>

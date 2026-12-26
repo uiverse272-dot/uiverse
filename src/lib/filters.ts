@@ -7,6 +7,12 @@ export type Filters = {
   componentType?: string;
   industry?: string;
   style?: string;
+  /** one of the Looks (taxonomy LOOKS), or "any" for every design filed under one */
+  look?: string;
+  /** one of the Lifestyle topics (taxonomy LIFESTYLE), or "any" for every design filed under one */
+  life?: string;
+  /** "true": only the parts a website's page is built from (taxonomy SECTIONS) */
+  section?: string;
   tech?: string;
   platform?: string;
   device?: string;
@@ -25,7 +31,7 @@ export type Filters = {
 /** URL param → Filters key. Only two differ: `component` and `3d` read better in a URL. */
 const KEYS: Record<string, keyof Filters> = {
   kind: "kind", q: "q", category: "category", component: "componentType", industry: "industry",
-  style: "style", tech: "tech", platform: "platform", device: "device", code: "code", tier: "tier",
+  style: "style", look: "look", life: "life", tech: "tech", platform: "platform", device: "device", code: "code", tier: "tier",
   responsive: "responsive", "3d": "threed", dir: "dir", source: "source", sort: "sort",
 };
 

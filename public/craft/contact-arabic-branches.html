@@ -1,0 +1,432 @@
+<!doctype html>
+<!-- Branch finder with a city map, Arabic — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Four invented branches on a drawn city. Open or closed is worked out from the real time in the city's time
+     zone. Narrow by service, see the way there and its length, and write to the branch you picked. Right to left.
+     Change ZONE, BRANCHES and WAYS in the script to make it yours. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Branch finder with a city map, Arabic</title>
+<style>
+body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); background: #efeae2; -webkit-font-smoothing: antialiased; }
+.uv-cbrn {
+  --brown: #38220f; --brown-2: #54371f; --nut: #b9d174; --nut-deep: #6f8f2c; --nut-pale: #eef4d9; --ground: #f3efe8; --alert: #a3341c;
+  --kufi: "KufiStandardGK", "Noto Kufi Arabic", "Segoe UI", Tahoma, sans-serif;
+  container-type: inline-size; display: grid; background: var(--ground); color: var(--brown); font: 17px/1.75 system-ui, "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+}
+.uv-cbrn, .uv-cbrn :where(*) { box-sizing: border-box; }
+.uv-cbrn :where(*) { margin: 0; padding: 0; }
+.uv-cbrn :where(button, input, textarea) { border: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
+.uv-cbrn :where(button, label) { cursor: pointer; }
+.uv-cbrn :where(a) { color: inherit; }
+.uv-cbrn :where(ul, ol) { list-style: none; }
+.uv-cbrn :where(fieldset) { min-width: 0; border: 0; }
+.uv-cbrn :where(svg) { display: block; flex: none; }
+.uv-cbrn [hidden] { display: none !important; }
+.uv-cbrn :focus-visible { outline: 3px solid var(--nut-deep); outline-offset: 2px; }
+.uv-cbrn-in { display: grid; grid-template-columns: 430px minmax(0, 1fr); min-height: 900px; }
+
+/* the brown side: question, services, branches */
+.uv-cbrn-side { position: relative; z-index: 2; display: flex; flex-direction: column; padding: 52px 40px 28px; background: var(--brown); color: #f6efe2; }
+.uv-cbrn-side :focus-visible { outline-color: var(--nut); }
+.uv-cbrn h2 { font: 700 38px/1.55 var(--kufi); text-wrap: balance; }
+.uv-cbrn-now { margin-top: 6px; color: #d9c9b2; }
+.uv-cbrn-now b { color: #fff; font-variant-numeric: tabular-nums; }
+.uv-cbrn-want { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 20px; }
+.uv-cbrn-want legend { margin-bottom: 8px; color: #d9c9b2; }
+.uv-cbrn-want label { position: relative; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border: 1.5px solid #8a6b4c; border-radius: 8px; line-height: 1.4; transition: background-color .15s; }
+.uv-cbrn-want label:hover { background: var(--brown-2); }
+.uv-cbrn-want input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.uv-cbrn-want label:has(:checked) { border-color: var(--nut); background: var(--nut); color: var(--brown); font-weight: 600; }
+.uv-cbrn-want label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+.uv-cbrn-want svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.uv-cbrn-list { margin-inline: -40px; }
+.uv-cbrn-list button { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; width: 100%; padding: 15px 40px; text-align: start; border-top: 1px solid #54371f; transition: background-color .15s; }
+.uv-cbrn-list button:hover { background: var(--brown-2); }
+.uv-cbrn-list [aria-pressed="true"] { background: var(--nut-pale) !important; color: var(--brown); }
+.uv-cbrn-list svg { grid-row: 1 / 3; width: 40px; height: 48px; }
+.uv-cbrn-list b { font: 700 19px/1.6 var(--kufi); }
+.uv-cbrn-list span { grid-column: 2; font-size: 15.500px; line-height: 1.6; color: #d9c9b2; }
+.uv-cbrn-list i { grid-area: 1 / 3 / 3; font-style: normal; font-size: 15px; color: #d9c9b2; }
+.uv-cbrn-list [aria-pressed="true"] :is(span, i) { color: #5d4229; }
+.uv-cbrn-none { padding: 18px 0; border-top: 1px solid #54371f; }
+.uv-cbrn-none button, .uv-cbrn-link { min-height: 40px; color: var(--nut); text-decoration: underline; text-underline-offset: 5px; }
+.uv-cbrn-side small { margin-top: auto; padding-top: 18px; font-size: 14px; color: #c9b69c; }
+
+/* the map */
+.uv-cbrn-city { position: relative; display: grid; align-items: end; overflow: hidden; min-height: 520px; padding: 28px; }
+.uv-cbrn-map { position: absolute; inset: 0 0 auto; width: 100%; height: calc(100% - 372px); overflow: visible; }
+.uv-cbrn-map text { direction: rtl; text-anchor: middle; font-family: var(--kufi); }
+.uv-cbrn-road { font-size: 13px; fill: #6d5c49; paint-order: stroke; stroke: #f3efe8; stroke-width: 5px; stroke-linejoin: round; }
+.uv-cbrn-way { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.uv-cbrn-pin { cursor: pointer; transition: opacity .25s; }
+.uv-cbrn-pin[data-out] { opacity: .3; }
+.uv-cbrn-pin > g { transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.uv-cbrn-pin:hover > g { transform: scale(1.1); }
+.uv-cbrn-pin[data-on] > g { transform: scale(1.35); }
+.uv-cbrn-pin text { font-size: 15px; font-weight: 700; fill: var(--brown); paint-order: stroke; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; }
+
+/* one shell in two halves: open when the branch is */
+.uv-cbrn-l, .uv-cbrn-r { transform-origin: 20px 46px; transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); }
+[data-open] .uv-cbrn-l { transform: rotate(-13deg); }
+[data-open] .uv-cbrn-r { transform: rotate(13deg); }
+
+/* the card of the chosen branch */
+.uv-cbrn-card { position: relative; width: 100%; max-width: 760px; margin-inline: auto; padding: 22px 26px 24px; background: #fff; box-shadow: 0 24px 40px -20px rgb(56 34 15 / .55), 0 0 0 1px rgb(56 34 15 / .08); }
+.uv-cbrn-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.uv-cbrn-top h3 { font: 700 24px/1.6 var(--kufi); }
+.uv-cbrn-state { display: inline-block; padding: 1px 12px; background: var(--nut); font-weight: 600; }
+.uv-cbrn-state[data-shut] { background: #e6ddd1; }
+.uv-cbrn-tel { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--brown); text-decoration: none; font-weight: 600; transition: background-color .15s, color .15s; }
+.uv-cbrn-tel:hover { background: var(--brown); color: #fff; }
+.uv-cbrn-tel svg { width: 18px; fill: currentColor; }
+.uv-cbrn-tabs { display: flex; gap: 24px; margin: 12px 0 14px; border-bottom: 1.5px solid #e2d9cc; }
+.uv-cbrn-tabs button { min-height: 44px; margin-bottom: -1.5px; border-bottom: 3px solid transparent; color: #6b533b; }
+.uv-cbrn-tabs button:hover { color: var(--brown); }
+.uv-cbrn-tabs [aria-selected="true"] { border-color: var(--nut-deep); color: var(--brown); font-weight: 700; }
+.uv-cbrn-card [role="tabpanel"] { min-height: 176px; }
+.uv-cbrn-week li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; padding: 7px 10px; }
+.uv-cbrn-week li:last-child { margin-top: 4px; border-top: 1.5px solid #e2d9cc; }
+.uv-cbrn-week .is-today { background: var(--nut-pale); font-weight: 700; }
+.uv-cbrn-trip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 8px; }
+.uv-cbrn-trip p b { font: 700 22px/1.5 var(--kufi); }
+.uv-cbrn-trip div { display: flex; border: 1.5px solid var(--brown); }
+.uv-cbrn-trip button { min-height: 40px; padding: 0 16px; }
+.uv-cbrn-trip [aria-pressed="true"] { background: var(--brown); color: #fff; }
+.uv-cbrn-steps li { position: relative; padding: 3px 26px 3px 0; }
+.uv-cbrn-steps li::before { content: ""; position: absolute; right: 4px; top: 13px; width: 10px; height: 10px; border-radius: 50%; background: var(--nut-deep); }
+.uv-cbrn-steps li:not(:last-child)::after { content: ""; position: absolute; right: 8px; top: 23px; bottom: -13px; width: 2px; background: var(--nut-deep); }
+.uv-cbrn-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; align-items: start; }
+.uv-cbrn-form > div { display: grid; }
+.uv-cbrn-form :is(input, textarea) { width: 100%; height: 46px; padding: 6px 12px; border: 1.5px solid #9c8468; background: #fff; }
+.uv-cbrn-form textarea { height: 46px; resize: vertical; line-height: 1.7; }
+.uv-cbrn-form [aria-invalid="true"] { border-color: var(--alert); }
+.uv-cbrn-form em { font-style: normal; font-size: 15px; color: var(--alert); }
+.uv-cbrn-form em:empty { display: none; }
+.uv-cbrn-go { min-height: 46px; margin-top: 30px; padding: 0 28px; background: var(--brown) !important; color: #fff !important; font-weight: 700 !important; transition: background-color .15s; }
+.uv-cbrn-go:hover { background: var(--brown-2) !important; }
+.uv-cbrn-done p { max-width: 52ch; margin-bottom: 8px; }
+.uv-cbrn-done .uv-cbrn-link { color: var(--nut-deep); color: #4f6a17; }
+
+@container (max-width: 1160px) { .uv-cbrn-in { grid-template-columns: 370px minmax(0, 1fr); } .uv-cbrn-side { padding-inline: 28px; } .uv-cbrn-list { margin-inline: -28px; } .uv-cbrn-list button { padding-inline: 28px; } .uv-cbrn h2 { font-size: 32px; } }
+@container (max-width: 980px) {
+  .uv-cbrn-in { grid-template-columns: minmax(0, 1fr); }
+  .uv-cbrn-side { padding-block: 40px 20px; }
+  .uv-cbrn-side small { margin: 0; }
+  .uv-cbrn-city { padding: 0; }
+  .uv-cbrn-map { position: relative; inset: auto; height: auto; aspect-ratio: 8 / 6.600; }
+  .uv-cbrn-card { max-width: none; }
+}
+@container (max-width: 560px) {
+  .uv-cbrn-side { padding-inline: 16px; }
+  .uv-cbrn h2 { font-size: 30px; }
+  .uv-cbrn-list { margin-inline: -16px; }
+  .uv-cbrn-list button { padding-inline: 16px; }
+  .uv-cbrn-map { aspect-ratio: 1; }
+  .uv-cbrn-card { padding: 18px 16px 24px; }
+  .uv-cbrn-tel { width: 100%; justify-content: center; }
+
+  .uv-cbrn-tabs { gap: 20px; }
+  .uv-cbrn-form { grid-template-columns: minmax(0, 1fr); }
+  .uv-cbrn-form textarea { height: 96px; }
+  .uv-cbrn-go { width: 100%; margin-top: 4px; }
+  .uv-cbrn-want label { padding: 0 10px; }
+  .uv-cbrn-pin text { font-size: 25px; stroke-width: 8px; translate: 0 8px; }
+  .uv-cbrn-pin > g { transform: scale(1.5); }
+  .uv-cbrn-pin[data-on] > g, .uv-cbrn-pin:hover > g { transform: scale(1.9); }
+  .uv-cbrn-road { font-size: 19px; }
+}
+@container (max-width: 350px) { .uv-cbrn-want { gap: 6px; } .uv-cbrn-want label { padding: 0 7px; gap: 5px; font-size: 15.500px; } .uv-cbrn-top h3 { font-size: 21px; } }
+@media (prefers-reduced-motion: reduce) { .uv-cbrn,
+ .uv-cbrn * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<section class="uv-cbrn" dir="rtl" lang="ar" aria-labelledby="uv-cbrn-title">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <radialGradient id="uv-shell" cx=".32" cy=".3" r=".9"><stop stop-color="#fffaf0"/><stop offset=".5" stop-color="#ecdcbd"/><stop offset="1" stop-color="#b3946a"/></radialGradient>
+      <radialGradient id="uv-kern" cx=".38" cy=".25" r=".9"><stop stop-color="#e2f0a4"/><stop offset=".5" stop-color="#a5c44e"/><stop offset="1" stop-color="#5f7d22"/></radialGradient>
+      <radialGradient id="uv-tree" cx=".35" cy=".3" r=".8"><stop stop-color="#c6dc8b"/><stop offset="1" stop-color="#7c9a3f"/></radialGradient>
+      <radialGradient id="uv-dome" cx=".36" cy=".3" r=".8"><stop stop-color="#fdfaf3"/><stop offset=".6" stop-color="#d8cbb6"/><stop offset="1" stop-color="#a08c70"/></radialGradient>
+      <symbol id="uv-nut" viewBox="0 0 40 48" overflow="visible">
+        <path d="M20 5c8 0 12 12 12 22S27 45 20 45 8 37 8 27 12 5 20 5z" fill="url(#uv-kern)"/><path d="M14 13c3 7 1 16-1 24M22 8c4 9 4 20 1 32" fill="none" stroke="#8d4a5e" stroke-width="1.400" stroke-linecap="round" opacity=".55"/>
+      </symbol>
+    </defs>
+  </svg>
+  <div class="uv-cbrn-in">
+    <div class="uv-cbrn-side">
+      <h2 id="uv-cbrn-title">أيّ فرع نُحضّر فيه طلبك؟</h2>
+      <p class="uv-cbrn-now">الوقت في المدينة الآن <b></b></p>
+      <fieldset class="uv-cbrn-want">
+        <legend>أحتاج إلى</legend>
+        <label><input type="checkbox" value="park"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM10 17V7h3a3 3 0 010 6h-3"/></svg>موقف سيارات</label>
+        <label><input type="checkbox" value="family"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9a3 3 0 100-6 3 3 0 000 6zM3 21v-5a5 5 0 0110 0v5M17 13a2 2 0 100-4 2 2 0 000 4zM14 21v-2a3 3 0 017 0v2"/></svg>قسم عائلات</label>
+        <label><input type="checkbox" value="drive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v-5l2-5h11l3 5 2 1v4zM3 12h16M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z"/></svg>طلب من السيارة</label>
+        <label><input type="checkbox" value="now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l-3 2"/></svg>مفتوح الآن</label>
+      </fieldset>
+      <ul class="uv-cbrn-list"></ul>
+      <div class="uv-cbrn-none" hidden><p>لا فرع مفتوحًا الآن بهذه الخدمات.</p><button type="button">أظهر كل الفروع</button></div>
+      <p class="uv-cbrn-count" role="status" style="position:absolute;clip-path:inset(50%)"></p>
+      <small>محلّ ومدينة وأرقام من نسج الخيال، للعرض فقط.</small>
+    </div>
+    <div class="uv-cbrn-city">
+      <svg class="uv-cbrn-map" viewBox="0 -28 800 688" aria-hidden="true"></svg>
+      <div class="uv-cbrn-card">
+        <div class="uv-cbrn-top">
+          <div><h3></h3><p><span class="uv-cbrn-state"></span></p></div>
+          <a class="uv-cbrn-tel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 1l4 1 1 5-2.500 2a11 11 0 004 4l2-2.500 5 1 1 4q-1 4-5 4Q1 17 1 5q0-4 4-4z"/></svg><bdo dir="ltr"></bdo></a>
+        </div>
+        <div class="uv-cbrn-tabs" role="tablist" aria-label="تفاصيل الفرع">
+          <button type="button" role="tab" id="uv-t0" aria-controls="uv-p0">المواعيد</button>
+          <button type="button" role="tab" id="uv-t1" aria-controls="uv-p1">الطريق</button>
+          <button type="button" role="tab" id="uv-t2" aria-controls="uv-p2">راسل الفرع</button>
+        </div>
+        <div role="tabpanel" id="uv-p0" aria-labelledby="uv-t0"><ul class="uv-cbrn-week"></ul></div>
+        <div role="tabpanel" id="uv-p1" aria-labelledby="uv-t1">
+          <div class="uv-cbrn-trip"><p role="status"></p><div role="group" aria-label="وسيلة الوصول"><button type="button" data-by="car">بالسيارة</button><button type="button" data-by="foot">مشيًا</button></div></div>
+          <ol class="uv-cbrn-steps"></ol>
+        </div>
+        <div role="tabpanel" id="uv-p2" aria-labelledby="uv-t2">
+          <form class="uv-cbrn-form" novalidate>
+            <div><label for="uv-n">اسمك</label><input id="uv-n" name="who" autocomplete="name" aria-describedby="uv-ne"><em id="uv-ne"></em></div>
+            <div><label for="uv-c">جوالك أو بريدك</label><input id="uv-c" name="reach" aria-describedby="uv-ce"><em id="uv-ce"></em></div>
+            <div><label for="uv-m">رسالتك</label><textarea id="uv-m" name="text" aria-describedby="uv-me"></textarea><em id="uv-me"></em></div>
+            <button class="uv-cbrn-go">أرسل إلى الفرع</button>
+          </form>
+          <div class="uv-cbrn-done" role="status" tabindex="-1" hidden><p></p><button type="button" class="uv-cbrn-link">اكتب رسالة أخرى</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+const ZONE = "Asia/Riyadh";
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+/* hours: [open, close] on a 24 hour clock. 25 is one in the morning, the next day. Sunday first. */
+const all = (h, fri = h, sat = h) => [h, h, h, h, h, fri, sat];
+const BRANCHES = [
+  { name: "فرع الميناء", area: "رصيف القوارب", tel: "0105550141", has: ["park"], at: [3, 5], hours: all([[7, 23]], [[13.5, 24]]) },
+  { name: "فرع الحديقة", area: "أمام البوابة الشرقية", tel: "0105550142", has: ["park", "family"], at: [7, 2], hours: all([[8, 22]], [[13.5, 24]], [[8, 24]]) },
+  { name: "فرع السوق القديم", area: "ساحة النحّاسين", tel: "0105550143", has: ["family"], at: [1, 1], hours: all([[10, 13], [16.5, 23]], [[16, 24]]) },
+  { name: "فرع الطريق الدائري", area: "قرب مخرج المدينة", tel: "0105550144", has: ["park", "family", "drive"], at: [6, 6], hours: all([[5, 25]], [[13, 26]]) },
+];
+/* the way from the station, corner by corner, and in words */
+const START = [4, 3];
+const WAYS = [
+  { path: [[4, 3], [3, 3], [3, 5]], say: ["اخرج من المحطة غربًا إلى شارع الورّاقين.", "انعطف يسارًا واعبر الجسر العتيق.", "الفرع على الرصيف، بعد الجسر مباشرة."] },
+  { path: [[4, 3], [4, 2], [7, 2]], say: ["اخرج من المحطة شمالًا حتى جادة النخيل.", "انعطف يمينًا وسِر بمحاذاة الحديقة.", "الفرع أمام البوابة الشرقية."] },
+  { path: [[4, 3], [4, 2], [1, 2], [1, 1]], say: ["اخرج من المحطة شمالًا حتى جادة النخيل.", "انعطف يسارًا حتى آخر الجادة.", "ادخل السوق يمينًا، والفرع في الساحة."] },
+  { path: [[4, 3], [6, 3], [6, 6]], say: ["اخرج من المحطة شرقًا إلى شارع البيادر.", "انعطف يمينًا واعبر الجسر الجديد.", "الفرع على يمينك عند الطريق الدائري."] },
+];
+
+const box = document.querySelector(".uv-cbrn"), $ = (q) => box.querySelector(q), $$ = (q) => [...box.querySelectorAll(q)];
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const ar = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+const clock = (h) => { const m = Math.round((h % 1) * 60), t = Math.floor(h) % 24; return h === 24 ? "منتصف الليل" : ar(`${t % 12 || 12}:${String(m).padStart(2, "0")}`) + (t < 12 ? " ص" : " م"); };
+
+/* ---- time in the city ---- */
+function cityNow() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: ZONE, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday), h: +p.hour + p.minute / 60 };
+}
+function status(b, { day, h }) {
+  /* last night's hours may still be running after midnight */
+  const last = b.hours[(day + 6) % 7].find(([, to]) => h < to - 24), run = b.hours[day].find(([from, to]) => h >= from && h < to);
+  if (last || run) return { open: true, text: `مفتوح حتى ${clock(run ? run[1] : last[1] - 24)}` };
+  for (let i = 0; i < 8; i++) {
+    const next = b.hours[(day + i) % 7].find(([from]) => i || from > h);
+    if (next) return { open: false, text: `مغلق، يفتح ${i === 0 ? "اليوم" : i === 1 ? "غدًا" : "يوم " + DAYS[(day + i) % 7]} ${clock(next[0])}` };
+  }
+}
+
+/* ---- the city: a grid of streets, bent a little, filled with blocks ---- */
+let seed = 11;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const at = (u, v) => {
+  const x = (u - 4) * 98 + 13 * Math.sin(v * 0.8 + u * 0.25), y = (v - 3.500) * 92 + 15 * Math.sin(u * 0.65);
+  return [400 + x * 0.985 - y * 0.174, 330 + x * 0.174 + y * 0.985];
+};
+const pts = (list) => "M" + list.map(([x, y]) => x.toFixed(1) + " " + y.toFixed(1)).join("L");
+const line = (a, b) => Array.from({ length: 9 }, (_, i) => at(a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8));
+const BIG_U = [3, 6], BIG_V = [2, 6];              /* the wide streets; the two of BIG_U cross the river */
+const river = (u) => 4.050 + 0.340 * Math.sin(u * 0.9 + 0.6);
+const inPark = (u, v) => u >= 4 && u < 6 && v >= 0 && v < 2;
+
+function drawCity() {
+  const d = { block: "", shade: "", wallA: "", wallB: "", roof: "", roof2: "", vent: "", green: "" }, trees = [];
+  const tree = (u, v, r) => trees.push([...at(u, v), r]);
+  for (let v = -4; v < 13; v++) for (let u = -6; u < 14; u++) {
+    const gap = (n, big) => (big.includes(n) ? 0.160 : 0.080);
+    const a = u + gap(u, BIG_U), b = u + 1 - gap(u + 1, BIG_U), c = v + gap(v, BIG_V), e = v + 1 - gap(v + 1, BIG_V);
+    const q = (s, t) => at(a + (b - a) * s, c + (e - c) * t);
+    const mid = river(u + 0.5);
+    if (v + 1 > mid - 0.420 && v < mid + 0.420) { for (let i = 0; i < 4; i++) for (const k of [-1, 1]) { const w = u + 0.15 + i * 0.230; if (!BIG_U.some((n) => Math.abs(w - n) < 0.140)) tree(w, river(w) + k * 0.500, 6.500 + rnd() * 2); } continue; }
+    if (inPark(u, v)) continue;
+    d.block += pts([q(0, 0), q(1, 0), q(1, 1), q(0, 1)]) + "z";
+    if (rnd() < 0.090) { d.green += pts([q(0.04, 0.04), q(0.96, 0.04), q(0.96, 0.96), q(0.04, 0.96)]) + "z"; for (let i = 0; i < 9; i++) { const [s, t] = [0.150 + rnd() * 0.7, 0.150 + rnd() * 0.7]; tree(a + (b - a) * s, c + (e - c) * t, 6 + rnd() * 4); } continue; }
+    const cols = rnd() < 0.450 ? 2 : 3, rows = 2, cut = 0.3 + rnd() * 0.4;
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      if (rnd() < 0.100) { tree(a + ((b - a) * (i + 0.5)) / cols, c + (e - c) * (j ? 0.75 : 0.25), 7); continue; }
+      const s0 = i / cols + 0.035, s1 = (i + 1) / cols - 0.035, t0 = (j ? cut : 0) + 0.045, t1 = (j ? 1 : cut) - 0.045;
+      const foot = [q(s0, t0), q(s1, t0), q(s1, t1), q(s0, t1)], h = 4 + rnd() * rnd() * 20, top = foot.map(([x, y]) => [x - h * 0.45, y - h * 0.8]);
+      d.shade += pts(foot.map(([x, y]) => [x + h * 0.55, y + h * 0.28])) + "z";
+      d.wallA += pts([foot[3], foot[2], top[2], top[3]]) + "z";
+      d.wallB += pts([foot[1], foot[2], top[2], top[1]]) + "z";
+      d[rnd() < 0.22 ? "roof2" : "roof"] += pts(top) + "z";
+      if (h > 9) { const [o, p] = [top[0], top[2]], m = [(o[0] + p[0]) / 2, (o[1] + p[1]) / 2]; d.vent += `M${(m[0] - 4).toFixed(1)} ${(m[1] - 3).toFixed(1)}h7v5h-7z`; }
+    }
+  }
+  const stream = pts(Array.from({ length: 73 }, (_, i) => at(i / 4 - 4.500, river(i / 4 - 4.500))));
+  const bridge = (u) => { const v = river(u); return pts(line([u, v - 0.480], [u, v + 0.480])); };
+  const park = [];
+  for (let i = 0; i < 10; i++) park.push(at(4.150 + i * 0.190, 0.080)); for (let i = 0; i < 9; i++) park.push(at(5.830, 0.080 + i * 0.220)); for (let i = 9; i >= 0; i--) park.push(at(4.150 + i * 0.190, 1.830)); for (let i = 8; i >= 0; i--) park.push(at(4.120, 0.080 + i * 0.220));
+  for (let i = 0; i < 46; i++) { const u = 4.220 + rnd() * 1.520, v = 0.180 + rnd() * 1.550; if (Math.hypot((u - 5) * 1.1, v - 0.95) > 0.460) tree(u, v, 7 + rnd() * 5); }
+  trees.sort((p, q) => p[1] - q[1]);
+  const pond = at(5, 0.950), dome = at(1.500, 2.500), stop = at(...START);
+  const [lx, ly] = [dome[0], dome[1]];
+  const walk = (list) => pts(list.map(([u, v]) => at(u, v)));
+  const label = (u, v, along, text) => { const [p, q] = along ? [at(u, v - 0.3), at(u, v + 0.3)] : [at(u - 0.3, v), at(u + 0.3, v)], [x, y] = at(u, v); let r = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI; if (r > 90) r -= 180; return `<text class="uv-cbrn-road" transform="translate(${x} ${y}) rotate(${r})" y="5">${text}</text>`; };
+  return `
+  <path d="${stream}" fill="none" stroke="#e3dccf" stroke-width="86"/><path d="${stream}" fill="none" stroke="#8f9f9b" stroke-width="68"/><path d="${stream}" fill="none" stroke="#b4c5c1" stroke-width="64" transform="translate(1 4)"/>
+  <path d="${stream}" fill="none" stroke="#d7e2df" stroke-width="2" stroke-dasharray="26 40 10 60" transform="translate(0 -14)"/><path d="${stream}" fill="none" stroke="#d7e2df" stroke-width="2" stroke-dasharray="14 70 34 50" transform="translate(0 17)"/>
+  ${BIG_U.map((u) => `<path d="${bridge(u)}" fill="none" stroke="#5e6f6b" stroke-opacity=".5" stroke-width="28" transform="translate(9 8)"/><path d="${bridge(u)}" fill="none" stroke="#a5957f" stroke-width="30"/><path d="${bridge(u)}" fill="none" stroke="#f3efe8" stroke-width="23"/>`).join("")}
+  <path d="${d.block}" fill="#dfd7ca"/><path d="${d.green}" fill="#cbdaa0"/>
+  <path d="${pts(park)}z" fill="#c6d798" stroke="#b3c681" stroke-width="3" stroke-linejoin="round"/>
+  <path d="${walk([[4.150, 0.950], [5.830, 0.950]])}${walk([[5, 0.080], [5, 1.830]])}" stroke="#ece9d4" stroke-width="7" fill="none"/>
+  <g transform="translate(${pond}) rotate(10)"><ellipse rx="52" ry="40" fill="#ece9d4"/><ellipse rx="42" ry="31" fill="#8f9f9b"/><ellipse cx="1" cy="2.500" rx="41" ry="29" fill="#b4c5c1"/><path d="M-22 4q8-5 16 0M4-8q9-5 18 0" stroke="#fff" stroke-width="2" fill="none"/></g>
+  <path d="${d.shade}" fill="#38220f" opacity=".2"/><path d="${d.wallB}" fill="#a69682"/><path d="${d.wallA}" fill="#c0b29f"/><path d="${d.roof}" fill="#f0eae0"/><path d="${d.roof2}" fill="#e3d6c2"/><path d="${d.vent}" fill="#cdbfab"/>
+  ${trees.map(([x, y, r]) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><ellipse cx="${(r * 0.55).toFixed(1)}" cy="${(r * 0.5).toFixed(1)}" rx="${r.toFixed(1)}" ry="${(r * 0.8).toFixed(1)}" fill="#38220f" opacity=".2"/><circle r="${r.toFixed(1)}" fill="url(#uv-tree)"/></g>`).join("")}
+  <g transform="translate(${lx} ${ly})"><path d="M-24-22L30-14 40 22-18 26z" fill="#38220f" opacity=".25"/><path d="M-36-34L30-26 26 24-38 16z" fill="#e8dfd0"/><path d="M-38 16L26 24V31L-38 23z" fill="#b8a78f"/><circle cx="-8" cy="-8" r="22" fill="url(#uv-dome)"/><path d="M-8-31v-8" stroke="#8f7a5e" stroke-width="2"/><path d="M-6-47a5 5 0 102 7 4 4 0 01-2-7z" fill="#8f7a5e"/><path d="M18-62h12l2 74H16z" fill="#efe7d9"/><path d="M25-62h5l2 74h-7z" fill="#bcab93"/><path d="M14-46h20v5H14zM24-78l7 16H17z" fill="#8f7a5e"/></g>
+  ${label(0.300, 2, 0, "جادة النخيل")}${label(8.300, 2, 0, "جادة النخيل")}${label(6, 1, 1, "شارع البيادر")}${label(3, 6.600, 1, "شارع الورّاقين")}${label(4.500, 6, 0, "الطريق الدائري")}${label(5, 1.300, 0, "حديقة الكتّان")}
+  <path class="uv-cbrn-way" stroke="#38220f" stroke-width="13"/><path class="uv-cbrn-way" stroke="#b9d174" stroke-width="7"/>
+  <g transform="translate(${stop})"><circle r="17" fill="#38220f"/><path d="M-7-8H7V5H-7zM-7-2H7M-5 9l3-4M5 9L2 5" fill="none" stroke="#fff" stroke-width="2.200" stroke-linejoin="round"/><g class="uv-cbrn-pin" style="pointer-events:none"><text y="36">المحطة</text></g></g>
+  <g class="uv-cbrn-pins"></g>`;
+}
+$(".uv-cbrn-map").innerHTML = drawCity();
+
+const SHELL = `<ellipse cx="22" cy="46" rx="13" ry="4" fill="#1d0f04" opacity=".35"/><use href="#uv-nut" width="40" height="48"/>
+  <path class="uv-cbrn-l" d="M20 1C8 5 3 17 3 28c0 12 8 18 17 18 2-14 2-30 0-45z" fill="url(#uv-shell)" stroke="#8c6d45" stroke-width=".8"/><path class="uv-cbrn-r" d="M20 1c12 4 17 16 17 27 0 12-8 18-17 18-2-14-2-30 0-45z" fill="url(#uv-shell)" stroke="#8c6d45" stroke-width=".8"/>`;
+$(".uv-cbrn-pins").innerHTML = BRANCHES.map((b, i) => { const [x, y] = at(...b.at); return `<g class="uv-cbrn-pin" data-i="${i}" transform="translate(${x} ${y})"><g><g transform="translate(-20 -48)">${SHELL}</g></g><text y="24">${b.name.replace("فرع ", "")}</text></g>`; }).join("");
+$(".uv-cbrn-list").innerHTML = BRANCHES.map((b, i) => `<li><button type="button" data-i="${i}"><svg viewBox="0 0 40 48" overflow="visible" aria-hidden="true">${SHELL}</svg><b>${b.name}</b><span></span><i></i></button></li>`).join("");
+
+/* ---- state ---- */
+let pick = 1, by = "car", now = cityNow();
+const ways = $$(".uv-cbrn-way");
+const metres = BRANCHES.map((_, i) => { ways[0].setAttribute("d", route(i)); return Math.round((ways[0].getTotalLength() * 5.500) / 50) * 50; });
+function route(i) { const p = WAYS[i].path; return pts(p.slice(1).flatMap((c, k) => line(p[k], c))); }
+const minutes = (i, how) => Math.max(1, Math.round(metres[i] / (how === "car" ? 380 : 78)));
+const minWord = (n) => (n === 1 ? "دقيقة واحدة" : n === 2 ? "دقيقتان" : n <= 10 ? `${ar(n)} دقائق` : `${ar(n)} دقيقة`);
+
+/* days that share their hours share a line */
+function week(b, today) {
+  const rows = [];
+  DAYS.forEach((d, i) => {
+    const text = b.hours[i].map(([f, t]) => `${clock(f)} – ${clock(t)}`).join("، "), last = rows.at(-1);
+    if (last && last.text === text) { last.to = d; last.on ||= i === today; } else rows.push({ from: d, text, on: i === today });
+  });
+  const has = b.has.map((h) => $(`.uv-cbrn-want [value="${h}"]`).parentNode.textContent.trim()).join("، ");
+  return rows.map((r) => `<li${r.on ? ' class="is-today"' : ""}><span>${r.from}${r.to ? " إلى " + r.to : ""}${r.on ? " (اليوم)" : ""}</span><span>${r.text}</span></li>`).join("") + `<li><span>متوفّر هنا</span><span>${has}</span></li>`;
+}
+
+function times() {
+  now = cityNow();
+  $(".uv-cbrn-now b").textContent = `${DAYS[now.day]} ${clock(Math.round(now.h * 60) / 60)}`;
+  BRANCHES.forEach((b, i) => {
+    b.now = status(b, now);
+    $$(`[data-i="${i}"]`).forEach((el) => el.toggleAttribute("data-open", b.now.open));
+    $(`button[data-i="${i}"] span`).textContent = b.now.text;
+    $(`button[data-i="${i}"] i`).textContent = minWord(minutes(i, by));
+  });
+  const b = BRANCHES[pick], tag = $(".uv-cbrn-state");
+  tag.textContent = b.now.text;
+  tag.toggleAttribute("data-shut", !b.now.open);
+  $(".uv-cbrn-week").innerHTML = week(b, now.day);
+
+  narrow();
+}
+function narrow() {
+  const want = $$(".uv-cbrn-want :checked").map((c) => c.value);
+  let n = 0;
+  BRANCHES.forEach((b, i) => {
+    const fits = want.every((w) => (w === "now" ? b.now.open : b.has.includes(w)));
+    n += fits;
+    $(`button[data-i="${i}"]`).parentNode.hidden = !fits;
+    $(`.uv-cbrn-pin[data-i="${i}"]`).toggleAttribute("data-out", !fits);
+    b.fits = fits;
+  });
+  $(".uv-cbrn-none").hidden = n > 0;
+  $(".uv-cbrn-count").textContent = `عدد الفروع المناسبة: ${ar(n)}`;
+  if (n && !BRANCHES[pick].fits) choose(BRANCHES.findIndex((b) => b.fits));
+}
+function trip() {
+  const km = metres[pick] < 1000 ? `${ar(metres[pick])} متر` : `${ar((metres[pick] / 1000).toFixed(1)).replace(".", "٫")} كم`;
+  $(".uv-cbrn-trip p").innerHTML = `<b>${minWord(minutes(pick, by))}</b> من المحطة، ${km}`;
+  $$("[data-by]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.by === by)));
+  BRANCHES.forEach((_, i) => { $(`button[data-i="${i}"] i`).textContent = minWord(minutes(i, by)); });
+}
+function choose(i) {
+  const b = BRANCHES[(pick = i)];
+  $$(".uv-cbrn-list button").forEach((el) => el.setAttribute("aria-pressed", String(+el.dataset.i === i)));
+  $$(".uv-cbrn-pins > g").forEach((el) => el.toggleAttribute("data-on", +el.dataset.i === i));
+  $(".uv-cbrn-pins").append($(`.uv-cbrn-pins > [data-i="${i}"]`));
+  $("h3").textContent = `${b.name}، ${b.area}`;
+  $(".uv-cbrn-tel").href = "tel:" + b.tel;
+  $(".uv-cbrn-tel bdo").textContent = ar(b.tel.replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3"));
+  $(".uv-cbrn-steps").innerHTML = WAYS[i].say.map((s) => `<li>${s}</li>`).join("");
+
+  ways.forEach((w) => {
+    w.setAttribute("d", route(i));
+    const L = w.getTotalLength();
+    w.style.strokeDasharray = L;
+    if (!still.matches) w.animate({ strokeDashoffset: [L, 0] }, { duration: 700, easing: "ease-in-out" });
+  });
+  trip();
+  times();
+}
+
+/* ---- tabs ---- */
+const tabs = $$("[role=tab]"), panels = $$("[role=tabpanel]");
+function tab(i, focus) {
+  tabs.forEach((t, n) => { t.setAttribute("aria-selected", String(n === i)); t.tabIndex = n === i ? 0 : -1; panels[n].hidden = n !== i; });
+  if (focus) tabs[i].focus();
+}
+tabs.forEach((t, i) => {
+  t.addEventListener("click", () => tab(i));
+  t.addEventListener("keydown", (e) => { const by = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (by) { e.preventDefault(); tab((i + by + 3) % 3, true); } });
+});
+
+/* ---- message ---- */
+const form = $("form"), done = $(".uv-cbrn-done");
+const checks = {
+  who: (v) => (v ? "" : "اكتب اسمك لنعرف من نجيب."),
+  reach: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) || v.replace(/[^\d٠-٩]/g, "").length >= 9 ? "" : v ? "تحقّق منه: رقم من تسع خانات أو أكثر، أو بريد فيه @." : "نحتاج إلى رقم أو بريد لنردّ عليك."),
+  text: (v) => (v.length > 4 ? "" : "اكتب سؤالك في سطر أو سطرين."),
+};
+const check = (k) => { const el = form.elements[k], msg = checks[k](el.value.trim()); el.setAttribute("aria-invalid", String(!!msg)); el.nextElementSibling.textContent = msg; return !msg; };
+Object.keys(checks).forEach((k) => form.elements[k].addEventListener("input", (e) => e.target.getAttribute("aria-invalid") === "true" && check(k)));
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const wrong = Object.keys(checks).filter((k) => !check(k)), b = BRANCHES[pick];
+  if (wrong.length) return form.elements[wrong[0]].focus();
+  /* send new FormData(form) to your own server here */
+  done.firstChild.textContent = `شكرًا ${form.who.value.trim()}. هذه نسخة للعرض فلم يُرسل شيء، وفي الموقع الحقيقي يصل كلامك إلى ${b.name} ${b.now.open ? "الآن، فهو مفتوح." : "ويُقرأ حين يفتح أبوابه."}`;
+  form.hidden = true; done.hidden = false; done.focus();
+});
+done.lastElementChild.addEventListener("click", () => { form.hidden = false; done.hidden = true; form.text.value = ""; form.text.focus(); });
+
+$$("button[data-i], .uv-cbrn-pins > g").forEach((el) => el.addEventListener("click", () => {
+  if (!BRANCHES[el.dataset.i].fits) { $$(".uv-cbrn-want input").forEach((c) => { c.checked = false; }); }
+  choose(+el.dataset.i);
+}));
+$$(".uv-cbrn-want input").forEach((c) => c.addEventListener("change", narrow));
+$(".uv-cbrn-none button").addEventListener("click", () => { $$(".uv-cbrn-want input").forEach((c) => { c.checked = false; }); narrow(); $(".uv-cbrn-want input").focus(); });
+$$("[data-by]").forEach((b) => b.addEventListener("click", () => { by = b.dataset.by; trip(); }));
+
+tab(0);
+choose(pick);
+setInterval(() => { if (!document.hidden) times(); }, 20000);
+</script>
+</body>
+</html>

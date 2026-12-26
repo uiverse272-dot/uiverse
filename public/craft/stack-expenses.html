@@ -1,0 +1,463 @@
+<!doctype html>
+<!-- Shared expenses pile — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A household's week of spending as a pile of pastel cards. Drag or scroll and the cards tuck under each other, tap a face
+     to see one person's share, switch to the month to pick another week, and open a card to print its receipt and split it
+     evenly or item by item. The plus turns a new expense into a card that drops onto the pile. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shared expenses</title>
+<style>
+  :root { --paper: #f4f0f1; --ink: #17141a; --soft: #6b6570; --sans: "Helvetica Neue", "Inter", Helvetica, Arial, system-ui, sans-serif; --bounce: cubic-bezier(.3, 1.5, .5, 1); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--paper); color: var(--ink); font: 400 15px/20px var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; border: 0; background: none; }
+  button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  ul { list-style: none; }
+  svg { display: block; }
+  :focus-visible { outline: 2.5px solid currentColor; outline-offset: 2px; }
+  .i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .phone { position: relative; height: 100%; max-width: 430px; margin: 0 auto; overflow: hidden; overflow: clip; background: var(--paper); user-select: none; -webkit-user-select: none; }
+  .status { position: absolute; inset: 0 0 auto; z-index: 90; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0 30px; font-size: 15px; font-weight: 600; pointer-events: none; }
+  .status span { display: flex; gap: 6px; align-items: center; }
+  .status svg { fill: currentColor; }
+  .bar { position: absolute; z-index: 1; inset: 48px 16px auto; height: 52px; display: flex; align-items: center; justify-content: space-between; }
+  .who { display: flex; align-items: center; }
+  .face { width: 44px; height: 44px; border-radius: 50%; margin-right: -8px; box-shadow: 0 0 0 2.5px var(--paper); transition: transform .3s var(--bounce), opacity .2s, box-shadow .2s, margin .3s var(--bounce); }
+  .face svg, .pal svg { width: 100%; height: 100%; border-radius: 50%; }
+  .who.one .face { opacity: .4; }
+  .who.one .face[aria-pressed="true"] { opacity: 1; transform: scale(1.08); margin-inline: 6px 2px; box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 5px var(--ink); z-index: 1; }
+  .circ { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #e6e0e4; transition: transform .25s var(--bounce); }
+  .circ:active { transform: scale(.92); }
+  .who .circ { margin-left: 22px; }
+  .bar > .circ { background: none; }
+  .bar > .circ .i { transition: transform .35s var(--bounce); }
+  .bar > .circ[aria-pressed="true"] .i { transform: rotate(180deg); }
+  .head { position: absolute; inset: 108px 20px auto; height: 142px; }
+  .head p { font-size: 18px; line-height: 24px; color: var(--soft); }
+  h1 { font-size: 84px; line-height: 88px; font-weight: 400; letter-spacing: -.055em; margin-left: -4px; }
+  .sw { position: absolute; right: -4px; top: -4px; display: flex; background: #e6e0e4; border-radius: 22px; padding: 2px; }
+  .sw button { height: 40px; padding: 0 14px; border-radius: 20px; font-size: 14px; font-weight: 500; transition: background .2s, color .2s; }
+  .sw [aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .sum { position: absolute; right: 0; bottom: 34px; text-align: right; font-size: 14px; line-height: 18px; color: var(--soft); }
+  .sum b { display: block; font-size: 24px; line-height: 30px; font-weight: 400; letter-spacing: -.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  .pile { position: absolute; inset: 0; pointer-events: none; }
+  .phone, .top { touch-action: none; }
+  .card { position: absolute; left: 4px; right: 4px; top: 0; height: 100%; border-radius: 32px 32px 0 0; background: var(--bg); color: var(--fg); transform-origin: 50% 0; will-change: transform; overflow: hidden; overflow: clip; pointer-events: auto; box-shadow: 0 -1px 0 .5px rgba(255, 255, 255, .3); }
+  .pink { --bg: #f1c8e2; --fg: #45112f; --dim: #713a59; --dot: #dfabcb; } .butter { --bg: #f0ec93; --fg: #35330a; --dim: #5f5b18; --dot: #dcd666; }
+  .violet { --bg: #a58af0; --fg: #160a3d; --dim: #2d1b68; --dot: #8f71e2; } .sky { --bg: #c3d2f8; --fg: #0f214a; --dim: #3b4f80; --dot: #a4b9ec; }
+  .coral { --bg: #ff9f80; --fg: #481203; --dim: #6b2510; --dot: #f38462; } .mint { --bg: #b7e6c6; --fg: #0b3520; --dim: #2c5d43; --dot: #92d1a8; }
+  .sand { --bg: #e7d6bf; --fg: #38260f; --dim: #664f31; --dot: #d3bc9c; }
+  .top { position: absolute; inset: 0 0 auto; width: 100%; height: 132px; text-align: left; border-radius: 32px 32px 0 0; }
+  .top:focus-visible, .pull:focus-visible { outline-offset: -5px; }
+  .tags { position: absolute; left: 10px; top: 10px; display: flex; }
+  .mark, .pal { width: 44px; height: 44px; border-radius: 50%; flex: none; }
+  .mark { display: grid; place-items: center; background: var(--dot); }
+  .mark svg { width: 24px; height: 24px; fill: var(--fg); overflow: visible; }
+  .pal { margin-left: -6px; box-shadow: 0 0 0 2px var(--bg); }
+  .days { display: flex; align-items: flex-end; gap: 5px; height: 40px; margin: 4px 0 0 8px; }
+  .days i { width: 13px; border-radius: 7px; background: var(--fg); }
+  .days i.nil { background: var(--dot); }
+  .badge { position: absolute; right: 14px; top: 17px; height: 30px; padding: 0 12px; border-radius: 15px; background: var(--dot); font-size: 13px; line-height: 30px; font-weight: 500; }
+  .line { position: absolute; inset: 70px 16px auto; display: grid; grid-template-columns: 1fr auto; column-gap: 10px; }
+  .line small { font-size: 14px; line-height: 18px; color: var(--dim); }
+  .line b { font-size: 23px; line-height: 29px; font-weight: 400; letter-spacing: -.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line :nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .body { position: absolute; inset: 132px 0 62px; padding: 0 12px 150px; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; visibility: hidden; }
+  .open .body, .open .pull { visibility: visible; }
+  .pull { position: absolute; right: 10px; top: 10px; background: var(--dot); visibility: hidden; }
+  .open .badge { opacity: 0; }
+  .grip { position: absolute; inset: 0 0 auto; height: 132px; touch-action: none; cursor: grab; display: none; }
+  .open .grip { display: block; } .open .top { pointer-events: none; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; background: var(--dot); border-radius: 23px; padding: 3px; margin-bottom: 12px; }
+  .modes button { height: 40px; border-radius: 20px; font-size: 15px; font-weight: 500; }
+  .modes [aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .slot { height: 8px; border-radius: 4px; background: var(--fg); margin: 0 2px; }
+  .print { overflow: hidden; margin: -4px 12px 0; }
+  .bill { background: #fffdfa; color: #221e24; padding: 18px 14px 26px; transform: translateY(-102%); transition: transform .35s ease-in;
+    --z: conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg); -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 7px) no-repeat, linear-gradient(45deg, #0000 50%, #000 0) 0 100% / 14px 14px repeat-x, linear-gradient(-45deg, #0000 50%, #000 0) 0 100% / 14px 14px repeat-x; mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 7px) no-repeat, linear-gradient(135deg, #000 50%, #0000 0) 0 100% / 14px 7px repeat-x, linear-gradient(225deg, #000 50%, #0000 0) 0 100% / 14px 7px repeat-x; }
+  .open .bill { transform: none; transition: transform .8s cubic-bezier(.25, .9, .3, 1.04) .16s; }
+  .bill header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1.5px dashed #cfc8c4; font-size: 14px; }
+  .payer { min-height: 40px; padding: 0 12px; margin: -6px -6px -6px 0; border-radius: 20px; background: #f1ecea; font-weight: 500; }
+  .bill ul { padding-top: 5px; }
+  .bill li { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; min-height: clamp(34px, 5vh, 44px); font-size: 15px; }
+  .bill li span:nth-child(2) { font-variant-numeric: tabular-nums; }
+  .bill li.sumup { border-top: 1.5px dashed #cfc8c4; margin-top: 6px; padding-top: 6px; font-weight: 600; font-size: 17px; }
+  .picks { grid-column: 1 / -1; display: flex; gap: 4px; padding-bottom: 6px; }
+  .pick { width: 40px; height: 40px; padding: 4px; border-radius: 50%; transition: transform .25s var(--bounce), opacity .2s; }
+  .pick svg { width: 32px; height: 32px; border-radius: 50%; }
+  .pick[aria-pressed="false"] { opacity: .32; transform: scale(.82); filter: grayscale(1); }
+  .shares { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: clamp(10px, 2.2vh, 22px); }
+  .share { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 4px 0 6px; border-radius: 18px; font-size: 14px; line-height: 18px; }
+  .share svg { width: 50px; height: 50px; border-radius: 50%; margin-bottom: 6px; transition: transform .3s var(--bounce), box-shadow .2s; box-shadow: 0 0 0 2.5px var(--bg), 0 0 0 4.5px var(--fg); }
+  .share b { font-weight: 500; font-size: 16px; line-height: 20px; font-variant-numeric: tabular-nums; }
+  .share[aria-pressed="false"] svg { box-shadow: none; transform: scale(.86); filter: grayscale(1); opacity: .5; }
+  .act { isolation: isolate; position: absolute; inset: auto 12px 82px; display: flex; gap: 8px; visibility: hidden; transform: translateY(150px); transition: transform .5s var(--bounce), visibility 0s .5s; }
+  .open .act { visibility: visible; transform: none; transition-delay: .12s, 0s; }
+  .go { flex: 1; height: 56px; border-radius: 28px; background: var(--fg); color: var(--bg); font-size: 17px; font-weight: 500; transition: transform .25s var(--bounce); font-variant-numeric: tabular-nums; }
+  .go.done { background: var(--dot); color: var(--fg); }
+  .go:active { transform: scale(.97); }
+  .bin { width: 56px; height: 56px; background: var(--dot); }
+  .act::before { content: ""; position: absolute; z-index: -1; inset: -26px -12px -90px; background: linear-gradient(transparent, var(--bg) 26px); }
+
+  .sheet { position: absolute; z-index: 60; left: 4px; right: 4px; top: 48px; height: calc(100% - 48px); border-radius: 32px 32px 0 0; background: var(--bg); color: var(--fg); padding: 10px 12px 30px; display: flex; flex-direction: column; visibility: hidden; will-change: transform; transition: background .25s, color .25s; }
+  .shade { position: absolute; inset: 0; z-index: 55; background: var(--paper); opacity: 0; visibility: hidden; }
+  .sheet h2 { font-size: 18px; font-weight: 500; line-height: 44px; padding-left: 8px; }
+  .sheet .pull { visibility: inherit; }
+  .amount { flex: 1 1 70px; min-height: 64px; display: flex; align-items: center; justify-content: center; font-size: 78px; line-height: 1; font-weight: 400; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+  .amount span { transition: transform .2s var(--bounce); } .amount.nope { animation: nope .35s; }
+  .kinds { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; margin-bottom: 10px; }
+  .kinds .mark { transition: transform .25s var(--bounce); }
+  .kinds .mark[aria-pressed="true"] { background: var(--fg); transform: scale(1.06); } .kinds [aria-pressed="true"] svg { fill: var(--bg); }
+  .field { height: 48px; border-radius: 24px; background: var(--dot); padding: 0 18px; font-size: 17px; width: 100%; user-select: text; -webkit-user-select: text; }
+  .field::placeholder { color: var(--fg); opacity: 1; }
+  .rowed { display: flex; justify-content: space-between; margin: 10px 0; }
+  .wd { width: 42px; height: 42px; border-radius: 50%; font-size: 15px; font-weight: 500; }
+  .wd[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .split { display: flex; align-items: center; justify-content: space-between; padding-left: 8px; margin-bottom: 6px; }
+  .split div { display: flex; gap: 2px; } .split .pick { width: 44px; height: 44px; } .split .pick svg { width: 36px; height: 36px; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .keys button { height: clamp(42px, 6.4vh, 56px); font-size: 26px; font-weight: 400; border-radius: 28px; display: grid; place-items: center; }
+  .keys button:active { background: var(--dot); }
+  .sheet .go { flex: none; margin-top: 8px; }
+  .toast { position: absolute; z-index: 95; inset: auto 16px 34px; min-height: 52px; border-radius: 26px; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 20px; transform: translateY(110px); visibility: hidden; transition: transform .45s var(--bounce), visibility 0s .45s; }
+  .toast.on { transform: none; visibility: visible; transition-delay: 0s; }
+  .toast button { height: 42px; padding: 0 16px; border-radius: 21px; background: #fff; color: var(--ink); font-weight: 500; }
+  .home-bar { position: absolute; z-index: 96; left: 50%; bottom: 9px; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--ink); pointer-events: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .none { position: absolute; inset: 300px 30px auto; text-align: center; color: var(--soft); font-size: 17px; line-height: 24px; }
+
+  /* the marks never sit quite still */
+  .a-arc { animation: arc 2.4s infinite; } .a-arc.b { animation-delay: .3s; } .a-flame { animation: flame 1.1s infinite alternate ease-in-out; transform-origin: 12px 21px; }
+  .a-stick { animation: stick 2.6s infinite ease-in-out; transform-origin: 12px 17px; } .a-steam { animation: steam 2.6s infinite ease-in-out; } .a-ride { animation: ride 1.3s infinite ease-in-out; } .a-leaf { animation: stick 3.6s infinite ease-in-out; transform-origin: 12px 21px; }
+  @keyframes arc { 0%, 60%, 100% { opacity: 1; } 25% { opacity: .2; } }
+  @keyframes flame { from { transform: scale(1, .92) skewX(-4deg); } to { transform: scale(.94, 1.06) skewX(5deg); } }
+  @keyframes stick { 0%, 100% { transform: rotate(-13deg); } 50% { transform: rotate(13deg); } }
+  @keyframes steam { 0%, 100% { transform: translateY(1px); opacity: .5; } 50% { transform: translateY(-1.5px); opacity: 1; } }
+  @keyframes ride { 0%, 100% { transform: none; } 50% { transform: translateY(-1px); } }
+  @keyframes nope { 25% { transform: translateX(-9px); } 75% { transform: translateX(9px); } }
+  @media (max-height: 700px) { .sheet { top: 40px; height: calc(100% - 40px); padding-bottom: 22px; } .amount { font-size: 58px; min-height: 52px; } .kinds { margin-bottom: 6px; } .rowed { margin: 5px 0; } .sheet .go { height: 50px; margin-top: 4px; } .field { height: 44px; } }
+  @media (max-width: 350px) { .kinds .mark { width: 40px; height: 40px; } h1 { font-size: 58px; } .sum b { font-size: 21px; } .wd { width: 40px; height: 40px; } .sw button { padding: 0 11px; } .line b { font-size: 21px; } .face, .who .circ { width: 40px; height: 40px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="status" aria-hidden="true"><span>9:41</span><span><svg width="18" height="12" viewBox="0 0 18 12"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" width="3" height="12" rx="1"/></svg><svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 9.2l2 2a2.8 2.8 0 0 0-4 0zM8.5 5.6c1.7 0 3.2.7 4.4 1.7l1.4-1.5a8.3 8.3 0 0 0-11.6 0l1.4 1.5c1.2-1 2.7-1.7 4.4-1.7zM8.5 2c2.7 0 5 1 6.8 2.7L16.7 3.2A11.9 11.9 0 0 0 .3 3.2l1.4 1.5A9.9 9.9 0 0 1 8.5 2z"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect width="23" height="12" rx="3.5"/><rect x="24.5" y="4" width="1.5" height="4" rx=".7"/></svg></span></div>
+  <div class="head" id="head">
+    <p id="range"></p><h1 id="title">Week</h1>
+    <div class="sum"><b id="total"></b><span id="mine"></span></div>
+  </div>
+  <div class="bar" id="bar">
+    <div class="who" id="who" role="group" aria-label="Show one person"></div>
+    <button type="button" class="circ" id="tuck" aria-label="Show every card" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+  </div>
+  <main class="pile" id="pile" aria-label="Expenses"></main>
+  <div class="shade" id="shade"></div>
+  <form class="sheet butter" id="sheet" role="dialog" aria-modal="true" aria-labelledby="new-h" novalidate>
+    <h2 id="new-h">New expense</h2>
+    <button type="button" class="circ pull" id="close-new" aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <output class="amount" id="amount" aria-live="polite"><span>$0</span></output>
+    <div class="kinds" id="kinds" role="group" aria-label="Kind"></div>
+    <input class="field" id="place" type="text" maxlength="22" autocomplete="off" aria-label="Where was it" placeholder="Where was it?">
+    <div class="rowed" id="wds" role="group" aria-label="Day"></div>
+    <div class="split"><span>Split with</span><div id="with" role="group" aria-label="Split with"></div></div>
+    <div class="keys" id="keys"></div>
+    <button type="submit" class="go">Drop it on the pile</button>
+  </form>
+  <div class="toast" id="toast" role="status"><span></span><button type="button">Undo</button></div>
+  <div class="home-bar" aria-hidden="true"></div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const { min, max, abs, exp, round, sqrt } = Math;
+  const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+  const cash = (n) => "$" + (n % 1 > .004 ? n.toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ",") : round(n).toLocaleString("en-US"));
+  const safe = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const phone = $("phone"), pile = $("pile");
+
+  /* ---------- people, drawn ---------- */
+  const HAIR = {
+    long: ['<path d="M11 40C8 22 11 6 24 6s16 16 13 34z"/>', '<path d="M14 22c0-9 4-13 10-13s10 4 10 13c-2-5-6-8-9-9-2 4-6 7-11 9z"/>'],
+    crop: ["", '<path d="M13.5 21C12 11 17 6 25 6c7 0 11 5 9.5 15-.8-3-1.9-5-3-6-5 1-10 .6-14-1.2-2 1.7-3.2 4-4 7.2z"/>'],
+    curls: ['<circle cx="13" cy="19" r="6"/><circle cx="35" cy="19" r="6"/><circle cx="13" cy="26" r="4.5"/><circle cx="35" cy="26" r="4.5"/>', '<circle cx="16" cy="12.5" r="5.5"/><circle cx="24" cy="9.5" r="6"/><circle cx="32" cy="12.5" r="5.5"/>'],
+    bun: ['<circle cx="24" cy="5.5" r="5"/>', '<path d="M13.8 21C13 12 17 8.5 24 8.5S35 12 34.2 21c-1.7-5-5-7.5-10.2-7.5S15.5 16 13.8 21z"/>']
+  };
+  const drawFace = (p) => `<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${p.back}"/><g fill="${p.hair}">${HAIR[p.cut][0]}</g><path d="M4 50c2-9 10-13 20-13s18 4 20 13z" fill="${p.top}"/><path d="M19.5 29h9v8.5c-2.5 3.2-6.5 3.2-9 0z" fill="${p.shade}"/><ellipse cx="24" cy="22" rx="9.8" ry="11.5" fill="${p.skin}"/><path d="M24 10.5c5.4 0 9.8 5.2 9.8 11.5S29.4 33.5 24 33.5c4.5-3 6-7 6-11.5s-2-9-6-11.5z" fill="${p.shade}" opacity=".55"/>${p.beard ? `<path d="M14.3 23c0 7.5 4 11.5 9.7 11.5s9.7-4 9.7-11.5c-1 3-2.5 4.3-4.7 4.3-2.5-1.2-7.5-1.2-10 0-2.2 0-3.7-1.3-4.7-4.3z" fill="${p.hair}"/>` : ""}<g fill="${p.hair}">${HAIR[p.cut][1]}</g><g fill="#241a1a"><ellipse cx="20" cy="22" rx="1.1" ry="1.4"/><ellipse cx="28" cy="22" rx="1.1" ry="1.4"/></g><path d="M17.8 18.8c1.2-.8 2.6-.9 3.8-.4M26.4 18.4c1.2-.5 2.6-.4 3.8.4M24 22.5l-.9 3.2h1.6" stroke="#241a1a" stroke-opacity=".6" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M20.8 28.6c1.9 1.7 4.5 1.7 6.4 0" stroke="${p.beard ? "#f3d6c4" : "#8a3a35"}" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>`;
+  const PEOPLE = [
+    { id: "you", name: "You", cut: "long", skin: "#e0a97f", shade: "#c1855c", hair: "#2a1a1c", top: "#f4603e", back: "#ffd9b8" },
+    { id: "tomas", name: "Tomas", cut: "crop", beard: 1, skin: "#f0c5a3", shade: "#d69d78", hair: "#6b3a1e", top: "#20408f", back: "#b9d2f5" },
+    { id: "wren", name: "Wren", cut: "curls", skin: "#8a5638", shade: "#6b3e26", hair: "#1c1215", top: "#f3c11d", back: "#d9c6f7" },
+    { id: "ilse", name: "Ilse", cut: "bun", skin: "#f6d2b8", shade: "#dfae8e", hair: "#c9692c", top: "#157a5b", back: "#c9ecd3" }
+  ];
+  const by = Object.fromEntries(PEOPLE.map((p) => [p.id, { ...p, svg: drawFace(p) }])), ids = PEOPLE.map((p) => p.id);
+
+  /* ---------- shops and their marks, all invented ---------- */
+  const KINDS = {
+    play: { name: "Games", tone: "pink", svg: '<rect x="4" y="16" width="16" height="6" rx="3"/><g class="a-stick"><path d="M10.9 6h2.2v11h-2.2z"/><circle cx="12" cy="5" r="4"/></g><circle cx="17.5" cy="14" r="1.7"/>' },
+    shop: { name: "Groceries", tone: "butter", svg: '<g class="a-leaf"><path d="M12 22C4 18 3 10 4 4c6 0 10 4 9 12z"/><path d="M12.5 22c-1-6 2-11 8-12 1 6-2 11-8 12z"/></g>' },
+    sound: { name: "Music", tone: "violet", svg: '<circle cx="6" cy="18" r="3.5"/><g fill="none" stroke="var(--fg)" stroke-width="2.8" stroke-linecap="round"><path class="a-arc" d="M7 10.5a8 8 0 0 1 7 7"/><path class="a-arc b" d="M8 4.3A14.5 14.5 0 0 1 20.3 17"/></g>' },
+    eat: { name: "Food", tone: "sky", svg: '<path class="a-flame" d="M12.5 1.5c1 4.5 7 7 7 13a7.5 7.5 0 0 1-15 0c0-3 1.7-5 3-6.5.3 1.6 1 2.6 2 3.2 0-3.7.8-6.7 3-9.7zM12 21a3.2 3.2 0 0 0 3.2-3.2c0-2-1.7-2.8-2.2-4.6-2.3 1.5-4.2 2.8-4.2 4.8A3.1 3.1 0 0 0 12 21z" fill-rule="evenodd"/>' },
+    trip: { name: "Travel", tone: "coral", svg: '<g class="a-ride"><path d="M7 2.5h10a3 3 0 0 1 3 3V16a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5.5a3 3 0 0 1 3-3zM6.5 6v5h11V6zM8 13.3a1.5 1.5 0 1 0 .01 0zM16 13.3a1.5 1.5 0 1 0 .01 0z" fill-rule="evenodd"/></g><path d="M7 20h2l-1.5 3h-2.3zM17 20h-2l1.5 3h2.3z"/>' },
+    cafe: { name: "Coffee", tone: "mint", svg: '<path d="M3 10h14v1.5h1.5a3.7 3.7 0 0 1 0 7.5H16a6 6 0 0 1-5 3H9a6 6 0 0 1-6-6zm14 3.5V17h1.3a1.7 1.7 0 0 0 0-3.5z" fill-rule="evenodd"/><path class="a-steam" d="M7 7.5c-1.5-2 1.5-3 0-5.5M12 7.5c-1.5-2 1.5-3 0-5.5" fill="none" stroke="var(--fg)" stroke-width="2" stroke-linecap="round"/>' },
+    home: { name: "Home", tone: "sand", svg: '<path d="M12 2l10 8.5-1.7 2L19 11.4V21H5v-9.6l-1.3 1.1-1.7-2zm-2.5 19h5v-6.5h-5z" fill-rule="evenodd"/>' }
+  };
+  const DAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  let uid = 0;
+  const bill = (day, kind, place, paid, who, items, state = "") => ({ id: ++uid, day, kind, place, paid, who: who.split(" "), mode: "even", state, items: items.map(([n, p, w]) => ({ n, p, who: (w || who).split(" ") })) });
+  const ALL = "you tomas wren ilse";
+  const WEEKS = [
+    { range: "1 to 7 June", list: [bill(0, "home", "Brightside Power", "you", ALL, [["Electricity, May", 92.4]], "Settled"), bill(2, "eat", "Bao Harbour", "wren", "you wren", [["Pork bao, 4", 18], ["Greens", 7.5], ["Jasmine tea", 5]], "Settled"), bill(4, "shop", "Fennel & Rye", "ilse", ALL, [["Vegetables", 31.2], ["Bread and eggs", 14.6], ["Washing powder", 12.9]], "Settled"), bill(5, "play", "Pins & Lanes", "tomas", "you tomas ilse", [["Two lanes", 44], ["Shoes, 3", 12]], "Settled")] },
+    { range: "8 to 14 June", list: [bill(1, "cafe", "Kettle Yard", "you", "you ilse", [["Flat white, 2", 8.4], ["Lemon cake", 5.2]], "Settled"), bill(3, "shop", "Fennel & Rye", "you", ALL, [["Vegetables", 28.7], ["Pasta and rice", 12.1], ["Coffee beans", 16]], "Settled"), bill(5, "trip", "Pedal Pool", "wren", "you wren", [["Bikes, half a day", 38]], "Settled"), bill(5, "eat", "Casa Lumbre", "tomas", ALL, [["Taco plates, 4", 52], ["Corn, 2", 13], ["Lime soda, 4", 16]], "Settled"), bill(6, "home", "Mopp & Son", "ilse", ALL, [["Window cleaning", 60]], "Settled")] },
+    { range: "15 to 21 June", list: [
+      bill(0, "play", "Pixel Attic", "you", "you tomas", [["Rally game", 49.5], ["Second pad", 35, "tomas"]]),
+      bill(1, "shop", "Fennel & Rye", "you", ALL, [["Vegetables", 34.2], ["Salmon, 4", 41.8, "you tomas ilse"], ["Oat milk, 6", 14.4, "wren"], ["Wine", 27, "tomas ilse"]]),
+      bill(2, "sound", "Loop Radio Family", "ilse", ALL, [["June, four seats", 22]]),
+      bill(4, "eat", "Casa Lumbre", "you", "you wren", [["Taco plate", 13.5, "wren"], ["Fish tacos", 15.5, "you"], ["Corn to share", 6.5], ["Lime soda, 2", 8]]),
+      bill(5, "trip", "Halden Rail", "tomas", "you tomas ilse", [["Coast returns, 3", 78.3], ["Seats by the window", 9]]),
+      bill(6, "cafe", "Kettle Yard", "you", "you ilse tomas", [["Flat white, 3", 12.6], ["Cardamom bun, 2", 8.4, "ilse tomas"]]) ] },
+    { range: "22 to 28 June", list: [bill(0, "home", "Brightside Power", "you", ALL, [["Electricity, June", 88.1]]), bill(2, "play", "Moth Cinema", "ilse", "you ilse", [["Tickets, 2", 27], ["Popcorn", 7.5]])] }
+  ];
+  const cost = (b) => b.items.reduce((n, i) => n + i.p, 0);
+  const share = (b, p) => b.mode === "even" ? (b.who.includes(p) ? cost(b) / b.who.length : 0) : b.items.reduce((n, i) => n + (i.who.includes(p) ? i.p / i.who.length : 0), 0);
+  const sharing = (b) => b.mode === "even" ? b.who : ids.filter((p) => share(b, p) > 0);
+
+  /* ---------- springs ---------- */
+  const spring = (x, k = 260, c = 26) => ({ x, v: 0, to: x, k, c });
+  const aim = (s, to) => { s.to = to; if (still.matches) { s.x = to; s.v = 0; } wake(); };
+  const step = (s, dt) => { // returns true while it is still moving
+    for (let n = 4, h = dt / n; n--;) { s.v += (s.k * (s.to - s.x) - s.c * s.v) * h; s.x += s.v * h; }
+    if (abs(s.v) < .02 && abs(s.to - s.x) < .02) { s.x = s.to; s.v = 0; return false; } return true;
+  };
+
+  /* ---------- the pile ---------- */
+  let H = 844, mode = "week", at = 2, person = null, cards = [], active = null, tight = false, held = null, moved = false;
+  const roll = spring(0, 190, 27), squeeze = spring(0, 210, 21), out = spring(0, 230, 24), STICK = 104, HEAD = 262;
+  const shown = () => cards.filter((c) => !c.off);
+  const strip = () => mix(132, clamp((H - STICK - 160) / max(1, shown().length - 1), 62, 88), clamp(squeeze.x, 0, 1.1));
+  const reach = () => max(0, HEAD + (shown().length - 1) * strip() - (H - 232)) * (1 - clamp(squeeze.to)) + (tight ? HEAD - STICK - 6 : 0);
+
+  function build(from) { // from: "up" cards arrive from below, a card id: that card falls from where the sheet was
+    for (const c of cards) if (!c.gone) { c.gone = true; c.y.to = H + 80; c.el.inert = true; c.el.classList.remove("open"); }
+    const fresh = mode === "week" ? WEEKS[at].list.map((b) => ({ b })) : WEEKS.map((w, i) => ({ w, i }));
+    leaving.push(...cards); cards = fresh.map((c, i) => dress(c, i)); active = null; out.x = out.to = 0;
+    for (const c of cards) { pile.append(c.el); c.y.x = H + 60 + c.n * 90; }
+    refresh(); wake();
+  }
+  const leaving = [];
+  function dress(c, n) {
+    c.n = n; c.y = spring(0); c.x = spring(0, 200, 24); c.off = false; c.gone = false;
+    const el = (c.el = document.createElement("article")), k = c.b && KINDS[c.b.kind];
+    el.className = "card " + (k ? k.tone : ["sky", "coral", "butter", "mint"][n]);
+    el.innerHTML = `<button type="button" class="top"></button>` + (c.b ? `<div class="grip"></div><button type="button" class="circ pull" aria-label="Close receipt"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button><div class="body"></div><div class="act"><button type="button" class="circ bin" aria-label="Remove ${safe(c.b.place)}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg></button><button type="button" class="go"></button></div>` : "");
+    const q = (s) => el.querySelector(s);
+    c.top = q(".top"); c.body = q(".body");
+    c.top.addEventListener("click", () => { if (moved) return; if (c.w) { at = c.i; mode = "week"; roll.x = roll.to = 0; build(); cards[0].top.focus({ preventScroll: true }); } else open(c); });
+    c.top.addEventListener("focus", () => { if (c.top.matches(":focus-visible") && !active) reveal(c); });
+    if (c.b) {
+      q(".pull").addEventListener("click", () => { if (!moved) shut(); }); grip(c, q(".grip"));
+      q(".bin").addEventListener("click", () => remove(c)); q(".go").addEventListener("click", () => settle(c));
+      c.body.addEventListener("click", (e) => tapBody(c, e)); fillTop(c); fillBody(c); inert(c, true);
+    } else fillWeek(c);
+    return c;
+  }
+  const inert = (c, on) => { if (c.body) c.body.inert = c.el.querySelector(".act").inert = c.el.querySelector(".pull").inert = on; };
+  function fillTop(c) {
+    const b = c.b, k = KINDS[b.kind], w = sharing(b).filter((p) => p !== "you");
+    c.top.innerHTML = `<span class="tags"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true">${k.svg}</svg></span>${w.map((p) => `<span class="pal">${by[p].svg}</span>`).join("")}</span>${b.state ? `<span class="badge">${b.state}</span>` : ""}<span class="line"><small>${k.name}</small><small>${DAY[b.day]}</small><b>${safe(b.place)}</b><b>−${cash(cost(b))}</b></span>`;
+  }
+  function fillWeek(c) {
+    const per = DAY.map((_, d) => c.w.list.filter((b) => b.day === d).reduce((n, b) => n + (person ? share(b, person) : cost(b)), 0)), big = max(...per, 1), n = c.w.list.length;
+    c.top.innerHTML = `<span class="tags"><span class="days">${per.map((v) => `<i class="${v ? "" : "nil"}" style="height:${v ? 13 + (v / big) * 27 : 13}px"></i>`).join("")}</span></span><span class="line"><small>${n} expenses</small><small>${c.i === 2 ? "This week" : c.i === 3 ? "Planned" : "Settled"}</small><b>${c.w.range}</b><b>−${cash(per.reduce((a, v) => a + v, 0))}</b></span>`;
+  }
+  function fillBody(c) {
+    const b = c.b, even = b.mode === "even";
+    c.body.innerHTML = `<div class="modes" role="group" aria-label="How to split"><button type="button" data-mode="even" aria-pressed="${even}">Evenly</button><button type="button" data-mode="item" aria-pressed="${!even}">Item by item</button></div>
+      <div class="slot"></div><div class="print"><div class="bill"><header><span>${DAY[b.day]}, ${b.items.length === 1 ? "1 item" : b.items.length + " items"}</span><button type="button" class="payer" data-payer aria-label="Paid by ${by[b.paid].name}. Change who paid">Paid by ${b.paid === "you" ? "you" : by[b.paid].name}</button></header><ul>
+      ${b.items.map((it, i) => `<li><span>${safe(it.n)}</span><span>${it.p.toFixed(2)}</span>${even ? "" : `<div class="picks" role="group" aria-label="Who had ${safe(it.n)}">${ids.map((p) => `<button type="button" class="pick" data-i="${i}" data-p="${p}" aria-pressed="${it.who.includes(p)}" aria-label="${by[p].name}">${by[p].svg}</button>`).join("")}</div>`}</li>`).join("")}<li class="sumup"><span>Total</span><span>${cash(cost(b))}</span></li></ul></div></div>
+      <div class="shares" role="group" aria-label="Each share">${ids.map((p) => `<button type="button" class="share" data-share="${p}" aria-pressed="${share(b, p) > 0}" ${even ? "" : "disabled"}>${by[p].svg}<b>${share(b, p) ? cash(round(share(b, p) * 100) / 100) : "–"}</b>${by[p].name}</button>`).join("")}</div>`;
+    const go = c.el.querySelector(".go"), others = cost(b) - share(b, "you"), mine = share(b, "you");
+    go.classList.toggle("done", !!b.state);
+    go.textContent = b.state === "Settled" ? "Settled, open it again" : b.state ? (b.paid === "you" ? "Asked. Mark as settled" : "Paid. Mark as settled") : b.paid === "you" ? (others > .004 ? `Ask for ${cash(round(others * 100) / 100)}` : "Nobody owes you") : mine ? `Pay ${by[b.paid].name} ${cash(round(mine * 100) / 100)}` : "Nothing to pay";
+  }
+  function tapBody(c, e) {
+    const t = e.target.closest("button"), b = c.b; if (!t) return;
+    const flip = (list, p) => { const has = list.includes(p); if (has && list.length === 1) return list; return has ? list.filter((q) => q !== p) : ids.filter((q) => q === p || list.includes(q)); };
+    let key;
+    if (t.dataset.mode) { b.mode = t.dataset.mode; key = `[data-mode="${b.mode}"]`; }
+    else if (t.dataset.share) { b.who = flip(b.who, t.dataset.share); key = `[data-share="${t.dataset.share}"]`; }
+    else if (t.dataset.p) { const it = b.items[t.dataset.i]; it.who = flip(it.who, t.dataset.p); key = `[data-i="${t.dataset.i}"][data-p="${t.dataset.p}"]`; }
+    else if ("payer" in t.dataset) { b.paid = ids[(ids.indexOf(b.paid) + 1) % 4]; key = "[data-payer]"; }
+    if (b.state !== "Settled") b.state = "";
+    fillTop(c); fillBody(c); totals(); c.body.querySelector(key).focus({ preventScroll: true });
+  }
+  function settle(c) {
+    const b = c.b, owed = b.paid === "you" ? cost(b) - share(b, "you") : share(b, "you"); if (owed < .005 && !b.state) return;
+    b.state = b.state === "" ? (b.paid === "you" ? "Asked" : "Paid") : b.state === "Settled" ? "" : "Settled";
+    fillTop(c); fillBody(c);
+  }
+
+  /* ---------- opening, closing, removing ---------- */
+  function open(c) {
+    $("toast").classList.remove("on"); active = c; c.el.classList.add("open"); inert(c, false); for (const o of cards) o.top.inert = true;
+    $("bar").inert = $("head").inert = true; c.body.scrollTop = 0; aim(out, 1); c.el.querySelector(".pull").focus({ preventScroll: true });
+  }
+  function shut(focus = true) {
+    const c = active; if (!c) return; c.el.classList.remove("open"); inert(c, true); active = null; last = c; aim(out, 0); refresh(); if (focus) c.top.focus({ preventScroll: true });
+  }
+  let last = null; // the card that is on its way back keeps its place in front until it lands
+  function grip(c, el) {
+    let p = null;
+    el.addEventListener("pointerdown", (e) => { moved = false; p = { y: e.clientY, l: e.clientY, t: e.timeStamp, v: 0 }; });
+    el.addEventListener("pointermove", (e) => { if (!p) return; const dy = e.clientY - p.y; if (!moved && abs(dy) < 6) return; if (!moved) { moved = true; el.setPointerCapture(e.pointerId); } p.v = (e.clientY - p.l) / max(1, e.timeStamp - p.t); p.l = e.clientY; p.t = e.timeStamp; out.x = out.to = clamp(1 - max(0, dy) / 420); out.v = 0; wake(); });
+    const up = () => { if (!p) return; const v = p.v; p = null; if (moved) { if (out.x < .76 || v > .5) shut(); else aim(out, 1); setTimeout(() => { moved = false; }, 0); } };
+    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  }
+  let undo = null, timer = 0;
+  function remove(c) {
+    const list = WEEKS[at].list, i = list.indexOf(c.b); list.splice(i, 1); shut(false); cards.splice(cards.indexOf(c), 1); c.gone = true; c.away = true; leaving.push(c); aim(c.x, 480);
+    refresh(); (shown()[0] ? shown()[max(0, min(i, shown().length - 1))].top : $("add")).focus({ preventScroll: true });
+    undo = () => { list.splice(i, 0, c.b); build(); }; toast(`${c.b.place} removed`, true);
+  }
+  function toast(text, can) { const t = $("toast"); t.firstChild.textContent = text; t.lastChild.hidden = !can; t.classList.add("on"); clearTimeout(timer); timer = setTimeout(() => t.classList.remove("on"), 4200); }
+  const say = (m) => toast(m, false);
+  $("toast").lastChild.addEventListener("click", () => { if (undo) undo(); undo = null; $("toast").classList.remove("on"); });
+
+  /* ---------- the words at the top ---------- */
+  let count = null; const tally = spring(0, 90, 19), part = spring(0, 90, 19);
+  function totals() {
+    const list = mode === "week" ? WEEKS[at].list : WEEKS.flatMap((w) => w.list), mine = list.reduce((n, b) => n + share(b, person || "you"), 0);
+    const pay = person ? list.filter((b) => share(b, person)) : list; aim(tally, pay.reduce((n, b) => n + cost(b), 0)); aim(part, mine);
+    if (count === null) { tally.x = tally.to * .8; part.x = part.to * .8; count = 1; }
+  }
+  function refresh() {
+    let n = 0;
+    for (const c of cards) { c.off = !!(person && c.b && !share(c.b, person)); c.top.inert = c.off || !!active; if (!c.off) c.n = n++; if (c.w) fillWeek(c); }
+    $("title").textContent = mode === "week" ? "Week" : "Month"; $("range").textContent = mode === "week" ? WEEKS[at].range : "June";
+    $("w-week").setAttribute("aria-pressed", mode === "week"); $("w-month").setAttribute("aria-pressed", mode === "month");
+    $("bar").inert = $("head").inert = !!active; $("who").classList.toggle("one", !!person);
+    $("who").querySelectorAll(".face").forEach((f) => f.setAttribute("aria-pressed", f.dataset.p === person));
+    pile.querySelector(".none")?.remove();
+    if (!n) { const p = document.createElement("p"); p.className = "none"; p.textContent = person ? `Nothing shared with ${by[person].name} this week` : "Nothing spent yet. The plus adds a card"; pile.prepend(p); }
+    aim(roll, clamp(roll.to, 0, reach())); totals();
+  }
+  $("head").insertAdjacentHTML("beforeend", '<div class="sw" role="group" aria-label="Period"><button type="button" id="w-week">Week</button><button type="button" id="w-month">Month</button></div>');
+  $("w-week").addEventListener("click", () => { if (mode !== "week") { mode = "week"; at = 2; roll.x = roll.to = 0; build(); } });
+  $("w-month").addEventListener("click", () => { if (mode !== "month") { mode = "month"; roll.x = roll.to = 0; build(); } });
+  $("who").innerHTML = PEOPLE.map((p) => `<button type="button" class="face" data-p="${p.id}" aria-label="${p.id === "you" ? "Your share" : p.name + "'s share"}">${by[p.id].svg}</button>`).join("") + '<button type="button" class="circ" id="add" aria-label="Add an expense"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
+  $("who").addEventListener("click", (e) => { const f = e.target.closest(".face"); if (!f) return; person = person === f.dataset.p ? null : f.dataset.p; refresh(); });
+  $("tuck").addEventListener("click", () => { tight = !tight; $("tuck").setAttribute("aria-pressed", tight); $("tuck").setAttribute("aria-label", tight ? "Spread the cards" : "Show every card"); aim(squeeze, tight ? 1 : 0); aim(roll, tight ? HEAD - STICK - 6 : 0); });
+
+  /* ---------- one loop, asleep when nothing moves ---------- */
+  let raf = 0, before = 0;
+  function wake() { if (!raf && !document.hidden) raf = requestAnimationFrame(frame); }
+  document.addEventListener("visibilitychange", () => { before = 0; wake(); });
+  const soft = (y) => { const b = y - STICK, r = 104; return STICK + (b >= r ? b : r * exp((b - r) / r)); }; // near the top the strips squeeze together
+  function frame(ms) {
+    raf = 0; const dt = before ? min(.034, (ms - before) / 1000) : .016; before = ms; let busy = false;
+    const go = (s) => { if (step(s, dt)) busy = true; };
+    [roll, squeeze, out, tally, part, lift].forEach(go);
+    const o = out.x, s = strip(), sq = clamp(squeeze.x), focus = active || last, live = shown();
+    if (last && !active && o < .01) last = null;
+    for (const c of cards) {
+      const base = HEAD + c.n * s - roll.x; c.y.to = c.off ? H + 60 : mix(soft(base), base, sq); // spread out, nothing squeezes
+      if (focus && c !== focus && !c.off) c.y.to += clamp(o) * (c.n > focus.n ? H : -40);
+      const far = held ? abs(c.n - held.n) : 0; c.y.k = held ? max(150, 800 - far * 150) : 250 - min(c.n, 5) * 16; c.y.c = 2 * sqrt(c.y.k) * .78;
+      if (still.matches) { c.y.x = c.y.to; c.y.v = 0; } go(c.y);
+      const y = c === focus ? mix(c.y.x, 50, o) : c.y.x, tuck = clamp((STICK + 104 - y) / 104) * (1 - (c === focus ? o : 0)) * clamp(live.length - 1 - c.n, 0, 1);
+      c.el.style.transform = `translate3d(0,${y.toFixed(2)}px,0) scale(${(1 - tuck * .035).toFixed(4)})`; c.el.style.zIndex = 10 + c.n; c.el.style.visibility = c.off && c.y.x > H ? "hidden" : "";
+      const small = c === focus ? sq * (1 - clamp(o)) : sq, line = c.top.querySelector(".line"), tags = c.top.querySelector(".tags"), badge = c.top.querySelector(".badge");
+      line.style.transform = small ? `translateY(${-59 * small}px)` : ""; tags.style.opacity = 1 - clamp(small * 2); if (badge) badge.style.visibility = small > .3 ? "hidden" : "";
+    }
+    for (let i = leaving.length; i--;) {
+      const c = leaving[i]; c.y.k = 170; c.y.c = 24; if (still.matches) { c.y.x = c.y.to; c.x.x = c.x.to; } if (!c.away) go(c.y); go(c.x);
+      c.el.style.transform = `translate3d(${c.x.x}px,${c.y.x}px,0) rotate(${c.x.x / 26}deg)`;
+      if ((c.away ? c.x.x > 470 : c.y.x > H)) { c.el.remove(); leaving.splice(i, 1); } else busy = true;
+    }
+    const gone = clamp(roll.x / 90 + o * 1.5); $("head").style.opacity = 1 - gone; $("head").style.transform = `translateY(${-max(0, roll.x) * .1}px) scale(${1 - gone * .06})`; $("head").style.visibility = gone > .98 ? "hidden" : "";
+    $("bar").style.opacity = 1 - clamp(o * 1.6);
+    $("total").textContent = cash(abs(tally.x - tally.to) < .5 ? tally.to : round(tally.x)); $("mine").textContent = `${person && person !== "you" ? by[person].name + "’s" : "your"} share ${cash(abs(part.x - part.to) < .5 ? round(part.to * 100) / 100 : round(part.x))}`;
+    $("sheet").style.transform = `translate3d(0,${(lift.x * (H + 20)).toFixed(1)}px,0)`; $("sheet").style.visibility = $("shade").style.visibility = lift.x < .995 ? "visible" : "hidden"; $("shade").style.opacity = clamp(1 - lift.x) * .82;
+    if (busy || held) wake(); else before = 0;
+  }
+
+  /* ---------- dragging, wheel and keys ---------- */
+  function reveal(c) { const y = HEAD + c.n * strip() - roll.to; if (y < STICK + 110 || y > H - 150) aim(roll, clamp(HEAD + c.n * strip() - H * .42, 0, reach())); }
+  phone.addEventListener("pointerdown", (e) => {
+    if (active || e.button || lift.to === 0 || e.target.closest("#bar, #toast")) return; moved = false;
+    const y = e.clientY, n = shown().filter((c) => c.y.x <= y).length - 1; held = { id: e.pointerId, y, from: roll.x, l: y, t: e.timeStamp, v: 0, n };
+  });
+  addEventListener("pointermove", (e) => {
+    if (!held || held.id !== e.pointerId) return; const dy = e.clientY - held.y; if (!moved && abs(dy) < 7) return;
+    if (!moved) { moved = true; pile.setPointerCapture(e.pointerId); }
+    held.v = mix(held.v, (e.clientY - held.l) / max(1, e.timeStamp - held.t), .5); held.l = e.clientY; held.t = e.timeStamp;
+    let to = held.from - dy; const top = reach(); if (to < 0) to *= .35; if (to > top) to = top + (to - top) * .35; // stretch a little past the ends
+    roll.x = roll.to = to; roll.v = 0; wake();
+  });
+  const drop = (e) => { if (!held || held.id !== e.pointerId) return; const v = -held.v * 1000; held = null; if (moved) { roll.v = still.matches ? 0 : v; aim(roll, clamp(roll.x + v * .22, 0, reach())); setTimeout(() => { moved = false; }, 0); } };
+  addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
+  phone.addEventListener("wheel", (e) => { if (active || lift.to === 0) return; e.preventDefault(); aim(roll, clamp(roll.to + e.deltaY, 0, reach())); }, { passive: false });
+  addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { if (lift.to === 0) closeNew(); else if (active) shut(); else if (person) { person = null; refresh(); } return; }
+    if (lift.to === 0) {
+      if (e.key === "Tab") { const f = [...$("sheet").querySelectorAll("button, input")], a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
+      else if (document.activeElement !== $("place") && /^[\d.]$|Backspace/.test(e.key)) { e.preventDefault(); press(e.key === "Backspace" ? "back" : e.key); }
+      return;
+    }
+    if (!active && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); const l = shown(), i = l.findIndex((c) => c.top === document.activeElement), n = l[clamp(i + (e.key === "ArrowDown" ? 1 : -1), 0, l.length - 1)]; if (n) n.top.focus({ preventScroll: true }); }
+  });
+
+  /* ---------- a new expense: the sheet is the card, before it lands ---------- */
+  const lift = spring(1, 210, 24), draft = {};
+  function openNew() {
+    if (active) shut(false); Object.assign(draft, { amount: "0", kind: "shop", day: 6, who: [...ids] }); $("place").value = ""; pile.inert = $("bar").inert = $("head").inert = true;
+    fillNew(); $("sheet").inert = false; $("sheet").style.visibility = "visible"; aim(lift, 0); $("kinds").firstChild.focus({ preventScroll: true });
+  }
+  function closeNew() { aim(lift, 1); $("sheet").inert = true; pile.inert = false; refresh(); $("add").focus({ preventScroll: true }); }
+  function fillNew() {
+    $("sheet").className = "sheet " + KINDS[draft.kind].tone; $("amount").firstChild.textContent = "$" + draft.amount.replace(/^\d+/, (n) => (+n).toLocaleString("en-US"));
+    const press = (id, get) => $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", get(b)));
+    press("kinds", (b) => b.dataset.k === draft.kind); press("wds", (b) => +b.dataset.d === draft.day); press("with", (b) => draft.who.includes(b.dataset.p));
+    $("place").placeholder = `Where was it? (${KINDS[draft.kind].name})`;
+  }
+  $("kinds").innerHTML = Object.entries(KINDS).map(([k, v]) => `<button type="button" class="mark" data-k="${k}" aria-label="${v.name}"><svg viewBox="0 0 24 24" aria-hidden="true">${v.svg}</svg></button>`).join("");
+  $("wds").innerHTML = DAY.map((d, i) => `<button type="button" class="wd" data-d="${i}" aria-label="${d}">${d[0]}</button>`).join("");
+  $("with").innerHTML = ids.map((p) => `<button type="button" class="pick" data-p="${p}" aria-label="${by[p].name}">${by[p].svg}</button>`).join("");
+  $("keys").innerHTML = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "back"].map((k) => `<button type="button" data-key="${k}" ${k === "back" ? 'aria-label="Delete"' : k === "." ? 'aria-label="Point"' : ""}>${k === "back" ? '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13v14H8l-6-7zM12 9.5l5 5M17 9.5l-5 5"/></svg>' : k}</button>`).join("");
+  function press(k) {
+    let a = draft.amount; if (k === "back") a = a.slice(0, -1) || "0"; else if (k === ".") a = a.includes(".") ? a : a + "."; else if (/\.\d\d$/.test(a) || (!a.includes(".") && a.length > 3)) a = a; else a = a === "0" ? k : a + k;
+    draft.amount = a; fillNew(); if (!still.matches) $("amount").firstChild.animate([{ transform: "scale(1.05)" }, { transform: "none" }], { duration: 180 });
+  }
+  $("keys").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) press(b.dataset.key); });
+  $("kinds").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { draft.kind = b.dataset.k; fillNew(); } });
+  $("wds").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { draft.day = +b.dataset.d; fillNew(); } });
+  $("with").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const p = b.dataset.p, has = draft.who.includes(p); if (has && draft.who.length === 1) return; draft.who = has ? draft.who.filter((q) => q !== p) : ids.filter((q) => q === p || draft.who.includes(q)); fillNew(); });
+  $("add").addEventListener("click", openNew); $("close-new").addEventListener("click", closeNew); $("shade").addEventListener("click", closeNew);
+  $("sheet").addEventListener("submit", (e) => {
+    e.preventDefault(); const sum = +draft.amount;
+    if (!sum) { const a = $("amount"); a.classList.remove("nope"); void a.offsetWidth; a.classList.add("nope"); say("How much was it?"); return; }
+    if (mode !== "week") { mode = "week"; at = 2; build(); }
+    const place = $("place").value.trim() || KINDS[draft.kind].name, b = bill(draft.day, draft.kind, place, "you", draft.who.join(" "), [[place, sum]]), list = WEEKS[at].list;
+    let i = list.findIndex((q) => q.day > b.day); if (i < 0) i = list.length; list.splice(i, 0, b);
+    if (person && !b.who.includes(person)) person = null;
+    const c = dress({ b }, i); cards.splice(i, 0, c); pile.append(c.el); c.y.x = 48; // it starts exactly where the sheet is, then falls into the week
+    lift.x = lift.to = 1; lift.v = 0; $("sheet").inert = true; pile.inert = false; refresh();
+    aim(roll, clamp(HEAD + c.n * strip() - H * .5, 0, reach())); c.top.focus({ preventScroll: true }); say(`${place} is on the pile`);
+  });
+
+  function size() { H = phone.clientHeight; roll.to = clamp(roll.to, 0, reach()); wake(); }
+  addEventListener("resize", size); $("sheet").inert = true; size(); build();
+  if (still.matches) frame(0);
+})();
+</script>
+</body>
+</html>

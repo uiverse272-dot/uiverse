@@ -1,0 +1,700 @@
+<!doctype html>
+<!-- Room planner — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A studio flat seen from above, lit for real: drag, turn and swap the furniture, change the walls and the floor, read every
+     gap in centimetres, and switch from day to evening. It checks that you can walk from the door to each piece (70 cm)
+     and adds up the budget. The furniture is described in MODELS, turned into colour and height maps, and lit in one shader. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Room planner</title>
+<style>
+  :root {
+    --grey: #dfe4e6; --grey-2: #ced6d9; --line: #b4bfc3; --ink: #23291a; --soft: #4d5650;
+    --olive: #434b29; --olive-2: #555e37; --olive-line: #6b7449; --chalk: #f1f4ec; --moss: #cbd2b2;
+    --blue: #b7d0de; --blue-ink: #1f4a61; --ox: #7a1626;
+    --sans: "Helvetica Neue", "Arial Nova", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--grey); color: var(--ink); font: 15px/1.35 var(--sans); letter-spacing: -.01em; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; letter-spacing: inherit; }
+  button { border: 0; background: none; cursor: pointer; text-align: inherit; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 3px solid var(--blue-ink); outline-offset: 2px; }
+  .panel :focus-visible { outline-color: var(--blue); }
+  .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; flex: none; }
+
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) 368px; height: 100vh; height: 100dvh; min-height: 640px; }
+  .left { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; }
+
+  /* finishes, light, undo */
+  .bar { display: flex; align-items: center; gap: 28px; padding: 14px 24px; }
+  .pick { display: flex; align-items: center; gap: 4px; border: 0; }
+  .pick > span { margin-right: 6px; color: var(--soft); }
+  .sw { width: 40px; height: 40px; padding: 5px; border-radius: 50%; }
+  .sw i { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px #0003; }
+  .sw[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+  .floors .sw, .floors .sw i { border-radius: 4px; }
+  .bar .push { margin-left: auto; display: flex; gap: 4px; }
+  .tool { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 4px; }
+  .tool:hover:not(:disabled) { background: var(--grey-2); }
+  .light { position: relative; display: flex; align-items: center; height: 44px; border-radius: 4px; background: var(--grey-2); }
+  .light::before { content: ""; position: absolute; inset: 4px 50% 4px 4px; border-radius: 3px; background: #fff; transition: transform .35s cubic-bezier(.3, .8, .3, 1), background .35s; }
+  .night .light::before { transform: translateX(100%); background: var(--olive); }
+  .light button { position: relative; width: 92px; height: 44px; text-align: center; transition: color .3s; }
+  .night .light button[aria-pressed="true"] { color: var(--chalk); }
+
+  /* the room */
+  .stage { position: relative; min-height: 0; overflow: hidden; touch-action: pan-y; }
+  .stage canvas, .stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage > svg { pointer-events: none; z-index: 3; }
+  .hit { position: absolute; left: 0; top: 0; cursor: grab; touch-action: none; border-radius: 4px; }
+  .hit:active { cursor: grabbing; }
+  .turn { position: absolute; z-index: 4; left: 0; top: 0; width: 44px; height: 44px; margin: -22px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+  .turn::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px #0006; }
+  .turn .ic { position: relative; width: 18px; height: 18px; color: var(--blue-ink); }
+  .dim line { stroke: #fff; stroke-width: 1.5; }
+  .dim rect { fill: #fff; } .dim text { fill: var(--ink); }
+  .bad line { stroke: var(--ox); stroke-width: 3; } .bad rect { fill: var(--ox); } .bad text { fill: #fff; }
+  .stage text { font: 600 13px var(--sans); text-anchor: middle; dominant-baseline: central; }
+  .sel { fill: none; stroke: #fff; stroke-width: 2; }
+  .clash { fill: #7a162659; stroke: var(--ox); stroke-width: 2.5; }
+  .way { fill: none; stroke: #fff; stroke-width: 2.5; stroke-dasharray: 1 8; stroke-linecap: round; opacity: .9; }
+
+  /* pieces to add */
+  .shelf { display: flex; align-items: end; gap: 2px; padding: 0 18px 12px; overflow-x: auto; scrollbar-width: thin; }
+  .shelf button { flex: 1 0 84px; display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border-radius: 4px; font-size: 14px; transition: background .15s; }
+  .shelf button:hover { background: var(--grey-2); }
+  .shelf canvas { height: 62px; max-width: 86px; object-fit: contain; transition: transform .25s cubic-bezier(.3, .8, .3, 1); }
+  .shelf button:hover canvas { transform: translateY(-3px); }
+
+  /* the olive panel */
+  .panel { background: var(--olive); color: var(--chalk); padding: 22px 28px 20px; overflow-y: auto; display: flex; flex-direction: column; scrollbar-color: var(--olive-line) transparent; }
+  h1 { font-size: 38px; line-height: 1; font-weight: 700; letter-spacing: -.045em; }
+  .size { margin-top: 6px; color: var(--moss); }
+  .check { margin-top: 16px; list-style: none; }
+  .check li { padding: 9px 12px; background: var(--blue); color: #12303f; border-radius: 3px; }
+  .check li + li { margin-top: 4px; }
+  .check .no { background: #f3dfe1; color: var(--ox); font-weight: 600; }
+  .check button { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
+  .piece { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--olive-line); }
+  .piece h2 { font-size: 22px; line-height: 1.1; letter-spacing: -.03em; font-weight: 700; display: flex; justify-content: space-between; gap: 12px; }
+  .piece p { color: var(--moss); margin-top: 3px; }
+  .swap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+  .swap button { display: grid; place-items: center; height: 88px; background: var(--olive-2); border-radius: 3px; padding: 8px; }
+  .swap button:hover { background: #626c42; }
+  .swap button[aria-pressed="true"] { background: var(--blue); }
+  .swap canvas { max-width: 100%; max-height: 72px; min-height: 0; }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 8px -4px 0; min-height: 44px; }
+  .acts > div { display: flex; }
+  .panel .tool { width: 38px; }
+  .panel .tool:hover:not(:disabled) { background: var(--olive-2); }
+  .panel .sw[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--chalk); }
+  .panel .sw { width: 32px; height: 40px; padding: 7px 5px; border-radius: 4px; } .panel .sw i { border-radius: 50%; }
+  .cost { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--olive-line); display: flex; flex-direction: column; flex: 1 0 auto; }
+  .sum { display: flex; justify-content: space-between; align-items: end; }
+  .sum strong { display: block; font-size: 38px; line-height: 1; letter-spacing: -.045em; }
+  .sum label { color: var(--moss); text-align: right; font-size: 14px; }
+  .sum input { display: block; width: 104px; height: 40px; margin-top: 3px; padding: 0 10px; border: 1px solid var(--olive-line); border-radius: 3px; background: none; color: var(--chalk); text-align: right; font-size: 16px; }
+  .meter { height: 6px; margin: 12px 0 8px; background: var(--olive-2); overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--blue); transform-origin: 0 0; transition: transform .35s cubic-bezier(.3, .8, .3, 1); }
+  .over .meter i { background: #e9a5ad; }
+  .left-over { color: var(--moss); }
+  .over .left-over { color: #f6c9ce; font-weight: 600; }
+  .items { list-style: none; margin-top: 10px; }
+  .items button { display: flex; justify-content: space-between; width: 100%; padding: 3px 0; color: var(--chalk); }
+  .items button:hover, .items button[aria-current="true"] { color: var(--blue); }
+  .items button[aria-current="true"] { font-weight: 700; }
+  .note { margin-top: auto; padding-top: 14px; font-size: 13px; color: var(--moss); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  @media (max-width: 1180px) { .app { grid-template-columns: minmax(0, 1fr) 312px; } .panel { padding: 18px 20px; } .bar { gap: 14px; padding: 12px 16px; flex-wrap: wrap; row-gap: 4px; } .pick > span { display: none; } .light button { width: 64px; } }
+  @media (min-width: 821px) and (max-width: 1180px) { .bar { gap: 8px; } .bar .sw { width: 37px; } }
+  @media (max-width: 820px) {
+    .app { display: block; height: auto; min-height: 0; }
+    .left { display: block; }
+    .stage { height: min(76vw, 60vh); position: sticky; top: 0; z-index: 5; background: var(--grey); }
+    .panel { overflow: visible; }
+    .shelf { padding: 4px 10px 10px; }
+    .hit::after { content: ""; position: absolute; inset: 50%; margin: -20px; }
+  }
+  @media (max-width: 480px) { .bar { padding: 8px 10px; gap: 2px 8px; } .bar .tool { width: 40px; } #floors { order: 3; } .light { order: 4; flex: 1; } .light button { width: 50%; } }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <div class="left">
+    <div class="bar">
+      <div class="pick" id="walls" role="group" aria-label="Wall colour"><span>Walls</span></div>
+      <div class="pick floors" id="floors" role="group" aria-label="Floor"><span>Floor</span></div>
+      <div class="push">
+        <button class="tool" id="ways" aria-pressed="false" aria-label="Show walking routes" title="Walking routes"><svg class="ic" viewBox="0 0 20 20"><path d="M4 17c0-5 12-3 12-8 0-4-7-2-9-5" stroke-dasharray="2.5 2.5"/><circle cx="4" cy="17" r="1.4"/><circle cx="6" cy="3.5" r="1.4"/></svg></button>
+        <button class="tool" id="undo" aria-label="Undo" title="Undo"><svg class="ic" viewBox="0 0 20 20"><path d="M7 4 3 8l4 4M3 8h9a5 5 0 0 1 0 10H8"/></svg></button>
+        <button class="tool" id="redo" aria-label="Redo" title="Redo"><svg class="ic" viewBox="0 0 20 20"><path d="m13 4 4 4-4 4M17 8H8a5 5 0 0 0 0 10h4"/></svg></button>
+      </div>
+      <div class="light" role="group" aria-label="Light"><button id="day" aria-pressed="true">Day</button><button id="eve" aria-pressed="false">Evening</button></div>
+    </div>
+    <div class="stage" id="stage"><canvas id="view" aria-hidden="true"></canvas><svg id="over" aria-hidden="true"></svg></div>
+    <div class="shelf" id="shelf" role="group" aria-label="Add a piece"></div>
+  </div>
+  <aside class="panel" aria-label="Plan">
+    <h1>Studio flat</h1>
+    <p class="size">6.2 × 4.4 m, window to the south, 27.3 m²</p>
+    <ul class="check" id="check" aria-live="polite"></ul>
+    <section class="piece" id="piece" aria-label="Chosen piece"></section>
+    <section class="cost" id="cost" aria-label="Budget">
+      <div class="sum"><div><strong id="total"></strong></div><label>Budget in £<input id="budget" inputmode="numeric" value="5000" autocomplete="off"></label></div>
+      <div class="meter"><i id="meter"></i></div>
+      <p class="left-over" id="rest"></p>
+      <ul class="items" id="items"></ul>
+      <p class="note">Drag a piece, or choose it and use the arrow keys (5 cm, with Shift 1 cm). R turns it, Delete removes it. Sample furniture and prices.</p>
+    </section>
+  </aside>
+  <p class="sr" id="say" aria-live="polite"></p>
+</main>
+
+<script>
+/* ---------- the room, in centimetres, measured from its middle ---------- */
+const ROOM = { w: 620, h: 440, wall: 240 }, CAM = 1900, NEED = 70;
+const DOOR = { y0: 92, y1: 178 }, WINDOW = { x0: -150, x1: 70 };
+const FABRICS = { Olive: "#6d7440", "Chalk blue": "#9dbccd", Oxblood: "#7d2230", Oat: "#cfc8b8", Graphite: "#4a5054" };
+const WALLS = { "Chalk white": "#e9ebe6", "Chalk blue": "#a9c3d1", Olive: "#7d8454", Oxblood: "#7f2a36", Putty: "#c0b6a4" };
+const FLOORS = [["Oak herringbone", "repeating-linear-gradient(45deg,#c69a66 0 5px,#a97b49 5px 10px)"], ["Pale ash boards", "repeating-linear-gradient(#ddcdb0 0 6px,#c9b691 6px 7px)"], ["Checked lino", "conic-gradient(#e8ebe8 25%,#5b7f93 0 50%,#e8ebe8 0 75%,#5b7f93 0) 0 0/14px 14px"], ["Dark walnut boards", "repeating-linear-gradient(#6d4a34 0 6px,#4d3122 6px 7px)"]];
+const OAK = "#b98a57", WALNUT = "#70492f", WHITE = "#eceae2", IRON = "#2f3230";
+
+/* ---------- furniture: each model is a list of parts seen from above ----------
+   part: [material, colour, x, y, width, depth, corner radius, top height, { e: edge roundness, b: bulge, a: angle, z0: underside }]
+   colour "F" is the chosen fabric. The front of a piece faces +y. */
+const P = (mat, c, x, y, w, h, r, z, o) => ({ mat, c, x, y, w, h, r, z, e: 2, b: 0, a: 0, z0: 0, ...o });
+const ring = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / n * Math.PI * 2));
+const leaves = (n, r0, len, wid, z, c, seed = 0) => ring(n, (i, a) => { a += seed + Math.sin(i * 7.1 + seed) * .35; const l = len * (.8 + .3 * Math.abs(Math.sin(i * 3.7 + seed))); return P("leaf", c[i % c.length], Math.cos(a) * (r0 + l / 2), Math.sin(a) * (r0 + l / 2), l, wid, 0, z + Math.sin(i * 5.3) * 5, { a, z0: z - 26 }); });
+const pot = (r, c) => [P("matte", c, 0, 0, r * 2, r * 2, r, 34, { e: 3 }), P("soil", "#3b2c20", 0, 0, r * 2 - 5, r * 2 - 5, r - 2.5, 31, { e: 1 })];
+const books = (x, y, list) => list.map(([c, w, h, a], i) => P("matte", c, x, y, w, h, .8, 44 + i * 3, { e: .6, a }));
+const cup = (x, y, z, c) => [P("matte", c, x, y, 9, 9, 4.5, z + 8, { e: 1 }), P("matte", "#4a2c1b", x, y, 6.6, 6.6, 3.3, z + 6, { e: .5 })];
+const chair = (x, y, a, c) => { const s = Math.sin(a), k = Math.cos(a), at = (u, v) => [x + u * k - v * s, y + u * s + v * k]; return [P("wood", c, ...at(0, 0), 42, 42, 9, 45, { a, z0: 30 }), P("cord", "#d8cba9", ...at(0, 1), 34, 34, 6, 46.5, { a, b: -1.2 }), P("wood", c, ...at(0, -20), 42, 5, 2.5, 78, { a, z0: 45 })]; };
+const seat = (x, y, w, h, z) => P("cloth", "F", x, y, w, h, 9, z, { e: 7, b: 3.5 });
+const MODELS = {
+  rug1: { fam: "Rug", name: "Striped flatweave", w: 250, h: 170, price: 240, flat: 1, parts: [P("fringe", "#e2dcc9", 0, 0, 250, 168, 0, .8), P("kilim", "#d9d6c6", 0, 0, 236, 170, 1, 1.6, { e: .6 })] },
+  rug2: { fam: "Rug", name: "Bordered wool rug", w: 240, h: 170, price: 380, flat: 1, fab: 1, parts: [P("pile", "F", 0, 0, 240, 170, 3, 2.4, { e: 1 }), P("pile", "#ddd9cb", 0, 0, 216, 146, 1, 2.6, { e: .7 }), P("pile", "F", 0, 0, 208, 138, 1, 2.8, { e: .7 })] },
+  rug3: { fam: "Rug", name: "Round braided rug", w: 200, h: 200, price: 190, flat: 1, fab: 1, parts: [P("braid", "F", 0, 0, 200, 200, 100, 2.4, { e: 1.5 })] },
+  sofa1: { fam: "Sofa", name: "Three-seat sofa", w: 222, h: 94, price: 1180, fab: 1, front: 1, parts: [
+    P("cloth", "F", 0, 2, 214, 86, 8, 27, { e: 3 }), P("cloth", "F", 0, -35, 214, 24, 10, 76, { e: 9 }), P("cloth", "F", -101, 0, 20, 94, 9, 58, { e: 9, b: 1 }), P("cloth", "F", 101, 0, 20, 94, 9, 58, { e: 9, b: 1 }),
+    seat(-60, 13, 60, 68, 44), seat(0, 13, 60, 68, 44), seat(60, 13, 60, 68, 44), ...[-60, 0, 60].map((x) => P("cloth", "F", x, -17, 58, 21, 9, 73, { e: 10, b: 4 })),
+    P("cloth", "#b7d0de", -72, -6, 40, 24, 8, 71, { e: 10, b: 5, a: .35 }), P("throw", "#e4e0d2", 74, 12, 30, 72, 1, 48.5, { e: 1.2, a: .04 })] },
+  sofa2: { fam: "Sofa", name: "Two-seat sofa", w: 162, h: 88, price: 820, fab: 1, front: 1, parts: [
+    P("cloth", "F", 0, 0, 162, 88, 26, 62, { e: 13, b: 1 }), P("cloth", "F", 0, 12, 124, 72, 14, 30, { e: 1 }), seat(-31, 14, 61, 66, 45), seat(31, 14, 61, 66, 45),
+    P("cloth", "#cfc8b8", 40, -10, 40, 26, 8, 66, { e: 11, b: 5, a: -.4 })] },
+  sofa3: { fam: "Sofa", name: "Corner sofa", w: 250, h: 162, price: 1640, fab: 1, front: 1, parts: [
+    P("cloth", "F", 0, -36, 246, 86, 8, 27, { e: 3 }), P("cloth", "F", 80, 0, 88, 160, 8, 27, { e: 3 }), P("cloth", "F", 0, -69, 246, 22, 10, 74, { e: 9 }), P("cloth", "F", -115, -36, 20, 90, 9, 56, { e: 9 }), P("cloth", "F", 116, -10, 18, 140, 9, 56, { e: 9 }),
+    seat(-69, -22, 70, 68, 43), seat(1, -22, 70, 68, 43), P("cloth", "F", 71, 12, 70, 134, 9, 43, { e: 7, b: 3.5 }), ...[-69, 1, 71].map((x) => P("cloth", "F", x, -51, 67, 20, 9, 71, { e: 10, b: 4 })),
+    P("cloth", "#7d2230", 78, -36, 42, 24, 8, 70, { e: 10, b: 5, a: -.3 }), P("throw", "#dcd8ca", 72, 48, 66, 30, 1, 48, { e: 1.2, a: .06 })] },
+  chair1: { fam: "Armchair", name: "Tub armchair", w: 80, h: 78, price: 420, fab: 1, front: 1, parts: [
+    P("cloth", "F", 0, 0, 80, 78, 36, 70, { e: 12, b: 1 }), P("cloth", "F", 0, 16, 50, 62, 14, 30, { e: 1 }), P("cloth", "F", 0, 11, 52, 56, 17, 45, { e: 9, b: 4 })] },
+  chair2: { fam: "Armchair", name: "Oak lounge chair", w: 72, h: 80, price: 360, fab: 1, front: 1, parts: [
+    P("wood", OAK, -33, 0, 6, 76, 3, 58, { z0: 50 }), P("wood", OAK, 33, 0, 6, 76, 3, 58, { z0: 50 }), P("wood", OAK, 0, -34, 70, 5, 2.5, 74, { z0: 30 }),
+    P("cloth", "F", 0, 6, 57, 64, 8, 42, { e: 7, b: 3 }), P("cloth", "F", 0, -23, 57, 20, 9, 78, { e: 9, b: 4 })] },
+  bed1: { fam: "Bed", name: "Double bed", w: 168, h: 214, price: 940, fab: 1, sides: 1, parts: [
+    P("wood", OAK, 0, 1, 168, 212, 4, 30), P("sheet", WHITE, 0, 2, 160, 202, 8, 50, { e: 6 }), P("wood", OAK, 0, -103, 168, 7, 2, 96),
+    P("pillow", WHITE, -39, -74, 70, 46, 13, 66, { e: 15, b: 6, a: -.04 }), P("pillow", WHITE, 39, -73, 70, 46, 13, 66, { e: 15, b: 6, a: .05 }), P("pillow", "F", 0, -53, 56, 32, 10, 70, { e: 12, b: 5, a: .03 }),
+    P("duvet", WHITE, 0, 26, 170, 156, 9, 59, { e: 8, b: 2 }), P("sheet", "#d7dfe2", 0, -42, 170, 20, 7, 62, { e: 5 }), P("throw", "F", 1, 74, 173, 52, 2, 63.5, { e: 2, a: -.015 })] },
+  bed2: { fam: "Bed", name: "Single daybed", w: 206, h: 94, price: 560, fab: 1, front: 1, parts: [
+    P("wood", WALNUT, 0, 0, 206, 94, 4, 32), P("wood", WALNUT, 0, -44, 206, 6, 2, 74), P("wood", WALNUT, -100, 0, 6, 94, 2, 74), P("cloth", "F", 2, 3, 192, 82, 8, 48, { e: 7, b: 2 }),
+    P("pillow", WHITE, -74, 0, 40, 62, 12, 64, { e: 13, b: 6, a: .05 }), P("throw", "#e0dccd", 58, 4, 58, 88, 1, 51.5, { e: 1.4, a: .03 }), P("pillow", "#9dbccd", -50, -20, 38, 30, 9, 63, { e: 11, b: 5, a: .5 })] },
+  bed3: { fam: "Bed", name: "Low platform bed", w: 196, h: 222, price: 1120, fab: 1, sides: 1, parts: [
+    P("wood", WALNUT, 0, 0, 196, 222, 2, 24), P("sheet", "#d9d5c9", 0, -2, 160, 204, 8, 42, { e: 6 }), P("pillow", "#d9d5c9", -39, -76, 68, 44, 12, 58, { e: 14, b: 6, a: .05 }), P("pillow", "#d9d5c9", 39, -75, 68, 44, 12, 58, { e: 14, b: 6, a: -.03 }),
+    P("duvet", "F", 0, 28, 170, 150, 9, 52, { e: 8, b: 2 }), P("sheet", "#d9d5c9", 0, -40, 170, 18, 6, 55, { e: 5 }), ...cup(-88, -60, 24, "#9dbccd")] },
+  table1: { fam: "Coffee table", name: "Round oak table", w: 84, h: 84, price: 260, parts: [P("wood", OAK, 0, 0, 84, 84, 42, 40, { z0: 36, e: 1.5 }), ...books(-10, 12, [["#7d2230", 30, 22, .3], ["#e6e2d4", 26, 19, .12]]), ...cup(20, -12, 40, "#e9e6dc"), P("matte", "#9dbccd", -14, -20, 24, 24, 12, 48, { e: 4 }), P("matte", "#6e93a6", -14, -20, 18, 18, 9, 43, { e: 3, b: -2 })] },
+  table2: { fam: "Coffee table", name: "Oval walnut table", w: 122, h: 62, price: 330, parts: [P("wood", WALNUT, 0, 0, 122, 62, 31, 38, { z0: 34, e: 1.5 }), ...books(-24, 4, [["#b7d0de", 32, 23, -.2], ["#e6e2d4", 28, 20, -.05], ["#6d7440", 22, 16, .2]]), ...cup(30, 10, 38, "#cfc8b8"), P("matte", "#ebe8de", 24, -12, 13, 13, 6.5, 58, { e: 5 }), ...leaves(5, 1, 15, 6, 70, ["#7d8a4e", "#657138"], 1)] },
+  table3: { fam: "Coffee table", name: "Lacquered cube", w: 72, h: 72, price: 210, fab: 1, parts: [P("lacquer", "F", 0, 0, 72, 72, 5, 36, { e: 3 }), ...books(12, 10, [["#ebe8de", 28, 21, .1], ["#7d2230", 22, 16, -.15]]), P("matte", "#e4e0d2", -16, -14, 22, 22, 11, 44, { e: 5 }), P("matte", "#c9773f", -19, -15, 8, 8, 4, 48, { e: 4 }), P("matte", "#c9773f", -12, -12, 8, 8, 4, 48, { e: 4 })] },
+  desk1: { fam: "Desk", name: "Oak desk and chair", w: 132, h: 100, price: 540, front: 1, parts: [...chair(4, 26, Math.PI, OAK), P("wood", OAK, 0, -20, 132, 60, 2, 74, { z0: 68, e: 1 }), P("metal", "#b9bec0", -2, -14, 32, 22, 2, 76, { e: .6 }), P("keys", "#33383a", -2, -17, 28, 11, 1, 76.3, { e: .3 }), P("metal", "#8f9698", -2, -27, 32, 3, 1, 94, { e: .8 }), P("matte", "#ece9df", 36, -14, 18, 25, .6, 75.4, { e: .4, a: .18 }), P("matte", "#7d2230", 44, -12, 1.4, 15, .6, 76.6, { e: .5, a: .5 }), ...cup(-38, -26, 74, "#9dbccd"), P("matte", "#6d7440", -50, -8, 13, 19, .6, 77, { e: .5, a: -.1 })] },
+  desk2: { fam: "Desk", name: "Trestle desk and stool", w: 150, h: 104, price: 460, front: 1, parts: [P("wood", WALNUT, 2, 30, 38, 38, 19, 46), P("lacquer", "#dfe3e2", 0, -18, 150, 68, 2, 75, { z0: 71, e: 1 }), P("metal", "#3a3f41", 0, -36, 60, 5, 1.5, 118, { e: 1, z0: 90 }), P("metal", "#8f9698", 0, -34, 22, 16, 2, 77), P("keys", "#e9ebea", 0, -6, 38, 12, 1.5, 77, { e: .5 }), P("matte", "#e4e0d2", 48, -14, 21, 29, .6, 76, { e: .3, a: -.12 }), P("matte", "#a9c3d1", 50, -12, 21, 29, .6, 76.8, { e: .3, a: .1 }), ...cup(-46, -4, 75, "#7d2230")] },
+  store1: { fam: "Storage", name: "Tall bookcase", w: 120, h: 34, price: 430, front: 1, parts: [P("wood", OAK, 0, 0, 120, 34, 1, 176, { e: 1 }), P("cord", "#c9ab76", -34, 0, 36, 24, 3, 194, { e: 3 }), P("matte", "#9dbccd", 12, 2, 17, 17, 8.5, 192, { e: 5 }), P("matte", "#e4e0d2", 42, 0, 26, 20, .6, 182, { e: .6, a: .1 }), P("matte", "#7d2230", 41, 0, 23, 17, .6, 186, { e: .6, a: -.1 })] },
+  store2: { fam: "Storage", name: "Low sideboard", w: 164, h: 42, price: 690, front: 1, parts: [P("wood", WALNUT, 0, 0, 164, 42, 2, 72, { e: 1 }), P("matte", "#2f3230", -48, 0, 42, 32, 2, 82, { e: 1 }), P("vinyl", "#191a19", -51, 0, 28, 28, 14, 83, { e: .5 }), P("matte", "#ebe8de", 14, -4, 15, 15, 7.5, 96, { e: 6 }), P("matte", "#7d2230", 44, 2, 30, 22, .6, 75, { e: .6, a: .08 }), P("matte", "#b7d0de", 45, 2, 25, 18, .6, 78, { e: .6, a: -.1 }), P("matte", "#6d7440", 70, -3, 11, 11, 5.5, 86, { e: 4 })] },
+  dine1: { fam: "Dining set", name: "Round table for two", w: 92, h: 168, price: 620, parts: [...chair(0, -58, 0, OAK), ...chair(0, 58, Math.PI, OAK), P("wood", OAK, 0, 0, 92, 92, 46, 74, { z0: 70, e: 1.5 }), P("matte", WHITE, 0, -27, 23, 23, 11.5, 76, { e: 2 }), P("matte", WHITE, 0, 27, 23, 23, 11.5, 76, { e: 2 }), P("matte", "#6e93a6", 2, 0, 19, 19, 9.5, 82, { e: 5 }), ...cup(24, -20, 74, "#7d2230"), ...cup(-24, 20, 74, "#7d2230")] },
+  dine2: { fam: "Dining set", name: "Table for four", w: 160, h: 170, price: 890, parts: [...chair(-38, -58, 0, WALNUT), ...chair(38, -58, 0, WALNUT), ...chair(-38, 58, Math.PI, WALNUT), ...chair(38, 58, Math.PI, WALNUT), P("wood", WALNUT, 0, 0, 160, 84, 3, 74, { z0: 69, e: 1.5 }), P("throw", "#dfe3e2", 0, 0, 36, 84, .5, 74.8, { e: .4 }), ...[[-46, -26], [46, -26], [-46, 26], [46, 26]].map(([x, y]) => P("matte", WHITE, x, y, 23, 23, 11.5, 76, { e: 2 })), P("matte", "#6d7440", 0, 0, 17, 17, 8.5, 92, { e: 5 })] },
+  lamp1: { fam: "Lamp", name: "Paper globe lamp", w: 48, h: 48, price: 140, light: [0, 0, 135, 1], parts: [P("matte", IRON, 0, 0, 28, 28, 14, 3), P("paper", "#f3ead2", 0, 0, 48, 48, 24, 152, { e: 24, z0: 104 })] },
+  lamp2: { fam: "Lamp", name: "Drum shade lamp", w: 44, h: 44, price: 165, fab: 1, light: [0, 0, 140, .9], parts: [P("matte", IRON, 0, 0, 28, 28, 14, 3), P("shade", "F", 0, 0, 44, 44, 22, 158, { e: 1.5, z0: 130 }), P("glow", "#fff0cc", 0, 0, 37, 37, 18.5, 150, { e: 1 })] },
+  lamp3: { fam: "Lamp", name: "Side table and lamp", w: 46, h: 46, price: 190, light: [-4, -4, 82, .8], parts: [P("wood", WALNUT, 0, 0, 46, 46, 23, 52, { z0: 48, e: 1.5 }), P("matte", "#7d2230", 12, 10, 17, 12, .6, 55, { e: .5, a: .5 }), P("shade", "#e6dfca", -4, -5, 28, 28, 14, 90, { e: 1.5, z0: 70 }), P("glow", "#fff0cc", -4, -5, 22, 22, 11, 85, { e: 1 })] },
+  plant1: { fam: "Plant", name: "Rubber plant", w: 84, h: 84, price: 75, parts: [...pot(17, "#9dbccd"), ...leaves(9, 9, 34, 15, 70, ["#4e6231", "#3f5228", "#5b7038"], .2), ...leaves(8, 5, 27, 13, 100, ["#5d7438", "#4b6130"], .7), ...leaves(5, 1, 19, 10, 124, ["#76904a", "#688040"], 1.3)] },
+  plant2: { fam: "Plant", name: "Kentia palm", w: 116, h: 116, price: 110, parts: [...pot(18, "#e4e0d2"), ...ring(9, (i, a) => { a += Math.sin(i * 9) * .2; return P("frond", ["#5a7a3c", "#496a31", "#6a8a48"][i % 3], Math.cos(a) * 30, Math.sin(a) * 30, 60, 27, 0, 120 + i * 4, { a, z0: 60 }); })] },
+  plant3: { fam: "Plant", name: "Snake plant", w: 40, h: 40, price: 45, parts: [...pot(16, "#7d2230"), ...leaves(8, 2, 17, 6.5, 70, ["#6f8a52", "#8b9c58", "#55733f"], .4), ...leaves(5, 0, 11, 5.5, 88, ["#93a35e", "#6f8a52"], 1)] },
+};
+const FAMILIES = {};
+for (const [k, m] of Object.entries(MODELS)) (FAMILIES[m.fam] ??= []).push(k);
+
+/* ---------- materials: they change the colour and the height at a point of a part ---------- */
+const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+function noise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b);
+  const p = hash(i, j), q = hash(i + 1, j), r = hash(i, j + 1), s = hash(i + 1, j + 1);
+  return p + (q - p) * u + (r - p) * v + (p - q - r + s) * u * v;
+}
+const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1 + 5, y * 2.1) * .3 + noise(x * 4.3, y * 4.3 + 9) * .15;
+const mixTo = (c, d, t) => { for (let i = 0; i < 3; i++) c[i] += (d[i] - c[i]) * t; };
+/* (u, v) are centimetres from the middle of the part, d the depth inside its edge; returns extra height. o.g gloss, o.l glow, o.k cover */
+const MATERIALS = {
+  matte: (u, v, d, c, o) => { o.g = .35; return 0; },
+  lacquer: (u, v, d, c, o) => { o.g = .9; return 0; },
+  metal: (u, v, d, c, o) => { o.g = .8; return 0; },
+  soil: (u, v) => noise(u, v) * 1.5,
+  cloth: (u, v, d, c, o, p) => { const t = noise(u * 2.6 + p.x, v * 2.6), s = 1 + (t - .5) * .14; for (let i = 0; i < 3; i++) c[i] *= s; if (d < 1.1 && d > .5) for (let i = 0; i < 3; i++) c[i] *= .86; return fbm(u * .07 + p.x, v * .07 + p.y) * 2.2 + t * .1; },
+  sheet: (u, v, d, c, o, p) => { const n = fbm(u * .06 + v * .025, v * .1 + p.y); return Math.abs(n - .5) * -7; },
+  pillow: (u, v, d, c, o, p) => { const n = fbm(u * .07 + p.x, v * .09); return Math.abs(n - .5) * -7 + (noise(u * 2.5, v * 2.5) - .5) * .06; },
+  duvet: (u, v, d, c, o, p) => { const n = fbm(u * .03 + v * .012 + 3, v * .026 - u * .01), m = fbm(u * .075 - v * .03, v * .05 + 7); return Math.sqrt((n - .5) ** 2 + .0016) * -17 + Math.sqrt((m - .52) ** 2 + .002) * -4; },
+  throw: (u, v, d, c, o, p) => { const long = p.w > p.h ? u : v, edge = (p.w > p.h ? p.w : p.h) / 2 - Math.abs(long); const s = Math.abs(edge - 9) < 1.2 || Math.abs(edge - 13) < .7; if (s) mixTo(c, [122, 22, 38], .8); const rib = Math.sin((p.w > p.h ? u : v) * 3.6); for (let i = 0; i < 3; i++) c[i] *= .95 + rib * .05; return rib * .12 + fbm(u * .08, v * .08 + p.x) * 2.5; },
+  wood: (u, v, d, c, o, p) => { const a = p.w >= p.h ? u : v, b = p.w >= p.h ? v : u, w = fbm(a * .012 + p.x, b * .16 + p.y * .3), g = noise(a * .06 + p.x, b * 2.4), r = Math.sin((w * 9 + b * .12) * 6.28) * .5 + .5, s = .84 + r * .13 + g * .16; for (let i = 0; i < 3; i++) c[i] *= s; o.g = .4; return g * .04; },
+  cord: (u, v, d, c) => { const q = Math.abs(u) > Math.abs(v), k = Math.sin((q ? u : v) * 3.4); for (let i = 0; i < 3; i++) c[i] *= .88 + k * .12; return k * .25; },
+  keys: (u, v, d, c) => { const k = Math.min(Math.abs(((u + 50) % 2.2) - 1.1), Math.abs(((v + 50) % 2.2) - 1.1)) > .75 || d < .6 ? 1.35 : 1; for (let i = 0; i < 3; i++) c[i] = Math.min(255, c[i] / k); return 0; },
+  vinyl: (u, v, d, c, o) => { const r = Math.hypot(u, v); if (r < 4.4) mixTo(c, [160, 40, 52], 1); o.g = .8; return Math.sin(r * 5) * .06; },
+  fringe: (u, v, d, c, o) => { o.k = Math.sin(v * 3.1 + Math.sin(u) * .5) > -.1 ? 1 : 0; return 0; },
+  kilim: (u, v, d, c) => {
+    const e = 118 - Math.abs(u), t = noise(u * 1.4, v * 3), z = Math.abs(((v + 400) % 17) - 8.5);
+    if (e < 8 || (e > 26 && e < 32)) mixTo(c, [67, 75, 41], 1); else if (e > 12 && e < 22) { if (z * .9 < 9 - Math.abs(e - 17) * 1.5 - 2) mixTo(c, [122, 26, 40], 1); }
+    else if (e > 40 && e < 64) { const q = Math.abs(((v + 400) % 34) - 17) + Math.abs(e - 52) * 1.35; mixTo(c, q < 5 ? [217, 214, 198] : q < 10 ? [122, 26, 40] : q < 15.5 ? [150, 183, 199] : [217, 214, 198], 1); }
+    else if (e > 72 && e < 77 || e > 81 && e < 83) mixTo(c, [110, 147, 166], 1);
+    for (let i = 0; i < 3; i++) c[i] *= .88 + t * .2; return Math.sin(v * 4) * .08 + noise(u * .04, v * .05) * .5;
+  },
+  pile: (u, v, d, c) => { const t = noise(u * 2, v * 2), n = fbm(u * .05, v * .05); for (let i = 0; i < 3; i++) c[i] *= .86 + t * .16 + n * .1; return t * .5; },
+  braid: (u, v, d, c) => { const r = Math.hypot(u, v), k = Math.floor(r / 5), a = Math.atan2(v, u); if (k % 4 === 1) mixTo(c, [224, 220, 205], .85); if (k % 7 === 5) mixTo(c, [122, 26, 40], .7); const s = Math.sin(a * Math.max(8, Math.round(r * 1.1)) + (r % 5) * 1.1); for (let i = 0; i < 3; i++) c[i] *= .9 + s * .09; return Math.sin((r % 5) / 5 * Math.PI) * .9 + s * .2; },
+  leaf: (u, v, d, c, o, p) => { const m = Math.abs(v), t = u / p.w + .5; for (let i = 0; i < 3; i++) c[i] *= .82 + t * .3 + (m < .45 ? .22 : 0) + (Math.sin((u - m * 1.1) * 1.5) > .82 ? -.07 : 0); o.g = .6; return Math.sin(t * 2.6) * 9 - 7 + m * .55 - m * m * .07; },
+  frond: (u, v, d, c, o, p) => { const m = Math.abs(v), t = u / p.w + .5, s = Math.sin((u - m * .9) * 1.75); o.k = m < .5 || (s > -.25 && t > .16) ? 1 : 0; for (let i = 0; i < 3; i++) c[i] *= .82 + t * .3 + (m < .5 ? .15 : 0); o.g = .4; return Math.sin(t * 2.8) * 16 - 12 - m * .5; },
+  paper: (u, v, d, c, o) => { const r = Math.hypot(u, v), k = Math.sin(Math.asin(Math.min(1, r / 24)) * 26); for (let i = 0; i < 3; i++) c[i] *= .96 + k * .04; o.l = 1; return k * .25; },
+  shade: (u, v, d, c, o) => { o.l = .28; return 0; },
+  glow: (u, v, d, c, o) => { const r = Math.hypot(u, v); o.l = 1; if (r < 1.2) mixTo(c, [47, 50, 48], 1); return 0; },
+};
+
+/* ---------- bake a model into three maps: colour, height with normals, and finish ---------- */
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const HMAX = 215;
+const inside = (p, u, v) => {
+  if (p.mat === "leaf" || p.mat === "frond") { const t = u / p.w + .5; if (t < 0 || t > 1) return -1; return Math.sin(Math.pow(t, .75) * Math.PI) * p.h / 2 - Math.abs(v); }
+  const qx = Math.abs(u) - p.w / 2 + p.r, qy = Math.abs(v) - p.h / 2 + p.r;
+  return -(Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - p.r);
+};
+function bake(key, fabric, res) {
+  const m = MODELS[key], pad = 4, W = Math.ceil((m.w + pad * 2) * res), H = Math.ceil((m.h + pad * 2) * res), n = W * H;
+  const col = new Uint8ClampedArray(n * 4), nor = new Uint8ClampedArray(n * 4), fin = new Uint8ClampedArray(n * 4), hgt = new Float32Array(n), low = new Float32Array(n), id = new Uint8Array(n);
+  let top = 0;
+  m.parts.forEach((p, pi) => {
+    const base = rgb(p.c === "F" ? FABRICS[fabric] : p.c), mat = MATERIALS[p.mat], ca = Math.cos(p.a), sa = Math.sin(p.a);
+    const ex = (Math.abs(ca) * p.w + Math.abs(sa) * p.h) / 2 + 1, ey = (Math.abs(sa) * p.w + Math.abs(ca) * p.h) / 2 + 1, cx = m.w / 2 + pad + p.x, cy = m.h / 2 + pad + p.y, c = [0, 0, 0], o = {};
+    top = Math.max(top, p.z + p.b);
+    for (let y = Math.max(0, Math.floor((cy - ey) * res)); y < Math.min(H, (cy + ey) * res); y++) for (let x = Math.max(0, Math.floor((cx - ex) * res)); x < Math.min(W, (cx + ex) * res); x++) {
+      const dx = (x + .5) / res - cx, dy = (y + .5) / res - cy, u = dx * ca + dy * sa, v = dy * ca - dx * sa, d = inside(p, u, v);
+      let k = Math.min(1, Math.max(0, d * res + .5));
+      if (!k) continue;
+      c[0] = base[0]; c[1] = base[1]; c[2] = base[2]; o.g = o.l = 0; o.k = 1;
+      const extra = mat(u, v, d, c, o, p), q = 1 - Math.min(1, Math.max(0, d) / p.e);
+      k *= o.k; if (!k) continue;
+      const mx = 1 - (2 * u / p.w) ** 2, my = 1 - (2 * v / p.h) ** 2, z = p.z - p.e * (1 - Math.sqrt(1 - q * q)) + p.b * mx * my + extra, i = y * W + x, j = i * 4, a0 = col[j + 3] / 255;
+      for (let s = 0; s < 3; s++) col[j + s] = a0 ? col[j + s] * (1 - k) + c[s] * k : c[s];
+      col[j + 3] = 255 * Math.max(a0, k);
+      if (k > .5) { hgt[i] = Math.max(.3, z); low[i] = p.z0; id[i] = pi + 1; fin[j] = o.g * 255; fin[j + 1] = o.l * 255; }
+      else if (!id[i]) { hgt[i] = Math.max(.3, z); low[i] = p.z0; }
+      fin[j + 3] = 255;
+    }
+  });
+  const slope = (a, b, at) => { const s = id[a] && id[b] ? (hgt[b] - hgt[a]) * res / 2 : 0; return Math.max(-2, Math.min(2, s)); };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, j = i * 4;
+    const sx = slope(i - (x > 0), i + (x < W - 1)), sy = slope(y > 0 ? i - W : i, y < H - 1 ? i + W : i), l = Math.hypot(sx, sy, 1);
+    nor[j] = 127.5 - sx / l * 127; nor[j + 1] = 127.5 - sy / l * 127; nor[j + 2] = hgt[i] / HMAX * 255; nor[j + 3] = low[i] / HMAX * 255;
+  }
+  return { W, H, col, nor, fin, w: W / res, h: H / res, top: top + 3 };
+}
+/* a small lit picture of a model, for the buttons (and for the room itself where WebGL is off) */
+function picture(key, fabric, res, angle = 0) {
+  const b = bake(key, fabric, res), cv = document.createElement("canvas"), out = new ImageData(b.W, b.H), lx = Math.cos(-angle) * -.45 - Math.sin(-angle) * -.6, ly = Math.sin(-angle) * -.45 + Math.cos(-angle) * -.6;
+  for (let i = 0; i < b.W * b.H * 4; i += 4) {
+    const nx = b.nor[i] / 127.5 - 1, ny = b.nor[i + 1] / 127.5 - 1, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), k = .52 + .75 * Math.max(0, nx * lx + ny * ly + nz * .66);
+    for (let s = 0; s < 3; s++) out.data[i + s] = b.col[i + s] * k;
+    out.data[i + 3] = b.col[i + 3];
+  }
+  cv.width = b.W; cv.height = b.H; cv.getContext("2d").putImageData(out, 0, 0);
+  return cv;
+}
+const thumbs = {};
+function thumb(key, fabric, px) {
+  const id = key + (MODELS[key].fab ? fabric : "") + px, m = MODELS[key];
+  const src = thumbs[id] ??= picture(key, fabric, px / Math.max(m.w, m.h * 1.2)), cv = document.createElement("canvas");
+  cv.width = src.width; cv.height = src.height; cv.style.width = src.width / 2 + "px"; cv.getContext("2d").drawImage(src, 0, 0);
+  return cv;
+}
+
+/* ---------- the plan ---------- */
+const piece = (model, x, y, turn = 0, fabric = "Olive") => ({ id: ++piece.n, model, x, y, turn, fabric });
+piece.n = 0;
+let plan = { wall: "Chalk blue", floor: 0, items: [
+  piece("rug1", 76, 72, 0), piece("bed1", -206, -106, 0, "Oxblood"), piece("sofa1", 84, 164, 180, "Olive"), piece("table1", 66, 60, 0), piece("chair1", 38, -60, 345, "Chalk blue"),
+  piece("desk1", 216, -166, 0), piece("lamp1", -62, 188, 0), piece("lamp3", -92, -190, 0), piece("plant1", -262, 172, 0), piece("store1", -153, 200, 180), piece("plant3", 118, -196, 0)] };
+let chosen = plan.items[4].id, night = 0, nightTo = 0, showWays = false, past = [], future = [];
+const $ = (id) => document.getElementById(id);
+const model = (it) => MODELS[it.model], find = (id) => plan.items.find((i) => i.id === id);
+const money = (n) => "£" + n.toLocaleString("en-GB");
+const order = (it) => { const m = model(it); return m.flat ? 0 : Math.max(...m.parts.map((p) => p.z)); };
+const save = () => { past.push(JSON.stringify(plan)); if (past.length > 80) past.shift(); future = []; };
+
+/* ---------- measuring ---------- */
+const rad = (d) => d * Math.PI / 180;
+const box = (it) => { const m = model(it), a = rad(it.turn); return { x: it.x, y: it.y, hw: m.w / 2, hh: m.h / 2, c: Math.cos(a), s: Math.sin(a), it }; };
+const local = (b, x, y) => { const dx = x - b.x, dy = y - b.y; return [dx * b.c + dy * b.s, dy * b.c - dx * b.s]; };
+const world = (b, u, v) => [b.x + u * b.c - v * b.s, b.y + u * b.s + v * b.c];
+const corners = (b) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => world(b, i * b.hw, j * b.hh));
+const reachOf = (b) => [Math.abs(b.c) * b.hw + Math.abs(b.s) * b.hh, Math.abs(b.s) * b.hw + Math.abs(b.c) * b.hh];
+const solids = () => plan.items.filter((i) => !model(i).flat).map(box);
+function keepIn(it) { const [ex, ey] = reachOf(box(it)), fit = (v, half, e) => e > half ? 0 : Math.max(-half + e, Math.min(half - e, v)); it.x = fit(it.x, ROOM.w / 2, ex); it.y = fit(it.y, ROOM.h / 2, ey); }
+/* how far two boxes overlap (0 when they do not): the smallest push that would part them */
+function overlap(a, b) {
+  let min = 1e9;
+  for (const [ax, ay] of [[a.c, a.s], [-a.s, a.c], [b.c, b.s], [-b.s, b.c]]) {
+    const half = (q) => q.hw * Math.abs(q.c * ax + q.s * ay) + q.hh * Math.abs(-q.s * ax + q.c * ay);
+    const gap = half(a) + half(b) - Math.abs((a.x - b.x) * ax + (a.y - b.y) * ay);
+    if (gap <= .5) return 0;
+    min = Math.min(min, gap);
+  }
+  return min;
+}
+/* distance along a ray to a box, or to the walls */
+function hitBox(b, x, y, dx, dy) {
+  const [u, v] = local(b, x, y), du = dx * b.c + dy * b.s, dv = dy * b.c - dx * b.s;
+  let near = -1e9, far = 1e9;
+  for (const [o, d, h] of [[u, du, b.hw], [v, dv, b.hh]]) {
+    if (Math.abs(d) < 1e-6) { if (Math.abs(o) > h) return null; continue; }
+    const p = (-h - o) / d, q = (h - o) / d; near = Math.max(near, Math.min(p, q)); far = Math.min(far, Math.max(p, q));
+  }
+  return near <= far && far > 0 ? [near, far] : null;
+}
+const hitWall = (x, y, dx, dy) => Math.min(dx ? ((dx > 0 ? 1 : -1) * ROOM.w / 2 - x) / dx : 1e9, dy ? ((dy > 0 ? 1 : -1) * ROOM.h / 2 - y) / dy : 1e9);
+function gaps(it) {
+  const me = box(it), others = solids().filter((b) => b.it !== it);
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => {
+    const from = hitBox(me, it.x, it.y, dx, dy)[1];
+    let to = hitWall(it.x, it.y, dx, dy);
+    if (!model(it).flat) for (const b of others) { const h = hitBox(b, it.x, it.y, dx, dy); if (h && h[0] > from - 1) to = Math.min(to, h[0]); }
+    return { x1: it.x + dx * from, y1: it.y + dy * from, x2: it.x + dx * to, y2: it.y + dy * to, cm: Math.round(to - from) };
+  });
+}
+/* the widest way from the door to every point of the room, on a 5 cm grid; its narrowest place is the walkway's width */
+const G = 5, GX = ROOM.w / G, GY = ROOM.h / G;
+function walk() {
+  const bs = solids(), clear = new Float32Array(GX * GY), best = new Float32Array(GX * GY).fill(-1), from = new Int32Array(GX * GY).fill(-1), at = (i) => [(i % GX + .5) * G - ROOM.w / 2, (Math.floor(i / GX) + .5) * G - ROOM.h / 2];
+  const cell = (x, y) => Math.min(GY - 1, Math.max(0, Math.floor((y + ROOM.h / 2) / G))) * GX + Math.min(GX - 1, Math.max(0, Math.floor((x + ROOM.w / 2) / G)));
+  for (let i = 0; i < clear.length; i++) {
+    const [x, y] = at(i);
+    let d = Math.min(ROOM.w / 2 - Math.abs(x), ROOM.h / 2 - Math.abs(y));
+    if (x > ROOM.w / 2 - 45 && y > DOOR.y0 && y < DOOR.y1) d = Math.min(y - DOOR.y0, DOOR.y1 - y, 45);
+    for (const b of bs) { const [u, v] = local(b, x, y), qx = Math.abs(u) - b.hw, qy = Math.abs(v) - b.hh; d = Math.min(d, Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0)); }
+    clear[i] = d;
+  }
+  const start = cell(ROOM.w / 2 - 10, (DOOR.y0 + DOOR.y1) / 2), buckets = Array.from({ length: 90 }, () => []), level = (v) => Math.max(0, Math.min(89, Math.round(Math.min(v, 44) * 2)));
+  best[start] = Math.max(.1, clear[start]); buckets[level(best[start])].push(start);
+  for (let l = 89; l >= 0; l--) for (let q = 0; q < buckets[l].length; q++) {
+    const i = buckets[l][q];
+    if (level(best[i]) !== l) continue;
+    const x = i % GX, y = Math.floor(i / GX);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const X = x + dx, Y = y + dy, j = Y * GX + X;
+      if (X < 0 || Y < 0 || X >= GX || Y >= GY || clear[j] <= 0) continue;
+      const v = Math.min(Math.min(best[i], 44), clear[j]);
+      if (level(v) > level(best[j]) || best[j] < 0) { best[j] = v; from[j] = i; buckets[Math.min(l, level(v))].push(j); }
+    }
+  }
+  const goals = plan.items.filter((it) => model(it).front || model(it).sides).map((it) => {
+    const b = box(it), pts = [], m = model(it);
+    if (m.front) { for (let u = -b.hw + 10; u <= b.hw - 9; u += 10) pts.push([u, b.hh + 38]); for (const k of [-1, 1]) pts.push([k * (b.hw + 38), b.hh - 20], [k * (b.hw + 26), b.hh + 26]); }
+    if (m.sides) for (let v = -b.hh + 30; v <= b.hh - 30; v += 15) pts.push([b.hw + 38, v], [-b.hw - 38, v]);
+    return { it, name: "the " + m.name.toLowerCase(), pts: pts.map(([u, v]) => world(b, u, v)) };
+  });
+  goals.push({ name: "the window", pts: Array.from({ length: 12 }, (_, i) => [WINDOW.x0 + 20 + i * 16, -ROOM.h / 2 + 38]) });
+  return goals.map((g) => {
+    let end = -1;
+    for (const [x, y] of g.pts) if (Math.abs(x) < ROOM.w / 2 && Math.abs(y) < ROOM.h / 2) { const c = cell(x, y); if (end < 0 || best[c] > best[end]) end = c; }
+    if (end < 0 || best[end] <= 0) return { ...g, cm: 0, path: [] };
+    const path = []; let pinch = end;
+    for (let i = end, n = 0; i >= 0 && n++ < 2000; i = from[i]) { path.push(at(i)); if (clear[i] < clear[pinch]) pinch = i; }
+    /* measure the pinch: from the nearest thing straight across to the one opposite */
+    const [x, y] = at(pinch); let near = 1e9, dir = 0;
+    const ray = (a) => { const dx = Math.cos(a), dy = Math.sin(a); let t = hitWall(x, y, dx, dy); for (const b of bs) { const h = hitBox(b, x, y, dx, dy); if (h) t = Math.min(t, Math.max(0, h[0])); } return t; };
+    for (let k = 0; k < 72; k++) { const t = ray(k * Math.PI / 36); if (t < near) { near = t; dir = k * Math.PI / 36; } }
+    let across = 1e9, back = 0;
+    for (let k = -4; k <= 4; k++) { const t = ray(dir + Math.PI + k * .1); if (t < across) { across = t; back = dir + Math.PI + k * .1; } }
+    const cm = Math.round(clear[pinch] >= 43 ? 90 : near + across);
+    return { ...g, path, cm, a: [x + Math.cos(dir) * near, y + Math.sin(dir) * near], b: [x + Math.cos(back) * across, y + Math.sin(back) * across] };
+  });
+}
+
+/* ---------- the shader: a pass that stacks the furniture, a pass that lights the room ---------- */
+const STACK_V = `#version 300 es
+in vec2 q; uniform vec2 at, half_, turn, res, org; uniform float s, z, cam; out vec2 uv;
+void main() { vec2 l = q * half_, p = (at + vec2(l.x * turn.x - l.y * turn.y, l.x * turn.y + l.y * turn.x)) * cam / (cam - z);
+  uv = q * .5 + .5; vec2 c = (org + p * s) / res * 2. - 1.; gl_Position = vec4(c.x, -c.y, 0., 1.); }`;
+const STACK_F = `#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D C, N, F; uniform vec2 turn; uniform float z, dz;
+layout(location = 0) out vec4 a; layout(location = 1) out vec4 b; layout(location = 2) out vec4 c;
+void main() { vec4 t = texture(C, uv), n = texture(N, uv); float h = n.z * ${HMAX}., k = t.a;
+  if (k < .02 || h < z - .4 || z < n.w * ${HMAX}. - dz) discard;
+  float side = step(z + dz, h); vec2 m = n.xy * 2. - 1.; m = vec2(m.x * turn.x - m.y * turn.y, m.x * turn.y + m.y * turn.x);
+  a = vec4(t.rgb * mix(1., .5 + .35 * z / h, side), k); b = vec4(m * .5 + .5, min(h, z + dz) / ${HMAX}., k); c = vec4(texture(F, uv).rg, 0., k); }`;
+const LIGHT_F = `#version 300 es
+precision highp float; out vec4 o;
+uniform sampler2D C, N, F; uniform vec2 res, org, R; uniform float s, cam, night, time; uniform vec3 wall; uniform int floorKind, lamps; uniform vec4 lamp[4]; uniform vec4 win; uniform vec2 door;
+float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
+float fb(vec2 p) { return vn(p) * .55 + vn(p * 2.1 + 3.) * .3 + vn(p * 4.3 + 7.) * .15; }
+float bx(float x, float a, float b, float k) { return smoothstep(a - k, a + k, x) * (1. - smoothstep(b - k, b + k, x)); }
+float H(vec2 q) { return texture(N, vec2(org.x + q.x * s, res.y - org.y - q.y * s) / res).z * ${HMAX}.; }
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 board(vec2 a, vec2 id, vec2 size, vec3 c, out float gap) { float r = h2(id + 3.7), g = fb(vec2(a.x * .035 + r * 40., a.y * .55 + r * 9.)), f = vn(vec2(a.x * .12 + r * 70., a.y * 5.));
+  vec2 e = min(a, size - a); gap = smoothstep(.0, .5, min(e.x, e.y)); return c * (.74 + r * .24 + (g - .5) * .5 + (f - .5) * .14) * (.45 + .55 * gap); }
+vec3 ground(vec2 p, out float gl) { float g; gl = .3;
+  if (floorKind == 0) { p = mat2(.7071, -.7071, .7071, .7071) * p / 9.; vec2 i = floor(p), f = fract(p); float n = 6., k = mod(i.x - i.y, 2. * n);
+    if (k < n) return board(vec2(k + f.x, f.y) * 9., vec2(i.x - k, i.y), vec2(n, 1.) * 9., lin(vec3(.80, .60, .39)), g);
+    float j = 2. * n - 1. - k; return board(vec2(j + f.y, f.x) * 9., vec2(i.x, i.y - j) + 51., vec2(n, 1.) * 9., lin(vec3(.76, .56, .355)), g); }
+  if (floorKind == 2) { vec2 q = p / 31., f = abs(fract(q) - .5); float k = mod(floor(q.x) + floor(q.y), 2.), m = fb(p * .09 + k * 20.) - .5; gl = .55; return mix(lin(vec3(.88, .895, .875)), lin(vec3(.37, .50, .58)), k) * (1. + m * .3) * (.72 + .28 * smoothstep(.5, .488, max(f.x, f.y))); }
+  vec3 c = floorKind == 1 ? lin(vec3(.90, .82, .69)) : lin(vec3(.49, .33, .235)); float w = 15., row = floor(p.y / w), off = h2(vec2(row, 5.)) * 150., i = floor((p.x + off) / 150.);
+  return board(vec2(p.x + off - i * 150., p.y - row * w), vec2(i, row), vec2(150., w), c, g); }
+/* walk along a ray through the height map; how much of the light is blocked */
+float block(vec3 P, vec3 L, float far, float j, float soft) { float b = 0.; const int n = 36; for (int i = 0; i < n; i++) { float k = (float(i) + j) / float(n), t = far * k * k + 1.; vec3 q = P + L * t; if (q.z > 200.) break; float h = H(q.xy * cam / (cam - q.z)) - q.z - .8; b = max(b, smoothstep(0., soft * t + 1., h)); if (b > .97) break; } return b; }
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y), p = (px - org) / s, uv = gl_FragCoord.xy / res;
+  vec4 t = texture(C, uv), g = texture(N, uv), f = texture(F, uv); float k = max(abs(p.x) / R.x, abs(p.y) / R.y), z = cam * (1. - 1. / k);
+  vec3 P, n = vec3(0, 0, 1), c, glow = vec3(0); float gl = 0.; bool isWall = false;
+  if (k < 1.) { P = vec3(p, 0.); c = ground(p, gl); }
+  else {
+    isWall = true; vec2 e = abs(p) - R * cam / (cam - ${ROOM.wall}.); float out_ = max(e.x, e.y);
+    if (out_ > 0.) { float cut = 1. - smoothstep(12., 12.6, length(max(e, 0.))); vec2 sh = p - vec2(9., 13.); vec2 d = abs(sh) - R * cam / (cam - ${ROOM.wall}.) - 10.;
+      float drop = exp(-max(0., length(max(d, 0.))) / 7.) * .3; vec3 page = vec3(.875, .894, .902) * (1. - drop * (1. - cut)); o = vec4(mix(page, mix(vec3(.985), vec3(.79, .80, .80), night), cut), 1.); if (t.a < .5) return; }
+    P = vec3(p / k, z); bool sideW = abs(p.x) / R.x > abs(p.y) / R.y; float along = sideW ? P.y : P.x; n = sideW ? vec3(-sign(p.x), 0, 0) : vec3(0, -sign(p.y), 0); c = lin(wall) * (.97 + .06 * vn(vec2(along, z) * .2));
+    float w = .7;
+    if (z < 11.) { c = lin(vec3(.93, .935, .92)) * (.75 + .25 * smoothstep(0., 3., z)) * (1. - .35 * bx(z, 9.6, 11., .4)); }
+    if (!sideW && p.y < 0.) {
+      float fr = bx(along, win.x - 7., win.y + 7., w) * bx(z, win.z - 7., win.w + 7., w), pane = bx(along, win.x, win.y, w) * bx(z, win.z, win.w, w), m = min(abs(along - mix(win.x, win.y, .333)), abs(along - mix(win.x, win.y, .667)));
+      pane *= smoothstep(2.2, 3.2, m) * smoothstep(1.8, 2.8, abs(z - 178.)); c = mix(c, lin(vec3(.95, .955, .94)), fr); c *= 1. - pane;
+      vec3 sky = mix(mix(lin(vec3(.80, .89, .93)), lin(vec3(.93, .96, .95)), (z - win.z) / 130.) * 1.25, lin(vec3(.13, .20, .30)) * mix(1.6, .7, (z - win.z) / 130.), night); float tree = smoothstep(.45, .6, fb(vec2(along * .035 + sin(time * .5) * .06, z * .03 + 3.))) * smoothstep(210., 120., z);
+      glow += pane * mix(sky, mix(lin(vec3(.52, .60, .42)), lin(vec3(.05, .08, .09)), night), tree * .75);
+      float cu = bx(along, win.x - 36., win.x - 1., w) + bx(along, win.y + 1., win.y + 36., w); if (z > 3. && z < 226. && cu > 0.) { float fo = sin(along * .95) * .5 + .5; c = mix(c, lin(vec3(.93, .92, .87)) * (.62 + .45 * fo), cu); glow *= 1. - cu; }
+      c = mix(c, lin(vec3(.17, .18, .17)), bx(along, win.x - 44., win.y + 44., w) * bx(z, 225., 229., .6));
+    }
+    if (sideW && p.x > 0.) { float fr = bx(along, door.x - 8., door.y + 8., w) * step(z, 212.), dr = bx(along, door.x, door.y, w) * step(z, 204.), pn = bx(along, door.x + 14., door.y - 14., w) * (bx(z, 20., 88., w) + bx(z, 104., 188., w)); c = mix(c, lin(vec3(.93, .935, .92)), fr); c = mix(c, lin(vec3(.31, .345, .19)) * (1. - pn * .16), dr); c = mix(c, lin(vec3(.85, .72, .42)), 1. - smoothstep(2.6, 3.4, length(vec2(along - door.x - 8., (z - 98.) * .6)))); }
+    if (sideW && p.x < 0.) for (int i = 0; i < 2; i++) { vec2 q = abs(vec2(along + 118. - float(i) * 62., z - 158.)) - vec2(24., 34.); float d = max(q.x, q.y); vec2 a = vec2(along, z) * .06 + float(i) * 9.; vec3 art = mix(lin(vec3(.90, .89, .83)), i == 0 ? lin(vec3(.48, .13, .19)) : lin(vec3(.27, .30, .16)), smoothstep(.48, .5, vn(a * .8))); c = mix(c, d > -2.5 ? lin(vec3(.16, .13, .10)) : d > -8. ? lin(vec3(.94)) : art, 1. - smoothstep(-.5, .5, d)); }
+  }
+  if (t.a > 0.) { float h = g.z / max(t.a, .01) * ${HMAX}.; vec2 m = g.xy / t.a * 2. - 1.; vec3 a = lin(t.rgb / t.a); float kk = t.a; if (kk > .5) { P = vec3(p * (cam - h) / cam, h); n = normalize(vec3(m, sqrt(max(.03, 1. - dot(m, m))))); gl = f.r / kk; isWall = false; glow = vec3(0); } c = mix(c, a, kk); }
+  float j = .15 + .7 * fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))), ao = 0.;
+  for (int i = 0; i < 10; i++) { float a = (float(i) + j) * 2.39996, r = 3. + 3.4 * float(i); ao += clamp((H((P.xy + vec2(cos(a), sin(a)) * r) * cam / (cam - P.z)) - P.z - 1.) / r, 0., 1.) * (1. - float(i) * .06); }
+  ao = 1. / (1. + ao * .34); if (!isWall) { vec2 e = R - abs(P.xy); ao *= .72 + .28 * smoothstep(0., 60., e.x) * 1.; ao *= .8 + .2 * smoothstep(0., 45., e.y); } else ao *= .72 + .28 * smoothstep(0., 60., P.z);
+  vec3 V = normalize(vec3(-p, cam)), day = vec3(0), eve = vec3(0);
+  if (night < .995) {
+    vec3 S = normalize(vec3(-.42, -.72, .60)); float tt = (-R.y - P.y) / S.y; vec3 W = P + S * tt; float so = .7 + tt * .011, lit = bx(W.x, win.x, win.y, so) * bx(W.z, win.z, win.w, so); float th = (win.y - win.x) / 3.; float m = min(abs(W.x - win.x - th), abs(W.x - win.y + th)); lit *= smoothstep(1.5, 2.5 + so, m) * smoothstep(1., 2. + so, abs(W.z - 178.));
+    if (isWall && p.y < 0. && abs(p.y) / R.y >= abs(p.x) / R.x) lit = 0.;
+    if (lit > .01) { vec2 q = vec2(W.x, W.z) * .045; float le = fb(q + vec2(sin(time * .55 + W.z * .02) * .12, cos(time * .4) * .07)); lit *= .3 + .7 * smoothstep(.62, .42, le); if (dot(n, S) > 0.) lit *= 1. - block(P + n * .5, S, 260., j, .05); else lit = 0.; }
+    vec3 sun = vec3(1., .86, .66) * 3.1 * lit; day = c * sun * max(0., dot(n, S)); vec3 Rf = normalize(S + V); day += sun * gl * .25 * pow(max(0., dot(n, Rf)), 40.);
+    vec3 A = vec3(clamp(P.x, win.x, win.y), -R.y, 150.) - P; float d = length(A); A /= d; float sky = (.35 + .65 * max(0., dot(n, A))) / (1. + pow(d / 330., 2.)); if (!isWall) sky *= 1. - .5 * block(P + n, normalize(A + vec3(0, 0, .25)), 170., j, .35);
+    day += c * vec3(.80, .92, 1.) * sky * 1.15 * ao + c * vec3(.50, .49, .47) * ao * (.75 + .25 * n.z); day += vec3(.8, .92, 1.) * gl * .22 * pow(max(0., dot(n, normalize(A + V))), 18.) * ao; day += c * f.g * .1;
+  }
+  if (night > .005) {
+    eve = c * vec3(.075, .105, .16) * ao * (1. + .8 / (1. + pow((P.y + R.y) / 160., 2.)));
+    for (int i = 0; i < lamps; i++) { vec3 D = lamp[i].xyz - P; float d = length(D); vec3 L = D / d; float r = 25.; float fall = lamp[i].w / (1. + pow(d / 95., 2.)), nl = .18 + .82 * max(0., dot(n, L)); float sh = 1.; if (d > r * 1.3) sh = 1. - .92 * block(P + n * .6, L, max(0., d - r), j, .12); vec3 w = vec3(1., .60, .30) * 4.6 * fall * sh; eve += c * w * nl * mix(1., ao, .6) + w * gl * .16 * pow(max(0., dot(n, normalize(L + V))), 24.); }
+    eve += (t.a > .5 ? c * f.g / t.a : vec3(0)) * vec3(1.5, 1.0, .52);
+  }
+  vec3 x = mix(day, eve, smoothstep(0., 1., night)) + glow; x = x * (1. + x * .06) / (1. + x * .42); x = pow(x * 1.12, vec3(1. / 2.2));
+  float gr = h2(gl_FragCoord.xy) - .5; x += gr * .012; float edge = t.a; o = vec4(k > 1. && z > ${ROOM.wall}. ? mix(o.rgb, x, edge) : x, 1.);
+}`;
+const view = $("view"), stage = $("stage"), over = $("over"), still = matchMedia("(prefers-reduced-motion: reduce)");
+let S = 1, OX = 0, OY = 0, dpr = 1, stale = true, slow = 0;
+function makeGL() {
+  const gl = view.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true });
+  if (!gl) return null;
+  const build = (v, f) => { const p = gl.createProgram(); for (const [t, src] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); } gl.bindAttribLocation(p, 0, "q"); gl.linkProgram(p); const u = {}; return { p, u: (n) => u[n] ??= gl.getUniformLocation(p, n) }; };
+  const stack = build(STACK_V, STACK_F), light = build("#version 300 es\nin vec2 q; void main() { gl_Position = vec4(q, 0., 1.); }", LIGHT_F);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const tex = (w, h, data, mip) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data); if (mip) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  const maps = {}, fbo = gl.createFramebuffer(); let buf = [];
+  const mapsOf = (it) => maps[it.model + (model(it).fab ? it.fabric : "")] ??= (() => { const b = bake(it.model, it.fabric, model(it).w > 200 ? 2.6 : 3.2), u = (a) => tex(b.W, b.H, new Uint8Array(a.buffer), true); return { ...b, t: [u(b.col), u(b.nor), u(b.fin)], col: 0, nor: 0, fin: 0 }; })();
+  const bind = (list, prog, names) => list.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(prog.u(names[i]), i); });
+  return {
+    size() { buf.forEach((t) => gl.deleteTexture(t)); buf = [0, 1, 2].map(() => tex(view.width, view.height, null)); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); buf.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.drawBuffers([0, 1, 2].map((i) => gl.COLOR_ATTACHMENT0 + i)); },
+    draw(time) {
+      const common = (p) => { gl.useProgram(p.p); gl.uniform2f(p.u("res"), view.width, view.height); gl.uniform2f(p.u("org"), OX * dpr, OY * dpr); gl.uniform1f(p.u("s"), S * dpr); gl.uniform1f(p.u("cam"), CAM); };
+      gl.viewport(0, 0, view.width, view.height);
+      if (stale) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); common(stack);
+        for (const it of [...plan.items].sort((a, b) => order(a) - order(b))) {
+          const m = mapsOf(it), a = rad(it.turn), n = Math.max(1, Math.ceil(m.top / 4)), dz = m.top / n; bind(m.t, stack, ["C", "N", "F"]);
+          gl.uniform2f(stack.u("at"), it.x, it.y); gl.uniform2f(stack.u("half_"), m.w / 2, m.h / 2); gl.uniform2f(stack.u("turn"), Math.cos(a), Math.sin(a)); gl.uniform1f(stack.u("dz"), dz);
+          for (let i = 0; i < n; i++) { gl.uniform1f(stack.u("z"), i * dz); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+        }
+        gl.disable(gl.BLEND); stale = false;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); common(light); bind(buf, light, ["C", "N", "F"]);
+      const lamps = plan.items.filter((i) => model(i).light).slice(0, 4), list = new Float32Array(16);
+      lamps.forEach((it, i) => { const [x, y, z, w] = model(it).light, p = world(box(it), x, y); list.set([p[0], p[1], z, w], i * 4); });
+      gl.uniform4fv(light.u("lamp"), list); gl.uniform1i(light.u("lamps"), lamps.length); gl.uniform1f(light.u("night"), night); gl.uniform1f(light.u("time"), time); gl.uniform1i(light.u("floorKind"), plan.floor);
+      gl.uniform3fv(light.u("wall"), rgb(WALLS[plan.wall]).map((v) => v / 255)); gl.uniform2f(light.u("R"), ROOM.w / 2, ROOM.h / 2); gl.uniform4f(light.u("win"), WINDOW.x0, WINDOW.x1, 85, 212); gl.uniform2f(light.u("door"), DOOR.y0, DOOR.y1);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    },
+  };
+}
+/* without WebGL: flat floor, soft shadows, the same furniture pictures */
+function makeFlat() {
+  const g = view.getContext("2d"), pics = {}, tones = ["#c59a68", "#dccdb1", "#b9c6c9", "#76533c"];
+  return { size() {}, draw() {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, 1e4, 1e4); g.translate(OX, OY); g.scale(S, S);
+    const big = CAM / (CAM - ROOM.wall), W = ROOM.w, H = ROOM.h; g.fillStyle = "#fff"; g.fillRect(-W / 2 * big - 12, -H / 2 * big - 12, W * big + 24, H * big + 24); g.fillStyle = WALLS[plan.wall]; g.fillRect(-W / 2 * big, -H / 2 * big, W * big, H * big); g.fillStyle = tones[plan.floor]; g.fillRect(-W / 2, -H / 2, W, H);
+    g.fillStyle = "#0001"; for (let y = -H / 2; y < H / 2; y += 15) g.fillRect(-W / 2, y, W, .8);
+    for (const it of [...plan.items].sort((a, b) => order(a) - order(b))) { const m = model(it), p = pics[it.model + it.fabric + it.turn] ??= picture(it.model, it.fabric, 2, rad(it.turn)); g.save(); g.translate(it.x, it.y); g.shadowColor = "#0007"; g.shadowBlur = m.flat ? 3 : 16; g.shadowOffsetX = m.flat ? 1 : 8; g.shadowOffsetY = m.flat ? 1 : 12; g.rotate(rad(it.turn)); g.drawImage(p, -p.width / 4, -p.height / 4, p.width / 2, p.height / 2); g.restore(); }
+    if (night > 0) { g.globalCompositeOperation = "multiply"; g.fillStyle = `rgba(38,48,74,${night * .85})`; g.fillRect(-W / 2 * big, -H / 2 * big, W * big, H * big); g.globalCompositeOperation = "soft-light"; for (const it of plan.items) if (model(it).light) { const r = g.createRadialGradient(it.x, it.y, 10, it.x, it.y, 230); r.addColorStop(0, `rgba(255,205,130,${night})`); r.addColorStop(1, "rgba(255,205,130,0)"); g.fillStyle = r; g.fillRect(-W / 2, -H / 2, W, H); } g.globalCompositeOperation = "source-over"; }
+  } };
+}
+const painter = makeGL() || makeFlat();
+let queued = 0, last = 0, clock = 0;
+function frame(now) {
+  queued = 0;
+  const dt = Math.min(50, now - last); last = now;
+  if (!still.matches && slow < 6) clock += dt / 1000;
+  if (night !== nightTo) { const step = still.matches ? 1 : dt / 900; night = nightTo > night ? Math.min(nightTo, night + step) : Math.max(nightTo, night - step); }
+  painter.draw(clock + 4);
+  if (night !== nightTo) return ask();
+  if (still.matches || document.hidden || slow >= 6) return;
+  /* the leaves outside keep moving; a machine that cannot keep up gets a still picture */
+  const t = performance.now(); setTimeout(() => { slow = performance.now() - t > 90 || dt >= 50 ? slow + 1 : 0; ask(); }, 24);
+}
+function ask() { if (!queued) queued = requestAnimationFrame(frame); }
+function fit() {
+  const w = stage.clientWidth, h = stage.clientHeight, big = CAM / (CAM - ROOM.wall), W = ROOM.w * big + 36, H = ROOM.h * big + 40;
+  dpr = Math.min(2, devicePixelRatio || 1); S = Math.min(w / W, h / H); OX = w / 2; OY = h / 2;
+  view.width = Math.round(w * dpr); view.height = Math.round(h * dpr); over.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  painter.size(); stale = true; place();
+}
+
+/* ---------- drawing the measurements and the handles ---------- */
+const X = (x) => OX + x * S, Y = (y) => OY + y * S;
+const label = (x, y, text, cls) => { const w = text.length * 7.6 + 12; return `<rect x="${x - w / 2}" y="${y - 10}" width="${w}" height="20" rx="3"/><text x="${x}" y="${y + .5}">${text}</text>`; };
+let routes = [], clashes = [];
+function check() {
+  routes = walk(); clashes = [];
+  const bs = solids();
+  for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const cm = overlap(bs[i], bs[j]); if (cm) clashes.push({ a: bs[i].it, b: bs[j].it, cm: Math.max(1, Math.round(cm)) }); }
+}
+function place() {
+  const it = find(chosen); let svg = "";
+  if (showWays) for (const r of routes) if (r.path.length) svg += `<path class="way" d="M${r.path.map(([x, y]) => `${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join("L")}"/>`;
+  for (const id of new Set(clashes.flatMap((c) => [c.a, c.b]))) svg += `<polygon class="clash" points="${corners(box(id)).map(([x, y]) => X(x) + "," + Y(y)).join(" ")}"/>`;
+  const seen = new Set();
+  for (const r of routes) if (r.cm < NEED && r.a) { const k = r.a.map(Math.round) + "", [x1, y1, x2, y2] = [X(r.a[0]), Y(r.a[1]), X(r.b[0]), Y(r.b[1])]; if (seen.has(k)) continue; seen.add(k); svg += `<g class="bad"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>${label((x1 + x2) / 2, (y1 + y2) / 2, r.cm + " cm")}</g>`; }
+  if (it) {
+    svg += `<polygon class="sel" points="${corners({ ...box(it), hw: model(it).w / 2 + 3, hh: model(it).h / 2 + 3 }).map(([x, y]) => X(x) + "," + Y(y)).join(" ")}"/>`;
+    for (const g of gaps(it)) if (g.cm > 0) { const [x1, y1, x2, y2] = [X(g.x1), Y(g.y1), X(g.x2), Y(g.y2)], v = g.x1 === g.x2, e = v ? [5, 0] : [0, 5]; if (Math.hypot(x2 - x1, y2 - y1) > 16) svg += `<g class="dim"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><line x1="${x2 - e[0]}" y1="${y2 - e[1]}" x2="${x2 + e[0]}" y2="${y2 + e[1]}"/>${label((x1 + x2) / 2, (y1 + y2) / 2, g.cm + "")}</g>`; }
+  }
+  over.innerHTML = svg;
+  for (const p of plan.items) { const b = hits.get(p.id), m = model(p); if (!b) continue; b.style.cssText = `width:${m.w * S}px;height:${m.h * S}px;transform:translate(${X(p.x) - m.w * S / 2}px,${Y(p.y) - m.h * S / 2}px) rotate(${p.turn}deg);z-index:${m.flat ? 1 : 2}`; b.setAttribute("aria-label", `${m.name}, ${Math.round(p.x + ROOM.w / 2)} cm from the left wall, ${Math.round(p.y + ROOM.h / 2)} cm from the window wall`); b.setAttribute("aria-pressed", p.id === chosen); }
+  if (it) { const m = model(it), [x, y] = world(box(it), m.w / 2 + 3 + 9 / S, m.h / 2 + 3 + 9 / S); turn.hidden = false; turn.style.transform = `translate(${Math.min(stage.clientWidth - 20, X(x))}px,${Math.min(stage.clientHeight - 20, Y(y))}px)`; } else turn.hidden = true;
+  ask();
+}
+const hits = new Map(), turn = document.createElement("div");
+turn.className = "turn"; turn.title = "Drag to turn"; turn.innerHTML = `<svg class="ic" viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-2-4.500M16 2v4h-4"/></svg>`; stage.append(turn);
+
+/* ---------- the panel ---------- */
+const swatch = (name, c, on, act) => { const b = document.createElement("button"); b.className = "sw"; b.title = name; b.setAttribute("aria-label", name); b.setAttribute("aria-pressed", on); b.style.setProperty("--c", c); b.innerHTML = "<i></i>"; b.addEventListener("click", act); return b; };
+const ICON = { left: '<path d="M4 10a6 6 0 1 0 2-4.500M4 2v4h4"/>', right: '<path d="M16 10a6 6 0 1 1-2-4.500M16 2v4h-4"/>', copy: '<path d="M7 7h10v10H7zM13 7V3H3v10h4"/>', bin: '<path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12"/>' };
+function panel() {
+  const it = find(chosen), box_ = $("piece");
+  box_.textContent = "";
+  if (!it) box_.innerHTML = "<h2>Nothing chosen</h2><p>Choose a piece in the room to swap, turn or recolour it, or add one from the row below the room.</p>";
+  else {
+    const m = model(it);
+    box_.innerHTML = `<h2><span>${m.name}</span><span>${money(m.price)}</span></h2><p>${m.w} × ${m.h} cm${it.turn % 360 ? `, turned ${it.turn}°` : ""}</p><div class="swap" role="group" aria-label="Swap for"></div><div class="acts"><div role="group" aria-label="Fabric"></div><div></div></div>`;
+    for (const k of FAMILIES[m.fam]) { const b = document.createElement("button"); b.append(thumb(k, it.fabric, 160)); b.title = MODELS[k].name; b.setAttribute("aria-label", `${MODELS[k].name}, ${money(MODELS[k].price)}`); b.setAttribute("aria-pressed", k === it.model); b.addEventListener("click", () => { if (k !== it.model) edit(() => { it.model = k; }, `Swapped for ${MODELS[k].name}`); refocus(".swap", FAMILIES[m.fam].indexOf(k)); }); box_.querySelector(".swap").append(b); }
+    const [fab, acts] = box_.querySelectorAll(".acts > div");
+    if (m.fab) Object.entries(FABRICS).forEach(([n, c], i) => fab.append(swatch(n, c, n === it.fabric, () => { edit(() => { it.fabric = n; }, n); refocus(".acts > div", i); })));
+    else fab.innerHTML = '<p style="align-self:center;margin:0 6px">One finish</p>';
+    [["left", "Turn left 45°", () => edit(() => { it.turn = (it.turn + 315) % 360; })], ["right", "Turn right 45°", () => edit(() => { it.turn = (it.turn + 45) % 360; })], ["copy", "Add another", () => add(it.model, it.fabric)], ["bin", "Remove", () => remove(it)]].forEach(([k, n, act], i) => {
+      const b = document.createElement("button"); b.className = "tool"; b.title = n; b.setAttribute("aria-label", n); b.innerHTML = `<svg class="ic" viewBox="0 0 20 20">${ICON[k]}</svg>`; b.addEventListener("click", () => { act(); if (i < 2) refocus(".acts > div + div", i); }); acts.append(b);
+    });
+  }
+  /* what is wrong, in words */
+  const list = $("check"), tight = routes.filter((r) => r.cm < NEED); list.textContent = "";
+  const line = (text, who, no) => { const li = document.createElement("li"); if (no) li.className = "no"; li.textContent = text + " "; if (who) { const b = document.createElement("button"); b.textContent = "Show"; b.addEventListener("click", () => choose(who.id, true)); li.append(b); } list.append(li); };
+  for (const c of clashes.slice(0, 2)) line(`${model(c.a).name} and ${model(c.b).name.toLowerCase()} overlap by ${c.cm} cm.`, c.b, true);
+  for (const r of tight.slice(0, 3 - Math.min(2, clashes.length))) line(r.cm > 5 ? `The way to ${r.name} narrows to ${r.cm} cm. Leave ${NEED}.` : `You cannot walk to ${r.name}.`, r.it, true);
+  if (!clashes.length && !tight.length) line(`Everything fits, and every walkway is at least ${NEED} cm wide.`);
+  /* the money */
+  const total = plan.items.reduce((n, i) => n + model(i).price, 0), budget = Math.max(0, parseInt($("budget").value.replace(/\D/g, ""), 10) || 0), rest = budget - total;
+  $("total").textContent = money(total); $("meter").style.transform = `scaleX(${budget ? Math.min(1, total / budget) : 1})`; $("cost").classList.toggle("over", rest < 0);
+  $("rest").textContent = rest < 0 ? `${money(-rest)} over budget` : `${money(rest)} left for ${plan.items.length} pieces`;
+  const items = $("items"); items.textContent = "";
+  for (const i of plan.items) { const li = document.createElement("li"), b = document.createElement("button"); b.innerHTML = `<span>${model(i).name}</span><span>${money(model(i).price)}</span>`; b.setAttribute("aria-current", i.id === chosen); b.addEventListener("click", () => choose(i.id, true)); li.append(b); items.append(li); }
+  $("undo").disabled = !past.length; $("redo").disabled = !future.length;
+  document.querySelectorAll("#walls .sw").forEach((b) => b.setAttribute("aria-pressed", b.title === plan.wall)); document.querySelectorAll("#floors .sw").forEach((b, i) => b.setAttribute("aria-pressed", i === plan.floor));
+}
+const refocus = (sel, i) => $("piece").querySelectorAll(sel)[0]?.children[i]?.focus({ preventScroll: true });
+
+/* ---------- changes ---------- */
+function syncHits() {
+  for (const [id, b] of hits) if (!find(id)) { b.remove(); hits.delete(id); }
+  for (const it of plan.items) if (!hits.has(it.id)) { const b = document.createElement("button"); b.className = "hit"; b.dataset.id = it.id; b.addEventListener("focus", () => { if (chosen !== it.id) choose(it.id); }); hits.set(it.id, b); stage.insertBefore(b, over); }
+}
+function refresh() { syncHits(); stale = true; check(); panel(); place(); }
+function edit(change, say) { save(); change(); const it = find(chosen); if (it) keepIn(it); refresh(); if (say) $("say").textContent = say; }
+function choose(id, focus) { chosen = id; panel(); place(); if (focus) hits.get(id)?.focus({ preventScroll: true }); }
+function remove(it) { edit(() => { plan.items = plan.items.filter((i) => i !== it); chosen = null; }, `${model(it).name} removed`); $("undo").focus(); }
+function add(key, fabric = "Olive") {
+  const it = piece(key, 0, 0, 0, fabric), bs = solids(), [ex, ey] = reachOf(box(it)); let best = 1e9;
+  /* the free place nearest the middle of the room */
+  for (const t of [0, 90]) for (let x = -ROOM.w / 2 + ex; x <= ROOM.w / 2; x += 20) for (let y = -ROOM.h / 2 + ey; y <= ROOM.h / 2; y += 20) { const q = { ...it, x, y, turn: t }; keepIn(q); const hit = MODELS[key].flat ? 0 : bs.reduce((n, b) => n + overlap(box(q), b), 0), cost = hit * 1000 + Math.hypot(q.x, q.y); if (cost < best) { best = cost; Object.assign(it, { x: q.x, y: q.y, turn: t }); } }
+  edit(() => { plan.items.push(it); chosen = it.id; }, `${MODELS[key].name} added`); hits.get(it.id).focus({ preventScroll: true });
+}
+function travel(a, b) { if (!a.length) return; b.push(JSON.stringify(plan)); plan = JSON.parse(a.pop()); if (!find(chosen)) chosen = null; refresh(); }
+
+/* dragging and turning */
+let grab = null;
+stage.addEventListener("pointerdown", (e) => {
+  const b = e.target.closest(".hit"), t = e.target.closest(".turn");
+  if (!b && !t) { if (chosen !== null) { chosen = null; panel(); place(); } return; }
+  e.preventDefault();
+  if (b) { choose(+b.dataset.id); b.focus({ preventScroll: true }); }
+  const it = find(chosen), r = stage.getBoundingClientRect();
+  grab = { it, t, r, before: JSON.stringify(plan), dx: e.clientX - r.left - X(it.x), dy: e.clientY - r.top - Y(it.y), id: e.pointerId, moved: false };
+  grab.a0 = Math.atan2(grab.dy, grab.dx) - rad(it.turn); stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener("pointermove", (e) => {
+  if (!grab || e.pointerId !== grab.id) return;
+  const { it, r } = grab, x = e.clientX - r.left, y = e.clientY - r.top;
+  if (!grab.moved && !grab.t && Math.hypot(x - grab.dx - X(it.x), y - grab.dy - Y(it.y)) < 3) return;
+  grab.moved = true;
+  if (grab.t) it.turn = ((Math.round((Math.atan2(y - Y(it.y), x - X(it.x)) - grab.a0) * 180 / Math.PI / 15) * 15) % 360 + 360) % 360;
+  else { it.x = Math.round((x - grab.dx - OX) / S); it.y = Math.round((y - grab.dy - OY) / S); const [ex, ey] = reachOf(box(it)); for (const [k, e2, half] of [["x", ex, ROOM.w / 2], ["y", ey, ROOM.h / 2]]) if (half - e2 - Math.abs(it[k]) < 7) it[k] = Math.sign(it[k]) * (half - e2); }
+  keepIn(it); stale = true; check(); place(); live();
+});
+let liveAt = 0; const live = () => { clearTimeout(liveAt); liveAt = setTimeout(panel, 60); };
+const drop = () => { if (!grab) return; if (grab.moved) { past.push(grab.before); future = []; clearTimeout(liveAt); refresh(); } grab = null; };
+stage.addEventListener("pointerup", drop); stage.addEventListener("pointercancel", drop);
+
+addEventListener("keydown", (e) => {
+  if (e.target.matches("input")) return;
+  const mod = e.metaKey || e.ctrlKey, it = find(chosen);
+  if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); return e.shiftKey ? travel(future, past) : travel(past, future); }
+  if (mod || !it) return;
+  if (e.key === "Escape") { chosen = null; panel(); place(); document.activeElement.blur(); return; }
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], n = e.shiftKey ? 1 : 5;
+  if (d) { e.preventDefault(); edit(() => { it.x += d[0] * n; it.y += d[1] * n; }); }
+  else if (e.key.toLowerCase() === "r") edit(() => { it.turn = (it.turn + (e.shiftKey ? 345 : 15)) % 360; });
+  else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(it); }
+});
+
+/* ---------- controls ---------- */
+for (const [n, c] of Object.entries(WALLS)) $("walls").append(swatch(n, c, false, () => plan.wall !== n && edit(() => { plan.wall = n; }, n + " walls")));
+FLOORS.forEach(([n, c], i) => $("floors").append(swatch(n, c, false, () => plan.floor !== i && edit(() => { plan.floor = i; }, n))));
+const SHOW = { Sofa: "Olive", Bed: "Oxblood", Armchair: "Chalk blue", Rug: "Olive", Lamp: "Olive", "Coffee table": "Oxblood" };
+for (const [fam, keys] of Object.entries(FAMILIES)) { const b = document.createElement("button"); b.append(thumb(keys[0], SHOW[fam] || "Olive", 150)); b.append(fam); b.setAttribute("aria-label", "Add " + fam.toLowerCase()); b.addEventListener("click", () => add(keys[0], SHOW[fam])); $("shelf").append(b); }
+const setNight = (on) => { nightTo = on ? 1 : 0; slow = 0; $("app").classList.toggle("night", on); $("day").setAttribute("aria-pressed", !on); $("eve").setAttribute("aria-pressed", on); ask(); };
+$("day").addEventListener("click", () => setNight(false)); $("eve").addEventListener("click", () => setNight(true));
+$("ways").addEventListener("click", () => { showWays = !showWays; $("ways").setAttribute("aria-pressed", showWays); $("ways").style.background = showWays ? "#b7d0de" : ""; place(); });
+$("undo").addEventListener("click", () => travel(past, future)); $("redo").addEventListener("click", () => travel(future, past));
+$("budget").addEventListener("input", panel);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { last = performance.now(); ask(); } });
+new ResizeObserver(fit).observe(stage);
+syncHits(); check(); panel(); fit();
+</script>
+</body>
+</html>

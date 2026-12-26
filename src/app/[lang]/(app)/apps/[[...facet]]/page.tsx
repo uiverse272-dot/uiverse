@@ -1,5 +1,5 @@
 import { facetRoute } from "@/components/feed/FeedPage";
-import { CATEGORIES, INDUSTRIES, PLATFORMS, STYLES } from "@/lib/taxonomy";
+import { CATEGORIES, INDUSTRIES, LIFESTYLE, LOOKS, PLATFORMS, STYLES } from "@/lib/taxonomy";
 
 const route = facetRoute(
   "apps",
@@ -13,6 +13,8 @@ const route = facetRoute(
     { param: "category", label: t.filters.screen, options: CATEGORIES },
     { param: "industry", label: t.filters.category, options: INDUSTRIES },
     { param: "style", label: t.filters.style, options: STYLES },
+    { param: "look", label: t.filters.look, options: LOOKS },
+    { param: "life", label: t.filters.life, options: LIFESTYLE },
   ],
 );
 

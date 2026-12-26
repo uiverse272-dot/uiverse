@@ -1,0 +1,906 @@
+<!doctype html>
+<!-- Night drive car hire — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     An invented company that hires out old cars and closed roads to film crews. The hero is a live drive through a windscreen:
+     tune the speed, dip the beam, dry the road, pull focus to the dashboard. Drag the lamp round five cars, open four roads,
+     then pick nights in a calendar that knows the moon and what is already out, and send for the call sheet. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Dusk Motor Pool is an invented company that hires vintage cars and closed roads to film crews, by the night.">
+<title>Dusk Motor Pool — Cars and roads by the night</title>
+<style>
+  :root {
+    --bg: #0b0b0a; --raise: #121211; --line: rgba(240, 232, 214, .15); --line-2: rgba(240, 232, 214, .34);
+    --ink: #f5efe1; --soft: #bcb5a5; --dim: #918a7c; --cream: #f9e3b1; --rec: #ff4a32;
+    --serif: Didot, "Bodoni MT Condensed", "Bodoni MT", "Bodoni 72", "Playfair Display", "Times New Roman", "Liberation Serif", Times, serif;
+    --sans: "Helvetica Neue", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sx: .66;                      /* how far the serif is squeezed; the script measures the font it got and corrects this */
+    --pad: 76px; --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--ink); font: 400 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; text-align: inherit; }
+  a { color: inherit; text-decoration: none; }
+  ul, ol { list-style: none; }
+  canvas { display: block; }
+  :focus-visible { outline: 2px solid var(--cream); outline-offset: 4px; }
+  [tabindex="-1"]:focus { outline: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .mono { font: 400 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 0 var(--pad); }
+
+  /* the condensed Didone: any Didot, Bodoni or Times, squeezed. The box is widened first so lines still wrap at the true edge. */
+  .cond { display: block; width: calc(100% / var(--sx)); transform: scaleX(var(--sx)); transform-origin: 0 0; font: 400 80px/.9 var(--serif); letter-spacing: -.034em; word-spacing: .07em; text-transform: uppercase; -webkit-text-stroke: .008em currentColor; }
+  .cond i, .cond em { font-style: italic; letter-spacing: -.045em; }
+  .cond.num { letter-spacing: 0; font-variant-numeric: lining-nums; }
+  .cond.mid { transform-origin: 50% 0; margin-left: calc((100% - 100% / var(--sx)) / 2); text-align: center; }
+
+  /* viewfinder parts */
+  .fr { position: relative; }
+  .fr::before, .fr::after { content: ""; position: absolute; z-index: 2; inset: var(--in, 14px); pointer-events: none; opacity: .75;
+    --c: var(--ink); --l: var(--len, 14px);
+    background: linear-gradient(var(--c), var(--c)) 0 0 / var(--l) 1px, linear-gradient(var(--c), var(--c)) 0 0 / 1px var(--l), linear-gradient(var(--c), var(--c)) 100% 0 / var(--l) 1px, linear-gradient(var(--c), var(--c)) 100% 0 / 1px var(--l),
+      linear-gradient(var(--c), var(--c)) 0 100% / var(--l) 1px, linear-gradient(var(--c), var(--c)) 0 100% / 1px var(--l), linear-gradient(var(--c), var(--c)) 100% 100% / var(--l) 1px, linear-gradient(var(--c), var(--c)) 100% 100% / 1px var(--l);
+    background-repeat: no-repeat; transition: inset .35s var(--ease), opacity .25s; }
+  .fr::after { display: none; }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--cream); flex: none; }
+  .dot.rec { background: var(--rec); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 14px; min-height: 48px; padding: 0 22px; font: 400 13px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; border: 1px solid var(--line-2); transition: background-color .2s, color .2s, border-color .2s; }
+  .btn:hover { border-color: var(--ink); background: rgba(245, 239, 225, .08); }
+  .btn::after { content: "→"; font-family: var(--sans); transition: transform .25s var(--ease); }
+  .btn:hover::after { transform: translateX(4px); }
+  .btn.plain::after { display: none; }
+  .btn.cream { background: var(--cream); border-color: var(--cream); color: #14110a; }
+  .btn.cream:hover { background: #fff0c9; border-color: #fff0c9; }
+  .link { display: inline-flex; gap: 10px; align-items: center; min-height: 40px; font: 400 13px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; }
+  .link span { padding-bottom: 5px; border-bottom: 1px solid var(--line-2); transition: border-color .2s; }
+  .link:hover span { border-color: var(--cream); }
+  .slug { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--soft); }
+  .slug > :first-child { display: flex; align-items: center; gap: 12px; color: var(--ink); }
+  canvas[data-still] { width: 100%; height: 100%; background: radial-gradient(120% 90% at 70% 20%, var(--fall, #3a4a50), #0b0b0a 70%); }
+  :root { --bg: #090b0b; --raise: #101414; --teal: #7fc0bd; --cream: #ffd89a; --amber: #ff9f45; --fall: #6b4316; }
+
+  /* ── the windscreen ── */
+  .hero { position: relative; height: 100svh; min-height: 740px; max-height: 960px; overflow: hidden; isolation: isolate; --in: 22px; --len: 18px; }
+  .hero > canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; background: radial-gradient(40% 40% at 52% 46%, #a8662a, #1a2a2c 55%, #090b0b); }
+  .hero .shade { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(9, 11, 11, .62), rgba(9, 11, 11, .12) 30%, rgba(9, 11, 11, 0) 60%, rgba(9, 11, 11, .12) 84%, rgba(9, 11, 11, .8) 96%, #090b0b); }
+  .hero-in { height: 100%; max-width: 1440px; margin: 0 auto; padding: 32px var(--pad) 0; display: flex; flex-direction: column; }
+  nav { display: flex; align-items: center; gap: 40px; margin: 0 -22px; }
+  .name { min-height: 40px; margin-right: auto; display: inline-flex; align-items: center; gap: 14px; }
+  .name .cond { width: auto; font-size: 32px; line-height: 1; letter-spacing: -.01em; margin-right: calc((var(--sx) - 1) * 100%); }
+  nav ul { display: flex; gap: 36px; }
+  nav li a { display: inline-flex; align-items: center; min-height: 40px; font: 400 13px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; }
+  nav li a span { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; padding: 4px 0; transition: background-size .25s var(--ease); }
+  nav li a:hover span { background-size: 100% 1px; }
+  h1.cond { font-size: clamp(60px, 13vw, 190px); line-height: .84; margin: 44px 0 0 -.03em; white-space: nowrap; text-shadow: 0 0 60px rgba(0, 0, 0, .5); }
+  .under { display: flex; justify-content: space-between; margin-top: 26px; color: var(--ink); }
+  .under span { display: flex; align-items: center; gap: 12px; }
+  .dash { margin: auto 0 0 40%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 40px; align-items: end; }
+  .dash p { font-size: 20px; line-height: 1.45; text-wrap: pretty; }
+  .bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 44px; align-items: center; margin: 26px -34px 0; height: 78px; font: 400 13px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+  .cut { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px; }
+  .cut .dot { animation: blink 1.6s steps(1) infinite; } .cut[aria-pressed="false"] .dot { animation: none; background: none; box-shadow: 0 0 0 1px var(--ink); }
+  @keyframes blink { 60% { opacity: .15; } }
+  .dial { position: relative; height: 48px; touch-action: none; cursor: ew-resize; }
+  .dial ol { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: space-between; height: 30px; }
+  .dial li { position: relative; width: 1px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; color: var(--soft); font-size: 11px; }
+  .dial li::after { content: ""; width: 1px; height: 6px; background: var(--line-2); flex: none; } .dial li.big::after { height: 12px; background: var(--soft); }
+  .dial li span { white-space: nowrap; margin-bottom: 6px; }
+  .dial b { position: absolute; bottom: 0; width: 2px; height: 30px; margin-left: -1px; background: var(--amber); box-shadow: 0 0 12px 1px rgba(255, 140, 40, .8); }
+  .sw { display: flex; gap: 8px; }
+  .sw button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line-2); display: inline-flex; align-items: center; gap: 9px; transition: border-color .2s; }
+  .sw button:hover { border-color: var(--ink); }
+  .sw i { width: 6px; height: 6px; border-radius: 50%; box-shadow: 0 0 0 1px var(--soft); } .sw [aria-pressed="true"] i { background: var(--amber); box-shadow: 0 0 8px 1px var(--amber); }
+
+  /* ── cars ── */
+  .cars { padding-top: 74px; }
+  .head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 48px; align-items: end; padding: 62px 0 60px; }
+  h2.cond { font-size: clamp(52px, 7.6vw, 110px); line-height: .9; }
+  .head p { font-size: 20px; line-height: 1.5; color: var(--soft); text-wrap: pretty; max-width: 24em; padding-bottom: 6px; }
+  .show { position: relative; height: min(50vw, 720px); min-height: 380px; overflow: hidden; --in: 22px; --len: 18px; background: #0e1212; touch-action: pan-y; cursor: grab; }
+  .show.drag { cursor: grabbing; }
+  .show canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: radial-gradient(50% 60% at 55% 30%, #6b4316, #0e1616 70%); }
+  .lampk { position: absolute; z-index: 3; width: 56px; height: 56px; margin: -28px 0 0 -28px; left: 0; top: 0; border: 1px dashed rgba(255, 226, 170, .75); border-radius: 50%; cursor: grab; }
+  .lampk::after { content: "Drag the lamp"; position: absolute; left: 68px; top: 18px; white-space: nowrap; font: 400 12px/1.6 var(--mono); letter-spacing: .05em; text-transform: uppercase; text-shadow: 0 0 8px #000; transition: opacity .3s; }
+  .lampk.used::after { opacity: 0; }
+  .sheet { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; padding-top: 36px; align-items: start; }
+  .tabs { border-top: 1px solid var(--line); }
+  .tabs button { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; width: 100%; min-height: 58px; border-bottom: 1px solid var(--line); color: var(--soft); transition: color .2s, padding .3s var(--ease); }
+  .tabs button:hover { color: var(--ink); } .tabs .cond { font-size: 30px; line-height: 1.15; }
+  .tabs [aria-selected="true"] { color: var(--cream); padding-left: 10px; }
+  .spec h3 { font-size: 66px; line-height: .92; }
+  .spec > p { margin-top: 20px; max-width: 34em; font-size: 18px; text-wrap: pretty; min-height: 5em; }
+  .spec dl { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 20px 24px; margin: 26px 0 30px; padding: 20px 0; border: solid var(--line); border-width: 1px 0; }
+  dt { color: var(--soft); } dd { margin-top: 5px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 12px; }
+
+  /* ── roads ── */
+  .roads { padding-top: 150px; }
+  .pan { display: flex; gap: 6px; height: 640px; }
+  .road { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; transition: flex-grow .7s var(--ease); --in: 14px; --len: 12px; background: var(--raise); }
+  .road.on { flex-grow: 5.2; --in: 20px; --len: 18px; }
+  .road canvas { position: absolute; left: 50%; top: 0; width: min(66vw, 960px); height: 100%; transform: translateX(-50%); }
+  .road > button { position: absolute; inset: 0; z-index: 3; width: 100%; } .road > button:focus-visible { outline-offset: -4px; }
+  .road.on > button { pointer-events: none; }
+  .road .v { position: absolute; z-index: 2; left: 50%; bottom: 40px; transform-origin: 0 50%; transform: rotate(-90deg); white-space: nowrap; transition: opacity .25s; text-shadow: 0 0 14px #000; }
+  .road .v .cond { font-size: 40px; line-height: 1; width: auto; }
+  .road.on .v { opacity: 0; }
+  .road .in { position: absolute; z-index: 4; left: 44px; right: 44px; bottom: 42px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 32px; align-items: end; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+  .road.on .in { opacity: 1; visibility: visible; transition: opacity .5s .3s, visibility 0s .3s; }
+  .road::after { display: block !important; content: ""; position: absolute; inset: 45% 0 0; opacity: 1; background: linear-gradient(transparent, rgba(9, 11, 11, .92)); z-index: 1; }
+  .road.on::after { inset: 18% 0 0; }
+  .road h3 { font-size: 72px; line-height: .9; grid-column: 1; } .road .in p { max-width: 32em; grid-column: 1; } .road .in .mono { grid-column: 1; color: var(--cream); } .road .in .btn { grid-column: 2; grid-row: 2 / span 2; background-color: rgba(9, 11, 11, .55); } .road .in .btn.cream { background: var(--cream); }
+
+  /* ── a night ── */
+  .nightw { padding-top: 150px; }
+  .duo { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 84px; padding-top: 64px; align-items: center; }
+  .duo .pic { position: relative; height: 620px; --in: 18px; --len: 16px; }
+  .duo h2 { margin-bottom: 38px; }
+  .hours button { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: baseline; width: 100%; padding: 14px 0 15px; border-top: 1px solid var(--line); color: var(--soft); transition: color .2s; }
+  .hours li:last-child button { border-bottom: 1px solid var(--line); }
+  .hours .cond { font-size: 36px; line-height: 1; } .hours button:hover, .hours [aria-pressed="true"] { color: var(--ink); } .hours [aria-pressed="true"] .cond { color: var(--cream); }
+
+  /* ── booking ── */
+  .book { padding: 150px 0 130px; }
+  .desk { display: grid; grid-template-columns: minmax(0, 1fr) 420px; border: 1px solid var(--line); background: var(--raise); }
+  .left { padding: 34px 38px 30px; display: flex; flex-direction: column; }
+  .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; padding-bottom: 30px; }
+  .pick label, .fld label { display: block; color: var(--soft); }
+  select, .fld input { width: 100%; min-height: 46px; padding: 8px 0; font-size: 18px; background: none; border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0; }
+  select { appearance: none; padding-right: 26px; background: linear-gradient(45deg, transparent 50%, var(--soft) 50%) calc(100% - 11px) 55% / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, var(--soft) 50%) calc(100% - 5px) 55% / 6px 6px no-repeat; }
+  select option { background: #141a1a; }
+  select:focus, .fld input:focus { outline: none; border-color: var(--cream); box-shadow: 0 1px 0 var(--cream); }
+  .mon { display: flex; align-items: center; justify-content: space-between; padding: 0 0 16px; } .mon h3 { font-size: 46px; line-height: 1; flex: 1; }
+  .ib { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line-2); margin-left: 8px; flex: none; } .ib:hover:not(:disabled) { border-color: var(--ink); } .ib:disabled { opacity: .3; cursor: default; }
+  .ib svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .cal { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto; grid-auto-rows: minmax(74px, 1fr); gap: 4px; }
+  .cal > span { padding: 6px 0 8px 10px; color: var(--soft); }
+  .day { position: relative; height: 100%; min-height: 0; padding: 9px 10px; border: 1px solid var(--line); display: flex; justify-content: space-between; align-items: flex-start; font: 400 14px/1 var(--mono); font-variant-numeric: tabular-nums; transition: border-color .15s, background-color .15s; }
+  .day:hover:not([aria-disabled="true"]) { border-color: var(--cream); }
+  .day svg { width: 15px; height: 15px; } .day small { position: absolute; left: 10px; bottom: 9px; font: 400 11px/1 var(--mono); color: var(--soft); }
+  .day[aria-disabled="true"] { cursor: default; color: #7f8785; background: repeating-linear-gradient(-45deg, transparent 0 5px, rgba(240, 232, 214, .055) 5px 6px); }
+  .day[aria-pressed="true"] { background: var(--cream); border-color: var(--cream); color: #171005; } .day[aria-pressed="true"] small { color: #4d3a17; }
+  .key { display: flex; flex-wrap: wrap; gap: 10px 26px; padding-top: 18px; color: var(--soft); } .key span { display: flex; align-items: center; gap: 9px; } .key i { width: 14px; height: 14px; border: 1px solid var(--line-2); } .key .o { background: repeating-linear-gradient(-45deg, transparent 0 3px, rgba(240, 232, 214, .4) 3px 4px); } .key .s { background: var(--cream); }
+  .say { min-height: 26px; margin-top: 14px; color: var(--cream); font-size: 15px; }
+  .call { border-left: 1px solid var(--line); display: flex; flex-direction: column; }
+  .call .pic { position: relative; height: 210px; overflow: hidden; --in: 12px; --len: 11px; }
+  .call form { padding: 26px 30px 32px; display: grid; gap: 18px; flex: 1; align-content: start; }
+  .rows { display: grid; gap: 0; border-top: 1px solid var(--line); } .rows div { display: flex; justify-content: space-between; gap: 18px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; } .rows div span:first-child { color: var(--soft); } .rows div span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .tot { display: flex; justify-content: space-between; align-items: end; } .tot .cond { font-size: 60px; line-height: .9; width: auto; transform-origin: 100% 0; font-variant-numeric: lining-nums; }
+  .err { min-height: 18px; font-size: 14px; line-height: 18px; color: #ff9c8c; } .fld [aria-invalid="true"] { border-color: var(--rec); }
+  .call .btn { min-height: 54px; }
+  .ok { display: grid; gap: 16px; justify-items: start; } .ok h3 { font-size: 52px; }
+
+  .end { position: relative; isolation: isolate; height: 620px; display: grid; place-items: center; --in: 24px; --len: 18px; overflow: hidden; }
+  .end > canvas { position: absolute; inset: 0; z-index: -2; } .end .shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--bg), rgba(9, 11, 11, .3) 40%, rgba(9, 11, 11, .5) 70%, var(--bg)); }
+  .end .wrap { width: 100%; text-align: center; } .end h2 { font-size: clamp(56px, 10vw, 150px); text-shadow: 0 0 50px rgba(0, 0, 0, .6); } .end .btn { margin-top: 34px; background-color: rgba(9, 11, 11, .6); }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 32px; color: var(--soft); } footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 32px; } footer a { min-height: 40px; display: inline-flex; align-items: center; color: var(--ink); }
+
+  @media (max-width: 1180px) {
+    :root { --pad: 56px; } nav { gap: 26px; } nav ul { gap: 24px; } .dash { margin-left: 44%; grid-template-columns: 1fr; gap: 18px; } .dash .btn { justify-self: start; } .bar { gap: 26px; }
+    .sheet, .duo { gap: 48px; } .spec dl { grid-template-columns: repeat(2, auto); justify-content: start; gap: 18px 56px; } .pan { height: 540px; } .road.on { flex-grow: 6; } .desk { grid-template-columns: minmax(0, 1fr) 350px; } .left { padding: 28px; } .duo .pic { height: 520px; }
+  }
+  @media (max-width: 900px) {
+    :root { --pad: 40px; } .hero { min-height: 780px; } nav { flex-wrap: wrap; margin: 0; gap: 0 20px; } nav ul { order: 3; width: 100%; justify-content: space-between; border-top: 1px solid var(--line-2); margin-top: 12px; padding-top: 6px; }
+    .dash { margin-left: 0; } .bar { grid-template-columns: 1fr auto; margin: 18px -8px 0; gap: 10px 20px; height: auto; padding-bottom: 24px; } .dial { grid-column: 1 / -1; grid-row: 1; margin: 0 8px; }
+    .head, .sheet, .duo, .desk { grid-template-columns: minmax(0, 1fr); } .head { gap: 24px; padding: 44px 0; } .sheet { gap: 36px; } .spec { grid-row: 1; } .call { border-left: 0; border-top: 1px solid var(--line); }
+    .pan { flex-direction: column; height: auto; } .road { flex: none; height: 92px; transition: height .5s var(--ease); } .road.on { height: 480px; } .road canvas { width: 100%; height: 480px; } .road .v { transform: none; left: 28px; bottom: 28px; } .road .v .cond { font-size: 34px; } .roads, .nightw { padding-top: 100px; } .book { padding: 100px 0 80px; }
+  }
+  @media (max-width: 560px) {
+    :root { --pad: 24px; } body { font-size: 16px; } .hero { --in: 12px; max-height: none; min-height: 800px; } .hero-in { padding-top: 24px; } .name .cond { font-size: 26px; } nav .btn { display: none; } .hero .shade { background: linear-gradient(180deg, rgba(9, 11, 11, .74), rgba(9, 11, 11, .5) 36%, rgba(9, 11, 11, .05) 52%, rgba(9, 11, 11, .72) 74%, #090b0b); }
+    h1.cond { font-size: 24vw; white-space: normal; margin-top: 30px; } .under { margin-top: 18px; } .under > :last-child { display: none; } .dash p { font-size: 17px; }
+    .bar { font-size: 12px; } .dial li:not(.big) { visibility: hidden; } .sw { grid-column: 1 / -1; gap: 6px; margin: 0 8px; } .sw button { flex: 1; justify-content: center; padding: 0 6px; white-space: nowrap; }
+    h2.cond { font-size: 14.6vw; } .head p { font-size: 18px; } .show { height: 88vw; min-height: 0; margin: 0 -24px; } .lampk::after { left: 50%; top: 62px; transform: translateX(-50%); }
+    .spec h3 { font-size: 54px; } .spec dl { gap: 16px 36px; } .tabs button > .mono:last-child { display: none; } .road .in { left: 30px; right: 30px; grid-template-columns: 1fr; } .road .in .btn { grid-column: 1; grid-row: auto; justify-self: start; } .road h3 { font-size: 52px; }
+    .duo { gap: 40px; padding-top: 44px; } .duo .pic { height: 84vw; } .hours button { grid-template-columns: 86px 1fr; }
+    .left { padding: 22px 16px 26px; } .pick { grid-template-columns: 1fr; gap: 18px; } .cal { gap: 3px; } .cal > span { padding-left: 4px; font-size: 11px; letter-spacing: 0; } .cal { grid-auto-rows: 54px; } .day { padding: 6px; font-size: 13px; flex-direction: column; justify-content: space-between; } .day small { display: none; } .day svg { width: 12px; height: 12px; } .mon h3 { font-size: 38px; }
+    .call form { padding: 24px 20px 28px; } .end { height: 480px; } .end h2 { font-size: 15.6vw; }
+  }
+  @media (max-width: 350px) { .sw button { font-size: 11px; gap: 6px; letter-spacing: 0; } h1.cond { font-size: 22vw; } }
+  .js .rise { opacity: 0; transform: translateY(26px); transition: opacity .7s ease-out, transform .9s var(--ease); } .js .rise.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } .js .rise { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<header class="hero fr" id="top">
+  <canvas id="view" aria-hidden="true"></canvas><div class="shade"></div>
+  <div class="hero-in">
+    <nav aria-label="Main">
+      <a class="name" href="#top"><i class="dot"></i><span class="cond">Dusk Motor Pool</span></a>
+      <ul><li><a href="#cars"><span>Cars</span></a></li><li><a href="#roads"><span>Roads</span></a></li><li><a href="#night"><span>The night</span></a></li><li><a href="#book"><span>Dates</span></a></li></ul>
+      <a class="btn" href="#book">Check dates</a>
+    </nav>
+    <h1 class="cond">Borrow <i>the night.</i></h1>
+    <div class="under mono"><span><i class="dot"></i>Picture cars / Closed roads / Drivers</span><span id="dark"></span></div>
+    <div class="dash"><p>Five old cars and four quiet roads, hired to film crews from dusk until the birds start.</p><a class="btn cream" href="#cars">Walk the garage</a></div>
+    <div class="bar">
+      <button class="cut" id="rec" aria-pressed="true" aria-label="Recording. Press to stop or start the drive"><i class="dot rec"></i><span id="rec-t">REC</span> <span id="tc">00:00:00:00</span> <span id="km"></span></button>
+      <div class="dial" id="speed" role="slider" tabindex="0" aria-label="Speed" aria-valuemin="0" aria-valuemax="120"><ol></ol><b></b></div>
+      <div class="sw" id="sw"><button data-k="beam" aria-pressed="false"><i></i>High beam</button><button data-k="wet" aria-pressed="true"><i></i>Wet road</button><button data-k="dash" aria-pressed="false"><i></i>Focus dash</button></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="cars" id="cars">
+    <div class="wrap"><div class="slug mono"><span><i class="dot"></i>The garage</span><span>SC 01 / 04</span></div>
+    <div class="head"><h2 class="cond">Five cars<br><i>that still start.</i></h2><p>Each one is camera-ready, insured for stunts we approve of, and comes with somebody who knows its moods.</p></div></div>
+    <div class="wrap">
+      <div class="show fr" id="show"><canvas id="car" role="img"></canvas><button class="lampk" id="lampk" aria-label="Lamp. Drag, or use the arrow keys, to move the light round the car"></button></div>
+      <div class="sheet"><div class="tabs" id="tabs" role="tablist" aria-label="Cars" aria-orientation="vertical"></div><div class="spec" id="spec" role="tabpanel" aria-live="polite"></div></div>
+    </div>
+  </section>
+
+  <section class="roads" id="roads">
+    <div class="wrap"><div class="slug mono"><span><i class="dot"></i>The roads</span><span>SC 02 / 04</span></div>
+    <div class="head"><h2 class="cond">Four roads,<br><i>closed for you.</i></h2><p>We hold the permits and the keys to the barriers. You bring the coffee and the camera car.</p></div></div>
+    <div class="wrap"><div class="pan" id="pan"></div></div>
+  </section>
+
+  <section class="nightw wrap" id="night">
+    <div class="slug mono"><span><i class="dot"></i>How a night goes</span><span>SC 03 / 04</span></div>
+    <div class="duo"><div class="pic fr rise"><canvas data-still="dials" data-t="3" data-s=".12" id="dials" role="img" aria-label="Three lit instruments on a dashboard"></canvas></div>
+    <div><h2 class="cond">Dusk to<br><i>first bird.</i></h2><ul class="hours" id="hours"></ul></div></div>
+  </section>
+
+  <section class="book" id="book">
+    <div class="wrap"><div class="slug mono"><span><i class="dot"></i>Dates</span><span>SC 04 / 04</span></div>
+    <div class="head"><h2 class="cond">Pick your<br><i>darkness.</i></h2><p>Choose a car and a road, then a first and last night. The little moon in each square is the real one for that date.</p></div>
+    <div class="desk">
+      <div class="left">
+        <div class="pick"><div><label class="mono" for="p-car">Car</label><select id="p-car"></select></div><div><label class="mono" for="p-road">Road</label><select id="p-road"></select></div></div>
+        <div class="mon"><h3 class="cond" id="mon" aria-live="polite"></h3><button class="ib" id="m-b" aria-label="Previous month"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button><button class="ib" id="m-f" aria-label="Next month"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button></div>
+        <div class="cal" id="cal"></div>
+        <div class="key mono"><span><i></i>Free</span><span><i class="o"></i>Out or closed</span><span><i class="s"></i>Your nights</span></div>
+        <p class="say" id="say" role="status"></p>
+      </div>
+      <div class="call"><div class="pic fr"><canvas id="mini" aria-hidden="true"></canvas></div>
+        <form id="form" novalidate>
+          <div class="mono" style="display:flex;justify-content:space-between"><span>Call sheet</span><span id="cs-no" style="color:var(--soft)">Draft</span></div>
+          <div class="rows" id="rows"></div>
+          <div class="tot"><span class="mono" style="color:var(--soft)">Total before tax</span><span class="cond num" id="tot"></span></div>
+          <div class="fld"><label class="mono" for="who">Production</label><input id="who" type="text" autocomplete="organization"><p class="err" id="who-e"></p></div>
+          <div class="fld"><label class="mono" for="mail">Email</label><input id="mail" type="email" autocomplete="email"><p class="err" id="mail-e"></p></div>
+          <button class="btn cream" id="send">Hold these nights</button>
+        </form></div>
+    </div></div>
+  </section>
+
+  <section class="end fr"><canvas data-still="tail" data-t="3" aria-hidden="true"></canvas><div class="shade"></div><div class="wrap"><h2 class="cond mid">Mind the <i>last corner.</i></h2><a class="btn" href="#top">Drive it again</a></div></section>
+</main>
+<footer class="mono"><div class="wrap"><span>Dusk Motor Pool — an invented company, sample prices</span><a href="#cars">Cars</a><a href="#roads">Roads</a><a href="#book">Dates</a></div></footer>
+
+<script>
+(() => {
+"use strict";
+/* ── the film lab ─────────────────────────────────────────────────────
+   One hidden WebGL canvas develops every picture on the page. A scene is a
+   small piece of GLSL that fills in `vec3 shot(vec2 p)`: p is centred, y up,
+   and the frame is 1 unit high. The lab then adds what a lens and a film
+   stock add: glow, red halation round the highlights, grade, vignette, grain.
+   develop(name, target canvas, options) draws one frame; false = no WebGL. */
+const LENS = `precision highp float;
+uniform vec2 size; uniform float T, S; uniform vec4 A, B, M;
+uniform sampler2D plate, under;
+#define sm smoothstep
+float h1(float p){ p = fract(p * .1031); p *= p + 33.33; return fract(p * (p + p)); }
+float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 h22(vec2 p){ return vec2(h2(p), h2(p + 71.7)); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+float fb(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++) { s += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= .5; } return s; }
+float fb3(vec2 p){ return .57 * n2(p) + .29 * n2(p * 2.03 + 5.1) + .14 * n2(p * 4.1 + 2.7); }
+mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+float seg(vec2 p, vec2 a, vec2 b){ vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0., 1.)); }
+/* one out-of-focus light: an even disc, a little brighter at the rim */
+float bok(vec2 d, float r){ float l = length(d), e = .003 + r * .09; return sm(r + e, r - e, l) * (.62 + .5 * pow(min(l / r, 1.), 5.)); }
+vec3 enc(vec3 c){ c = max(c, 0.); return sqrt(c / (1. + c)); }
+vec3 dec(vec3 s){ s *= s; return s / max(1. - s, .004); }
+vec2 frame(){ return (gl_FragCoord.xy - .5 * size) / size.y; }
+`;
+const SHOOT = `
+void main(){ gl_FragColor = vec4(enc(shot(frame())) + (h2(gl_FragCoord.xy + 3.) - .5) / 255., 1.); }`;
+const GLOW = `uniform sampler2D src; uniform vec2 dir; uniform float cut;
+void main(){ vec2 u = gl_FragCoord.xy / size; vec3 s = vec3(0); float w = 0.;
+  for (float i = -6.; i <= 6.; i++) { float k = exp(-i * i / 14.); vec3 c = texture2D(src, u + dir * i).rgb;
+    if (cut > 0.) { c = dec(c); c = enc(c * sm(.35, 1.4, max(c.r, max(c.g, c.b)))); } s += c * k; w += k; }
+  gl_FragColor = vec4(s / w, 1.); }`;
+const PRINT = `uniform sampler2D src, glow; uniform vec4 stock; uniform vec3 lift, gain;
+void main(){ vec2 u = gl_FragCoord.xy / size, c = u - .5; float a = size.x / size.y;
+  vec2 k = c * dot(c, c) * .006;
+  vec3 col = dec(vec3(texture2D(src, u - k).r, texture2D(src, u).g, texture2D(src, u + k).b));
+  vec3 g = dec(texture2D(glow, u).rgb);
+  col += g * (.32 * stock.y + vec3(.3, .06, .02) * stock.y);
+  col *= stock.x * mix(1., 1. - 1.15 * dot(c * vec2(min(a, 1.5) * .75, 1.), c * vec2(min(a, 1.5) * .75, 1.)), stock.w);
+  col = max(col, 0.); col = (col * (2.51 * col + .03)) / (col * (2.43 * col + .59) + .14);
+  col = pow(col, vec3(1. / 2.2));
+  float l = dot(col, vec3(.3, .59, .11));
+  col = col * mix(vec3(1.), gain, sm(.1, .9, l)) + lift * (1. - l) * (1. - l);
+  vec2 q = gl_FragCoord.xy; float s = floor(T * 24.) * 17.3;
+  float n = h2(q + s) + h2(q + s + 9.1) - 1. + .9 * (h2(floor(q * .5 + s * .37) + s) - .5);
+  col += n * stock.z * (.35 + .65 * sm(0., .35, l)) * (1.1 - l);
+  gl_FragColor = vec4(col, 1.); }`;
+
+const lab = document.createElement("canvas"), SCENES = {}, PLATES = {}, STOCK = {};
+const gl = lab.getContext("webgl", { antialias: false, alpha: false, depth: false });
+const progs = {}, bins = {}, sheets = {};
+function program(key, code) {
+  if (progs[key]) return progs[key];
+  const pr = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, LENS + code]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(key + ": " + gl.getShaderInfoLog(s));
+    gl.attachShader(pr, s);
+  }
+  gl.bindAttribLocation(pr, 0, "p"); gl.linkProgram(pr);
+  return progs[key] = { pr, at: {} };
+}
+function texture(unit) {
+  const t = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  return t;
+}
+function bin(name, w, h) {                         // an off-screen frame to draw into
+  let b = bins[name];
+  if (!b) { b = bins[name] = { fb: gl.createFramebuffer(), tex: texture(7) }; }
+  if (b.w !== w || b.h !== h) {
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, b.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, b.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b.tex, 0);
+    b.w = w; b.h = h;
+  }
+  return b;
+}
+function pass(pr, to, w, h, vals) {
+  gl.useProgram(pr.pr); gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fb : null); gl.viewport(0, 0, w, h);
+  let unit = 0;
+  for (const [k, v] of Object.entries({ size: [w, h], ...vals })) {
+    if (!(k in pr.at)) pr.at[k] = gl.getUniformLocation(pr.pr, k);
+    const at = pr.at[k];
+    if (at === null || v === undefined) continue;
+    if (typeof v === "number") gl.uniform1f(at, v);
+    else if (v.length) gl[`uniform${v.length}fv`](at, v);
+    else { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v.tex); gl.uniform1i(at, unit++); }
+  }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+if (gl) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+}
+/* A plate is a silhouette drawn with canvas and handed to the scene as a texture. */
+function sheet(name, w, h, o) {
+  const p = PLATES[name]; if (!p) return undefined;
+  const s = sheets[name] ||= { cv: document.createElement("canvas"), tex: texture(6), key: "" };
+  const key = p.live ? NaN : `${w}x${h}${o.key || ""}`;
+  if (s.key === key) return s;
+  s.key = key; if (p.size) [w, h] = p.size; s.cv.width = w; s.cv.height = h;
+  const c = s.cv.getContext("2d");
+  c.setTransform(h, 0, 0, -h, w / 2, h / 2);       // same units as the scenes
+  p.draw(c, w / h, o);
+  gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s.cv);
+  return s;
+}
+function develop(name, target, o = {}) {
+  if (!gl || gl.isContextLost()) return false;
+  const W = target.width, H = target.height, q = o.scale || 1, w = Math.max(2, Math.round(W * q)), h = Math.max(2, Math.round(H * q));
+  if (lab.width < W || lab.height < H) { lab.width = Math.max(lab.width, W); lab.height = Math.max(lab.height, H); }
+  const st = { exp: 1, glow: 1, grain: .05, vig: 1, lift: [0, 0, 0], gain: [1, 1, 1], ...STOCK[name], ...o.stock };
+  const vals = { T: o.t || 0, S: o.s ?? .5, A: o.a || [0, 0, 0, 0], B: o.b || [0, 0, 0, 0], M: o.m || [0, 0, 0, 0], plate: sheet(name, w, h, o), ...o.u };
+  if (SCENES[name + "/under"]) {
+    const uw = Math.round(w * .6), uh = Math.round(h * .6);
+    vals.under = bin("under", uw, uh); pass(program(name + "/under", SCENES[name + "/under"] + SHOOT), vals.under, uw, uh, { ...vals, under: undefined });
+  }
+  const neg = bin("neg", w, h); pass(program(name, SCENES[name] + SHOOT), neg, w, h, vals);
+  const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2), g = program("glow", GLOW), a = bin("a", bw, bh), b = bin("b", bw, bh);
+  pass(g, a, bw, bh, { src: neg, dir: [1 / bh * bh / bw, 0], cut: 1 });
+  pass(g, b, bw, bh, { src: a, dir: [0, 1 / bh], cut: 0 });
+  pass(g, a, bw, bh, { src: b, dir: [2.6 / bw, 0], cut: 0 });
+  pass(g, b, bw, bh, { src: a, dir: [0, 2.6 / bh], cut: 0 });
+  pass(program("print", PRINT), null, W, H, { T: o.t || 0, src: neg, glow: b, stock: [st.exp, st.glow, st.grain, st.vig], lift: st.lift, gain: st.gain });
+  target.getContext("2d").drawImage(lab, 0, lab.height - H, W, H, 0, 0, W, H);
+  return true;
+}
+
+/* ── the pictures ─────────────────────────────────────────────────────── */
+/* Through the windscreen at night. A = speed 0…1, high beam 0…1, focus 0 dash … 1 road, wet 0…1. T is distance. */
+PLATES.drive = { draw(c, a) {                                    // red: dashboard and pillars; green: wheel; blue: instrument light
+  const R = Math.max(a / 2, .5); c.globalCompositeOperation = "lighter"; c.fillStyle = "#f00";
+  c.beginPath(); c.moveTo(-R - .1, -.6); c.lineTo(-R - .1, -.3); c.quadraticCurveTo(-.5, -.262, -.26, -.268); c.quadraticCurveTo(0, -.29, .3, -.29); c.quadraticCurveTo(R * .8, -.285, R + .1, -.33); c.lineTo(R + .1, -.6); c.fill();
+  c.beginPath(); c.moveTo(-R - .1, .6); c.lineTo(-R + .1, .6); c.quadraticCurveTo(-R + .01, .1, -R - .1, -.35); c.fill();
+  c.beginPath(); c.moveTo(R + .1, .6); c.lineTo(R - .1, .6); c.quadraticCurveTo(R - .01, .1, R + .1, -.35); c.fill();
+  c.beginPath(); c.roundRect(.06, .395, .3, .085, .03); c.fill(); c.fillRect(.2, .46, .02, .1);                       // mirror
+  const wx = -.36, wy = -.5; c.strokeStyle = "#0f0"; c.lineWidth = .026; c.beginPath(); c.ellipse(wx, wy, .3, .285, 0, 0, 7); c.stroke();
+  c.lineWidth = .02; c.beginPath(); c.moveTo(wx, wy); c.lineTo(wx - .28, wy + .09); c.moveTo(wx, wy); c.lineTo(wx + .28, wy + .09); c.stroke(); c.fillStyle = "#0f0"; c.beginPath(); c.arc(wx, wy, .06, 0, 7); c.fill();
+} };
+SCENES.drive = `
+vec3 night(vec2 p, float blur){
+  float hz = .035; vec2 q = p - vec2(.05, hz); float bend = .05 * sin(T * .11); vec3 c;
+  c = mix(vec3(.004, .03, .04), vec3(.002, .008, .013), sm(0., .42, q.y)); c += vec3(.09, .034, .008) * exp(-abs(q.y) * 11.) * exp(-pow(q.x - bend * 2., 2.) * 5.);
+  c += vec3(.02, .05, .055) * sm(.35, .8, fb(vec2(q.x * 1.4 + T * .004, q.y * 4.))) * sm(.02, .25, q.y);
+  float hill = .035 + .075 * fb3(vec2(q.x * 2.2 + 3. + T * .002, 1.)) ; c = mix(c, vec3(.0025, .008, .01), sm(hill + .004 + blur, hill - .004 - blur, q.y));
+  float tr = .05 + .5 * pow(abs(q.x - .02), 1.35) * (.55 + .75 * fb(vec2(q.x * 7. - sign(q.x) * T * .5, q.y * 5.))); c = mix(c, vec3(.0015, .004, .005) + vec3(.01, .006, .002) * fb(q * 20.), sm(tr + .012 + blur, tr - .012 - blur, q.y) * sm(.07, .2, abs(q.x)));
+  if (q.y < 0.) {
+    float z = .11 / (-q.y + .0006), x = (q.x - bend * exp(q.y * 14.)) * z; float road = sm(.42, .37, abs(x + .15)), go = z + T * 3.;
+    float tex = fb(vec2(x * 16., go * 3.4)), fine = n2(vec2(x * 190., go * 70.));
+    float fall = exp(-z * mix(.62, .2, A.y)) * sm(.12, .5, z), cone = exp(-pow((x - .03) / (.1 + z * mix(.075, .12, A.y)), 2.)), hb = fall * cone * mix(1.5, 2.3, A.y);
+    vec3 as = mix(vec3(.03, .034, .026) * (.4 + 1.2 * tex), vec3(.05, .052, .052) * (.45 + .9 * tex + .3 * fine), road);
+    c = as * (vec3(1., .84, .58) * hb * 2.1 + vec3(.014, .026, .03) + vec3(.4, .16, .03) * .35 * (.4 + .6 * sin(go * 2.3)) * sm(6., 1., z));
+    c = mix(c, vec3(.0025, .0055, .006) + vec3(.02, .009, .002) * tex, exp(q.y * 26.) * sm(.34, .5, abs(x + .15)));
+    float line = sm(.012, .008, abs(x + .15)) * sm(.0, .03, fract(go * .8)) * sm(.44, .41, fract(go * .8)); line = max(line, sm(.01, .007, abs(abs(x + .15) - .33)));
+    c += vec3(1., .86, .58) * line * (hb * .7 + .02) * (.45 + .8 * tex);
+    c += vec3(.1, .04, .008) * A.w * sm(.45, .75, fb(vec2(x * 5., go * .8))) * exp(-z * .2) * road;                  // standing water takes the lamps
+  }
+  for (float i = 0.; i < 16.; i++) {                                 // sodium lamps, both sides, coming on
+    float side = mod(i, 2.) * 2. - 1., z = mod(i * 1.7 - T * 3., 27.2) + .5, u = 1. / z, fade = sm(27., 20., z) * sm(.5, .8, z); vec2 L = vec2(-.15 + side * .52, .72) * u; L.x += bend * exp(-u * 2.);
+    vec2 e = q - L; e = vec2(abs(dot(e, normalize(L))) , dot(e, normalize(vec2(-L.y, L.x)))); e.x = max(e.x - A.x * u * u * .02, 0.); float r = .0018 + u * .017 + blur * (.6 + .6 * u); vec3 am = vec3(1., .42, .06);
+    c += am * bok(e, r) * min(.0011 / (r * r + .00004), 12.) * fade + am * .0011 * u / (dot(q - L, q - L) + .0016 + .004 * u) * fade;
+    float pole = sm(.0008 + u * .006 + blur * .4, 0., abs(q.x - L.x - side * u * .09)) * step(q.y, L.y) * step(-.11 * u, q.y) + sm(.0008 + u * .004, 0., abs(q.y - L.y - u * .012)) * step(0., side * (q.x - L.x)) * step(side * (q.x - L.x), u * .09); c = mix(c, vec3(.003, .004, .004), min(pole, 1.) * .8 * fade);
+    vec2 m = q - vec2(L.x * .92, -.11 * u - L.y * .22); m.y *= .22; m.x += .02 * (n2(vec2(q.y * 60. + T, i)) - .5); c += am * .42 * A.w * sm(.004 + u * .03 + blur, 0., length(m)) * fade * step(q.y, 0.) * (.35 + .9 * n2(vec2(q.x * 30., q.y * 90. + T * 4.)));
+  }
+  for (float i = 0.; i < 3.; i++) {                                  // somebody coming the other way
+    float z = mod(i * 14. + 9. - T * 4.5, 42.) + .6, u = 1. / z, f = sm(40., 28., z) * sm(.6, .9, z); vec2 o = vec2(-.32 * u + bend * exp(-u * 2.), -.055 * u);
+    for (float k = -1.; k <= 1.; k += 2.) { vec2 e = q - o - vec2(k * .055 * u, 0.); float r = .002 + u * .013 + blur; c += vec3(1., .93, .76) * f * (bok(e, r) * min(.0008 / (r * r + .00003), 12.) + .0016 * u / (dot(e, e) + .0009)); }
+    vec2 m = q - vec2(o.x, -.2 * u); m.y *= .3; c += vec3(1., .9, .7) * f * .5 * A.w * sm(.006 + u * .06, 0., length(m)) * step(q.y, 0.);
+  }
+  float z2 = 7. + 1.6 * sin(T * .05), s2 = 1. / z2; for (float k = -1.; k <= 1.; k += 2.) { vec2 e = q - vec2(.02 * s2 + k * .055 * s2 + bend * .75, -.05 * s2); float r = .0022 + blur; c += vec3(1., .05, .02) * bok(e, r) * min(.00016 / (r * r + .00001), 9.) + vec3(1., .04, .02) * .00005 / (dot(e, e) + .0002); }
+  return c;
+}
+vec3 shot(vec2 p){
+  float blur = .03 * (1. - A.z); vec3 c = night(p, blur);
+  vec2 g = p * 1.; float sp = 0.; for (float i = 0.; i < 3.; i++) { vec2 q = p * (15. + i * 13.) + i * 7.; vec2 id = floor(q), f = fract(q) - .5, r = h22(id + i * 31.); if (h2(id + i) > .3) continue; float R = .05 + .16 * r.x * r.y; float l = length(f - (r - .5) * .5); sp += sm(R, R * .4, l) * sm(.25, .5, l / R + .2) * (.5 + .5 * r.y); }
+  c += (c * 1.7 + vec3(.05, .024, .008)) * sp * .5 * A.w;                 // drops the wipers missed
+  vec2 k = vec2(size.y / size.x, 1.); vec3 pl = vec3(0.); float br = .0025 + .017 * A.z; for (float i = 0.; i < 14.; i++) { float a = i * 2.4; pl += texture2D(plate, (p + vec2(cos(a), sin(a)) * sqrt((i + .5) / 14.) * br) * k + .5).rgb; } pl /= 14.;
+  float sweep = pow(.5 + .5 * sin(T * .62 + p.x * 1.5), 9.); vec3 am = vec3(1., .42, .08);
+  float edge = exp(-abs(p.y + .285 - .02 * p.x) * 46.); vec3 dash = vec3(.004, .004, .004) + am * (.02 + .16 * sweep) * edge * sm(-.2, -.4, p.y) + vec3(.012, .008, .005) * fb(p * 30.);
+  c = mix(c, dash, pl.r);
+  for (float i = 0.; i < 2.; i++) {                                     // two dials behind the wheel
+    vec2 d = (p - vec2(-.44 + i * .17, -.395)) / .078; float r = length(d), a = atan(d.x, d.y), s = .06 + .16 * A.z; float in_ = sm(1. + s * .4, 1. - s * .4, r);
+    float v = i < 1. ? mix(-2.1, 1.5, A.x) : -1.2 + .8 * A.x + .06 * sin(T * 9.); vec2 nd = vec2(sin(v), cos(v)); float ndl = sm(.05 + s * .4, .0, seg(d, vec2(0.), nd * .78));
+    float tk = sm(.35 + s, .1, abs(fract(a * 3.2) - .5) * 1.4) * sm(.13 + s * .5, .0, abs(r - .84)) * step(abs(a), 2.35);
+    c = mix(c, vec3(.014, .01, .006) + vec3(1., .5, .14) * (.05 + .09 * sm(1., .2, r) + .55 * tk) + vec3(1., .25, .07) * ndl * 1.2, in_ * .97); c += vec3(1., .7, .4) * .24 * exp(-pow((r - 1.) / (.04 + s * .5), 2.)) * (.4 + sweep);
+  }
+  vec3 wh = vec3(.006, .005, .005) + am * .5 * sweep * sm(.25, .6, pl.g) * sm(.98, .6, pl.g) * sm(-.4, -.22, p.y) + vec3(1., .5, .15) * .03 * sm(.9, .4, pl.g); c = mix(c, wh, sm(.05, .8, pl.g));
+  c += am * .012 * exp(-dot(p - vec2(-.36, -.4), p - vec2(-.36, -.4)) * 30.);
+  return c;
+}`;
+STOCK.drive = { exp: 1.75, glow: 1.25, lift: [0, .014, .018], gain: [1.05, 1, .9], grain: .055 };
+/* The motor pool. A car is two curves, the body's upper edge and the roof, measured from rear (−) to nose (+), ground at 0.
+   They go to the shader as a 256 × 2 texture; paint, chrome, glass and haze are worked out there.
+   A = lamp x, lamp height, headlights 0…1 · B = paint, wheel style · K = axles, wheel radius, clearance · G = glass posts · N = head and tail lamps */
+const CARS = {
+  velmar: { deck: [-.655, .1, -.65, .16, -.6, .215, -.5, .243, -.3, .256, 0, .252, .25, .247, .45, .23, .58, .2, .64, .165, .655, .1], roof: [-.62, .16, -.5, .283, -.36, .352, -.18, .396, -.02, .403, .08, .385, .18, .318, .29, .2], a: [.95, .07, .025, .02, 0], k: [-.385, .4, .098, .06], g: [-.17, .1, -.36, 9], n: [.612, .188, -.632, .195] },
+  aldane: { deck: [-.725, .11, -.72, .22, -.7, .292, -.62, .287, -.45, .268, -.2, .262, .2, .266, .45, .266, .62, .252, .69, .222, .715, .16, .72, .1], roof: [-.46, .2, -.39, .355, -.3, .412, -.15, .432, 0, .432, .1, .415, .17, .35, .26, .2], a: [.78, .7, .56, .1, 1], k: [-.43, .425, .1, .058], g: [-.155, .1, -.35, 9], n: [.672, .218, -.708, .235] },
+  corvane: { deck: [-.655, .12, -.65, .25, -.6, .272, -.45, .262, -.2, .245, .05, .231, .26, .218, .42, .221, .53, .196, .62, .14, .652, .1], roof: [-.62, .22, -.45, .303, -.28, .35, -.12, .365, -.02, .35, .12, .275, .27, .2], a: [.72, .4, .02, .1, 2], k: [-.4, .41, .1, .05], g: [-.12, 9, -.3, 9], n: [.592, .163, -.65, .225] },
+  ostrow: { deck: [-.625, .1, -.622, .28, -.6, .31, -.3, .314, .2, .314, .45, .31, .57, .29, .62, .22, .632, .1], roof: [-.632, .2, -.61, .5, -.56, .548, -.35, .565, 0, .568, .3, .562, .42, .535, .49, .46, .58, .2], a: [.1, .3, .27, .1, 1], k: [-.38, .38, .092, .068], g: [.13, 9, 9, .15], n: [.612, .235, -.624, .2] },
+  tessel: { deck: [-.655, .1, -.65, .17, -.6, .222, -.52, .246, -.44, .282, -.34, .28, -.27, .25, 0, .244, .2, .243, .42, .23, .58, .196, .64, .16, .655, .1], roof: [.1, .1, .118, .33, .13, .36, .15, .352, .2, .29, .27, .2], a: [.03, .13, .1, .16, 0], k: [-.385, .405, .097, .058], g: [9, 9, 9, 9], n: [.61, .185, -.632, .196] },
+};
+PLATES.car = { size: [256, 2], draw(c, _, o) {
+  const im = c.createImageData(256, 2), car = CARS[o.car];
+  [car.deck, car.roof].forEach((p, row) => {
+    const n = p.length / 2, X = (i) => p[Math.max(0, Math.min(n - 1, i)) * 2], Y = (i) => p[Math.max(0, Math.min(n - 1, i)) * 2 + 1], at = [];
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < 60; j++) { const u = j / 60, q = (f) => .5 * (2 * f(i) + (f(i + 1) - f(i - 1)) * u + (2 * f(i - 1) - 5 * f(i) + 4 * f(i + 1) - f(i + 2)) * u * u + (3 * f(i) - f(i - 1) - 3 * f(i + 1) + f(i + 2)) * u ** 3); at.push([q(X), q(Y)]); }
+    for (let k = 0, j = 0; k < 256; k++) {
+      const x = k / 255 * 1.6 - .8; while (j < at.length - 2 && at[j + 1][0] < x) j++;
+      const [a, b] = [at[j], at[j + 1]], y = x < X(0) || x > X(n - 1) ? 0 : a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (x - a[0]) / (b[0] - a[0] || 1))), v = Math.round(y * 65535), d = (row * 256 + k) * 4;
+      im.data[d] = v >> 8; im.data[d + 1] = v & 255; im.data[d + 3] = 255;
+    }
+  });
+  c.putImageData(im, 0, 0);
+} };
+SCENES.car = `
+uniform vec4 K, G, N;
+float tx(float k, float row){ vec2 v = texture2D(plate, vec2((k + .5) / 256., row)).rg * 255.; return (v.x * 256. + v.y) / 65535.; }
+float edge(float x, float row){ float k = clamp((x + .8) / 1.6, 0., 1.) * 255., f = floor(k); return mix(tx(f, row), tx(min(f + 1., 255.), row), k - f); }
+vec3 haze(vec2 p){
+  vec2 l = p - A.xy; float d = dot(l, l); float s = fb(p * vec2(1.8, 2.8) + vec2(T * .035, -T * .015));
+  vec3 am = vec3(1., .46, .11); vec3 c = am * (.022 / (d + .06) * (.2 + 1.2 * s * s * 1.6) + .006) * .62;
+  c += vec3(.002, .011, .015) * (.3 + 1.6 * s * s) * (1. + 1.4 * sm(.0, .7, abs(p.x - A.x)));
+  c += am * vec3(1., 1.3, 1.9) * (4.5 * sm(.028, .018, sqrt(d)) + .0016 / (d + .0011)); return c;
+}
+vec4 wheel(vec2 q){
+  float R = K.z, r = length(q) / R, a = atan(q.y, q.x); if (r > 1.02) return vec4(0.);
+  vec2 L = normalize(A.xy - vec2(q.x, 0.) + .001); float k = pow(max(dot(normalize(q + .0001), L), 0.), 3.); vec3 am = vec3(1., .6, .25);
+  vec3 c = vec3(.004) + am * .1 * k * sm(.86, 1., r); float rim = sm(.7, .68, r);
+  vec3 ch = vec3(.02, .026, .028) + am * (.6 * pow(.5 + .5 * cos((a - atan(L.y, L.x)) * 2.), 4.)) + vec3(.02, .07, .08) * pow(.5 + .5 * cos(a + 1.2), 3.);
+  if (B.w < .5) { float sp = abs(sin(a * 14.)); ch *= mix(.12, 1., max(sm(.5, .95, sp) * .7, sm(.6, .63, r))); }                 // wires
+  else if (B.w < 1.5) { ch *= .45 + .55 * sm(.0, .08, abs(r - .42)); ch *= mix(1., .35, sm(.52, .56, r) * sm(.64, .6, r)); }              // steel disc and cap
+  else { float s = abs(fract(a * 5. / 6.2832 + .5) - .5); ch *= mix(.1, 1., max(sm(.2, .3, s), sm(.58, .62, r))); }                      // five slots
+  c = mix(c, ch * .8, rim); c += am * .7 * k * exp(-pow((r - .69) / .02, 2.)); if (B.w > .5 && B.w < 1.5) c += vec3(.25, .22, .17) * sm(.02, .0, abs(r - .8) - .035) * (.12 + k);
+  c = mix(c, am * .5 * pow(.5 + .5 * cos(a - 1.9), 3.) + .02, sm(.13, .11, r)); return vec4(c, sm(1.01, .985, r));
+}
+vec4 body(vec2 p){
+  if (abs(p.x) > .78 || p.y < -.002 || p.y > .62) return vec4(0.);
+  float e = .0016, dk = edge(p.x, .75), rf = edge(p.x, .25), sl = (edge(p.x + .008, .75) - edge(p.x - .008, .75)) / .016, sr = (edge(p.x + .008, .25) - edge(p.x - .008, .25)) / .016;
+  float bot = K.w + .035 * sm(.5, .66, abs(p.x)); float m = sm(-e, e, dk - p.y) * sm(-e, e, p.y - bot);
+  vec2 w1 = p - vec2(K.x, K.z), w2 = p - vec2(K.y, K.z); vec2 w = dot(w1, w1) < dot(w2, w2) ? w1 : w2; float arch = length(w * vec2(1., .94)) / K.z;
+  float d = max(dk - p.y, 0.); vec2 l = A.xy - p; float ld = length(l); vec2 L = l / ld; vec3 am = vec3(1., .5, .16), teal = vec3(.05, .2, .24);
+  sl = clamp(sl, -2.5, 2.5); float roll = exp(-d / .014), crease = exp(-pow((p.y - mix(.17, .178, sm(-.6, .6, p.x))) / .007, 2.));
+  vec2 no = normalize(vec2(-sl, 1.)); float face = max(dot(no, L), 0.);
+  float along = exp(-pow((p.x - A.x) / .42, 2.));                                              // the lamp's long reflection down the flank
+  vec3 c = B.rgb * (.012 + .05 * sm(.22, .02, d) * (.35 + along)) ;
+  c += (B.rgb * .7 + .3) * am * roll * face * (.5 + 2.4 * along) * 1.5;
+  c += (B.rgb * .6 + .25) * am * crease * (.035 + .3 * along) * sm(.0, .03, d); c += (B.rgb * .6 + .3) * am * .22 * along * exp(-pow((d - .034 - .008 * sin(p.x * 5.)) / .009, 2.));
+  c += teal * (B.rgb + .25) * (.2 * exp(-pow((p.y - .1) / .02, 2.)) + .3 * exp(-d / .03)) * (1. - along * .7);                   // cold sky in the lower door
+  c += am * B.rgb * .11 * along * sm(.13, .05, p.y);
+  float seam = min(min(abs(p.x - G.x - (p.y - .2) * .08), abs(p.x - G.y - .06)), abs(p.x - .33 - .3 * (p.y - .2) * 0.)); c *= 1. - .75 * sm(.0022, .0006, seam) * sm(.014, .02, d) * step(.085, p.y);
+  float hd = max(abs(p.x - G.x - .035) - .017, abs(p.y - .212) - .0025); c = mix(c, am * (.1 + .9 * along) + .02, sm(.002, 0., hd) * step(abs(G.x), 1.) * .8);
+  float tr = sm(.0026, .0012, abs(p.y - .125)) * sm(.6, .57, abs(p.x)); c = mix(c, am * vec3(1., 1.2, 1.5) * (.03 + .6 * along) + teal * .2, tr * (B.w < 1.5 ? 1. : 0.));
+  c = mix(c, vec3(.002), sm(1.17, 1.12, arch)); c += am * .3 * face * sm(.03, .0, abs(arch - 1.18)) * along * step(K.z, p.y);
+  c *= .4 + .6 * sm(bot, bot + .05, p.y);
+  float gl = 0.; float top = max(rf, 0.);
+  if (top > dk) {                                                                                 // the glasshouse
+    float rm = sm(-e, e, top - p.y) * sm(-e, e, p.y - dk + .002); float t = max(top - p.y, 0.); vec2 nr = normalize(vec2(-clamp(sr, -3., 3.), 1.)); float fr = max(dot(nr, L), 0.);
+    float th = .017 + .012 * sm(.6, 2., abs(sr)); float post = min(min(abs(p.x - G.x + (p.y - .3) * .1), abs(p.x - G.y + (p.y - .3) * .7)), abs(p.x - G.z - (p.y - .3) * .5)); if (B.w > 1.5) post = min(post, max(-.12 - p.x, 0.) * .4 + (p.x < -.3 ? 0. : .1));
+    if (G.w < 1.) th = .05; gl = step(G.w > 1. ? -2. : G.w, p.x) * sm(th, th + .003, t) * sm(.009, .012, p.y - dk) * sm(.006, .009, post);
+    vec3 rc = B.rgb * .014 + (B.rgb * .7 + .3) * am * exp(-t / .009) * fr * (.9 + 3. * exp(-pow((p.x - A.x) / .3, 2.))) + teal * .14 * exp(-t / .02);
+    c = mix(c, rc, rm * (1. - m)); m = max(m, rm);
+    float seat = sm(.004, -.004, length((p - vec2(G.x > 1. ? -.06 : G.x + .02, dk + .006)) * vec2(1., .62)) - .036); float sw = sm(.004, .001, abs(length((p - vec2(min(G.y, .2) - .03, dk + .012)) * vec2(2.6, 1.)) - .036));
+    vec3 g = haze(p) * vec3(.24, .3, .32) * (1. - .93 * max(seat, sw)); g += am * .16 * sm(.02, .0, abs(p.x - A.x * .5 + p.y * .9 - .32)) * .5 + teal * .05; c = mix(c, g, gl * rm);
+  }
+  vec4 wh = wheel(w); c = mix(c, wh.rgb, wh.a); m = max(m, wh.a);
+  float bp = min(seg(p, vec2(.628, .108), vec2(.672, .108)), seg(p, vec2(-.67, .112), vec2(-.63, .112))); vec3 chr = am * (1.1 * pow(max(dot(vec2(0., 1.), L), 0.), 2.) * sm(.1, .118, p.y) + .06) * (.3 + along) + teal * .35; float bm = sm(.0135, .0115, bp) * step(B.w, 1.5); c = mix(c, chr, bm); m = max(m, bm);
+  vec2 h = (p - N.xy) * vec2(1.7, 1.); float hl = sm(.03, .026, length(h)); c = mix(c, vec3(.05, .05, .045) + am * .3 * along + vec3(9., 7.6, 5.) * A.z, hl * step(p.x, .66)); m = max(m, hl);
+  vec2 t = abs(p - N.zw) - vec2(.007, .022); c = mix(c, vec3(.08, .002, .001) + vec3(3.4, .1, .03) * A.z, sm(.002, -.002, max(t.x, t.y)));
+  return vec4(c, m);
+}
+vec3 shot(vec2 p){
+  float gy = -.235; vec2 q = vec2(p.x, p.y - gy) / B_SCALE; vec3 c;
+  if (q.y > 0.) { c = haze(q); vec4 b = body(q); c = mix(c, b.rgb, b.a); c += vec3(1., .5, .16) * .012 / (dot(q - A.xy, q - A.xy) + .12) * b.a; }
+  else {
+    float dp = -q.y, n = fb(vec2(q.x * 5., dp * 34.) + 3.), rr = .012 * (n - .5) * (1. + dp * 9.); vec2 m = vec2(q.x + rr * .6, dp * 1.04 + rr); vec4 b = body(m); vec4 b2 = body(m + vec2(0., .012)); b = (b + b2) * .5;
+    vec3 sky = haze(vec2(q.x, max(dp * .8, 0.) + .06 + rr * 3.)); float wet = sm(.3, .62, n) * .75 + .25; c = vec3(.004, .006, .007) * (.5 + h2(floor(p * 700.))) + mix(sky * vec3(.9, .85, .8), min(b.rgb * 1.1, vec3(1.1)), b.a) * wet * .5 * exp(-dp * 1.6);
+    float under = exp(-dp * 34.) * sm(.68, .58, abs(q.x)); c *= 1. - .93 * under;
+  }
+  if (A.z > .01) { vec2 o = q - N.xy; float a = atan(o.y, o.x); float bm = exp(-pow((a + .05) / .16, 2.)) * step(0., o.x) / (.3 + length(o) * 2.2); c += vec3(1., .82, .52) * A.z * (bm * .5 * (.5 + fb(q * 4. + T * .1)) + .0035 / (dot(o, o) + .0012)); vec2 r = q - N.zw; c += vec3(1., .06, .02) * A.z * .0011 / (dot(r, r) + .0016);
+    c += vec3(1., .82, .52) * A.z * .28 * sm(.0, -.05, q.y) * exp(-pow((q.x - .95) / .32, 2.)) * exp(q.y * 9.); }
+  return c;
+}`.replace("B_SCALE", "min(1.12, size.x / size.y / 1.62)");
+STOCK.car = { exp: 1.55, glow: 1.15, lift: [0, .014, .018], gain: [1.04, 1, .92], grain: .055 };
+const carShot = (id, lamp, on, paint) => { const k = CARS[id]; return { car: id, key: id, a: [...lamp, on, 0], b: [...(paint || k.a), k.a[4]].slice(0, 3).concat(k.a[4]), u: { K: k.k, G: k.g, N: k.n } }; };
+/* The old road tunnel, sodium all the way down. */
+SCENES.tunnel = `
+vec3 shot(vec2 p){
+  vec2 q = p - vec2(-.12, -.02); float a = atan(q.y, q.x); vec2 w = q; float r = length(w * vec2(.86, 1.)); float fl = -.21;
+  float zf = -fl / max(-q.y, .0004), zw = 1. / max(r, .002) * .42; bool fo = q.y < 0. && zf < zw; float z = fo ? zf * 1. : zw; float go = z + T * .35;
+  vec3 am = vec3(1., .47, .09); vec3 c;
+  if (!fo) {
+    float seam = sm(.0, .05, abs(fract(go * 1.1) - .5)), t = fb(vec2(a * 9., go * 2.2)), st = fb(vec2(a * 16., go * .5 + 3.));
+    vec3 wl = vec3(.34, .31, .27) * (.35 + .9 * t) * (.55 + .7 * st) * (.6 + .4 * seam); float la = 0.; for (float s = -1.; s <= 1.; s += 2.) { float d = abs(a - (1.571 - s * .62)); la += exp(-d * d * 3.4) * (.35 + .65 * pow(.5 + .5 * cos((go * 1.1 - .25) * 6.2832), 2.)); }
+    c = wl * am * la * 1.9 / (1. + z * .035); c += wl * vec3(.0, .035, .045) * sm(.4, -.4, q.y); c *= mix(1., .35, sm(.05, .0, abs(q.y + .5 * r) - .0) * 0.);
+    float ca = sm(.018, .006, abs(a - .22)) + sm(.018, .006, abs(a - 2.92)) + sm(.012, .004, abs(a - .3)); c *= 1. - .8 * ca;
+  } else {
+    float x = q.x * z / .42; float t = fb(vec2(x * 9., go * 5.)), pud = sm(.42, .6, fb(vec2(x * 1.6, go * .55) + 4.));
+    c = vec3(.05, .05, .048) * (.5 + t) * am * 1.8 / (1. + z * .1); float ref = 0.;
+    for (float s = -1.; s <= 1.; s += 2.) { float lx = s * .32; ref += exp(-pow((x - lx + (t - .5) * .22) / mix(.3, .07, pud), 2.)) * (.3 + .7 * pow(.5 + .5 * cos((go * 1.1 - .25 + (t - .5) * .35) * 6.2832), 3.)); }
+    c += am * ref * mix(.16, 1.3, pud) / (1. + z * .05); float ln = sm(.03, .02, abs(x)) * step(.45, fract(go * .7)); c += vec3(.6, .5, .35) * ln * .22 * (1. - pud); c *= sm(1.1, .8, abs(x) * .9) * .8 + .2;
+    float kerb = sm(.05, .02, abs(abs(x) - .93)); c += vec3(.4, .3, .16) * kerb * .12;
+  }
+  for (float i = 0.; i < 11.; i++) { float zl = (i + .75 - fract(T * .35 * 1.1 + .0)) / 1.1; if (zl < .32) continue; for (float s = -1.; s <= 1.; s += 2.) { vec2 L = vec2(s * .5813 / .86, .8137) * .385 / zl; vec2 e = q - L; e = vec2(dot(e, normalize(L)), dot(e, normalize(vec2(-L.y, L.x)))); float u = 1. / zl; vec2 b = abs(e) - vec2(.05 * u * u * .3 + .001, .011 * u); c += (am * 5. + 1.6) * sm(.002 + .006 * u, -.002, max(b.x, b.y)) + am * .0016 * u / (dot(e, e) + .001 * u); } }
+  float en = exp(-r * 26.); c = mix(c, vec3(.05, .16, .2) * 1.6, sm(.021, .017, r * 1.) ); c += vec3(.1, .2, .2) * en;
+  c += am * .05 * fb(p * 3. + T * .05) * exp(-r * 2.); return c;
+}`;
+STOCK.tunnel = { exp: .8, glow: 1.2, lift: [0, .012, .016], gain: [1.04, 1, .9], grain: .055 };
+/* Plantation road in fog; a car has stopped with its lamps on. */
+SCENES.forest = `
+vec3 shot(vec2 p){
+  vec2 l = p - vec2(.13, -.12); float d = length(l); vec3 wm = vec3(1., .72, .38), cd = vec3(.05, .13, .15);
+  float f = fb(p * vec2(1.5, 2.4) + vec2(T * .04, 0.)); vec3 c = cd * (.35 + .9 * f) * sm(-.5, .45, p.y + .15) + wm * .03 / (d * d + .05) * (.35 + 1.1 * f);
+  for (float k = 0.; k < 6.; k++) {
+    float n = 6. - k, sc = 1. + k * k * .42, dep = k / 5.; vec3 fog = cd * (.5 + .7 * f) * .6 + wm * .02 / (d * d + .055) * (.6 + f); float cv = 0., rim = 0.;
+    float X = p.x * 9. / sc + k * 7.3 + T * .012 / (1.2 + n * .3); float id = floor(X);
+    for (float o = -1.; o <= 1.; o++) { float h = h1(id + o + k * 19.); if (h < .22 + .1 * step(3.5, k)) continue; float cx = id + o + .5 + (h - .5) * .7; float lean = (h1(id + o + 3.) - .5) * .16 * p.y; float wd = (.1 + .12 * h1(id + o + 8. + k)) * (1. - .18 * p.y); float x = X - cx - lean - .02 * (n2(vec2(p.y * 14. / sc, id + k)) - .5); float bl = .012 + .02 * dep * dep * step(4.5, k) * 4.; float m = sm(wd + bl, wd - bl, abs(x)) * step(0., 1.); cv = max(cv, m); rim = max(rim, m * exp(-abs(abs(x) - wd) * 26.) * step(0., (cx * sc / 9. - k * 7.3 * sc / 9. < .13 ? 1. : -1.) * x)); 
+      float by = p.y * 7. / sc + h * 9.; float br = sm(.045, .01, abs(fract(by) - .5 - abs(x) * .28 * sign(h - .6))) * sm(1.1 * h, wd, abs(x)) * step(.02, p.y + .1 * h) * step(k, 3.5); cv = max(cv, br * .75); }
+    float und = sm(-.2 - k * .035 + .09 * fb(vec2(p.x * (9. - k), k * 3.)), -.24 - k * .035, p.y) * step(1.5, k) * sm(.05 + k * .05, .15 + k * .09, abs(p.x - .1 + p.y * .1)); cv = max(cv, und);
+    vec3 tr = mix(fog * .8, vec3(.003, .006, .007), .25 + .75 * dep); tr += wm * rim * .16 * dep / (d * 3. + .3); c = mix(c, tr, cv);
+    c = mix(c, fog, .16 * (1. - dep));
+  }
+  float rd = sm(-.17, -.2, p.y); float z = .1 / (-.14 - p.y + .001), x = (p.x - .1) * z; if (rd > 0.) { float t = fb(vec2(x * 14., z * 8.)), wet = sm(.4, .62, fb(vec2(x * 5., z * 2.) + 3.)); vec3 r = vec3(.02, .024, .024) * (.5 + t) + wm * (.05 + .4 * wet) * exp(-pow((p.x - .13) / (.05 + .22 * (-.12 - p.y)), 2.)) * (.4 + t) * 1.2; c = mix(c, r, rd * sm(.62, .5, abs(x + .02 * t))); }
+  float bodyc = sm(.004, -.004, max(abs(l.x) - .072 + .25 * max(l.y - .01, 0.), abs(l.y - .006) - .042)); c = mix(c, vec3(.004), bodyc * .92);
+  for (float s = -1.; s <= 1.; s += 2.) { vec2 e = l - vec2(s * .05, -.006); float ang = atan(e.y, e.x); c += vec3(1., .86, .6) * (5. * sm(.013, .009, length(e)) + .0016 / (dot(e, e) + .0005) * (.75 + .25 * sin(ang * 7.)) + .02 * exp(-abs(e.y) * 120.) * exp(-abs(e.x) * 3.) * 5.); }
+  for (float i = 0.; i < 12.; i++) { float an = (i - 5.5) * .27 + .06 * sin(T * .2 + i); vec2 u = l * rot(-an); float sh = exp(-pow(u.x / (.02 + abs(u.y) * .055), 2.)) * step(0., l.y + .3); c += wm * sh * .035 * (.4 + f) * exp(-d * 1.8) * h1(i + 4.); }
+  return c;
+}`;
+STOCK.forest = { exp: 1.5, glow: 1.3, lift: [0, .014, .016], gain: [1.03, 1, .94], grain: .06 };
+/* The causeway at high water, lamps on both sides of themselves. */
+SCENES.causeway = `
+vec3 side(vec2 q, float up){
+  vec3 c = mix(vec3(.02, .1, .125), vec3(.003, .018, .032), sm(0., .42, q.y)); c += vec3(.35, .14, .045) * exp(-q.y * 15.) * exp(-pow(q.x + .35, 2.) * 2.) * .7;
+  float cl = fb(vec2(q.x * 1.3 + T * .01, q.y * 6.) + 8.); c = mix(c, vec3(.004, .018, .025), sm(.45, .75, cl) * .8 * sm(.0, .12, q.y));
+  float hl = .028 * fb3(vec2(q.x * 4., 2.)) + .004; c = mix(c, vec3(.003, .011, .015), sm(hl + .002, hl - .002, q.y));
+  vec2 v = vec2(-.52, .012); vec2 d = q - v; float s = d.x / 1.5; float dk = .012 + .085 * pow(max(s, 0.), 1.25); float th = .004 + .02 * max(s, 0.);
+  float on = step(0., d.x); float road = sm(.0012, -.0012, abs(q.y - dk) - th) * on; c = mix(c, vec3(.004, .008, .009) + vec3(.9, .4, .09) * .12 * sm(dk + th - .006, dk + th, q.y), road);
+  for (float i = 0.; i < 13.; i++) {
+    float z = 13.5 / (i + 1.) ; float sx = 1.5 / (z + .001) * 1. ; float x = v.x + min(sx, 9.); float ss = (x - v.x) / 1.5; float y = .012 + .085 * pow(ss, 1.25), h = .012 + .23 * ss; if (x > 1.5) continue;
+    float pr = sm(.002 + .008 * ss, .0005, abs(q.x - x)) * step(q.y, y); c = mix(c, vec3(.002, .006, .008), pr);
+    c = mix(c, vec3(.003, .005, .006), sm(.0012 + .002 * ss, .0004, abs(q.x - x)) * step(y, q.y) * step(q.y, y + h));
+    vec2 e = q - vec2(x - .02 * ss, y + h); float r = .0022 + .008 * ss; vec3 am = vec3(1., .46, .08); c += am * (6. * sm(r, r * .6, length(e * vec2(.6, 1.))) + (.00006 + .0011 * ss) / (dot(e, e) + .0004 + .002 * ss)) * (h1(i + 3. + floor(T * 9.)) > .06 || i != 5. ? 1. : .25);
+    c += am * .16 * sm(.5, 0., (y + h - q.y) / h) * exp(-abs(q.x - x) / (.02 + .3 * ss * max((y + h - q.y) / h, 0.) * .4)) * step(y, q.y) * step(q.y, y + h) * ss;
+  }
+  float cx = v.x + 1.5 * fract(T * .035 + .3) * fract(T * .035 + .3); float cs = (cx - v.x) / 1.5; vec2 ce = q - vec2(cx, .012 + .085 * pow(cs, 1.25) + .005 + .018 * cs); c += vec3(1., .92, .74) * (.0001 + .0009 * cs) / (dot(ce, ce) + .00004 + .0002 * cs);
+  return c;
+}
+vec3 shot(vec2 p){
+  float hz = -.06; vec2 q = vec2(p.x, p.y - hz); if (q.y > 0.) return side(q, 1.);
+  float z = .1 / (-q.y + .003), n = fb(vec2(p.x * z * 5., z * 7. + T * .22)) - .5, m = n2(vec2(p.x * z * 24., z * 30. - T * .5)) - .5; float k = sm(0., .3, -q.y);
+  vec3 c = vec3(0.); for (float i = -2.; i <= 2.; i++) c += side(vec2(p.x + (n * .05 + m * .02) * (.2 + k), abs(-q.y * .92 + (n * .1 + m * .05) * (.1 + k) + i * .018 * k) + .001), -1.); c /= 5.;
+  c = c * mix(.85, .5, k) + vec3(.001, .008, .011); return c * (1. + n * .5);
+}`;
+STOCK.causeway = { exp: 1.6, glow: 1.2, lift: [0, .014, .02], gain: [1.04, 1, .92], grain: .055 };
+/* The filling station that has not sold anything since the bypass. */
+SCENES.station = `
+float bx(vec2 p, vec2 c, vec2 h){ vec2 d = abs(p - c) - h; return max(d.x, d.y); }
+vec3 st(vec2 p, float rf){
+  vec3 tl = vec3(.03, .12, .14), wh = vec3(.86, 1., .92), am = vec3(1., .5, .14); float f = fb(p * vec2(1.7, 2.6) + vec2(T * .03, 4.)); float e = rf > 0. ? .01 : .0018;
+  vec3 c = tl * (.12 + .5 * f * sm(.6, -.1, p.y)) ; c += wh * vec3(.5, .8, .8) * .012 / (dot(p - vec2(.1, .1), p - vec2(.1, .1)) * vec2(1.).x + .12) * (.4 + f);
+  float hl = .06 + .05 * fb3(vec2(p.x * 3., 7.)) + .1 * sm(.3, .9, abs(p.x)); c = mix(c, vec3(.002, .008, .01) + c * .25, sm(hl + .006, hl - .006, p.y));
+  float hut = bx(p, vec2(.33, .055), vec2(.21, .075)); c = mix(c, vec3(.018, .03, .03) + wh * .035, sm(e, -e, hut));                       // the kiosk
+  float win = max(bx(p, vec2(.34, .06), vec2(.17, .045)), .0025 - abs(abs(p.x - .34) - .058)); vec3 in_ = am * (.55 + .9 * exp(-pow((p.x - .3) / .09, 2.))) * (.55 + .45 * step(.3, fract(p.y * 34.)) * (.5 + .5 * h1(floor(p.x * 90.)))) ; in_ *= mix(1., .12, sm(.003, -.003, min(length((p - vec2(.27, .062)) * vec2(1., .9)) - .014, bx(p, vec2(.27, .026), vec2(.021, .026))))); c = mix(c, in_, sm(e, -e, win));
+  float under = sm(.19, .17, p.y) * sm(-.01, .01, p.y) * sm(.52, .4, abs(p.x - .02)); c += wh * .035 * under * (.6 + f);
+  float can = bx(p, vec2(.0, .2), vec2(.56, .022)); c = mix(c, vec3(.03, .05, .05) + vec3(.55, .07, .03) * .35 * sm(.006, .0, abs(p.y - .2) - .004) + wh * .05 * sm(.18, .222, p.y), sm(e, -e, can));
+  for (float i = 0.; i < 7.; i++) { float x = -.48 + i * .16; float fl = i == 4. ? step(.35, h1(floor(T * 14.))) * .8 + .1 : 1.; float t = bx(p, vec2(x, .1745), vec2(.052, .0022)); c += wh * fl * (3.2 * sm(e, -e, t) + .00042 / (pow(max(abs(p.x - x) - .05, 0.), 2.) + pow(p.y - .1745, 2.) + .0009)); }
+  for (float i = 0.; i < 2.; i++) { float x = -.3 + i * .62 * .95; if (i > .5) x = .09; c = mix(c, vec3(.02, .032, .032) + wh * .07 * sm(.01, .0, abs(p.x - x + .006)), sm(e, -e, bx(p, vec2(x, .08), vec2(.0095, .1)))); }
+  for (float i = 0.; i < 3.; i++) { float x = -.215 + i * .1; float b = bx(p, vec2(x, .036), vec2(.026, .058)); c = mix(c, vec3(.13, .02, .012) + wh * vec3(.3, .05, .03) * sm(-.02, .09, p.y) * .5, sm(e, -e, b)); c = mix(c, vec3(.75, .7, .5) * .9, sm(e, -e, bx(p, vec2(x, .066), vec2(.017, .013)))); c = mix(c, vec3(.004), sm(.0026, .001, abs(length((p - vec2(x + .034, .035)) * vec2(1.5, 1.)) - .03)) * step(x + .02, p.x)); c += wh * .5 * sm(.015, .012, length(p - vec2(x, .112))); }
+  float po = bx(p, vec2(-.72, .13), vec2(.006, .16)); c = mix(c, vec3(.006, .012, .013), sm(e, -e, po)); float sg = bx(p, vec2(-.72, .3), vec2(.075, .05)); c = mix(c, vec3(.9, .16, .05) * .8 + vec3(1., .8, .5) * sm(.004, -.002, abs(length((p - vec2(-.72, .3)) * vec2(1., 1.)) - .024) - .005) * 1.2, sm(e, -e, sg)); c += vec3(1., .18, .05) * .0022 / (dot(p - vec2(-.72, .3), p - vec2(-.72, .3)) + .02);
+  return c;
+}
+vec3 shot(vec2 p){
+  float g = -.1; vec2 q = p - vec2(.03, g); if (q.y > 0.) return st(q, 0.);
+  float z = .12 / (-q.y + .006); float n = fb(vec2(p.x * z * 4., z * 6.)), pd = sm(.4, .58, fb(vec2(p.x * z * 1.3 + 3., z * 2.))); float k = sm(0., .35, -q.y); vec3 c = vec3(0.);
+  for (float i = 0.; i < 5.; i++) c += st(vec2(q.x + (n - .5) * .05 * (.2 + k) * (1.4 - pd), -q.y * (.96 + .1 * i * (1. - pd)) + (n - .5) * .07 * k + (i - 2.) * .016 * (1.2 - pd) * k + .001), 1.); c /= 5.;
+  vec3 as = vec3(.02, .028, .028) * (.4 + n) * (1. + 3.5 * exp(-pow(q.x / .55, 2.)) * exp(q.y * 5.)); c = as + c * mix(.14, .8, pd) * mix(1., .75, k); float ln = sm(.05, .035, abs(p.x * z + .42 + z * .28)) * .1; return c + vec3(.8, .75, .6) * ln * (.3 + n) * exp(q.y * 3.) * (1. - pd);
+}`;
+STOCK.station = { exp: 1.12, glow: 1.25, lift: [0, .014, .018], gain: [1.04, 1, .93], grain: .055 };
+/* Three instruments, lit from behind, focus on the middle one. S is the speed. */
+SCENES.dials = `
+vec3 dial(vec2 q, float R, float s, float v, float n, float id){
+  float r = length(q) / R, a = atan(q.x, q.y); vec3 am = vec3(1., .5, .13); vec3 c = vec3(.007, .006, .005) + am * .055 * sm(1., .3, r) * (.6 + .4 * n2(q * 40.));
+  float in_ = sm(1. + s, 1. - s, r), t = (a + 2.3) / 4.6; float ar = step(0., t) * step(t, 1.);
+  float mj = sm(.09 + s, .03, abs(fract(t * n + .5) - .5) * 1. * r) * sm(.06 + s, .045, abs(r - .83) - .02), mn = sm(.12 + s * 2., .05, abs(fract(t * n * 5. + .5) - .5)) * sm(.03 + s, .015, abs(r - .87)); c += vec3(1., .72, .36) * ar * (mj * 1.5 + mn * .55) / (1. + s * 6.);
+  c += vec3(1., .72, .36) * .3 * ar * sm(.012 + s, .004, abs(r - .6)); c += vec3(1., .16, .04) * .9 * sm(.02 + s, .008, abs(r - .74)) * step(.8, t) * ar;
+  vec2 d = vec2(sin(v), cos(v)); float nd = sm(.022 + s * .7, .004, seg(q / R, -d * .16, d * .8)); vec2 sh = q / R + vec2(-.02, .04); c *= 1. - .5 * sm(.05 + s, .0, seg(sh, vec2(0.), d * .8)); c += vec3(1., .2, .04) * nd * 1.9; c = mix(c, vec3(.012), sm(.11 + s, .1 - s, r)); c += am * .3 * exp(-pow((r - .1) / .02, 2.)) * pow(.5 + .5 * cos(a + .8), 3.);
+  c *= in_; float rg = exp(-pow((r - 1.045) / (.03 + s), 2.)); c += rg * (vec3(.9, .78, .6) * (pow(.5 + .5 * cos(a + .7), 8.) * .8 + .04) + vec3(.1, .4, .45) * pow(.5 + .5 * cos(a - 2.4), 8.) * .8);
+  c += vec3(.4, .7, .75) * .1 * in_ * exp(-pow((dot(q / R, vec2(.5, .86)) - .55 - .2 * dot(q / R, vec2(.86, -.5))) / .16, 2.)) * sm(1., .7, r); return c;
+}
+vec3 shot(vec2 p){
+  vec3 c = vec3(.01, .008, .007) * (.4 + 1.2 * fb(p * vec2(3., 60.))) + vec3(.4, .2, .07) * .05 * sm(.1, .5, p.y);
+  vec2 a = p - vec2(-.02, -.04), b = p - vec2(-.72, -.1), d = p - vec2(.68, -.08); float v = -2.3 + 4.6 * (S * .82 + .008 * sin(T * 7.) + .01 * sin(T * 2.3));
+  if (length(b) < .36) c = dial(b, .27, .055, -1.2 + .5 * S + .02 * sin(T * 11.), 6., 1.); if (length(d) < .34) c = dial(d, .24, .045, .3, 4., 2.); if (length(a) < .46) c = dial(a, .36, .003, v, 8., 3.);
+  c += vec3(1., .45, .1) * .012 / (dot(a, a) + .2) * .5; for (float i = 0.; i < 5.; i++) { vec2 o = vec2(h1(i + 2.) * 1.8 - .9, .4 + .12 * h1(i + 7.)); c += vec3(1., .42, .08) * bok(p - o + vec2(mod(T * .1 * (1. + i * .2), 2.4) - 1.2, 0.), .05 + .03 * h1(i)) * .25; }
+  return c;
+}`;
+STOCK.dials = { exp: 1.25, glow: 1.2, lift: [0, .01, .012], gain: [1.03, 1, .92], grain: .055 };
+/* A round tail lamp in the rain. */
+SCENES.tail = `
+vec3 shot(vec2 p){
+  vec3 red = vec3(1., .04, .015); float br = .55 + .45 * sm(-.3, .4, sin(T * .9)); vec3 c = vec3(.004, .012, .016) + vec3(.02, .06, .07) * .4 * fb(p * 1.5);
+  for (float i = 0.; i < 12.; i++) { vec2 o = vec2(h1(i + 1.) * 2.2 - 1.1 , .5 - .55 * h1(i + 21.) * h1(i + 5.)); o.x = mod(o.x + T * .02 * (1. + i * .1) + 1.3, 2.6) - 1.3; c += mix(vec3(1., .46, .09), vec3(.12, .5, .55), step(.7, h1(i + 9.))) * bok(p - o, .05 + .07 * h1(i + 4.)) * .2; }
+  float top = .3 - .32 * pow(max(p.x + .55, 0.), 2.) + .05 * p.x; float m = sm(top + .004, top - .004, p.y); float d = top - p.y; vec3 bd = vec3(.012, .016, .017) + vec3(1., .5, .16) * (.9 * exp(-d / .012) + .05 * exp(-pow((d - .11) / .03, 2.))) * (.4 + .6 * sm(.8, -.4, p.x)) + vec3(.03, .12, .15) * .4 * exp(-pow((d - .2) / .09, 2.)) ;
+  vec2 q = p - vec2(.12, -.05); float r = length(q), a = atan(q.y, q.x); bd += red * br * .014 / (r * r + .035) * sm(.0, .1, d); c = mix(c, bd, m);
+  float seam = abs(p.x + .42 + .1 * p.y); c *= 1. - .8 * sm(.004, .001, seam) * m;
+  float R = .205; float ch = sm(R + .034, R + .03, r) * sm(R - .002, R + .002, r); c = mix(c, vec3(.03) + vec3(1., .72, .42) * pow(.5 + .5 * cos(a - 2.2), 5.) * 1.1 + vec3(.08, .28, .32) * pow(.5 + .5 * cos(a + .7), 6.) + red * br * .2, ch);
+  float in_ = sm(R, R - .003, r); float rib = .5 + .5 * sin(r * 260.), pr = .6 + .4 * sin(q.x * 190.) * sin(q.y * 190.); vec3 lz = red * (.12 + br * (1.7 * exp(-r * r * 60.) + .5) * (.55 + .5 * mix(rib, pr, step(r, .1)))) + vec3(1., .5, .2) * br * 2.4 * exp(-r * r * 420.); lz *= .6 + .4 * sm(R, R - .05, r); lz += vec3(.6, .75, .75) * .22 * sm(.03, .0, abs(length(q - vec2(.03, -.04)) - .2)) * sm(.02, .12, q.y) * sm(.12, -.02, q.x); c = mix(c, lz, in_);
+  for (float k = 0.; k < 3.; k++) { vec2 g = p * (13. + k * 11.) + k * 5.; vec2 id = floor(g), f = fract(g) - .5, h = h22(id + k * 13.); if (h2(id + 2.) > .62) continue; float rr = .05 + .2 * h.x * h.y; vec2 e = (f - (h - .5) * .55) / rr; float l = length(e); float dm = sm(1., .85, l) * max(m * step(.0, d - .01), 0.);
+    vec3 dr = c * (.55 + .9 * sm(.2, -.9, e.y)) + (red * br * .25 * exp(-r * 3.) + vec3(1., .55, .2) * .06) * sm(-.2, -.9, e.y) + vec3(1., .85, .65) * .55 * sm(.32, .1, length(e - vec2(-.35, .45))); c = mix(c, dr, dm); }
+  for (float i = 0.; i < 3.; i++) { float x = fract(p.x * 30. + p.y * 2.4 + i * .37 + floor(p.y * 2. + T * 4. + i)*.0); float y = fract(p.y * 1.3 + T * (2.4 + i) + h1(floor(p.x * 30. + p.y * 2.4 + i * .37) + i * 9.) * 7.); c += (vec3(.35, .3, .24) + red * .3 * br * exp(-r * 2.)) * .13 * sm(.06, .0, abs(x - .5)) * sm(.12, .0, y) * step(.5, h1(floor(p.x * 30. + p.y * 2.4 + i * .37) + i)); }
+  c += red * br * .006 / (r * r + .05); return c;
+}`;
+STOCK.tail = { exp: 1.15, glow: 1.1, lift: [0, .012, .016], gain: [1.03, 1, .93], grain: .055 };
+
+/* ── stills ───────────────────────────────────────────────────────────
+   <canvas data-still="scene" data-t="4" data-s=".5"> is developed once, when it comes near the screen, and kept.
+   Hold the pointer over a [data-play] element and its still runs at 24 frames a second. */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const DPR = Math.min(devicePixelRatio || 1, 1.5);
+const stills = new Map(), queue = [];
+function fitCanvas(cv, max = 1500) {
+  const r = cv.getBoundingClientRect(), k = Math.min(DPR, max / Math.max(r.width, 1)), w = Math.round(r.width * k), h = Math.round(r.height * k);
+  if (!w || !h) return false;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; return true; }
+  return false;
+}
+function frameOf(cv) {
+  const st = stills.get(cv), d = cv.dataset;
+  return { t: +(d.t || 3) + (st ? st.run : 0), s: d.s === undefined ? .5 : +d.s, key: d.s || "", ...(window.extra ? extra(d.still, cv) : {}) };
+}
+function shootStill(cv) { fitCanvas(cv); try { develop(cv.dataset.still, cv, frameOf(cv)); } catch (e) { console.error(e.message); } }
+const near = new IntersectionObserver((list) => {
+  for (const e of list) { const st = stills.get(e.target); st.near = e.isIntersecting; if (st.near && !st.done && !queue.includes(e.target)) queue.push(e.target); }
+}, { rootMargin: "500px 0px" });
+function addStill(cv) { if (!stills.has(cv)) { stills.set(cv, { run: 0, done: false }); near.observe(cv); } }
+let resizing = 0;
+addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => { for (const [cv, st] of stills) { st.done = false; if (st.near && !queue.includes(cv)) queue.push(cv); } }, 180); });
+let playing = null;
+function playable(el) {
+  const cv = $("canvas[data-still]", el), on = () => { if (!calm.matches) playing = cv; }, off = () => { if (playing === cv) playing = null; };
+  el.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && on()); el.addEventListener("pointerleave", off);
+  el.addEventListener("focus", () => el.matches(":focus-visible") && on()); el.addEventListener("blur", off);
+}
+
+/* ── one loop, 24 frames a second like the real thing ─────────────────── */
+const eachFrame = [];
+let last = 0, clock = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (document.hidden) { last = now; return; }
+  const gap = now - last; if (gap < 1000 / 24 - 4) return;
+  last = now; const dt = Math.min(gap, 100) / 1000; clock += dt;
+  for (const f of eachFrame) f(clock, dt);
+  if (playing && stills.get(playing)?.done) { stills.get(playing).run += dt; shootStill(playing); }
+  const due = performance.now();                              // develop what is waiting, a few milliseconds at a time
+  while (queue.length && performance.now() - due < 14) { const cv = queue.shift(); shootStill(cv); if (cv.width > 1) stills.get(cv).done = true; }
+}
+const tc = (s) => [s / 3600, s / 60 % 60, s % 60, s * 24 % 24].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
+
+/* Measure the serif this machine has and squeeze it to the same condensed width. */
+function squeeze() {
+  const c = document.createElement("canvas").getContext("2d"), fam = getComputedStyle(document.documentElement).getPropertyValue("--serif");
+  c.font = `100px ${fam}`; const m = c.measureText("H"), cap = m.actualBoundingBoxAscent || 68, w = c.measureText("THE QUICK BROWN FRAMES").width;
+  const k = Math.max(.5, Math.min(1, 13.7 * cap / w)); document.documentElement.style.setProperty("--sx", k.toFixed(3));
+}
+squeeze();
+document.documentElement.classList.add("js");
+
+const POOL = [
+  { id: "velmar", n: "Velmar Estrada", y: 1961, k: "Fastback coupé", paint: "Oxblood", eng: "2.4 straight six", seats: 2, rate: 780, lamp: [.1, .47], d: "Long bonnet, short temper. Heater stuck on, which the actors thank us for. Looks fastest standing still under a single lamp." },
+  { id: "aldane", n: "Aldane Regent", y: 1957, k: "Four-door saloon", paint: "Pearl grey", eng: "3.1 V8", seats: 6, rate: 640, lamp: [-.42, .56], d: "Fins, chrome and a bench seat wide enough for a camera assistant to lie down on. Rear doors come off in ten minutes." },
+  { id: "corvane", n: "Corvane Zero", y: 1973, k: "Wedge GT", paint: "Tobacco yellow", eng: "2.0 flat four", seats: 2, rate: 910, lamp: [.34, .42], d: "Knee-high and very loud. We silence it for dialogue. Low mounts for front, side and bonnet are already welded on." },
+  { id: "ostrow", n: "Ostrow Parcel", y: 1966, k: "Panel van", paint: "Bottle green", eng: "1.6 four", seats: 3, rate: 520, lamp: [-.2, .64], d: "The getaway nobody notices. Side panel slides for shooting out, and the load floor is flat enough for a dolly." },
+  { id: "tessel", n: "Tessel Drophead", y: 1964, k: "Two-seat convertible", paint: "Racing green", eng: "1.9 twin cam", seats: 2, rate: 720, lamp: [-.3, .44], d: "No roof, so no reflections to flag. The windscreen unbolts. Bring blankets for the cast and a hat for the driver." },
+];
+const ROADS = [
+  { id: "tunnel", n: "Old Gallow Tunnel", len: "1.2 km", hrs: "20:00–05:00", rate: 1450, lamps: "Sodium, 84 working", t: 3, d: "Bypassed years ago and still lit. Sound carries for eleven seconds, so plan the door slams." },
+  { id: "causeway", n: "Harrow Causeway", len: "3.4 km", hrs: "19:00–04:30", rate: 1700, lamps: "Sodium, both sides", t: 3, d: "Dead straight over still water. High tide gives you every lamp twice. We send the tide table with the permit." },
+  { id: "forest", n: "Plantation Nine", len: "5.0 km", hrs: "18:00–06:00", rate: 980, lamps: "None at all", t: 3, d: "Fog most nights from October. Gravel verge, one passing place, and a generator that lives in a shed." },
+  { id: "station", n: "The Late Pumps", len: "Forecourt", hrs: "20:00–06:00", rate: 1250, lamps: "Fluorescent, one flickers", t: 3, d: "A dry filling station with a working canopy. The flicker is on its own switch, if you would rather have it steady." },
+];
+const euro = (n) => "€" + n.toLocaleString("en-GB");
+
+/* ── the drive ────────────────────────────────────────────────────────── */
+const view = $("#view"), hero = $(".hero"), dial = $("#speed");
+const D = { kmh: 64, want: 64, beam: 0, wet: 1, dash: 0, b: 0, w: 1, f: 1, t: 3, dist: 0, film: 0, run: true, seen: true, dirty: true, q: 1, slow: 0 };
+$("ol", dial).innerHTML = Array.from({ length: 25 }, (_, i) => `<li class="${i % 4 ? "" : "big"}">${i % 4 ? "" : `<span>${i * 5}</span>`}</li>`).join("");
+function setSpeed(v) { D.want = Math.max(0, Math.min(120, v)); dial.setAttribute("aria-valuenow", Math.round(D.want)); dial.setAttribute("aria-valuetext", Math.round(D.want) + " kilometres an hour"); $("b", dial).style.left = D.want / 1.2 + "%"; D.dirty = true; }
+const tune = (e) => { const r = dial.getBoundingClientRect(); setSpeed((e.clientX - r.left) / r.width * 120); };
+let tuning = false; dial.addEventListener("pointerdown", (e) => { tuning = true; try { dial.setPointerCapture(e.pointerId); } catch {} tune(e); }); dial.addEventListener("pointermove", (e) => tuning && tune(e)); for (const n of ["pointerup", "pointercancel"]) dial.addEventListener(n, () => { tuning = false; });
+dial.addEventListener("keydown", (e) => { const d = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 20, PageDown: -20 }[e.key]; if (d) setSpeed(D.want + d); else if (e.key === "Home") setSpeed(0); else if (e.key === "End") setSpeed(120); else return; e.preventDefault(); });
+setSpeed(64);
+$("#sw").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; D[b.dataset.k] = 1 - D[b.dataset.k]; b.setAttribute("aria-pressed", !!D[b.dataset.k]); D.dirty = true; });
+$("#rec").addEventListener("click", () => { D.run = !D.run; $("#rec").setAttribute("aria-pressed", D.run); $("#rec-t").textContent = D.run ? "REC" : "STBY"; });
+new IntersectionObserver(([e]) => { D.seen = e.isIntersecting; }).observe(hero); addEventListener("resize", () => { D.dirty = true; });
+let was = 0;
+eachFrame.push((t, dt) => {
+  if (!D.seen) return;
+  const go = D.run && !calm.matches, k = calm.matches ? 1 : Math.min(1, dt * 3), ease = (a, b) => D[a] += (D[b] - D[a]) * k;
+  const moving = Math.abs(D.kmh - D.want) + Math.abs(D.b - D.beam) + Math.abs(D.w - D.wet) + Math.abs(D.f - 1 + D.dash) > .01; if (!go && !moving && !D.dirty) return;
+  ease("kmh", "want"); ease("b", "beam"); ease("w", "wet"); D.f += (1 - D.dash - D.f) * k; D.dirty = false;
+  if (go) { D.film += dt; D.dist += dt * D.kmh / 3600; D.t += dt * D.kmh / 64; }
+  $("#tc").textContent = tc(D.film); $("#km").textContent = `/ ${Math.round(D.kmh)} km/h`;
+  const s = Math.min(DPR, 1600 / hero.clientWidth) * D.q, w = Math.round(hero.clientWidth * s), h = Math.round(hero.clientHeight * s); if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
+  develop("drive", view, { t: D.t, scale: .75, a: [D.kmh / 120, D.b, D.f, D.w] });
+  const t0 = performance.now(), gap = t0 - was; was = t0; if (go && gap > 85 && gap < 1000) { if (++D.slow > 14 && D.q > .45) { D.q *= .8; D.slow = 0; } } else D.slow = Math.max(0, D.slow - 1);
+});
+
+/* ── the garage ───────────────────────────────────────────────────────── */
+const show = $("#show"), carCv = $("#car"), knob = $("#lampk"); const C = { i: 0, x: .1, y: .47, tx: .1, ty: .47, on: 0, lamps: 1, p: [], seen: false, dirty: true, t: 3, used: false };
+C.p = [...CARS[POOL[0].id].a.slice(0, 3)];
+const GY = -.235, unit = () => { const r = show.getBoundingClientRect(); return { r, k: Math.min(1.12, r.width / r.height / 1.62) }; };
+function placeKnob() { const { r, k } = unit(); knob.style.transform = `translate(${r.width / 2 + C.x * k * r.height}px, ${r.height / 2 - (C.y * k + GY) * r.height}px)`; }
+const aim = (x, y) => { C.tx = Math.max(-.82, Math.min(.82, x)); C.ty = Math.max(.1, Math.min(.6, y)); C.dirty = true; if (calm.matches) { C.x = C.tx; C.y = C.ty; } };
+const at = (e) => { const { r, k } = unit(); aim((e.clientX - r.left - r.width / 2) / r.height / k, ((r.height / 2 - (e.clientY - r.top)) / r.height - GY) / k); knob.classList.add("used"); };
+let lampOn = false; show.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" && e.target !== knob) return; lampOn = true; show.classList.add("drag"); try { show.setPointerCapture(e.pointerId); } catch {} at(e); }); show.addEventListener("pointermove", (e) => lampOn && at(e)); for (const n of ["pointerup", "pointercancel"]) show.addEventListener(n, () => { lampOn = false; show.classList.remove("drag"); }); knob.style.touchAction = "none";
+show.addEventListener("click", (e) => { if (e.target !== knob) at(e); });
+knob.addEventListener("keydown", (e) => { const d = { ArrowLeft: [-.06, 0], ArrowRight: [.06, 0], ArrowUp: [0, .04], ArrowDown: [0, -.04] }[e.key]; if (!d) return; e.preventDefault(); knob.classList.add("used"); aim(C.tx + d[0], C.ty + d[1]); });
+new IntersectionObserver(([e]) => { C.seen = e.isIntersecting; C.dirty = true; }, { rootMargin: "200px" }).observe(show); addEventListener("resize", () => { C.dirty = true; });
+eachFrame.push((t, dt) => {
+  if (!C.seen) return; const m = Math.abs(C.tx - C.x) + Math.abs(C.ty - C.y) + Math.abs(C.lamps - C.on); if (calm.matches && !C.dirty && m < .002) return;
+  const k = calm.matches ? 1 : Math.min(1, dt * 6); C.x += (C.tx - C.x) * k; C.y += (C.ty - C.y) * k; C.on += (C.lamps - C.on) * k; const to = CARS[POOL[C.i].id].a; C.p = C.p.map((v, i) => v + (to[i] - v) * k); if (!calm.matches) C.t += dt; C.dirty = false;
+  fitCanvas(carCv, 1500); develop("car", carCv, { t: C.t, scale: D.q < 1 ? .7 : 1, ...carShot(POOL[C.i].id, [C.x, C.y], C.on, C.p) }); placeKnob();
+});
+$("#tabs").innerHTML = POOL.map((c, i) => `<button role="tab" id="t-${c.id}" aria-controls="spec" data-i="${i}"><span class="mono">0${i + 1}</span><span style="min-width:0"><span class="cond">${c.n}</span></span><span class="mono">${c.y}</span></button>`).join("");
+function pickCar(i, focus) {
+  C.i = i; const c = POOL[i]; aim(...c.lamp); C.dirty = true; carCv.setAttribute("aria-label", `${c.n}, ${c.k.toLowerCase()} in ${c.paint.toLowerCase()}, seen from the side in haze`);
+  $$("#tabs button").forEach((b, j) => { b.setAttribute("aria-selected", i === j); b.tabIndex = i === j ? 0 : -1; if (i === j && focus) b.focus(); }); $("#spec").setAttribute("aria-labelledby", "t-" + c.id);
+  $("#spec").innerHTML = `<h3 class="cond"></h3><p>${c.d}</p><dl class="mono"><div><dt>Built</dt><dd>${c.y}</dd></div><div><dt>Paint</dt><dd>${c.paint}</dd></div><div><dt>Engine</dt><dd>${c.eng}</dd></div><div><dt>A night</dt><dd>${euro(c.rate)}</dd></div></dl><div class="acts"><button class="btn cream" data-book-car="${c.id}">Book this car</button><button class="btn plain" id="hl" aria-pressed="${!!C.lamps}">Headlamps ${C.lamps ? "off" : "on"}</button></div>`;
+  const w = c.n.split(" "); $("#spec h3").innerHTML = `${w[0]} <i>${w.slice(1).join(" ")}</i>`;
+}
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) pickCar(+b.dataset.i); });
+$("#tabs").addEventListener("keydown", (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); pickCar((C.i + d + POOL.length) % POOL.length, true); } });
+$("#spec").addEventListener("click", (e) => { if (e.target.id === "hl") { C.lamps = 1 - C.lamps; C.dirty = true; e.target.textContent = "Headlamps " + (C.lamps ? "off" : "on"); e.target.setAttribute("aria-pressed", !!C.lamps); } });
+
+/* ── the roads ────────────────────────────────────────────────────────── */
+const pan = $("#pan");
+pan.innerHTML = ROADS.map((r, i) => `<article class="road fr" data-i="${i}" data-play><canvas data-still="${r.id}" data-t="${r.t}" role="img" aria-label="${r.n} at night"></canvas><div class="v" aria-hidden="true"><span class="cond">${r.n}</span></div><button aria-expanded="false" aria-label="Show ${r.n}"></button><div class="in"><span class="mono">${r.len} / ${r.hrs} / ${r.lamps}</span><h3 class="cond">${r.n}</h3><p>${r.d}</p><button class="btn" data-book-road="${r.id}">Use this road</button></div></article>`).join("");
+const openRoad = (i) => $$(".road", pan).forEach((el, j) => { el.classList.toggle("on", i === j); $(":scope > button", el).setAttribute("aria-expanded", i === j); $(":scope > button", el).tabIndex = i === j ? -1 : 0; });
+pan.addEventListener("click", (e) => { const b = e.target.closest(".road > button"); if (!b) return; const el = b.parentElement; openRoad(+el.dataset.i); $(".in .btn", el).focus({ preventScroll: true }); }); openRoad(0);
+
+/* ── the night ────────────────────────────────────────────────────────── */
+$("#hours").innerHTML = [["17:40", "Cars arrive warm, tanks half full. You get the keys and the talk about the clutch.", .12], ["19:10", "Barriers down at both ends. Our driver does the first pass so nobody else has to.", .42], ["22:30", "The long run. Tow rig, low loader or a hand out of the window with a small camera.", .8], ["02:15", "Soup, and the shot that was not on the list.", .3], ["05:20", "First bird. Lamps off, barriers up, and we sweep the glass.", .03]]
+  .map(([h, d, s], i) => `<li><button aria-pressed="${!i}" data-s="${s}"><span class="cond num">${h}</span><span>${d}</span></button></li>`).join("");
+const dl = $("#dials"), need = { to: .12, v: .12 };
+const hour = (b) => { $$("#hours button").forEach((x) => x.setAttribute("aria-pressed", x === b)); need.to = +b.dataset.s; };
+$("#hours").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) hour(b); }); $$("#hours button").forEach((b) => { b.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && hour(b)); b.addEventListener("focus", () => b.matches(":focus-visible") && hour(b)); });
+eachFrame.push((t, dt) => { const st = stills.get(dl); if (!st?.near || !st.done || Math.abs(need.to - need.v) < .003) return; need.v += (need.to - need.v) * (calm.matches ? 1 : Math.min(1, dt * 3)); st.run += dt; dl.dataset.s = need.v.toFixed(4); shootStill(dl); });
+
+/* ── sun and moon ─────────────────────────────────────────────────────── */
+const DAY = 864e5, LAT = 54.2 * Math.PI / 180;
+const phase = (d) => ((d - Date.UTC(2000, 0, 6, 18, 14)) / DAY / 29.530588853 % 1 + 1) % 1;                  // 0 new, .5 full
+function moon(d) { const f = phase(d), k = Math.cos(f * 2 * Math.PI), wax = f < .5; return `<svg viewBox="-8 -8 16 16" aria-hidden="true"><circle r="6.5" fill="none" stroke="currentColor" stroke-width=".8" opacity=".55"/><path fill="currentColor" d="M0-6.5A6.5 6.5 0 0 ${wax ? 1 : 0} 0 6.5A${Math.abs(6.5 * k).toFixed(2)} 6.5 0 0 ${(k > 0) === wax ? 0 : 1} 0-6.5"/></svg>`; }
+const phaseName = (d) => ["new moon", "waxing crescent", "first quarter", "waxing moon", "full moon", "waning moon", "last quarter", "waning crescent"][Math.round(phase(d) * 8) % 8];
+function sun(d) { const n = Math.floor((d - Date.UTC(d.getFullYear(), 0, 0)) / DAY), de = .4093 * Math.sin(2 * Math.PI / 365 * (n - 81)), h = Math.acos(Math.max(-1, Math.min(1, -Math.tan(LAT) * Math.tan(de) - .0145 / Math.cos(LAT) / Math.cos(de)))) * 12 / Math.PI; const f = (x) => { const m = Math.round(x * 60); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; }; return [f(12.1 + h), f(12.1 - h)]; }
+const today = new Date(); today.setHours(12, 0, 0, 0); { const [a, b] = sun(today); $("#dark").textContent = `Tonight: dark ${a} to ${b}, ${phaseName(today)}`; }
+
+/* ── the calendar ─────────────────────────────────────────────────────── */
+const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const B = { car: "velmar", road: "tunnel", m: 0, from: null, to: null, focus: null };
+const key = (d) => d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(), add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
+const rnd = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 16, 0x85ebca6b); h = Math.imul(h ^ h >>> 13, 0xc2b2ae35); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const block = (id, d, p) => { const w = Math.floor(d / DAY / 3); return rnd(id + w) < p; };                         // bookings come in runs of three nights
+const why = (d) => d <= today ? "past" : block(B.car, d, .24) ? "Car out" : block(B.road, d, .17) ? "Road shut" : "";
+const inRange = (d) => B.from && d >= B.from && d <= (B.to || B.from), nights = () => B.from ? Math.round(((B.to || B.from) - B.from) / DAY) + 1 : 0;
+const nice = (d) => `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()].slice(0, 3)}`;
+function drawCal() {
+  const first = new Date(today.getFullYear(), today.getMonth() + B.m, 1, 12), pad = (first.getDay() + 6) % 7, n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  $("#mon").innerHTML = `${MON[first.getMonth()]} <i>${first.getFullYear()}</i>`; $("#m-b").disabled = B.m === 0; $("#m-f").disabled = B.m === 8;
+  let html = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => `<span class="mono">${w}</span>`).join(""), tab = false;
+  for (let i = 1; i <= n; i++) { const d = add(first, i - 1), y = why(d), on = !y && inRange(d), t = !y && !tab && (!B.focus || B.focus === key(d)); if (t) tab = true;
+    html += `<button class="day" data-n="${i}"${i === 1 ? ` style="grid-column:${pad + 1}"` : ""} aria-pressed="${!!on}" aria-disabled="${!!y}" tabindex="${t ? 0 : -1}" aria-label="${WD[d.getDay()]} ${i} ${MON[d.getMonth()]}, ${phaseName(d)}${y ? ", " + (y === "past" ? "gone" : y.toLowerCase()) : ", free"}"><span>${i}</span>${moon(d)}<small>${y === "past" ? "" : y || (on && +d === +B.from ? "First" : on && +d === +B.to ? "Last" : "")}</small></button>`; }
+  $("#cal").innerHTML = html; if (!tab) $("#cal .day")?.setAttribute("tabindex", 0);
+}
+const say = (s) => { $("#say").textContent = s; };
+function choose(d) {
+  const y = why(d); if (y) { say(y === "past" ? "That night has gone. Try one after today." : `${nice(d)}: ${y === "Car out" ? "the car is already out" : "the road is closed for works"}. Pick another night, or change the ${y === "Car out" ? "car" : "road"}.`); return; }
+  if (!B.from || B.to || d < B.from) { B.from = d; B.to = null; say(`First night ${nice(d)}. Now choose the last one, or hold just this night.`); }
+  else { const len = Math.round((d - B.from) / DAY) + 1; let clash = null; for (let i = 0; i < len; i++) { const x = add(B.from, i); if (why(x)) { clash = x; break; } }
+    if (clash) say(`${nice(clash)} is taken in the middle of that run. Finish before it, or start after.`); else if (len > 7) say("Seven nights is the longest we hold in one go."); else { B.to = d; say(len === 1 ? "One night." : `${len} nights, ${nice(B.from)} to ${nice(d)}.`); } }
+  B.focus = key(d); drawCal(); sheetUp();
+}
+$("#cal").addEventListener("click", (e) => { const b = e.target.closest(".day"); if (!b) return; const n = +b.dataset.n; choose(new Date(today.getFullYear(), today.getMonth() + B.m, n, 12)); $(`#cal [data-n="${n}"]`).focus({ preventScroll: true }); });
+$("#cal").addEventListener("keydown", (e) => { const b = e.target.closest(".day"), d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!b || !d) return; e.preventDefault(); const t = $(`#cal [data-n="${+b.dataset.n + d}"]`); if (t) { $$("#cal .day").forEach((x) => { x.tabIndex = -1; }); t.tabIndex = 0; t.focus(); } });
+$("#m-b").addEventListener("click", () => { B.m--; drawCal(); }); $("#m-f").addEventListener("click", () => { B.m++; drawCal(); });
+$("#p-car").innerHTML = POOL.map((c) => `<option value="${c.id}">${c.n}, ${euro(c.rate)}</option>`).join(""); $("#p-road").innerHTML = ROADS.map((r) => `<option value="${r.id}">${r.n}, ${euro(r.rate)}</option>`).join("");
+function setPick(k, v) {
+  B[k] = v; $("#p-" + k).value = v; if (B.from) { const n = nights(); for (let i = 0; i < n; i++) { const x = add(B.from, i), y = why(x); if (y) { say(`${nice(x)}: ${y.toLowerCase()} with this choice, so your nights were cleared.`); B.from = B.to = null; break; } } }
+  $$("[data-book-road]").forEach((b) => { const on = b.dataset.bookRoad === B.road; b.classList.toggle("cream", on); b.textContent = on ? "On the call sheet" : "Use this road"; }); drawCal(); sheetUp(); miniUp();
+}
+$("#p-car").addEventListener("change", (e) => setPick("car", e.target.value)); $("#p-road").addEventListener("change", (e) => setPick("road", e.target.value));
+document.addEventListener("click", (e) => { const c = e.target.closest("[data-book-car]"), r = e.target.closest("[data-book-road]"); if (c) { setPick("car", c.dataset.bookCar); $("#book").scrollIntoView(); $("#p-road").focus({ preventScroll: true }); } if (r) { setPick("road", r.dataset.bookRoad); say(`${ROADS.find((x) => x.id === B.road).n} is on the call sheet.`); } });
+function sheetUp() {
+  const c = POOL.find((x) => x.id === B.car), r = ROADS.find((x) => x.id === B.road), n = nights(), s = B.from && sun(B.from), m = Math.max(n, 1);
+  $("#rows").innerHTML = [["Car", c.n], ["Road", r.n], ["Nights", n ? (n === 1 ? nice(B.from) : `${nice(B.from)} to ${nice(B.to)}`) : "Choose in the calendar"], ["Dark", s ? `${s[0]} to ${s[1]}, ${phaseName(B.from)}` : "—"], [`Car × ${m}`, euro(c.rate * m)], [`Road × ${m}`, euro(r.rate * m)], [`Driver × ${m}`, euro(260 * m)]].map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join("");
+  $("#tot").textContent = euro((c.rate + r.rate + 260) * m);
+}
+const mini = $("#mini"); let miniNear = false; function miniUp() { if (miniNear) { fitCanvas(mini); const c = POOL.find((x) => x.id === B.car); develop("car", mini, { t: 5, ...carShot(c.id, [c.lamp[0], .44], 1) }); } }
+new IntersectionObserver(([e]) => { miniNear = e.isIntersecting; miniUp(); }, { rootMargin: "300px" }).observe(mini); addEventListener("resize", miniUp); mini.style.cssText = "width:100%;height:100%";
+const RULE = { who: (v) => v.trim().length > 1 ? "" : "Which production is it for?", mail: (v) => /^\S+@\S+\.\S{2,}$/.test(v.trim()) ? "" : "That email doesn’t look complete." };
+const mark = (k) => { const i = $("#" + k), er = RULE[k](i.value); $(`#${k}-e`).textContent = er; i.setAttribute("aria-invalid", !!er); i.setAttribute("aria-describedby", k + "-e"); return !er; };
+$("#form").addEventListener("input", (e) => { if (e.target.getAttribute("aria-invalid") === "true") mark(e.target.id); });
+$("#form").addEventListener("submit", (e) => {
+  e.preventDefault(); if (!B.from) { say("Choose at least one night first."); $("#cal .day[tabindex='0']").focus(); return; }
+  const bad = Object.keys(RULE).filter((k) => !mark(k)); if (bad.length) { $("#" + bad[0]).focus(); return; }
+  const no = "DMP " + (100 + Math.floor(rnd(B.car + B.road + key(B.from)) * 899)), kids = $$("#form > .fld, #form > #send"); $("#cs-no").textContent = no; kids.forEach((k) => { k.style.display = "none"; });
+  const ok = document.createElement("div"); ok.className = "ok"; ok.innerHTML = `<h3 class="cond" tabindex="-1">Held <i>for you.</i></h3><p>Call sheet ${no} is ready for <b></b>. This is a demo page, so nothing was sent and nobody has been woken up.</p><button type="button" class="btn">Plan another night</button>`; $("b", ok).textContent = $("#who").value.trim(); $("#form").append(ok); $("h3", ok).focus({ preventScroll: true });
+  $("button", ok).addEventListener("click", () => { ok.remove(); kids.forEach((k) => { k.style.display = ""; }); $("#cs-no").textContent = "Draft"; B.from = B.to = null; say(""); drawCal(); sheetUp(); $("#p-car").focus(); });
+});
+
+$$("canvas[data-still]").forEach(addStill); $$("[data-play]").forEach(playable);
+pickCar(0); setPick("car", "velmar"); setPick("road", "tunnel"); C.x = C.tx; C.y = C.ty;
+{ let d = add(today, 9); for (let i = 0; i < 40 && (why(d) || why(add(d, 1))); i++) d = add(d, 1); B.m = (d.getFullYear() - today.getFullYear()) * 12 + d.getMonth() - today.getMonth(); B.from = d; B.to = add(d, 1).getMonth() === d.getMonth() ? add(d, 1) : d; drawCal(); sheetUp(); }
+const seen = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" }); $$(".rise").forEach((e) => seen.observe(e));
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
