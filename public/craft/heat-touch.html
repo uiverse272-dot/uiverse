@@ -1,0 +1,115 @@
+<!doctype html>
+<!-- Touch heat background — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     The page is cold until you touch it. Move or press and your hand leaves warmth that spreads, drifts up and fades, seen
+     through a heat camera. Three colour ramps. The heat is a small grid of numbers; a shader turns it into colour. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Touch heat</title>
+<style>
+  :root { --ink: #fff; --focus: #fff; --font: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; text-align: inherit; }
+  ul, ol { list-style: none; }
+  canvas, svg { display: block; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+  body { height: 100vh; overflow: hidden; background: #0b0644; color: var(--ink); font: 500 17px/1.4 var(--font); }
+  .heat { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 36px 40px; touch-action: none; }
+  .heat canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .heat > :not(canvas) { position: relative; pointer-events: none; } .heat button { pointer-events: auto; }
+  h1 { font-size: clamp(54px, 12.5vw, 190px); line-height: .84; letter-spacing: -0.07em; font-weight: 700; mix-blend-mode: difference; } .row { mix-blend-mode: normal; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .row div { display: flex; gap: 8px; } .row button { display: flex; align-items: center; min-height: 48px; padding: 0 18px; background: #000000b8; } .row button[aria-pressed=true] { background: #fff; color: #000; } .row p { background: #000000b8; padding: 12px 16px; }
+</style>
+</head>
+<body>
+<section class="heat"><canvas aria-hidden="true"></canvas><h1>Leave a<br>warm patch</h1><div class="row"><p id="deg">Coldest 14°, warmest 14°</p><div role="group" aria-label="Colours"><button aria-pressed="true">Iron</button><button aria-pressed="false">Rainbow</button><button aria-pressed="false">Mint</button></div></div></section>
+<script>
+// Runs a fragment shader over a canvas. paint({ name: number | [2-4 numbers] | ImageData }) draws one frame.
+  // Anything left out keeps its last value. Returns null where WebGL is off.
+  function shader(canvas, code) {
+    const gl = canvas.getContext("webgl", { antialias: false, preserveDrawingBuffer: true });
+    if (!gl) return null;
+    const prog = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, "precision highp float;\nuniform vec2 size;\n" + code]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+      gl.attachShader(prog, s);
+    }
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(gl.getAttribLocation(prog, "p"), 2, gl.FLOAT, false, 0, 0);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    const textures = {};
+    return (values = {}) => {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      for (const [name, v] of Object.entries({ size: [canvas.width, canvas.height], ...values })) {
+        const at = gl.getUniformLocation(prog, name);
+        if (typeof v === "number") gl.uniform1f(at, v);
+        else if (Array.isArray(v)) gl["uniform" + v.length + "fv"](at, v);
+        else {
+          const unit = textures[name] ??= { n: Object.keys(textures).length, tex: gl.createTexture() };
+          gl.activeTexture(gl.TEXTURE0 + unit.n);
+          gl.bindTexture(gl.TEXTURE_2D, unit.tex);
+          for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+          gl.uniform1i(at, unit.n);
+        }
+      }
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+  }
+// Colours from cold to hot, stretched into a strip 256 pixels wide that a shader (or a loop) can look things up in.
+  function ramp(stops) {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 1;
+    const ctx = c.getContext("2d"), g = ctx.createLinearGradient(0, 0, 256, 0);
+    stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 1);
+    return ctx.getImageData(0, 0, 256, 1);
+  }
+  const box = document.querySelector(".heat"), canvas = box.querySelector("canvas"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const RAMPS = [["#0b0644", "#4a0a8f", "#b3127e", "#f0402e", "#ff9a1a", "#ffe45c", "#fffbe8"], ["#06125e", "#0b4fd6", "#0fc3c9", "#3ddc4e", "#ffe21f", "#ff6a1a", "#e3112d"], ["#04211f", "#075a4e", "#12a37a", "#7be08a", "#e9f7a0", "#ff9fb8", "#ffffff"]].map(ramp);
+  const paint = shader(canvas, `
+    uniform sampler2D heat, colours; uniform float time; uniform vec2 cells;
+    float at(vec2 u) { return texture2D(heat, u).r; }
+    void main() {
+      vec2 u = gl_FragCoord.xy / size, e = 1. / cells;
+      float v = at(u) * .4 + (at(u + e) + at(u - e) + at(u + e * vec2(1., -1.)) + at(u + e * vec2(-1., 1.))) * .15;
+      v += .07 * sin(u.x * 5. + time * .2) * sin(u.y * 4. - time * .15) + .06;
+      v += (fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.2)) + time) * 43758.5) - .5) * .018;
+      gl_FragColor = texture2D(colours, vec2(clamp(v, .01, .99), .5));
+    }`);
+  const H = 110, W = Math.round(H * Math.max(.5, Math.min(2.2, box.clientWidth / box.clientHeight))); let heat = new Float32Array(W * H), next = new Float32Array(W * H), pick = 0; const img = new ImageData(W, H);
+  function press(x, y, r, much) { for (let j = Math.max(1, y - r | 0); j < Math.min(H - 1, y + r); j++) for (let i = Math.max(1, x - r | 0); i < Math.min(W - 1, x + r); i++) { const d = Math.hypot(i - x, j - y) / r; if (d < 1) heat[j * W + i] = Math.min(1.05, heat[j * W + i] + much * (1 - d * d) ** 2); } }
+  // a hand: palm and five fingers
+  function hand(x, y, s, tilt) {
+    const at = (dx, dy, r, m) => press(x + (dx * Math.cos(tilt) - dy * Math.sin(tilt)) * s, y + (dx * Math.sin(tilt) + dy * Math.cos(tilt)) * s, r * s, m);
+    const finger = (x1, y1, x2, y2, r) => { for (let k = 0; k <= 8; k++) at(x1 + (x2 - x1) * k / 8, y1 + (y2 - y1) * k / 8, r, k === 8 ? .55 : .3); };
+    at(0, 5, 9.5, .75); at(-4, 9, 6, .35); at(5, 8, 6, .35);
+    finger(-6, -3, -9.5, -15, 2.7); finger(-2, -5, -3, -19, 2.8); finger(2.4, -5, 3.6, -18, 2.7); finger(6.4, -2, 9.4, -13, 2.4); finger(-7, 7, -16, -1, 2.9);
+  }
+  function step() {
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; next[i] = (heat[i] * 20 + heat[i - 1] + heat[i + 1] + heat[i - W] * .9 + heat[i + W] * 1.1) / 24 * .997; }
+    [heat, next] = [next, heat];
+  }
+  let most = 0;
+  function show(t) { most = 0; for (let i = 0; i < W * H; i++) { most = Math.max(most, heat[i]); img.data[i * 4] = Math.min(255, heat[i] * 255); img.data[i * 4 + 3] = 255; } paint?.({ cells: [W, H], heat: img, colours: RAMPS[pick], time: t }); document.getElementById("deg").textContent = `Coldest 14°, warmest ${Math.round(14 + most * 22)}°`; }
+  const size = () => { const k = Math.min(devicePixelRatio, 1.5); canvas.width = box.clientWidth * k; canvas.height = box.clientHeight * k; show(0); };
+  let was = null;
+  box.addEventListener("pointermove", (e) => { const r = box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; press(x, y, e.buttons ? 11 : 7, e.buttons ? .3 : .13); was = [x, y]; if (still) { step(); show(0); } });
+  box.addEventListener("pointerdown", (e) => { const r = box.getBoundingClientRect(); if (!e.target.closest("button")) hand((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H, 1.1, 0); if (still) show(0); });
+  box.querySelectorAll("button").forEach((b, i, all) => b.addEventListener("click", () => { pick = i; all.forEach((o) => o.setAttribute("aria-pressed", o === b)); show(0); }));
+  const big = Math.min(2.3, W / 42); hand(W * .7, H * .55, big, .3); for (let i = 0; i < 8; i++) step(); addEventListener("resize", size); size();
+  if (!still) requestAnimationFrame(function loop(t) { if (!document.hidden) { step(); if (most < .5) hand(W * (.3 + Math.random() * .45), H * (.4 + Math.random() * .25), big, Math.random() - .5); show(t / 1000 % 100); } requestAnimationFrame(loop); });
+</script>
+</body>
+</html>

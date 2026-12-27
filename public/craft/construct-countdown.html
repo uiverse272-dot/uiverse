@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- Constructivist countdown — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A launch countdown made of a wedge, a disc and bars. The wedge sweeps once a minute, the bars fill with hours, and the big
+     number is days. Set your own date and the whole arrangement turns to suit it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Constructivist countdown</title>
+<style>
+  .countdown { --red: #d8231a; --ink: #14110f; --paper: #efe4cb; --focus: #14110f; --head: "Futura Condensed ExtraBold", "Oswald", Impact, "Arial Narrow Bold", sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; text-align: inherit; }
+  ul, ol { list-style: none; }
+  canvas, svg { display: block; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+  body { background: #efe4cb; }
+  .countdown { position: relative; height: 100vh; min-height: 600px; overflow: hidden; background: var(--paper); color: var(--ink); font: 700 17px/1.3 "Futura", "Century Gothic", "Trebuchet MS", sans-serif; }
+  .countdown svg { position: absolute; inset: 0; width: 100%; height: 100%; } .countdown text { font-family: var(--head); font-weight: 700; }
+  .countdown form { position: absolute; right: 26px; bottom: 26px; display: flex; gap: 10px; align-items: end; background: var(--paper); border: 6px solid var(--ink); padding: 12px; } .countdown label { flex: 1; min-width: 0; } .countdown input { display: block; width: 100%; height: 48px; border: 0; border-bottom: 4px solid var(--ink); background: none; font-size: 18px; margin-top: 2px; } .countdown button { flex: none; min-height: 48px; padding: 0 18px; background: var(--red); color: #fff; }
+  .hand { transition: transform .25s cubic-bezier(.3, 1.8, .5, 1); } @media (max-width: 700px) { .countdown form { left: 16px; right: 16px; bottom: 16px; justify-content: space-between; } }
+</style>
+</head>
+<body>
+<section class="countdown" aria-labelledby="cd"><h2 class="sr" id="cd">Doors open in <span id="plain"></span></h2>
+  <svg aria-hidden="true" id="art"></svg>
+  <form><label>Opening<input type="datetime-local" required></label><button>Set it</button></form></section>
+<script>
+  const box = document.querySelector(".countdown"), art = document.getElementById("art"), form = box.querySelector("form"), date = form.querySelector("input");
+  const R = "#d8231a", K = "#14110f", P = "#efe4cb", two = (n) => String(n).padStart(2, "0"), local = (d) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  let end = new Date(Date.now() + 18 * 864e5 + 7 * 36e5 + 24 * 6e4); date.value = local(end); date.min = local(new Date());
+  // wide and tall screens get different arrangements of the same parts
+  function build() {
+    const tall = box.clientWidth < box.clientHeight * .9, k = box.clientWidth / 600, H = tall ? box.clientHeight / k : 900, low = H - (form.offsetHeight + 34) / k - 14;
+    art.setAttribute("viewBox", tall ? `0 0 600 ${H}` : "0 0 1440 900"); art.setAttribute("preserveAspectRatio", "xMidYMid slice");
+    const r = tall ? Math.min(250, low * .29) : 330, cx = tall ? 600 - r * .96 : 990, cy = tall ? r * 1.3 : 390, big = tall ? Math.min(330, low * .36) : 540;
+    art.innerHTML = `<path d="${tall ? `M-600 ${low - 130}L1200 ${low - 610}V${H + 900}H-600Z` : "M-400 960L1900 344V1500H-400Z"}" fill="${K}"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${R}"/><circle cx="${cx}" cy="${cy}" r="${r * .62}" fill="none" stroke="${P}" stroke-width="10"/>${Array.from({ length: 60 }, (_, i) => `<path d="M${cx} ${cy - r + 8}V${cy - r + (i % 5 ? 24 : 46)}" stroke="${P}" stroke-width="${i % 5 ? 4 : 9}" transform="rotate(${i * 6} ${cx} ${cy})"/>`).join("")}
+      <g class="hand" id="hand" style="transform-origin:${cx}px ${cy}px"><path d="M${cx} ${cy}L${cx - r * .19} ${cy - r * 1.2}H${cx + r * .19}Z" fill="${K}"/><path d="M${cx} ${cy}L${cx - r * .07} ${cy + r * .5}H${cx + r * .07}Z" fill="${K}"/></g><circle cx="${cx}" cy="${cy}" r="${r * .16}" fill="${P}"/><text id="s" x="${cx}" y="${cy + r * .075}" font-size="${r * .2}" text-anchor="middle" fill="${K}"></text>
+      <g transform="rotate(-15 ${tall ? `30 ${low - 170}` : "90 700"})"><text id="d" x="${tall ? 66 : 130}" y="${tall ? low - 236 : 600}" font-size="${big}" fill="${tall ? P : K}" stroke="${tall ? K : P}" stroke-width="14" paint-order="stroke" letter-spacing="${-big / 45}"></text><text x="${tall ? 30 : 108}" y="${tall ? low - 170 : 690}" font-size="${tall ? 62 : 84}" fill="${tall ? P : K}" id="dl"></text></g>
+      <g transform="translate(${tall ? `28 ${low - 118}` : "560 720"}) rotate(${tall ? 0 : -15})"><g id="bars"></g><text id="hm" x="0" y="${tall ? 112 : 122}" font-size="${tall ? 66 : 80}" fill="${P}"></text></g>`;
+    tick();
+  }
+  let turn = 0, last = -1;
+  function tick() {
+    const left = Math.max(0, Math.floor((end - Date.now()) / 1000)), d = Math.floor(left / 86400), h = Math.floor(left / 3600) % 24, m = Math.floor(left / 60) % 60, s = left % 60, $ = (id) => document.getElementById(id);
+    if (s !== last) { turn += last < 0 ? (60 - s) * 6 : ((last - s + 60) % 60) * 6; last = s; } // always forwards, so it never spins back at the minute
+    $("hand").style.transform = `rotate(${turn}deg)`; $("s").textContent = two(s); $("d").textContent = d; $("dl").textContent = left ? (d === 1 ? "DAY TO GO" : "DAYS TO GO") : "OPEN NOW"; $("hm").textContent = `${h} H ${two(m)} MIN`;
+    $("bars").innerHTML = Array.from({ length: 24 }, (_, i) => `<path d="M${i * 22} 40L${i * 22 + 14} 40L${i * 22 + 22} 0H${i * 22 + 8}Z" fill="${i < h ? R : "#5b534c"}"/>`).join("");
+    const say = left ? `${d} days, ${h} hours and ${m} minutes` : "now"; if ($("plain").textContent !== say) $("plain").textContent = say;
+  }
+  form.addEventListener("submit", (e) => { e.preventDefault(); end = new Date(date.value); last = -1; tick(); });
+  addEventListener("resize", build); build(); setInterval(tick, 1000);
+</script>
+</body>
+</html>

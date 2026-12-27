@@ -1,0 +1,240 @@
+<!doctype html>
+<!-- Shimmer make-up app — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A phone app for duochrome eye colour. Drag across the eye and the shimmer shifts from one colour to the other as it would
+     when you tilt your head. Mix two pigments, change the skin tone and glitter, save a look and wear it from the kit. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glimmer</title>
+<style>
+  :root { --bg: #f3ecff; --ink: #2b1140; --soft: #6b5080; --card: #fff; --hot: #c2187f; --focus: #2b1140; --round: "Arial Rounded MT Bold", "Varela Round", "Nunito", system-ui, sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; text-align: inherit; }
+  ul, ol { list-style: none; }
+  canvas, svg { display: block; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; max-width: 520px; margin: auto; color: var(--ink); font: 500 16px/1.4 var(--round); background: linear-gradient(180deg, #e2d2ff, #ffd9ef 40%, #dff6ff); overflow: hidden; }
+  .bar { display: flex; justify-content: space-between; padding: 12px 24px 0; font-size: 15px; }
+  .logo { height: 86px; width: 100%; flex: none; }
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 20px; }
+  .face { position: relative; border-radius: 34px; overflow: hidden; touch-action: pan-y; cursor: ew-resize; }
+  .face canvas { width: 100%; height: auto; }
+  .hint { text-align: center; font-size: 15px; color: var(--soft); margin: 10px 0 6px; }
+  h1 { font-size: 26px; letter-spacing: -0.02em; } h2 { font-size: 17px; margin: 14px 0 8px; }
+  .row { display: flex; gap: 10px; overflow-x: auto; padding: 4px; margin: 0 -4px; scrollbar-width: none; }
+  .pot { flex: none; width: 58px; height: 58px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px transparent; background: conic-gradient(from 210deg, var(--a), var(--b), #fff, var(--b), var(--a), var(--b), var(--a)); }
+  .pot[aria-pressed=true], .skin[aria-pressed=true] { box-shadow: 0 0 0 3px var(--ink); }
+  .skin { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff; }
+  .two { display: flex; gap: 20px; align-items: end; justify-content: space-between; } .two label { flex: 1; } .two input { width: 100%; height: 40px; accent-color: var(--hot); display: block; }
+  .btn { min-height: 52px; width: 100%; margin-top: 12px; border-radius: 26px; background: var(--ink); color: #fff; text-align: center; font-weight: 700; }
+  nav { display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 14px 16px; background: #ffffffb0; }
+  nav button { min-height: 52px; border-radius: 26px; text-align: center; } nav button[aria-current] { background: #fff; font-weight: 700; color: var(--hot); }
+  .list li { display: grid; grid-template-columns: 58px 1fr auto; gap: 14px; align-items: center; background: #ffffffc0; border-radius: 26px; padding: 12px; margin-top: 10px; } .list small { display: block; color: var(--soft); font-size: 14px; }
+  .list button:not(.pot) { min-height: 44px; padding: 0 14px; border-radius: 22px; background: #fff; }
+  .steps { counter-reset: s; } .steps label { display: flex; gap: 14px; align-items: center; min-height: 60px; background: #ffffffc0; border-radius: 26px; padding: 10px 18px; margin-top: 10px; } .steps input { width: 24px; height: 24px; accent-color: var(--hot); flex: none; } .steps input:checked + span { text-decoration: line-through; color: var(--soft); }
+  meter { width: 100%; height: 14px; }
+</style>
+</head>
+<body>
+<div class="bar" aria-hidden="true"><span>9:41</span><span>Tue</span></div>
+<canvas class="logo" aria-hidden="true"></canvas>
+<main id="view" tabindex="-1"></main>
+<nav aria-label="Screens"><button data-go="try">Try on</button><button data-go="kit">My looks</button><button data-go="steps">Put it on</button></nav>
+<script>
+// Runs a fragment shader over a canvas. paint({ name: number | [2-4 numbers] | ImageData }) draws one frame.
+  // Anything left out keeps its last value. Returns null where WebGL is off.
+  function shader(canvas, code) {
+    const gl = canvas.getContext("webgl", { antialias: false, preserveDrawingBuffer: true });
+    if (!gl) return null;
+    const prog = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, "precision highp float;\nuniform vec2 size;\n" + code]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+      gl.attachShader(prog, s);
+    }
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(gl.getAttribLocation(prog, "p"), 2, gl.FLOAT, false, 0, 0);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    const textures = {};
+    return (values = {}) => {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      for (const [name, v] of Object.entries({ size: [canvas.width, canvas.height], ...values })) {
+        const at = gl.getUniformLocation(prog, name);
+        if (typeof v === "number") gl.uniform1f(at, v);
+        else if (Array.isArray(v)) gl["uniform" + v.length + "fv"](at, v);
+        else {
+          const unit = textures[name] ??= { n: Object.keys(textures).length, tex: gl.createTexture() };
+          gl.activeTexture(gl.TEXTURE0 + unit.n);
+          gl.bindTexture(gl.TEXTURE_2D, unit.tex);
+          for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+          gl.uniform1i(at, unit.n);
+        }
+      }
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+  }
+// Blows a flat drawing up like a balloon. draw(ctx) paints the shape; `fat` is how many pixels in from the
+  // edge it stops rising. Returns ImageData: red and green hold the surface's slope, blue its height, alpha the shape.
+  function inflate(w, h, fat, soft, draw) {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    draw(ctx);
+    const img = ctx.getImageData(0, 0, w, h), px = img.data, n = w * h;
+    const d = new Float32Array(n);
+    for (let i = 0; i < n; i++) d[i] = px[i * 4 + 3] > 127 ? 1e6 : 0;
+    // distance to the edge: one pass down, one pass up
+    const near = (i, j, step) => { if (d[j] + step < d[i]) d[i] = d[j] + step; };
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; near(i, i - 1, 1); near(i, i - w, 1); near(i, i - w - 1, 1.414); near(i, i - w + 1, 1.414); }
+    for (let y = h - 2; y > 0; y--) for (let x = w - 2; x > 0; x--) { const i = y * w + x; near(i, i + 1, 1); near(i, i + w, 1); near(i, i + w + 1, 1.414); near(i, i + w - 1, 1.414); }
+    for (let i = 0; i < n; i++) { const t = 1 - Math.min(d[i] / fat, 1); d[i] = Math.sqrt(1 - t * t) * fat; }
+    // soften the ridges: three box blurs each way
+    const line = new Float32Array(Math.max(w, h) + 1);
+    const blur = (start, step, len) => {
+      for (let i = 0, sum = 0; i < len; i++) { sum += d[start + i * step]; line[i + 1] = sum; }
+      for (let i = 0; i < len; i++) { const a = Math.max(0, i - soft), b = Math.min(len, i + soft + 1); d[start + i * step] = (line[b] - line[a]) / (b - a); }
+    };
+    for (let k = 0; k < 3; k++) { for (let y = 0; y < h; y++) blur(y * w, 1, w); for (let x = 0; x < w; x++) blur(x, w, h); }
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, dx = (d[i - 1] - d[i + 1]) / 2, dy = (d[i + w] - d[i - w]) / 2, len = Math.hypot(dx, dy, 1);
+      px[i * 4] = 127.5 + 127.5 * dx / len; px[i * 4 + 1] = 127.5 + 127.5 * dy / len; px[i * 4 + 2] = 255 * d[i] / fat;
+    }
+    return img;
+  }
+// Draws rows of round, fat letters that fill the canvas without touching. `fat` is stroke width as a share of the letter size.
+  function letters(c, rows, w, h, font, fat, fill = 0.92) {
+    c.font = "700 100px " + font;
+    const wide = Math.max(...rows.map((r) => [...r].reduce((n, l) => n + c.measureText(l).width + fat * 108, 0)));
+    const size = Math.min(w * fill / (wide / 100), h * fill / (rows.length * (0.98 + fat)));
+    c.font = "700 " + size + "px " + font;
+    c.textBaseline = "alphabetic"; c.lineJoin = c.lineCap = "round"; c.lineWidth = size * fat;
+    const gap = size * fat * 1.08, step = size * (0.9 + fat), low = rows.some((r) => /[gjpqy]/.test(r)) ? 0.12 : 0;
+    rows.forEach((row, i) => {
+      let x = (w - [...row].reduce((n, l) => n + c.measureText(l).width + gap, 0)) / 2;
+      const y = h / 2 + (i - (rows.length - 1) / 2) * step + size * (0.36 - low);
+      for (const l of row) { x += gap / 2; c.strokeText(l, x, y); c.fillText(l, x, y); x += c.measureText(l).width + gap / 2; }
+    });
+    return size * fat;
+  }
+  const FILM = `
+uniform sampler2D shape; uniform float time, solid; uniform vec2 light; uniform vec3 tint;
+    void main() {
+      vec2 uv = gl_FragCoord.xy / size;
+      vec4 s = texture2D(shape, uv);
+      if (s.a < .02) { gl_FragColor = vec4(0.); return; }
+      vec2 n = (s.rg * 2. - 1.) * 1.35;
+      float steep = clamp(length(n), 0., 1.), up = sqrt(1. - steep * steep);
+      // a soap film's colour comes from how thick it is and how slanted you see it
+      float film = s.b * .7 + up * .9 + uv.x * .8 + sin(uv.y * 7. + time * .5 + uv.x * 4.) * .16 - time * .05;
+      vec3 rainbow = .5 + .5 * cos(6.283 * (film * vec3(1., 1.12, 1.27) + vec3(.02, .36, .62)));
+      vec3 col = mix(tint, rainbow, mix(.72, .38, solid));
+      float rim = pow(1. - up, 1.6);
+      // two windows of light: a hard one from above, a soft bounce from below
+      vec2 to = normalize(light + vec2(-.35, .75));
+      float hot = smoothstep(.20, .10, length(n - to * .62)), glow = smoothstep(.75, .1, length(n - to * .5));
+      float bounce = smoothstep(.42, .0, length(n + to * .72));
+      col = mix(col * mix(1., .72 + .5 * dot(n, to), solid), vec3(1.), glow * .35);
+      col += rim * mix(.35, .1, solid) + bounce * .35;
+      col = mix(col, vec3(1.), hot);
+      float a = mix(clamp(.2 + rim * .85 + bounce * .3 + glow * .12, 0., 1.), 1., solid);
+      a = max(a, hot) * smoothstep(.02, .7, s.a);
+      gl_FragColor = vec4(clamp(col, 0., 1.) * a, a);
+    }`;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches, $ = (s) => document.querySelector(s);
+  const POTS = [["Beetle", "#1fae7a", "#8b3dff"], ["Koi", "#ff7a2e", "#ff3f9e"], ["Frost", "#4fb8ff", "#f2a6ff"], ["Pixie", "#ff5fc4", "#ffd84d"], ["Lagoon", "#0fc4c9", "#2f55ff"], ["Ember", "#c2182b", "#ffb02e"], ["Moth", "#8a6a52", "#9fd8a4"]];
+  const SKIN = ["#f6d3bd", "#e3ac85", "#b97b52", "#7b4a30", "#4a2a1d"];
+  const now = { pot: 0, tone: 1, glitter: 60, tilt: 0.45 };
+  const looks = [{ pot: 3, tone: 1, glitter: 80, name: "Pixie, heavy glitter" }, { pot: 4, tone: 1, glitter: 25, name: "Lagoon, light glitter" }];
+  const done = new Set();
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), mix = (a, b, t) => `rgb(${rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t))})`;
+
+  // one closed-forward eye, painted at 700 x 560
+  function eye(cv) {
+    const c = cv.getContext("2d"), skin = SKIN[now.tone], [, a, b] = POTS[now.pot], dark = mix(skin, "#1a0508", 0.55);
+    cv.width = 700; cv.height = 560;
+    const bg = c.createLinearGradient(0, 0, 500, 560); bg.addColorStop(0, mix(skin, "#ffffff", 0.22)); bg.addColorStop(0.6, skin); bg.addColorStop(1, mix(skin, "#5a1020", 0.3)); c.fillStyle = bg; c.fillRect(0, 0, 700, 560);
+    const soft = (x, y, rx, ry, col, al, turn = 0) => { c.save(); c.translate(x, y); c.rotate(turn); c.scale(rx, ry); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, col); g.addColorStop(1, col + "00"); c.globalAlpha = al; c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); };
+    soft(60, 330, 150, 260, "#3a0a14", 0.28); soft(420, 100, 330, 60, "#ffffff", 0.28, 0.1); soft(380, 500, 330, 90, "#ffffff", 0.16); soft(370, 420, 260, 40, "#6a1626", 0.25);
+    // brow
+    c.lineCap = "round";
+    for (let i = 0; i < 170; i++) { const t = i / 170, x = 120 + t * 470, y = 128 - Math.sin(t * 2.5) * 62 + ((i * 37) % 11 - 5) * 3.2 * (1.1 - t), l = 34 - t * 8; c.strokeStyle = mix(dark, "#120406", 0.45); c.globalAlpha = 0.6; c.lineWidth = 2.6 - t; c.beginPath(); c.moveTo(x, y + 8); c.quadraticCurveTo(x + l * 0.3, y - 9 + t * 8, x + l, y - 12 + t * 26); c.stroke(); }
+    c.globalAlpha = 1;
+    // the shimmer: lid and a soft wing, lit where the tilt catches it
+    const lid = new Path2D("M128 372C140 220 262 138 392 150C510 160 590 250 640 262C600 300 590 330 572 352C520 262 440 232 356 236C262 240 190 296 128 372Z");
+    c.save(); c.filter = "blur(9px)"; const lo = c.createLinearGradient(100, 0, 650, 0), hit = now.tilt;
+    for (let i = 0; i <= 10; i++) { const t = i / 10; lo.addColorStop(t, mix(a, b, 0.5 + 0.5 * Math.cos((t - hit) * 5.2))); }
+    c.fillStyle = lo; c.fill(lid); c.restore();
+    c.save(); c.clip(lid); soft(100 + hit * 540, 224, 130, 80, "#ffffff", 0.62); soft(350, 268, 300, 34, "#1a0520", 0.4);
+    let n = 9; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < now.glitter * 16; i++) { const x = 120 + rnd() * 520, y = 172 + rnd() * 190, turn = rnd(), on = Math.max(0, Math.cos((turn - hit) * 12)) ** 5; c.globalAlpha = 0.12 + on * 0.88; c.fillStyle = turn > 0.7 ? "#fff" : mix(b, "#ffffff", 0.55); const r = 0.8 + rnd() * 1.7 + on * 1.4; c.fillRect(x - r / 2, y - r / 2, r, r); if (on > 0.93 && r > 3) { c.fillRect(x - 7, y - 0.6, 14, 1.2); c.fillRect(x - 0.6, y - 7, 1.2, 14); } }
+    c.restore();
+    // eyeball, iris, wet light
+    const ball = new Path2D("M128 372C190 296 262 240 356 236C440 232 520 262 572 352C510 420 430 440 340 436C250 432 184 410 128 372Z");
+    c.save(); c.clip(ball); c.fillStyle = "#fbf4f1"; c.fillRect(0, 0, 700, 560); soft(150, 370, 70, 50, "#e58a8a", 0.7); soft(560, 360, 70, 50, "#cc8888", 0.45);
+    const iris = c.createRadialGradient(362, 330, 20, 362, 330, 102); iris.addColorStop(0, "#20100a"); iris.addColorStop(0.35, "#a8642c"); iris.addColorStop(0.75, "#6b3a18"); iris.addColorStop(1, "#1d0d08");
+    c.fillStyle = iris; c.beginPath(); c.arc(362, 330, 101, 0, 7); c.fill();
+    for (let i = 0; i < 120; i++) { const t = i / 120 * 6.283, r = 46 + rnd() * 12, R = 74 + rnd() * 20; c.globalAlpha = 0.35; c.strokeStyle = i % 3 ? "#ffbe74" : "#2a1208"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(362 + Math.cos(t) * r, 330 + Math.sin(t) * r); c.lineTo(362 + Math.cos(t) * R, 330 + Math.sin(t) * R); c.stroke(); }
+    c.globalAlpha = 1; c.fillStyle = "#070303"; c.beginPath(); c.arc(362, 330, 43, 0, 7); c.fill();
+    soft(350, 246, 260, 64, "#1a0508", 0.75); c.fillStyle = "#fff"; c.beginPath(); c.ellipse(330, 296, 19, 24, -0.4, 0, 7); c.fill(); c.globalAlpha = 0.5; c.beginPath(); c.ellipse(400, 376, 14, 8, -0.5, 0, 7); c.fill(); c.restore();
+    c.strokeStyle = mix(skin, "#8a2030", 0.35); c.lineWidth = 7; c.beginPath(); c.moveTo(150, 382); c.bezierCurveTo(210, 418, 300, 440, 380, 436); c.bezierCurveTo(460, 432, 530, 404, 570, 356); c.stroke();
+    // liner and lashes
+    c.fillStyle = "#12060a"; c.fill(new Path2D("M122 378C190 288 262 232 356 228C446 224 526 256 582 336L640 292C612 336 590 360 570 362C520 276 440 244 356 246C262 250 190 304 122 378Z"));
+    for (let i = 0; i < 38; i++) { const t = i / 37, u = 1 - t, x = u ** 3 * 150 + 3 * u * u * t * 250 + 3 * u * t * t * 480 + t ** 3 * 588, y = u ** 3 * 350 + 3 * u * u * t * 205 + 3 * u * t * t * 200 + t ** 3 * 340, l = 20 + t * 44 + (i % 3) * 6, d = -2.3 + t * 1.75; c.strokeStyle = "#12060a"; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(d + 0.5) * l * 0.55, y + Math.sin(d + 0.5) * l * 0.55, x + Math.cos(d) * l, y + Math.sin(d) * l); c.stroke(); }
+    for (let i = 0; i < 26; i++) { const t = i / 25, x = 230 + t * 320, y = 434 - (t - 0.35) ** 2 * 170 + 3, l = 14 + t * 12; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l * 0.1, y + l * 0.6, x + l * (0.2 + t * 0.6), y + l); c.stroke(); }
+  }
+
+  const pot = (i, on, label) => `<button class="pot" data-pot="${i}" aria-pressed="${on}" aria-label="${label ?? POTS[i][0]}" style="--a:${POTS[i][1]};--b:${POTS[i][2]}"></button>`;
+  const VIEWS = {
+    try: () => `<div class="face" id="face" role="slider" tabindex="0" aria-label="Tilt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="45"><canvas></canvas></div>
+      <p class="hint">Drag across the eye to tilt the light</p><div class="two"><h1 id="pname"></h1><label>Glitter<input id="glitter" type="range" min="0" max="100" value="${now.glitter}"></label></div>
+      <h2 class="sr">Pigment</h2><div class="row">${POTS.map((_, i) => pot(i, i === now.pot)).join("")}</div>
+      <h2>Your skin</h2><div class="row">${SKIN.map((s, i) => `<button class="skin" data-tone="${i}" aria-pressed="${i === now.tone}" aria-label="Skin tone ${i + 1} of 5" style="background:${s}"></button>`).join("")}</div>
+      <button class="btn" id="save">Save this look</button><p class="hint" role="status" id="said"></p>`,
+    kit: () => `<h1>${looks.length} looks saved</h1><ul class="list">${looks.map((l, i) => `<li>${pot(l.pot, false, "Open " + l.name)}<span>${l.name}<small>${POTS[l.pot][0]} on skin tone ${l.tone + 1}</small></span><button data-wear="${i}">Wear</button></li>`).join("")}</ul>`,
+    steps: () => `<h1>Putting on ${POTS[now.pot][0]}</h1><p style="margin:6px 0 12px;color:var(--soft)">Six minutes for both eyes</p><meter min="0" max="4" value="${done.size}" aria-label="Steps done"></meter><div class="steps">${["Pat primer from lash to crease", `Press ${POTS[now.pot][0]} on with a fingertip`, now.glitter > 50 ? "Tap loose glitter along the middle of the lid" : "Blend the edge with a clean brush", "Line the lashes and look up to dry"].map((s, i) => `<label><input type="checkbox" data-step="${i}" ${done.has(i) ? "checked" : ""}><span>${s}</span></label>`).join("")}</div><button class="btn" id="again">Start over</button>`,
+  };
+  let at = "try";
+  function go(name, focus) {
+    at = name; $("#view").innerHTML = VIEWS[name](); $("#view").scrollTop = 0;
+    document.querySelectorAll("nav button").forEach((b) => b.dataset.go === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+    if (name === "try") redraw(); if (focus) $("#view").focus({ preventScroll: true });
+  }
+  function redraw() { const f = $("#face"); if (!f) return; eye(f.firstChild); f.setAttribute("aria-valuenow", Math.round(now.tilt * 100)); $("#pname").textContent = POTS[now.pot][0]; }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+    if (d.go) go(d.go, true);
+    else if (d.pot !== undefined && at === "try") { now.pot = +d.pot; done.clear(); document.querySelectorAll(".pot").forEach((p) => p.setAttribute("aria-pressed", p === b)); redraw(); }
+    else if (d.tone !== undefined) { now.tone = +d.tone; document.querySelectorAll(".skin").forEach((p) => p.setAttribute("aria-pressed", p === b)); redraw(); }
+    else if (d.wear !== undefined || d.pot !== undefined) { const i = d.wear ?? [...document.querySelectorAll(".pot")].indexOf(b); Object.assign(now, { pot: looks[i].pot, tone: looks[i].tone, glitter: looks[i].glitter }); done.clear(); go("try", true); }
+    else if (b.id === "save") { const name = `${POTS[now.pot][0]}, ${now.glitter > 66 ? "heavy" : now.glitter > 33 ? "medium" : "light"} glitter`; looks.unshift({ ...now, name }); $("#said").textContent = `Saved. You have ${looks.length} looks.`; }
+    else if (b.id === "again") { done.clear(); go("steps", true); }
+  });
+  document.addEventListener("input", (e) => { if (e.target.id === "glitter") { now.glitter = +e.target.value; redraw(); } if (e.target.dataset.step) { const i = +e.target.dataset.step; e.target.checked ? done.add(i) : done.delete(i); $("meter").value = done.size; } });
+  let touched = false;
+  const tilt = (e) => { const f = e.target.closest?.("#face"); if (!f || (e.type === "pointermove" && !e.buttons)) return; touched = true; const r = f.getBoundingClientRect(); now.tilt = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); redraw(); };
+  document.addEventListener("pointerdown", tilt); document.addEventListener("pointermove", tilt);
+  document.addEventListener("keydown", (e) => { if (e.target.id !== "face") return; const s = { ArrowLeft: -0.05, ArrowRight: 0.05 }[e.key]; if (s) { touched = true; now.tilt = Math.max(0, Math.min(1, now.tilt + s)); redraw(); } });
+
+  const logo = $(".logo"), paint = shader(logo, FILM);
+  logo.width = 1000; logo.height = Math.round(1000 * 86 / Math.max(logo.clientWidth, 300));
+  paint?.({ shape: inflate(logo.width, logo.height, 26, 3, (c) => letters(c, ["glimmer"], logo.width, logo.height, getComputedStyle(document.body).fontFamily, 0.13, 0.8)), light: [0, 0], time: 1, solid: 0.45, tint: [1, 0.6, 0.9] });
+  go("try");
+  // until someone touches it, the light sways by itself
+  let last = 0;
+  if (!still) requestAnimationFrame(function loop(t) { if (!document.hidden && t - last > 48) { last = t; paint?.({ time: 1 + t / 900 }); if (!touched && at === "try") { now.tilt = 0.45 + Math.sin(t / 1300) * 0.3; redraw(); } } requestAnimationFrame(loop); });
+</script>
+</body>
+</html>

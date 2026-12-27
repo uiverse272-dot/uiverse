@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- Football player heat map — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     One match, eleven made-up players. Choose a player, the kind of touch and the part of the game; the pitch glows where they
+     were and every number beside it is counted from the same touches. Compare two players side by side or play the match back. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Heat map | Harrow Vale 2, Saltby 1</title>
+<style>
+  :root { --bg: #e9ecff; --card: #fff; --ink: #0a1154; --soft: #4a5190; --line: #c3c9f2; --hot: #e3112d; --focus: #0a1154; --font: "Avenir Next", "Helvetica Neue", "Segoe UI", system-ui, sans-serif; --thin: "Avenir Next Condensed", "Arial Narrow", sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; text-align: inherit; }
+  ul, ol { list-style: none; }
+  canvas, svg { display: block; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+  body { background: var(--bg); color: var(--ink); font: 500 16px/1.4 var(--font); min-height: 100vh; }
+  .app { max-width: 1500px; margin: auto; padding: 22px 30px 30px; display: grid; grid-template-columns: 230px minmax(0, 1fr) 270px; gap: 22px 30px; }
+  header { grid-column: 1 / -1; display: flex; align-items: end; justify-content: space-between; gap: 20px; flex-wrap: wrap; } h1 { font: 700 clamp(30px, 4vw, 54px)/.95 var(--thin); letter-spacing: -0.02em; } header p { color: var(--soft); }
+  .kinds { display: flex; background: var(--card); } .kinds button { min-height: 46px; padding: 0 18px; } .kinds button[aria-pressed=true] { background: var(--ink); color: #fff; }
+  .team button { width: 100%; min-height: 46px; display: grid; grid-template-columns: 34px 1fr auto; align-items: center; border-bottom: 1px solid var(--line); padding: 0 8px 0 0; } .team button:hover { background: #ffffff90; } .team button[aria-pressed=true] { background: var(--ink); color: #fff; } .team b { text-align: center; font: 700 22px/1 var(--thin); } .team small { font-size: 14px; }
+  .field { position: relative; } .pitch { position: relative; aspect-ratio: 105 / 68; } .pitch canvas, .pitch svg { position: absolute; inset: 0; width: 100%; height: 100%; } .pitch svg { fill: none; stroke: #fff; stroke-width: .34; } .pitch .tip { fill: #fff; stroke: none; font: 700 3.2px var(--font); }
+  .pair { display: grid; gap: 14px; } .pair.two { grid-template-columns: 1fr 1fr; align-items: start; } .pair h2 { font: 700 26px/1.1 var(--thin); margin-bottom: 8px; }
+  .time { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; margin-top: 16px; } .time button { min-height: 48px; width: 96px; background: var(--ink); color: #fff; text-align: center; font-weight: 700; } .time input { width: 100%; height: 44px; accent-color: var(--hot); } .time output { width: 7.5em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .key { display: flex; align-items: center; gap: 12px; margin-top: 10px; color: var(--soft); font-size: 14px; } .key i { flex: 0 1 260px; height: 12px; background: linear-gradient(90deg, #06125e, #0b4fd6, #0fc3c9, #3ddc4e, #ffe21f, #ff6a1a, #e3112d); }
+  .stats h2 { font: 700 30px/1 var(--thin); } .stats > p { color: var(--soft); margin: 4px 0 12px; } .stats dl > div { padding: 10px 0; border-top: 1px solid var(--line); } .stats dt { color: var(--soft); font-size: 15px; } .stats dd { font: 700 38px/1.05 var(--thin); font-variant-numeric: tabular-nums; } .stats dd small { font: 500 15px var(--font); color: var(--soft); }
+  .thirds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; } .thirds span { padding: 8px; color: #fff; font-weight: 700; } .link { min-height: 48px; width: 100%; border: 2px solid var(--ink); text-align: center; font-weight: 700; margin-top: 14px; } .fine { font-size: 14px; color: var(--soft); margin-top: 14px; }
+  @media (max-width: 1080px) { .app { grid-template-columns: minmax(0, 1fr); padding: 18px; } .team { display: flex; overflow-x: auto; margin: 0 -18px; padding: 4px 18px; } .team button { flex: none; width: auto; grid-template-columns: 30px auto; padding: 0 14px 0 4px; border: 0; } .team small { display: none; } .stats dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 18px; } }
+  @media (max-width: 620px) { .pair.two { grid-template-columns: minmax(0, 1fr); } .kinds { width: 100%; } .kinds button { flex: 1; padding: 0 4px; text-align: center; } .time { gap: 10px; } .time button { width: 76px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header><div><h1>Harrow Vale 2, Saltby 1</h1><p>Full time. Harrow Vale attack left to right.</p></div><div class="kinds" id="kinds" role="group" aria-label="Kind of touch"></div></header>
+  <div class="team" id="team" role="group" aria-label="Players"></div>
+  <main class="field"><div class="pair" id="pair"></div>
+    <div class="time"><button id="play">Play</button><input id="min" type="range" min="5" max="95" value="95" aria-label="Up to minute"><output id="mo"></output></div>
+    <p class="key"><span>Rarely there</span><i></i><span>Always there</span></p></main>
+  <aside class="stats" aria-live="off"><h2 id="who"></h2><p id="job"></p><dl id="nums"></dl><button class="link" id="versus" aria-pressed="false"></button><p class="fine">Made-up teams, players and data.</p></aside>
+</div>
+<script>
+// Colours from cold to hot, stretched into a strip 256 pixels wide that a shader (or a loop) can look things up in.
+  function ramp(stops) {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 1;
+    const ctx = c.getContext("2d"), g = ctx.createLinearGradient(0, 0, 256, 0);
+    stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 1);
+    return ctx.getImageData(0, 0, 256, 1);
+  }
+  const $ = (id) => document.getElementById(id), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const RAMP = ramp(["#06125e", "#0b4fd6", "#0fc3c9", "#3ddc4e", "#ffe21f", "#ff6a1a", "#e3112d"]).data;
+  // where each player lives: [x, y, spread x, spread y, share of touches], in metres on a 105 by 68 pitch
+  const TEAM = [
+    [1, "Petrov-Lane", "Goalkeeper", 52, [[7, 34, 5, 7, 1]]], [2, "Adeyo", "Right back", 88, [[34, 60, 14, 5, .6], [70, 62, 13, 4, .4]]], [4, "Brandt", "Centre back", 74, [[24, 44, 10, 8, .9], [94, 36, 4, 6, .1]]], [5, "Okonjo", "Centre back", 71, [[23, 24, 10, 8, .92], [95, 32, 4, 6, .08]]], [3, "Lindqvist", "Left back", 93, [[38, 8, 15, 5, .5], [78, 6, 12, 4, .5]]],
+    [6, "Maro", "Holding midfield", 96, [[42, 34, 12, 14, 1]]], [8, "Tellier", "Midfield", 104, [[52, 46, 15, 11, .6], [78, 50, 9, 8, .4]]], [10, "Ito-Reyes", "Attacking midfield", 91, [[72, 30, 11, 13, .7], [88, 24, 7, 6, .3]]], [7, "Farrow", "Right wing", 67, [[76, 59, 14, 5, .7], [92, 48, 6, 5, .3]]], [11, "Castellan", "Left wing", 72, [[80, 9, 13, 5, .6], [91, 21, 6, 5, .4]]], [9, "Nwosu", "Striker", 49, [[90, 34, 7, 8, .7], [66, 36, 12, 12, .3]]],
+  ].map(([no, name, job, n, spots]) => { let s = no * 7919; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, bell = () => (r() + r() + r() + r() - 2) * 1.05;
+    const touches = Array.from({ length: n }, () => { let k = r(), spot = spots[0]; for (const q of spots) { if (k < q[4]) { spot = q; break; } k -= q[4]; } const x = Math.max(1, Math.min(104, spot[0] + bell() * spot[2])), y = Math.max(1, Math.min(67, spot[1] + bell() * spot[3])), kind = r() < (x > 86 && Math.abs(y - 34) < 16 ? .16 : .01) ? "Shots" : r() < .74 ? "Passes" : "Duels"; return { x, y, kind, min: 1 + Math.floor(r() * 95) }; }).sort((a, b) => a.min - b.min);
+    return { no, name, job, touches }; });
+  let who = 7, kind = "All", versus = null, playing = false;
+  const chosen = (p) => p.touches.filter((t) => t.min <= $("min").value && (kind === "All" || t.kind === kind));
+  const LINES = `<rect x=".2" y=".2" width="104.6" height="67.6"/><path d="M52.5 0V68M0 13.85H16.5V54.15H0M0 24.85H5.5V43.15H0M105 13.85H88.5V54.15H105M105 24.85H99.5V43.15H105M16.5 26.7A9.15 9.15 0 0 1 16.5 41.3M88.5 26.7A9.15 9.15 0 0 0 88.5 41.3"/><circle cx="52.5" cy="34" r="9.15"/>`;
+  function heat(canvas, touches, all) {
+    const W = canvas.width = 210, H = canvas.height = 136, v = new Float32Array(W * H), R = 21;
+    for (const t of touches) { const cx = t.x * 2, cy = t.y * 2; for (let y = Math.max(0, cy - R | 0); y < Math.min(H, cy + R); y++) for (let x = Math.max(0, cx - R | 0); x < Math.min(W, cx + R); x++) { const d = ((x - cx) ** 2 + (y - cy) ** 2) / (R * R); if (d < 1) v[y * W + x] += (1 - d) ** 3; } }
+    const top = Math.max(3.2, Math.max(...v) * (touches.length === all ? 1 : .98)), img = new ImageData(W, H);
+    for (let i = 0; i < W * H; i++) { const k = Math.min(255, 14 + Math.floor((v[i] / top) ** .72 * 241)) * 4; img.data.set([RAMP[k], RAMP[k + 1], RAMP[k + 2], 255], i * 4); }
+    canvas.getContext("2d").putImageData(img, 0, 0);
+  }
+  function draw() {
+    const shown = versus === null ? [who] : [who, versus];
+    if ($("pair").children.length !== shown.length) { $("pair").className = "pair" + (shown.length > 1 ? " two" : ""); $("pair").innerHTML = shown.map(() => `<div><h2></h2><div class="pitch"><canvas role="img"></canvas><svg viewBox="0 0 105 68" aria-hidden="true">${LINES}<g></g></svg></div></div>`).join(""); }
+    shown.forEach((i, at) => { const p = TEAM[i], t = chosen(p), box = $("pair").children[at]; heat(box.querySelector("canvas"), t, p.touches.length); box.querySelector("canvas").setAttribute("aria-label", `Heat map for ${p.name}, ${t.length} touches`); box.querySelector("h2").textContent = shown.length > 1 ? `${p.name}, ${t.length} touches` : ""; box.querySelector("h2").hidden = shown.length < 2;
+      box.querySelector("g").innerHTML = t.filter((q) => q.kind === "Shots").map((q) => `<circle cx="${q.x}" cy="${q.y}" r=".9" fill="#fff"/><path d="M${q.x} ${q.y}L105 ${31 + (q.min % 7)}" stroke-dasharray="1 .8" opacity=".8"/>`).join(""); });
+    const p = TEAM[who], t = chosen(p), part = (a, b) => t.length ? Math.round(t.filter((q) => q.x >= a && q.x < b).length / t.length * 100) : 0, a = part(0, 35), c = part(70, 106), shade = (k) => { const i = Math.min(255, 30 + k * 2) * 4; return `rgb(${RAMP[i]},${RAMP[i + 1]},${RAMP[i + 2]})`; };
+    $("who").textContent = p.name; $("job").textContent = `${p.job}, number ${p.no}`; $("mo").textContent = `To minute ${$("min").value}`;
+    const thirds = [a, t.length ? 100 - a - c : 0, c];
+    $("nums").innerHTML = `<div><dt>${kind === "All" ? "Touches" : kind}</dt><dd>${t.length} <small>of ${p.touches.filter((q) => kind === "All" || q.kind === kind).length} all match</small></dd></div><div><dt>In their box</dt><dd>${t.filter((q) => q.x > 88.5 && q.y > 13.85 && q.y < 54.15).length}</dd></div><div><dt>Average position</dt><dd>${t.length ? Math.round(t.reduce((n, q) => n + q.x, 0) / t.length) : 0} m <small>from own goal</small></dd></div><div><dt>Own, middle and final third</dt><dd><div class="thirds">${thirds.map((k) => `<span style="background:${shade(k)};color:${k > 24 && k < 95 ? "#0a1154" : "#fff"};font:700 20px var(--thin)">${k}%</span>`).join("")}</div></dd></div>`;
+    $("team").querySelectorAll("button").forEach((b, i) => { b.setAttribute("aria-pressed", i === who); b.lastChild.textContent = chosen(TEAM[i]).length; });
+    $("kinds").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.textContent === kind));
+    const rival = TEAM[who === 10 ? 7 : 10]; $("versus").textContent = versus === null ? `Compare with ${rival.name}` : "Stop comparing"; $("versus").setAttribute("aria-pressed", versus !== null);
+  }
+  $("team").innerHTML = TEAM.map((p) => `<button><b>${p.no}</b><span>${p.name}</span><small></small></button>`).join("");
+  $("team").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; who = [...$("team").children].indexOf(b); if (versus === who) versus = who === 10 ? 7 : 10; draw(); });
+  $("kinds").innerHTML = ["All", "Passes", "Shots", "Duels"].map((k) => `<button>${k}</button>`).join("");
+  $("kinds").addEventListener("click", (e) => { if (e.target.closest("button")) { kind = e.target.closest("button").textContent; draw(); } });
+  $("versus").addEventListener("click", () => { versus = versus === null ? (who === 10 ? 7 : 10) : null; draw(); });
+  const stop = () => { playing = false; $("play").textContent = "Play"; };
+  $("min").addEventListener("input", () => { stop(); draw(); });
+  $("play").addEventListener("click", () => { if (playing) return stop(); playing = true; $("play").textContent = "Pause"; if (+$("min").value === 95) $("min").value = 5; let last = 0; const gap = still ? 900 : 90; requestAnimationFrame(function go(t) { if (!playing) return; if (t - last > gap) { last = t; $("min").value = +$("min").value + (still ? 15 : 1); draw(); if (+$("min").value === 95) return stop(); } requestAnimationFrame(go); }); });
+  draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- Torn cover film magazine — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Offcut, a made-up film magazine. The cover is two portraits ripped into strips and laid over each other. Drag a strip along,
+     tear it all again, or line one face up. Each story in the contents changes the papers and opens to read. All drawn in code. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offcut 31 | The two-faced issue</title>
+<style>
+  :root { --bg: #ece8df; --ink: #121212; --hot: #e5261f; --focus: #1746d1; --slab: "Rockwell", "Roboto Slab", "American Typewriter", Georgia, serif; --fat: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; text-align: inherit; }
+  ul, ol { list-style: none; }
+  canvas, svg { display: block; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+  body { background: var(--bg); color: var(--ink); font: 500 18px/1.5 var(--slab); overflow-x: hidden; transition: background .5s; }
+  main { overflow-x: clip; }
+  .cover { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 66px; padding: 26px 34px 40px; min-height: 100vh; }
+  .face { position: relative; aspect-ratio: 1 / 1.12; max-height: calc(100vh - 66px); width: 100%; margin: auto; container-type: inline-size; } .strip { position: absolute; left: 0; width: 100%; touch-action: pan-y; cursor: ew-resize; transform: translateX(var(--x)) rotate(var(--r)); transition: transform .5s cubic-bezier(.2, .9, .3, 1); filter: drop-shadow(0 3px 2px #0005) drop-shadow(0 10px 14px #0004); } .strip.held { transition: none; } .strip canvas { width: 100%; height: auto; pointer-events: none; }
+  .words { display: flex; flex-direction: column; } h1 { font: 700 clamp(70px, 14vw, 232px)/.78 var(--fat); letter-spacing: -0.085em; margin-left: -.72em; position: relative; z-index: 4; mix-blend-mode: multiply; color: var(--hot); pointer-events: none; } .issue { display: flex; justify-content: space-between; margin-top: 22px; }
+  .lead { font: 700 clamp(30px, 3.5vw, 54px)/1 var(--slab); letter-spacing: -0.035em; margin: auto 0 18px; max-width: 11em; } .tools { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; } .tools button, .get { min-height: 48px; padding: 0 20px; background: var(--ink); color: #fff; font-weight: 700; } .tools button:hover, .get:hover { background: var(--hot); }
+  .inside li { border-top: 3px solid; } .inside button { width: 100%; min-height: 58px; display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; } .inside i { font: 700 26px/1 var(--fat); letter-spacing: -.04em; font-style: normal; color: var(--hot); } .inside [aria-pressed=true] { background: var(--ink); color: #fff; padding: 0 12px; } .inside [aria-pressed=true] i { color: #fff; } .inside small { font-size: 15px; font-weight: 500; }
+  .read { background: #fff; padding: 80px 34px 90px; display: grid; grid-template-columns: 1fr 1.2fr; gap: 50px; position: relative; } .read::before { content: ""; position: absolute; inset: -16px 0 auto; height: 32px; background: #fff; clip-path: var(--tear); } .read h2 { font: 700 clamp(44px, 6vw, 92px)/.88 var(--fat); letter-spacing: -0.065em; } .read p + p { margin-top: 1em; } .read .by { margin-top: 18px; } .read div p:first-child { font-size: 26px; line-height: 1.3; } .buy { margin-top: 34px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; } .fine { padding: 24px 34px; font-size: 15px; }
+  @media (max-width: 860px) { .cover { grid-template-columns: minmax(0, 1fr); padding: 16px 18px 34px; gap: 0; } .face { max-height: none; } h1 { margin: -.3em 0 0; font-size: 33vw; mix-blend-mode: normal; } .lead { margin: 30px 0 16px; } .read { grid-template-columns: minmax(0, 1fr); padding: 54px 18px 60px; gap: 26px; } .fine { padding: 18px; } }
+</style>
+</head>
+<body>
+<main><section class="cover"><div class="face" id="face" role="group" aria-label="Cover: two portraits torn into strips"></div>
+  <div class="words"><h1>Offcut</h1><p class="issue"><span>Issue 31, winter</span><span>£9</span></p><p class="lead" id="lead"></p><div class="tools"><button id="tear">Tear it again</button><button id="line">Line up Edda</button><button id="line2">Line up Ruth</button></div><ul class="inside" id="inside"></ul></div></section>
+<section class="read" aria-live="polite"><div><h2 id="title"></h2><p class="by" id="by"></p></div><div><div id="text"></div><div class="buy"><button class="get" id="get">Get issue 31, £9</button><span id="said" role="status"></span></div></div></section></main>
+<p class="fine">Offcut, its films and its people are made up. Nothing here is for sale.</p>
+<script>
+// A torn outline: a rectangle whose edges wander. The same seed always tears the same way.
+  function torn(w, h, rough, seed, sides = "trbl") {
+    let n = seed * 7919 + 1; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647, p = [];
+    const edge = (x1, y1, x2, y2, side) => { const len = Math.hypot(x2 - x1, y2 - y1), steps = Math.max(2, Math.round(len / 7)), on = sides.includes(side); let drift = 0; for (let i = 0; i < steps; i++) { const t = i / steps; drift = drift * .82 + (rnd() - .5) * rough * .7; const d = on ? drift + rnd() * rough * .35 : 0; p.push([x1 + (x2 - x1) * t + (y1 === y2 ? 0 : d), y1 + (y2 - y1) * t + (y1 === y2 ? d : 0)]); } };
+    edge(0, 0, w, 0, "t"); edge(w, 0, w, h, "r"); edge(w, h, 0, h, "b"); edge(0, h, 0, 0, "l");
+    return p;
+  }
+  const outline = (p, dx = 0, dy = 0) => "M" + p.map(([x, y]) => (x + dx).toFixed(1) + " " + (y + dy).toFixed(1)).join("L") + "Z";
+  const $ = (id) => document.getElementById(id), W = 900, H = 1000;
+  const PAGES = [
+    { no: 6, name: "Who was Edda Voss?", by: "Mina Halloran", lead: "She made one film, then swapped faces with her editor", bg: "#ece8df", hot: "#e5261f", inks: ["#121212", "#e5261f"], text: ["For eleven minutes in the middle of Low Water, the lead is a different woman, and nobody at the premiere said a word.", "The editor, Ruth Amsel, had lost a reel. She cut her own screen test into the gap, in the same coat, and matched the light with a bedside lamp.", "Edda Voss saw it for the first time in the front row. She liked it better."] },
+    { no: 22, name: "Cutting with scissors", by: "Jo Sato-Bell", lead: "Three editors who still keep the scraps", bg: "#ffd21f", hot: "#1746d1", inks: ["#121212", "#1746d1"], text: ["The bin under the bench is the film you did not make.", "Each of these editors works on paper prints first: frames on a wall, a scalpel, tape that turns yellow by Friday.", "It is slower by a week. They say the week is the point."] },
+    { no: 40, name: "A cinema in a lift", by: "Teo Marsh", lead: "One seat, four floors, ninety seconds a show", bg: "#cfe0ee", hot: "#c2185b", inks: ["#0c2340", "#c2185b"], text: ["You choose the film by choosing the floor.", "The projector sits where the emergency phone was. A new phone is on the other wall; they checked.", "Fourth floor is the longest story. People ride it twice."] },
+  ];
+  // one portrait in greys. Two people share the pose so that their strips almost meet
+  function portrait(who) {
+    const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"), g = (v, a = 1) => `rgba(${v},${v},${v},${a})`, P = (d) => new Path2D(d);
+    const soft = (px, py, rx, ry, v, a, turn = 0) => { x.save(); x.translate(px, py); x.rotate(turn); x.scale(rx, ry); const r = x.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, g(v, a)); r.addColorStop(.55, g(v, a * .45)); r.addColorStop(1, g(v, 0)); x.fillStyle = r; x.fillRect(-1, -1, 2, 2); x.restore(); };
+    const within = (d, f) => { x.save(); x.clip(P(d)); f(); x.restore(); }, fill = (d, v) => { x.fillStyle = g(v); x.fill(P(d)); }, B = who === 1, skin = B ? 128 : 206;
+    const bg = x.createLinearGradient(0, 0, W, H); bg.addColorStop(0, g(B ? 226 : 150)); bg.addColorStop(1, g(B ? 150 : 70)); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    const locks = (n, f, a, b, w) => { x.lineCap = "round"; for (let i = 0; i < n; i++) { x.strokeStyle = g(i % 3 ? a : b, .75); x.lineWidth = w * (.5 + (i * 7 % 5) / 5); x.beginPath(); f(i / (n - 1), i); x.stroke(); } };
+    if (B) { x.fillStyle = g(22); for (let i = 0; i < 150; i++) { const a = i * 2.4, r = Math.sqrt(i / 150) * 300; x.beginPath(); x.arc(450 + Math.cos(a) * r * 1.12, 330 + Math.sin(a) * r * .98, 46, 0, 7); x.fill(); } for (let i = 0; i < 700; i++) { const a = i * 2.4, r = Math.sqrt(i / 700) * 340, px = 450 + Math.cos(a) * r * 1.08, py = 326 + Math.sin(a) * r * .94; x.strokeStyle = g(60 + (i * 31 % 80), .55); x.lineWidth = 3; x.beginPath(); x.arc(px, py, 9 + i % 6, a, a + 3.6); x.stroke(); } }
+    else { fill("M450 70C270 60 190 190 196 380C196 520 214 620 250 700H650C690 620 706 520 704 380C710 190 630 60 450 70Z", 34); locks(90, (t) => { const s = t < .5 ? -1 : 1, k = t < .5 ? t * 2 : (t - .5) * 2; x.moveTo(430, 88 + k * 12); x.bezierCurveTo(450 + s * (90 + k * 150), 86 + k * 50, 450 + s * (170 + k * 80), 330, 450 + s * (140 + k * 100), 700 - k * 30); }, 74, 150, 4); }
+    // coat and neck
+    fill("M40 1000C60 880 180 830 330 800L450 850L570 800C720 830 840 880 860 1000Z", B ? 224 : 28); within("M40 1000C60 880 180 830 330 800L450 850L570 800C720 830 840 880 860 1000Z", () => { soft(250, 900, 220, 90, B ? 255 : 110, .6); soft(720, 930, 220, 120, 0, .5); x.strokeStyle = g(B ? 120 : 0, .7); x.lineWidth = 8; x.beginPath(); x.moveTo(330, 800); x.lineTo(420, 1000); x.moveTo(570, 800); x.lineTo(480, 1000); x.stroke(); });
+    fill("M352 620C360 740 350 780 326 806Q450 890 574 806C550 780 540 740 548 620Z", skin * .82); within("M352 620C360 740 350 780 326 806Q450 890 574 806C550 780 540 740 548 620Z", () => { soft(470, 700, 170, 90, 0, .75); soft(600, 760, 130, 140, 0, .6); soft(360, 800, 60, 60, 255, .35); });
+    // face: light from the left
+    const face = "M450 166C330 162 274 244 274 372C272 480 294 566 352 640C388 684 418 704 450 704C482 704 512 684 548 640C606 566 628 480 626 372C626 244 570 162 450 166Z"; fill(face, skin); within(face, () => {
+      soft(640, 460, 190, 380, 0, B ? .85 : .72); soft(372, 280, 140, 110, 255, B ? .35 : .7); soft(346, 500, 70, 90, 255, B ? .4 : .65); soft(300, 620, 90, 120, 0, .35); soft(450, 712, 150, 60, 0, .4); soft(450, 648, 46, 30, 255, B ? .3 : .5); soft(520, 500, 40, 60, 0, .2);
+      for (const s of [-1, 1]) { const ex = 450 + s * 86, ey = 400; soft(ex, ey - 8, 74, 44, 0, .5); soft(ex - 6, ey - 44, 60, 14, 255, B ? .3 : .5); fill(`M${ex - 52} ${ey + 4}Q${ex - 6} ${ey - 40} ${ex + 52} ${ey + 2}Q${ex} ${ey + 34} ${ex - 52} ${ey + 4}Z`, 238); within(`M${ex - 52} ${ey + 4}Q${ex - 6} ${ey - 40} ${ex + 52} ${ey + 2}Q${ex} ${ey + 34} ${ex - 52} ${ey + 4}Z`, () => { x.fillStyle = g(B ? 34 : 104); x.beginPath(); x.arc(ex, ey - 4, 25, 0, 7); x.fill(); locks(26, (t) => { const a = t * 6.283; x.moveTo(ex + Math.cos(a) * 12, ey - 4 + Math.sin(a) * 12); x.lineTo(ex + Math.cos(a) * 23, ey - 4 + Math.sin(a) * 23); }, B ? 70 : 170, 30, 1.6); x.strokeStyle = g(18); x.lineWidth = 4; x.beginPath(); x.arc(ex, ey - 4, 25, 0, 7); x.stroke(); x.fillStyle = g(4); x.beginPath(); x.arc(ex, ey - 4, 12, 0, 7); x.fill(); soft(ex, ey - 28, 60, 18, 0, .8); x.fillStyle = "#fff"; x.beginPath(); x.arc(ex - 9, ey - 13, 6, 0, 7); x.fill(); });
+        x.strokeStyle = g(8); x.lineWidth = 8; x.beginPath(); x.moveTo(ex - 54, ey + 5); x.quadraticCurveTo(ex - 6, ey - 42, ex + 56, ey - 2); x.stroke(); x.lineWidth = 3; x.beginPath(); x.moveTo(ex - 50, ey - 26); x.quadraticCurveTo(ex, ey - 62, ex + 54, ey - 26); x.stroke(); locks(13, (t) => { const px = ex - 40 + t * 96, py = ey - 14 - Math.sin(t * 3.14) * 12; x.moveTo(px, py); x.lineTo(px + (t - .35) * 26, py - 20); }, 6, 10, 3);
+        locks(44, (t) => { const px = ex - s * 58 + s * t * 122, py = ey - 78 - Math.sin(t * 2.6) * 24 + (B ? 0 : 4); x.moveTo(px, py + 9); x.lineTo(px + s * 14, py - 8 + t * 10); }, 20, 46, B ? 5 : 4); }
+      soft(492, 470, 26, 110, 0, .42); soft(436, 470, 16, 100, 255, B ? .3 : .55); soft(450, 552, 60, 20, 0, .5); soft(446, 526, 26, 20, 255, B ? .35 : .6); x.fillStyle = g(16); for (const s of [-1, 1]) { x.beginPath(); x.ellipse(450 + s * 22, 545, 11, 6, s * .35, 0, 7); x.fill(); }
+      fill("M376 612C410 594 434 588 450 596C466 588 490 594 524 612C498 646 476 656 450 656C424 656 402 646 376 612Z", B ? 58 : 66); soft(430, 634, 40, 11, 255, .5); x.strokeStyle = g(8); x.lineWidth = 6; x.beginPath(); x.moveTo(374, 612); x.quadraticCurveTo(430, 624, 450, 618); x.quadraticCurveTo(470, 624, 526, 611); x.stroke();
+      if (!B) { x.fillStyle = g(40); x.beginPath(); x.arc(536, 566, 6, 0, 7); x.fill(); }
+    });
+    if (!B) { fill("M450 150C330 140 262 220 262 356C300 330 340 300 372 262C420 300 560 306 640 356C640 220 570 140 450 150Z", 30); locks(60, (t) => { x.moveTo(396, 160); x.bezierCurveTo(396 + (t - .3) * 200, 190, 280 + t * 330, 220 + Math.abs(t - .4) * 40, 266 + t * 370, 340 - Math.sin(t * 3.14) * 58); }, 70, 160, 3.4); }
+    else for (const s of [-1, 1]) { x.strokeStyle = "#eee"; x.lineWidth = 9; x.beginPath(); x.arc(450 + s * 184, 560, 34, 0, 7); x.stroke(); }
+    return x.getImageData(0, 0, W, H);
+  }
+  // print a photo in one ink on a coloured paper: a halftone for one person, plain grain for the other
+  function print(img, ink, paper, dots) {
+    const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"), out = x.createImageData(W, H), hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), a = hex(ink), b = hex(paper);
+    for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const at = (y * W + i) * 4, v = img.data[at] / 255; let k; if (dots) { const u = (i * .87 + y * .5) / 7 * 3.1416, w = (y * .87 - i * .5) / 7 * 3.1416; k = Math.max(0, Math.min(1, (v - .5 + (Math.cos(u) + Math.cos(w)) * .22) * 4 + .5)); } else k = Math.max(0, Math.min(1, v + (Math.random() - .5) * .13)); for (let q = 0; q < 3; q++) out.data[at + q] = a[q] + (b[q] - a[q]) * k; out.data[at + 3] = 255; }
+    x.putImageData(out, 0, 0); return c;
+  }
+  const people = [portrait(0), portrait(1)]; let at = 0, prints = [], strips = [], order = [0, 1, 0, 1, 0, 1, 0];
+  const CUTS = [0, .2, .335, .47, .565, .66, .8, 1];
+  function rip(flat) {
+    const seed = Math.floor(Math.random() * 900) + 1; $("face").innerHTML = ""; strips = CUTS.slice(0, -1).map((from, i) => {
+      const y0 = Math.max(0, from * H - 16), y1 = Math.min(H, CUTS[i + 1] * H + 16), h = y1 - y0, c = document.createElement("canvas"); c.width = W + 40; c.height = h + 24; const x = c.getContext("2d"), edge = torn(W, h, 15, seed + i), who = order[i];
+      x.translate(20, 12); x.fillStyle = "#fbfaf6"; x.fill(new Path2D(outline(edge, 5, 6))); x.fill(new Path2D(outline(edge, -4, -5))); x.save(); x.clip(new Path2D(outline(edge))); x.drawImage(prints[who], 0, -y0); x.fillStyle = "#ffffff12"; for (let k = 0; k < 3; k++) x.fillRect(Math.random() * W, 0, 2, h); x.restore();
+      const el = document.createElement("div"); el.className = "strip"; el.append(c); el.tabIndex = 0; el.setAttribute("role", "slider"); el.setAttribute("aria-label", `Strip ${i + 1}, ${who ? "Ruth" : "Edda"}`); el.setAttribute("aria-valuemin", -30); el.setAttribute("aria-valuemax", 30); el.style.top = (y0 - 12) / H * 100 + "%"; el.style.zIndex = [1, 3, 2, 4, 2, 3, 1][i]; const s = { el, who, x: 0 }; $("face").append(el); move(s, flat ? 0 : [2, -5, 4, -3, 6, -6, 1][i] * (.6 + Math.random() * .7), flat ? 0 : (Math.random() - .5) * 3.4); return s; });
+  }
+  function move(s, x, r = s.r) { s.x = Math.max(-30, Math.min(30, x)); s.r = r; s.el.style.setProperty("--x", s.x + "%"); s.el.style.setProperty("--r", r + "deg"); s.el.setAttribute("aria-valuenow", Math.round(s.x)); }
+  let held = null; $("face").addEventListener("pointerdown", (e) => { const s = strips.find((q) => q.el === e.target.closest(".strip")); if (!s) return; held = { s, x: e.clientX, was: s.x }; s.el.classList.add("held"); s.el.setPointerCapture(e.pointerId); });
+  $("face").addEventListener("pointermove", (e) => { if (held) move(held.s, held.was + (e.clientX - held.x) / $("face").clientWidth * 100); }); for (const end of ["pointerup", "pointercancel"]) $("face").addEventListener(end, () => { held?.s.el.classList.remove("held"); held = null; });
+  $("face").addEventListener("keydown", (e) => { const d = { ArrowLeft: -2, ArrowRight: 2 }[e.key], s = strips.find((q) => q.el === e.target); if (d && s) { e.preventDefault(); move(s, s.x + d); } });
+  $("tear").addEventListener("click", () => { order = CUTS.slice(1).map((_, i) => Math.random() < .3 ? Math.round(Math.random()) : i % 2); rip(); }); for (const [id, who] of [["line", 0], ["line2", 1]]) $(id).addEventListener("click", () => { order = Array(7).fill(who); rip(true); });
+  function open(i, tear = true) {
+    at = i; const p = PAGES[i], root = document.documentElement.style; root.setProperty("--bg", p.bg); root.setProperty("--hot", p.hot); $("lead").textContent = p.lead; $("title").textContent = p.name; $("by").textContent = `Words by ${p.by}, page ${p.no}`; $("text").replaceChildren(...p.text.map((t) => { const e = document.createElement("p"); e.textContent = t; return e; }));
+    [...$("inside").querySelectorAll("button")].forEach((b, k) => b.setAttribute("aria-pressed", k === i)); prints = [print(people[0], p.inks[0], "#f3efe6", false), print(people[1], p.inks[1], "#fff6ee", true)]; if (tear) rip();
+  }
+  $("inside").innerHTML = PAGES.map((p) => `<li><button><i>${p.no}</i><span>${p.name}</span><small>${p.by}</small></button></li>`).join(""); $("inside").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) open([...$("inside").querySelectorAll("button")].indexOf(b)); });
+  $("get").addEventListener("click", () => { $("said").textContent = "It would be in the post. This is a sample, so it isn't."; });
+  { let n = 5; const r = () => (n = (n * 16807) % 2147483647) / 2147483647; document.documentElement.style.setProperty("--tear", `polygon(0 100%, ${Array.from({ length: 90 }, (_, i) => `${(i / 89 * 100).toFixed(1)}% ${(r() * 48).toFixed(0)}%`).join(", ")}, 100% 100%)`); }
+  open(0);
+</script>
+</body>
+</html>

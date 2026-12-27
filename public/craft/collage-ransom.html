@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- Cut paper headline — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Type a line and every letter is cut from a different page: its own font, paper, print and scissor lines. Click a letter to
+     cut it again, drag it to move it, or shuffle the lot. The real text stays readable to screen readers. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cut paper headline</title>
+<style>
+  .ransom { --desk: #1f7a5c; --focus: #fff; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; text-align: inherit; }
+  ul, ol { list-style: none; }
+  canvas, svg { display: block; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+  body { background: #1f7a5c; }
+  .ransom { height: 100vh; min-height: 520px; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); background: radial-gradient(120% 90% at 30% 10%, #2f9873, var(--desk) 55%, #125340); color: #fff; font: 600 17px/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif; overflow: hidden; }
+  .letters { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; padding: 30px 40px 10px; gap: .06em; font-size: var(--size, 120px); } .word { display: flex; margin: 0 .16em .08em; }
+  .letters button { position: relative; touch-action: none; cursor: grab; transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--turn)); transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); margin: 0 -.02em; user-select: none; -webkit-user-select: none; } .letters button.held { transition: none; cursor: grabbing; z-index: 5; } .letters button:hover { z-index: 4; }
+  .letters svg { width: auto; height: var(--tall); overflow: visible; filter: drop-shadow(0 .02em .01em #0007) drop-shadow(.03em .07em .05em #0006); }
+  form { display: flex; justify-content: center; gap: 12px; padding: 18px 20px 30px; flex-wrap: wrap; } form input { height: 52px; width: min(420px, 100%); background: #fff; color: #111; border: 0; padding: 0 16px; font-size: 18px; } form button { min-height: 52px; padding: 0 22px; background: #0c2f25; }
+</style>
+</head>
+<body>
+<section class="ransom"><h2 class="sr" id="said"></h2><div class="letters" id="letters"></div><form><input id="text" aria-label="Your headline" maxlength="34" value="Nobody reads the terms" autocomplete="off"><button>Shuffle</button></form></section>
+<script>
+// A torn outline: a rectangle whose edges wander. The same seed always tears the same way.
+  function torn(w, h, rough, seed, sides = "trbl") {
+    let n = seed * 7919 + 1; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647, p = [];
+    const edge = (x1, y1, x2, y2, side) => { const len = Math.hypot(x2 - x1, y2 - y1), steps = Math.max(2, Math.round(len / 7)), on = sides.includes(side); let drift = 0; for (let i = 0; i < steps; i++) { const t = i / steps; drift = drift * .82 + (rnd() - .5) * rough * .7; const d = on ? drift + rnd() * rough * .35 : 0; p.push([x1 + (x2 - x1) * t + (y1 === y2 ? 0 : d), y1 + (y2 - y1) * t + (y1 === y2 ? d : 0)]); } };
+    edge(0, 0, w, 0, "t"); edge(w, 0, w, h, "r"); edge(w, h, 0, h, "b"); edge(0, h, 0, 0, "l");
+    return p;
+  }
+  const outline = (p, dx = 0, dy = 0) => "M" + p.map(([x, y]) => (x + dx).toFixed(1) + " " + (y + dy).toFixed(1)).join("L") + "Z";
+  const FONTS = ["Didot, 'Bodoni 72', 'Bodoni MT', serif", "Impact, Haettenschweiler, sans-serif", "'American Typewriter', 'Courier New', monospace", "Futura, 'Century Gothic', sans-serif", "Cooper Black, 'Arial Black', sans-serif", "Georgia, serif", "'Helvetica Neue', Arial, sans-serif", "Rockwell, 'Roboto Slab', serif", "Baskerville, 'Times New Roman', serif"];
+  // paper colour, ink colour, and what else is printed on that page
+  const PAPERS = [["#f4efe2", "#141414", "news"], ["#e4002b", "#fff", ""], ["#ffd400", "#141414", "dots"], ["#fff", "#e4002b", "gloss"], ["#141414", "#fff", "gloss"], ["#f7b6c8", "#1b1b6b", ""], ["#f4efe2", "#141414", "lines"], ["#1746d1", "#ffe14a", "dots"], ["#d9e7dc", "#0d3b2a", "news"], ["#ff7a1a", "#fff8e8", "stripes"], ["#fff", "#141414", "check"]];
+  const box = document.getElementById("letters"), text = document.getElementById("text"), pick = (a) => a[Math.floor(Math.random() * a.length)]; let cuts = [], last = -1, uid = 0;
+  function cut() { let p; do p = Math.floor(Math.random() * PAPERS.length); while (p === last); last = p; return { p, font: pick(FONTS), up: Math.random() < .62, italic: Math.random() < .14, turn: (Math.random() - .5) * 15, tall: .86 + Math.random() * .42, rip: Math.random() < .42, seed: 1 + Math.floor(Math.random() * 9999), x: 0, y: 0, id: ++uid }; }
+  function piece(ch, c) {
+    const [paper, ink, print] = PAPERS[c.p], l = c.up ? ch.toUpperCase() : ch.toLowerCase(), ctx = piece.c ??= document.createElement("canvas").getContext("2d"); ctx.font = `${c.italic ? "italic " : ""}700 100px ${c.font}`; const m = ctx.measureText(l), w = m.width + 34, up = m.actualBoundingBoxAscent, h = up + m.actualBoundingBoxDescent + 34;
+    let edge; if (c.rip) edge = outline(torn(w, h, 9, c.seed)); else { let n = c.seed; const r = () => ((n = (n * 16807) % 2147483647) / 2147483647 - .5) * 14; edge = `M${r()} ${r()}L${w * .6} ${r()}L${w + r()} ${r()}L${w + r()} ${h + r()}L${w * .35} ${h + r()}L${r()} ${h + r()}Z`; }
+    const id = "c" + c.id, col = { news: "#14141438", lines: "#14141422" }[print], extra = print === "news" ? Array.from({ length: 16 }, (_, i) => `<path d="M${-10} ${i * 9}H${w + 10}" stroke="${col}" stroke-width="4" stroke-dasharray="${8 + i * 3 % 11} 3 ${14 + i * 5 % 13} 4"/>`).join("") : print === "lines" ? Array.from({ length: 12 }, (_, i) => `<path d="M-9 ${i * 14}H${w + 9}" stroke="#3a6fd8" stroke-opacity=".45" stroke-width="1.4"/>`).join("") + `<path d="M12 -9V${h + 9}" stroke="#e4002b" stroke-opacity=".6" stroke-width="1.6"/>` : print === "dots" ? `<pattern id="${id}d" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="4" cy="4" r="2" fill="#000" fill-opacity=".16"/></pattern><rect x="-9" y="-9" width="${w + 18}" height="${h + 18}" fill="url(#${id}d)"/>` : print === "stripes" ? Array.from({ length: 20 }, (_, i) => `<path d="M${i * 16 - 60} ${h + 9}L${i * 16} -9" stroke="#fff" stroke-opacity=".3" stroke-width="6"/>`).join("") : print === "check" ? `<pattern id="${id}d" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M0 0H11V22H22V11H0Z" fill="#e4002b" fill-opacity=".22"/></pattern><rect x="-9" y="-9" width="${w + 18}" height="${h + 18}" fill="url(#${id}d)"/>` : print === "gloss" ? `<path d="M${w * .2} -9H${w * .5}L${w * .2} ${h + 9}H${-w * .2}Z" fill="#fff" fill-opacity=".14"/>` : "";
+    return `<svg viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}" style="--tall:${(h / 100 * c.tall * .74).toFixed(3)}em" aria-hidden="true"><clipPath id="${id}"><path d="${edge}"/></clipPath>${c.rip ? `<path d="${outline(torn(w, h, 9, c.seed), 2.5, 2.5)}" fill="#fff"/><path d="${outline(torn(w, h, 9, c.seed), -2, -2)}" fill="#fff"/>` : ""}<g clip-path="url(#${id})"><path d="${edge}" fill="${paper}"/>${extra}<text x="17" y="${17 + up}" font-size="100" font-weight="700" ${c.italic ? 'font-style="italic"' : ""} style="font-family:${c.font.replace(/"/g, "'")}" fill="${ink}">${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</text><path d="M-9 -9L${w + 9} ${h * .3}V-9Z" fill="#fff" opacity=".1"/></g></svg>`;
+  }
+  function lay() {
+    const t = text.value.trim() || "say something"; document.getElementById("said").textContent = t; let i = 0; box.innerHTML = "";
+    for (const w of t.split(/\s+/)) { const word = document.createElement("div"); word.className = "word"; for (const ch of w) { const c = cuts[i] ??= cut(), b = document.createElement("button"); b.dataset.i = i++; b.dataset.ch = ch; b.setAttribute("aria-label", `Cut ${ch} again`); word.append(b); paint(b, c); } box.append(word); }
+    fit();
+  }
+  function paint(b, c) { b.innerHTML = piece(b.dataset.ch, c); b.style.cssText = `--turn:${c.turn}deg;--x:${c.x}px;--y:${c.y}px`; }
+  // the biggest size that fits
+  function fit() { let lo = 24, hi = 330; while (hi - lo > 2) { const mid = (lo + hi) / 2; box.style.setProperty("--size", mid + "px"); const words = [...box.children], last = words.at(-1).getBoundingClientRect(), r = box.getBoundingClientRect(), first = words[0].getBoundingClientRect(); (last.bottom - first.top < r.height - 60 && words.every((w) => w.scrollWidth < r.width - 70)) ? lo = mid : hi = mid; } box.style.setProperty("--size", lo + "px"); }
+  let held = null;
+  box.addEventListener("pointerdown", (e) => { const b = e.target.closest("button"); if (!b) return; const c = cuts[b.dataset.i]; held = { b, c, x: e.clientX - c.x, y: e.clientY - c.y, sx: e.clientX, sy: e.clientY, moved: false }; b.setPointerCapture(e.pointerId); });
+  box.addEventListener("pointermove", (e) => { if (!held) return; if (Math.hypot(e.clientX - held.sx, e.clientY - held.sy) > 5) held.moved = true; if (!held.moved) return; held.b.classList.add("held"); held.c.x = e.clientX - held.x; held.c.y = e.clientY - held.y; held.b.style.setProperty("--x", held.c.x + "px"); held.b.style.setProperty("--y", held.c.y + "px"); });
+  let dragged = false; for (const end of ["pointerup", "pointercancel"]) box.addEventListener(end, () => { if (held) { dragged = held.moved; held.b.classList.remove("held"); held = null; } });
+  box.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || dragged) { dragged = false; return; } const old = cuts[b.dataset.i], c = cuts[b.dataset.i] = { ...cut(), x: old.x, y: old.y }; paint(b, c); });
+  text.addEventListener("input", lay); document.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); cuts = []; lay(); }); addEventListener("resize", fit); lay();
+</script>
+</body>
+</html>

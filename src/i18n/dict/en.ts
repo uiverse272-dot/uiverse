@@ -544,7 +544,7 @@ const en = {
   },
   looks: {
     title: "Looks",
-    sub: "Seven visual ideas, each worked out across different products. Pick one to see every design built on it.",
+    sub: "Fifteen visual ideas, each worked out across different products. Pick one to see every design built on it.",
     pick: "Choose a look",
   },
   lifestyle: {

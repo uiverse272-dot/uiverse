@@ -82,6 +82,46 @@ export const LOOKS = [
     about: "A full-screen scene with weather and light in it, letterbox framing, and small type that behaves like film credits.",
     aboutAr: "مشهد يملأ الشاشة بضوئه وطقسه، وإطار عريض كشاشة السينما، وكتابة صغيرة كأسماء نهاية الفيلم.",
   },
+  {
+    slug: "torn-paper", name: "Torn paper collage", ar: "قصاصات ورق ممزق",
+    about: "Pictures and letters ripped from other pages and taped back together. White torn edges, real shadows, and nothing quite straight.",
+    aboutAr: "صور وحروف ممزقة من صفحات أخرى أُعيد لصقها معًا. حواف بيضاء وظلال حقيقية، ولا شيء مستقيم تمامًا.",
+  },
+  {
+    slug: "punk-zine", name: "Punk zine", ar: "مجلات البانك",
+    about: "Loud pink and yellow, photocopier dots, tape and spray paint. It looks like it was made tonight on a kitchen floor.",
+    aboutAr: "وردي وأصفر صارخان ونقاط آلة النسخ وشريط لاصق وبخاخ. كأنها صُنعت الليلة على أرضية المطبخ.",
+  },
+  {
+    slug: "constructivist", name: "Constructivist", ar: "بنائي",
+    about: "Red, black and paper. Wedges, circles and slanted type all pushing the same way, like a poster with something to demand.",
+    aboutAr: "أحمر وأسود ولون الورق. مثلثات ودوائر وحروف مائلة تدفع كلها في اتجاه واحد، كملصق له مطلب.",
+  },
+  {
+    slug: "heatmap", name: "Heat camera", ar: "كاميرا حرارية",
+    about: "Pictures drawn in temperature, from deep violet to white hot. The colour is the data, or it is where your hand just was.",
+    aboutAr: "صور مرسومة بالحرارة، من البنفسجي العميق إلى الأبيض الساخن. اللون هنا هو المعلومة، أو هو أثر يدك.",
+  },
+  {
+    slug: "bubble-letters", name: "Bubble letters", ar: "حروف منفوخة",
+    about: "Type blown up like a balloon, with soft light and soap-film colours on it. Friendly, shiny and a little silly.",
+    aboutAr: "حروف منفوخة كالبالون عليها ضوء ناعم وألوان فقاعات الصابون. ودودة ولامعة وفيها شيء من المرح.",
+  },
+  {
+    slug: "liquid-chrome", name: "Liquid chrome", ar: "كروم سائل",
+    about: "Metal that moves like water: mirrored blobs, spikes and buttons, usually on black, with one acid colour beside them.",
+    aboutAr: "معدن يتحرك كالماء: كتل ونتوءات وأزرار كالمرايا، غالبًا فوق الأسود ومعها لون حادّ واحد.",
+  },
+  {
+    slug: "one-colour-stage", name: "One-colour stage", ar: "مسرح بلون واحد",
+    about: "A single object standing in a room where the walls, the floor and the light are all one colour. There is nowhere else to look.",
+    aboutAr: "شيء واحد يقف في غرفة جدرانها وأرضها وضوؤها بلون واحد، فلا يذهب النظر إلى غيره.",
+  },
+  {
+    slug: "breaking-the-frame", name: "Breaking the frame", ar: "خارج الإطار",
+    about: "A picture sits in a neat frame and part of it refuses to stay: a neck, a branch or a wave comes out over the edge.",
+    aboutAr: "صورة داخل إطار مرتب، وجزء منها يرفض البقاء فيه: عنق أو غصن أو موجة تتخطى الحافة.",
+  },
 ] as const;
 
 /** What a design is for in someone's day. Anything from a page to a phone app can be filed under one. */
