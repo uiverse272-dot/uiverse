@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- Search & filter bar component — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     A clean search and multi-facet filter bar with live keyword filtering, removable filter pills, sort order
+     selector, and instant filtered cards. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Search &amp; Filter Bar</title>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --ink: #171715;
+    --muted: #66635c;
+    --line: #e4e1d8;
+    --accent: #1d5b49;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font: 400 14.5px/1.5 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button, input, select { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 32px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .bar {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .search { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 40px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+  .search input { border: 0; background: none; outline: none; width: 100%; min-width: 0; }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { padding: 7px 13px; border-radius: 99px; font-size: 13px; color: var(--muted); border: 1px solid var(--line); background: var(--surface); transition: all .18s; }
+  .pill[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  select { height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 13px; }
+
+  .meta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 13px; color: var(--muted); }
+  .active-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ac { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: #e6f1ed; color: var(--accent); font-size: 12px; font-weight: 600; }
+  .clear { color: var(--muted); text-decoration: underline; font-size: 12.5px; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .ctop { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .card b { font-size: 15px; }
+  .card span { font-size: 12.5px; color: var(--muted); }
+  .card strong { font-size: 15px; color: var(--accent); }
+  .tag { align-self: flex-start; font-size: 11.5px; padding: 3px 9px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .wrap { padding: 18px 14px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="bar">
+    <label class="search">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5" stroke-linecap="round"/></svg>
+      <input id="q" placeholder="Filter furniture, lighting, ceramics…">
+    </label>
+    <div class="pills" role="group" aria-label="Category">
+      <button class="pill" data-c="all" aria-pressed="true">All</button>
+      <button class="pill" data-c="Lighting" aria-pressed="false">Lighting</button>
+      <button class="pill" data-c="Seating" aria-pressed="false">Seating</button>
+      <button class="pill" data-c="Tableware" aria-pressed="false">Tableware</button>
+    </div>
+    <select id="sort" aria-label="Sort results">
+      <option value="feat">Featured</option>
+      <option value="low">Price: Low to high</option>
+      <option value="high">Price: High to low</option>
+    </select>
+  </div>
+
+  <div class="meta">
+    <span id="count">6 items</span>
+    <div class="active-chips" id="chips"></div>
+  </div>
+
+  <section class="grid" id="grid" aria-label="Filtered items"></section>
+</main>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+  const DATA = [
+    { name: "Alder Table Lamp", cat: "Lighting", price: 240, note: "Brushed brass & linen shade" },
+    { name: "Sorel Oak Stool", cat: "Seating", price: 310, note: "Solid white oak, matte oil" },
+    { name: "Kanso Pour-Over Jug", cat: "Tableware", price: 68, note: "Hand-thrown stoneware, 600ml" },
+    { name: "Maren Floor Arc", cat: "Lighting", price: 520, note: "Warm 2700K dimmer stem" },
+    { name: "Linden Lounge Chair", cat: "Seating", price: 780, note: "Woven paper cord & ash frame" },
+    { name: "Oren Espresso Set", cat: "Tableware", price: 54, note: "Set of two speckled cups" },
+  ];
+
+  let cat = "all", q = "", sort = "feat";
+  function render() {
+    let list = DATA.filter((d) => (cat === "all" || d.cat === cat) && (d.name + " " + d.note + " " + d.cat).toLowerCase().includes(q.toLowerCase()));
+    if (sort === "low") list = [...list].sort((a, b) => a.price - b.price);
+    if (sort === "high") list = [...list].sort((a, b) => b.price - a.price);
+
+    $("#count").textContent = `${list.length} item${list.length === 1 ? "" : "s"}`;
+    const active = [];
+    if (cat !== "all") active.push(`<button class="ac" data-clear="cat">${cat} ×</button>`);
+    if (q) active.push(`<button class="ac" data-clear="q">"${q}" ×</button>`);
+    if (active.length) active.push(`<button class="clear" data-clear="all">Reset all</button>`);
+    $("#chips").innerHTML = active.join("");
+    $$("[data-clear]").forEach((b) => b.addEventListener("click", () => {
+      if (b.dataset.clear === "cat" || b.dataset.clear === "all") { cat = "all"; $$(".pill").forEach((p) => p.setAttribute("aria-pressed", p.dataset.c === "all")); }
+      if (b.dataset.clear === "q" || b.dataset.clear === "all") { q = ""; $("#q").value = ""; }
+      render();
+    }));
+
+    $("#grid").innerHTML = list.map((d) => `
+      <article class="card">
+        <div class="ctop"><b>${d.name}</b><strong>$${d.price}</strong></div>
+        <span>${d.note}</span>
+        <span class="tag">${d.cat}</span>
+      </article>
+    `).join("") || `<div style="grid-column:1/-1;text-align:center;padding:36px;color:var(--muted)">No matching items — try clearing a filter.</div>`;
+  }
+
+  $$(".pill").forEach((b) => b.addEventListener("click", () => {
+    cat = b.dataset.c;
+    $$(".pill").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    render();
+  }));
+  $("#q").addEventListener("input", (e) => { q = e.target.value; render(); });
+  $("#sort").addEventListener("change", (e) => { sort = e.target.value; render(); });
+  render();
+})();
+</script>
+</body>
+</html>

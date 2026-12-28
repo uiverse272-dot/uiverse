@@ -18,6 +18,7 @@ const CHIPS: { key: keyof Dict["home"]["chips"]; value?: string; filters: Filter
   { key: "web", value: "web", filters: { platform: "web", kind: "screen" } },
   { key: "mobile", value: "mobile", filters: { device: "mobile" } },
   { key: "components", value: "components", filters: { kind: "component" } },
+  { key: "wireframes", value: "wireframes", filters: { category: "wireframes" } },
   { key: "rtl", value: "rtl", filters: { dir: "rtl" } },
   { key: "dashboard", value: "dashboard", filters: { category: "dashboard" } },
   { key: "saas", value: "saas", filters: { industry: "saas" } },

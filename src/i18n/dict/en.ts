@@ -140,6 +140,7 @@ const en = {
       web: "Web",
       mobile: "Mobile",
       components: "Components",
+      wireframes: "Wireframes",
       rtl: "Arabic · RTL",
       dashboard: "Dashboard",
       saas: "SaaS",

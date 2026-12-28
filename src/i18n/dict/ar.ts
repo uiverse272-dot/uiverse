@@ -138,6 +138,7 @@ const ar: Dict = {
       web: "الويب",
       mobile: "الجوال",
       components: "المكوّنات",
+      wireframes: "إطارات تخطيطية",
       rtl: "عربي · من اليمين لليسار",
       dashboard: "لوحات التحكم",
       saas: "البرمجيات كخدمة",

@@ -14,6 +14,7 @@ export const CATEGORIES = [
   { slug: "auth", name: "Login", ar: "تسجيل الدخول" },
   { slug: "onboarding", name: "Onboarding", ar: "الترحيب والإعداد" },
   { slug: "feed", name: "Feed", ar: "موجز" },
+  { slug: "wireframes", name: "Wireframes", ar: "إطارات تخطيطية" },
 ] as const;
 
 export const INDUSTRIES = [
