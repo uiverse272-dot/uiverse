@@ -1,0 +1,399 @@
+<!doctype html>
+<!-- Aura smart home climate & energy dial — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Kilo Home: a pitch-black OLED energy & climate controller with glowing dot-matrix wattage numerals, a live
+     power wave, velvety radial-aura bento cards, and an interactive Thermostat Halo dial whose bloom shifts from
+     glacial cyan to warm amber-rose as you adjust the target temperature. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kilo Home — Energy &amp; Climate</title>
+<style>
+  :root {
+    --bg: #050608;
+    --ink: #f5f6fa;
+    --soft: rgba(245, 246, 250, .62);
+    --line: rgba(255, 255, 255, .14);
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --ease: cubic-bezier(.22, .85, .28, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--ink); font: 400 14px/1.35 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid #f7b277; outline-offset: 2px; }
+
+  .phone {
+    width: 100%; max-width: 430px; min-height: 100dvh; margin: 0 auto;
+    padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 11px; background: var(--bg);
+  }
+  .sbar { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px 4px; font-size: 12px; font-weight: 600; color: rgba(255,255,255,.85); }
+  .pill-cam { width: 84px; height: 22px; border-radius: 99px; background: #000; border: 1px solid rgba(255,255,255,.07); }
+
+  .zones { display: flex; gap: 5px; }
+  .zone {
+    flex: 1; padding: 7px 6px; border-radius: 99px; border: 1px solid rgba(255,255,255,.14);
+    font-size: 11.5px; font-weight: 500; color: var(--soft); text-align: center;
+    transition: background .22s var(--ease), color .22s, border-color .22s;
+  }
+  .zone[aria-pressed="true"] { background: #fff; color: #08090c; border-color: #fff; font-weight: 650; }
+
+  .modes {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    padding: 3px; border-radius: 99px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09);
+  }
+  .mode-btn { padding: 6px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 500; color: var(--soft); transition: background .22s, color .22s; }
+  .mode-btn[aria-selected="true"] { background: rgba(255,255,255,.14); color: #fff; }
+
+  .view { display: none; flex-direction: column; gap: 11px; flex: 1; }
+  .view.active { display: flex; animation: fade .3s var(--ease); }
+  @keyframes fade { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+  .hero { text-align: center; padding: 8px 0 2px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .hero-kicker { font-size: 12.5px; color: rgba(255,255,255,.76); }
+  .dot-readout { height: 56px; display: flex; align-items: center; justify-content: center; }
+  .dot-readout svg { height: 52px; width: auto; }
+  .hero-unit { font-size: 11.5px; color: var(--soft); letter-spacing: .04em; }
+
+  .wave-box { width: 100%; height: 42px; }
+  .wave-box canvas { width: 100%; height: 100%; display: block; }
+
+  .aura-wide {
+    position: relative; border-radius: 22px; padding: 14px 16px; min-height: 112px;
+    border: 1px solid rgba(255, 215, 175, .2); overflow: hidden;
+    display: flex; align-items: stretch; justify-content: space-between;
+    background:
+      radial-gradient(110% 130% at 88% 82%, rgba(245, 168, 96, .88) 0%, rgba(182, 102, 58, .54) 44%, transparent 76%),
+      radial-gradient(95% 110% at 15% 12%, rgba(120, 114, 128, .58) 0%, rgba(36, 32, 38, .82) 55%, #16141a 100%);
+  }
+  .card-meta { display: flex; flex-direction: column; justify-content: space-between; z-index: 1; }
+  .card-title { font-size: 12px; font-weight: 500; color: rgba(255,255,255,.84); }
+  .card-big { font-size: 26px; font-weight: 450; letter-spacing: -.03em; line-height: 1; display: flex; align-items: baseline; gap: 5px; }
+  .card-big small { font-size: 12px; font-weight: 400; color: rgba(255,255,255,.72); }
+
+  .ring-wrap { position: relative; width: 74px; height: 74px; align-self: center; flex: none; }
+  .ring-wrap svg { width: 100%; height: 100%; }
+  .ring-val { position: absolute; inset: 0; display: grid; place-items: center; font-size: 17px; font-weight: 450; }
+
+  .bento { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; }
+  .tile {
+    position: relative; border-radius: 22px; padding: 13px 14px; min-height: 146px;
+    border: 1px solid rgba(255,255,255,.13); overflow: hidden; text-align: left;
+    display: flex; flex-direction: column; justify-content: space-between;
+    transition: transform .22s var(--ease), border-color .22s;
+  }
+  .tile:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.28); }
+  .viz { width: 100%; height: 42px; display: flex; align-items: center; }
+  .foot { display: flex; align-items: baseline; justify-content: space-between; }
+  .tag { font-size: 11px; color: rgba(255,255,255,.78); }
+
+  .tile.sage {
+    background:
+      radial-gradient(62% 56% at 50% 48%, #070a0b 0%, rgba(11, 18, 17, .92) 52%, transparent 80%),
+      radial-gradient(120% 100% at 50% 50%, #98c4b0 0%, #4d7b68 62%, #1d342b 100%);
+  }
+  .tile.rose {
+    background:
+      radial-gradient(58% 54% at 50% 48%, #541038 0%, rgba(158, 32, 102, .72) 48%, transparent 78%),
+      radial-gradient(120% 110% at 50% 50%, #f7b8d8 0%, #d472a8 60%, #742856 100%);
+  }
+  .tile.cobalt {
+    background:
+      radial-gradient(62% 58% at 50% 56%, #060b1c 0%, rgba(12, 26, 74, .92) 52%, transparent 82%),
+      radial-gradient(120% 110% at 50% 25%, #5592ff 0%, #1d4ec9 56%, #0b1c4f 100%);
+  }
+  .tile.dual {
+    background:
+      radial-gradient(62% 56% at 86% 62%, rgba(62, 112, 255, .92) 0%, rgba(44, 76, 210, .44) 48%, transparent 78%),
+      radial-gradient(110% 110% at 22% 24%, #ea9254 0%, #b55a2a 55%, #3d2118 100%);
+  }
+
+  /* VIEW 2: THERMOSTAT HALO */
+  .thermo-sheet {
+    flex: 1; border-radius: 30px; padding: 20px 18px 18px; position: relative; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center;
+    border: 1px solid rgba(255,255,255,.24);
+    transition: background .45s var(--ease);
+  }
+  .sheet-head { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+  .sheet-head h2 { font-size: 16px; font-weight: 500; color: #fff; }
+  .pill-state { padding: 5px 12px; border-radius: 99px; background: rgba(255,255,255,.22); font-size: 11.5px; font-weight: 600; color: #fff; }
+
+  .dial-stage { position: relative; width: 244px; height: 244px; display: grid; place-items: center; }
+  .dial-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .dial-center { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .dial-sub { font-size: 11.5px; color: rgba(255,255,255,.8); }
+
+  .step-row { display: flex; align-items: center; gap: 14px; }
+  .step-btn {
+    width: 44px; height: 44px; border-radius: 50%; background: rgba(12,14,22,.42); border: 1px solid rgba(255,255,255,.28);
+    font-size: 20px; font-weight: 500; color: #fff; display: grid; place-items: center;
+    transition: transform .18s, background .18s;
+  }
+  .step-btn:active { transform: scale(.92); }
+  .cta-pill {
+    display: inline-flex; align-items: center; gap: 14px; padding: 6px 7px 6px 20px; border-radius: 99px;
+    background: rgba(14, 16, 24, .46); border: 1px solid rgba(255,255,255,.26); color: #fff; font-size: 13px; font-weight: 500;
+  }
+  .cta-pill i { width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #0a0c12; display: grid; place-items: center; font-style: normal; font-weight: 700; }
+
+  @media (max-width: 350px) {
+    .phone { padding: 10px 10px 14px; }
+    .card-big { font-size: 22px; }
+    .dial-stage { width: 208px; height: 208px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main class="phone">
+  <div class="sbar" aria-hidden="true"><span>9:41</span><span class="pill-cam"></span><span>100%</span></div>
+
+  <div class="zones" role="group" aria-label="Home zone">
+    <button class="zone" data-z="0" aria-pressed="true">Whole</button>
+    <button class="zone" data-z="1" aria-pressed="false">Living</button>
+    <button class="zone" data-z="2" aria-pressed="false">Studio</button>
+    <button class="zone" data-z="3" aria-pressed="false">EV Bay</button>
+  </div>
+
+  <div class="modes" role="tablist" aria-label="Screens">
+    <button class="mode-btn" role="tab" data-view="energy" aria-selected="true">Power</button>
+    <button class="mode-btn" role="tab" data-view="thermo" aria-selected="false">Climate Halo</button>
+  </div>
+
+  <section class="view active" id="v-energy" aria-label="Home energy">
+    <div class="hero">
+      <div class="hero-kicker" id="zoneName">Whole home · Solar surplus</div>
+      <div class="dot-readout" id="kwDots" aria-live="polite"></div>
+      <div class="hero-unit">kW · live draw</div>
+    </div>
+
+    <div class="wave-box"><canvas id="wave" aria-hidden="true"></canvas></div>
+
+    <div class="aura-wide">
+      <div class="card-meta">
+        <span class="card-title">Solar Generation</span>
+        <span class="card-big"><span id="mSolar">4.8</span><small>kW</small></span>
+      </div>
+      <div class="ring-wrap">
+        <svg viewBox="0 0 80 80" aria-hidden="true">
+          <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/>
+          <circle id="solArc" cx="40" cy="40" r="32" fill="none" stroke="#ffe2bd" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="48" transform="rotate(-90 40 40)"/>
+        </svg>
+        <span class="ring-val" id="mSolPct">76%</span>
+      </div>
+    </div>
+
+    <div class="bento">
+      <button class="tile sage">
+        <span class="card-title">Battery</span>
+        <div class="viz">
+          <svg viewBox="0 0 140 36" width="100%" height="36" aria-hidden="true">
+            <line x1="6" y1="18" x2="134" y2="18" stroke="rgba(255,255,255,.2)" stroke-width="1.2"/>
+            <line id="batBar" x1="16" y1="18" x2="112" y2="18" stroke="#8ff5c6" stroke-width="3" stroke-linecap="round"/>
+            <polygon id="batPin" points="108,9 116,9 112,15" fill="#fff"/>
+          </svg>
+        </div>
+        <div class="foot"><span class="card-big"><span id="mBat">84</span><small>%</small></span></div>
+      </button>
+
+      <button class="tile rose">
+        <span class="card-title">Tariff rate</span>
+        <div class="viz"><svg id="ratePlot" viewBox="0 0 140 36" width="100%" height="36" aria-hidden="true"></svg></div>
+        <div class="foot"><span class="card-big"><span id="mRate">14</span><small>¢</small></span></div>
+      </button>
+
+      <button class="tile cobalt">
+        <span class="card-title">Self-powered</span>
+        <div class="viz"><svg id="selfRuler" viewBox="0 0 140 36" width="100%" height="36" aria-hidden="true"></svg></div>
+        <div class="foot"><span class="card-big"><span id="mSelf">92</span><small>%</small></span><span class="tag">High</span></div>
+      </button>
+
+      <button class="tile dual">
+        <span class="card-title">Grid export</span>
+        <div class="viz">
+          <svg viewBox="0 0 140 36" width="100%" height="36" aria-hidden="true">
+            <circle cx="96" cy="18" r="14" fill="rgba(82,126,255,.38)"/>
+            <circle cx="96" cy="18" r="4.5" fill="#fff"/>
+          </svg>
+        </div>
+        <div class="foot"><span class="card-big"><span id="mExp">2.4</span><small>kW</small></span></div>
+      </button>
+    </div>
+  </section>
+
+  <section class="view" id="v-thermo" aria-label="Climate halo dial">
+    <div class="thermo-sheet" id="thermoSheet">
+      <div class="sheet-head">
+        <h2>Living Climate</h2>
+        <span class="pill-state" id="modeBadge">Eco · Warm</span>
+      </div>
+      <div class="dial-stage">
+        <svg id="dialSvg" viewBox="0 0 250 250" aria-hidden="true"></svg>
+        <div class="dial-center">
+          <div class="dot-readout" id="tempDots"></div>
+          <span class="dial-sub" id="tempSub">°C · Target · Humidity 44%</span>
+        </div>
+      </div>
+      <div class="step-row">
+        <button class="step-btn" id="coolBtn" aria-label="Decrease temperature">−</button>
+        <button class="cta-pill" id="ecoBtn"><span id="ecoTxt">Eco hold</span> <i>✓</i></button>
+        <button class="step-btn" id="warmBtn" aria-label="Increase temperature">+</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+
+  const FONT = {
+    "0": ["01110","10001","10011","10101","11001","10001","01110"],
+    "1": ["00100","01100","00100","00100","00100","00100","01110"],
+    "2": ["01110","10001","00001","00110","01000","10000","11111"],
+    "3": ["01110","10001","00001","00110","00001","10001","01110"],
+    "4": ["00010","00110","01010","10010","11111","00010","00010"],
+    "5": ["11111","10000","11110","00001","00001","10001","01110"],
+    "6": ["01110","10000","11110","10001","10001","10001","01110"],
+    "7": ["11111","00001","00010","00100","01000","01000","01000"],
+    "8": ["01110","10001","10001","01110","10001","10001","01110"],
+    "9": ["01110","10001","10001","01111","00001","00010","01100"],
+    ".": ["00000","00000","00000","00000","00000","01100","01100"],
+  };
+  function renderDots(el, str) {
+    const gap = 8, cw = 5 * gap + 8, w = str.length * cw - 8, h = 7 * gap;
+    let out = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${str}">`;
+    [...str].forEach((ch, ci) => {
+      const g = FONT[ch] || FONT["0"], ox = ci * cw;
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) {
+        const on = g[r][c] === "1";
+        if (ch === "." && !on) continue;
+        out += `<circle cx="${ox + c * gap + 4}" cy="${r * gap + 4}" r="${on ? 2.5 : 1.2}" fill="#fff" opacity="${on ? .96 : .14}"/>`;
+      }
+    });
+    el.innerHTML = out + "</svg>";
+  }
+
+  const ZONES = [
+    { name: "Whole home · Solar surplus", kw: "2.4", solar: "4.8", pct: 76, bat: 84, rate: 14, self: 92, exp: "2.4" },
+    { name: "Living room · Heat pump", kw: "1.1", solar: "4.8", pct: 88, bat: 84, rate: 14, self: 96, exp: "3.7" },
+    { name: "Studio · Desk & lights", kw: "0.6", solar: "4.8", pct: 94, bat: 84, rate: 14, self: 99, exp: "4.2" },
+    { name: "EV Bay · Fast charging", kw: "7.2", solar: "4.8", pct: 62, bat: 71, rate: 18, self: 68, exp: "0.0" },
+  ];
+
+  let zIdx = 0, temp = 21, eco = true;
+  function applyZone(i) {
+    zIdx = i;
+    const z = ZONES[i];
+    $$(".zone").forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+    $("#zoneName").textContent = z.name;
+    renderDots($("#kwDots"), z.kw);
+    $("#mSolar").textContent = z.solar;
+    $("#mSolPct").textContent = z.pct + "%";
+    $("#solArc").style.strokeDashoffset = (201 * (1 - z.pct / 100)).toFixed(1);
+    $("#mBat").textContent = z.bat;
+    const bx = 20 + (z.bat / 100) * 106;
+    $("#batBar").setAttribute("x2", bx);
+    $("#batPin").setAttribute("points", `${bx - 4},9 ${bx + 4},9 ${bx},15`);
+    $("#mRate").textContent = z.rate;
+    $("#ratePlot").innerHTML = `<line x1="8" y1="18" x2="132" y2="18" stroke="rgba(255,255,255,.18)" stroke-width="1"/>` +
+      [22,42,60,78,96,116].map((x, k) => `<circle cx="${x}" cy="18" r="${k === 2 ? 3.5 : 2}" fill="#fff" opacity="${k === 2 ? 1 : .75}"/>`).join("");
+    $("#mSelf").textContent = z.self;
+    const sx = 14 + (z.self / 100) * 112;
+    let tks = "";
+    for (let x = 12; x <= 128; x += 6) {
+      const m = (x - 12) % 24 === 0;
+      tks += `<line x1="${x}" y1="${m ? 10 : 14}" x2="${x}" y2="26" stroke="rgba(255,255,255,${m ? .42 : .2})" stroke-width="1.2"/>`;
+    }
+    tks += `<line x1="${sx}" y1="6" x2="${sx}" y2="28" stroke="#93d7ff" stroke-width="2" stroke-linecap="round"/>`;
+    $("#selfRuler").innerHTML = tks;
+    $("#mExp").textContent = z.exp;
+  }
+
+  function applyTemp(v) {
+    temp = Math.max(16, Math.min(26, v));
+    renderDots($("#tempDots"), String(temp));
+    const warm = (temp - 16) / 10;
+    const sheet = $("#thermoSheet");
+    if (warm < 0.4) {
+      sheet.style.background = "radial-gradient(66% 42% at 50% 44%, #061824 0%, rgba(16, 98, 134, .88) 40%, rgba(102, 200, 224, .55) 65%, transparent 88%), linear-gradient(180deg, #c2e5ee 0%, #a9d6e2 100%)";
+      $("#modeBadge").textContent = "Cool · Crisp";
+    } else if (warm < 0.7) {
+      sheet.style.background = "radial-gradient(66% 42% at 50% 44%, #1c0b16 0%, rgba(138, 36, 92, .85) 40%, rgba(235, 114, 168, .55) 65%, transparent 88%), linear-gradient(180deg, #e8c9dc 0%, #ddb5cf 100%)";
+      $("#modeBadge").textContent = eco ? "Eco · Balanced" : "Balanced";
+    } else {
+      sheet.style.background = "radial-gradient(66% 42% at 50% 44%, #240f06 0%, rgba(178, 72, 26, .88) 40%, rgba(245, 152, 92, .58) 65%, transparent 88%), linear-gradient(180deg, #f1d4be 0%, #e4b898 100%)";
+      $("#modeBadge").textContent = "Heat · Cozy";
+    }
+    let s = `<g id="tRing">`;
+    const activeTicks = Math.round(warm * 44) + 4;
+    for (let i = 0; i < 48; i++) {
+      const a = ((i / 48) * 260 - 220) * (Math.PI / 180);
+      const on = i <= activeTicks;
+      const x1 = 125 + Math.cos(a) * (on ? 92 : 98), y1 = 125 + Math.sin(a) * (on ? 92 : 98);
+      const x2 = 125 + Math.cos(a) * 112, y2 = 125 + Math.sin(a) * 112;
+      s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#fff" stroke-width="${on ? 2 : 1.1}" opacity="${on ? .92 : .3}"/>`;
+    }
+    $("#dialSvg").innerHTML = s + `</g>`;
+  }
+
+  $$(".zone").forEach((b) => b.addEventListener("click", () => applyZone(+b.dataset.z)));
+  $$(".mode-btn").forEach((b) => b.addEventListener("click", () => {
+    $$(".mode-btn").forEach((x) => x.setAttribute("aria-selected", x === b));
+    $$(".view").forEach((v) => v.classList.toggle("active", v.id === "v-" + b.dataset.view));
+  }));
+  $("#coolBtn").addEventListener("click", () => applyTemp(temp - 1));
+  $("#warmBtn").addEventListener("click", () => applyTemp(temp + 1));
+  $("#ecoBtn").addEventListener("click", () => {
+    eco = !eco;
+    $("#ecoTxt").textContent = eco ? "Eco hold" : "Manual";
+    applyTemp(temp);
+  });
+
+  const cv = $("#wave"), ctx = cv.getContext("2d");
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  function drawWave(t) {
+    const w = cv.clientWidth || 350, h = cv.clientHeight || 42;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const mid = h * 0.54, load = parseFloat(ZONES[zIdx].kw);
+    ctx.strokeStyle = "rgba(255,255,255,.2)";
+    ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,214,158,.86)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 3) {
+      const env = Math.exp(-Math.pow((x - w * 0.5) / (w * 0.25), 2));
+      const y = mid + Math.sin(x * 0.08 - t * 2.3) * (6 + load * 1.1) * env;
+      x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  applyZone(0);
+  applyTemp(21);
+  drawWave(1.1);
+
+  if (!RM) {
+    let last = performance.now(), t = 1.1;
+    const loop = (now) => {
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      last = now;
+      if (!document.hidden) { t += dt; drawWave(t); }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+    document.addEventListener("visibilitychange", () => { last = performance.now(); });
+  }
+})();
+</script>
+</body>
+</html>

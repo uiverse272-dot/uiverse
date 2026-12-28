@@ -122,6 +122,11 @@ export const LOOKS = [
     about: "A picture sits in a neat frame and part of it refuses to stay: a neck, a branch or a wave comes out over the edge.",
     aboutAr: "صورة داخل إطار مرتب، وجزء منها يرفض البقاء فيه: عنق أو غصن أو موجة تتخطى الحافة.",
   },
+  {
+    slug: "aura-bento", name: "Aura bento", ar: "بنتو الهالة",
+    about: "Pitch-black OLED grounds, glowing dot-matrix numerals, and rounded cards filled with soft radial colour blooms.",
+    aboutAr: "خلفيات سوداء داكنة وأرقام نقطية مضيئة وبطاقات مستديرة تملؤها هالات لونية ناعمة.",
+  },
 ] as const;
 
 /** What a design is for in someone's day. Anything from a page to a phone app can be filed under one. */

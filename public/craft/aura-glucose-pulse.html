@@ -1,0 +1,564 @@
+<!doctype html>
+<!-- Aura metabolic & recovery tracker — Uiverse Originals. Free to use and adapt (MIT). One file, no dependencies.
+     Sora Bio: a pitch-black OLED health monitor with glowing dot-matrix numerals, a live oscillating trace,
+     and velvety radial-aura bento cards. Tap weekdays to animate readings, or switch to the Reminder Halo
+     and Sensor Ring screens. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sora Bio — Metabolic &amp; Recovery</title>
+<style>
+  :root {
+    --bg: #050608;
+    --ink: #f5f6fa;
+    --soft: rgba(245, 246, 250, .62);
+    --line: rgba(255, 255, 255, .14);
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --ease: cubic-bezier(.22, .85, .28, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--ink); font: 400 14px/1.35 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid #f7a8c8; outline-offset: 2px; }
+
+  .phone {
+    position: relative; width: 100%; max-width: 430px; min-height: 100dvh; margin: 0 auto;
+    padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 11px; background: var(--bg);
+  }
+
+  /* status bar */
+  .sbar { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px 4px; font-size: 12px; font-weight: 600; letter-spacing: .01em; color: rgba(255,255,255,.85); }
+  .pill-cam { width: 84px; height: 22px; border-radius: 99px; background: #000; border: 1px solid rgba(255,255,255,.07); }
+  .sbar-r { display: flex; align-items: center; gap: 5px; }
+
+  /* top day & mode strip */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line);
+    background: rgba(255,255,255,.04); display: grid; place-items: center; flex: none;
+    transition: background .2s, border-color .2s, transform .2s;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,.11); border-color: rgba(255,255,255,.32); }
+  .icon-btn:active { transform: scale(.94); }
+  .days { display: flex; align-items: center; gap: 6px; }
+  .day {
+    width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.15);
+    font-size: 11.5px; font-weight: 500; color: var(--soft); display: grid; place-items: center;
+    transition: background .25s var(--ease), color .25s, border-color .25s, transform .2s;
+  }
+  .day:hover { border-color: rgba(255,255,255,.4); color: var(--ink); }
+  .day[aria-pressed="true"] { background: #fff; color: #08090c; border-color: #fff; font-weight: 650; box-shadow: 0 0 18px rgba(255,255,255,.28); }
+
+  /* mode tabs */
+  .modes {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    padding: 3px; border-radius: 99px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09);
+  }
+  .mode-btn {
+    padding: 6px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 500; color: var(--soft);
+    transition: background .25s var(--ease), color .25s;
+  }
+  .mode-btn[aria-selected="true"] { background: rgba(255,255,255,.14); color: #fff; }
+
+  /* views */
+  .view { display: none; flex-direction: column; gap: 11px; flex: 1; }
+  .view.active { display: flex; animation: fadeUp .32s var(--ease); }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* hero dot-matrix readout */
+  .hero { text-align: center; padding: 8px 0 2px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .hero-kicker { font-size: 12.5px; font-weight: 500; color: rgba(255,255,255,.76); letter-spacing: .02em; }
+  .dot-readout { height: 56px; display: flex; align-items: center; justify-content: center; }
+  .dot-readout svg { height: 52px; width: auto; overflow: visible; }
+  .hero-unit { font-size: 11.5px; color: var(--soft); letter-spacing: .04em; }
+
+  /* oscillating trace */
+  .wave-box { position: relative; width: 100%; height: 42px; margin: 2px 0 4px; }
+  .wave-box canvas { width: 100%; height: 100%; display: block; }
+
+  /* velvety radial-aura bento cards */
+  .aura-wide {
+    position: relative; border-radius: 22px; padding: 14px 16px; min-height: 112px;
+    border: 1px solid rgba(255, 224, 210, .18); overflow: hidden;
+    display: flex; align-items: stretch; justify-content: space-between;
+    background:
+      radial-gradient(110% 130% at 88% 85%, rgba(235, 160, 148, .85) 0%, rgba(164, 108, 106, .5) 42%, transparent 75%),
+      radial-gradient(95% 110% at 15% 10%, rgba(138, 128, 126, .62) 0%, rgba(56, 52, 56, .75) 55%, #1d1a1f 100%);
+    transition: transform .25s var(--ease);
+  }
+  .aura-wide:hover { transform: translateY(-1px); }
+  .card-meta { display: flex; flex-direction: column; justify-content: space-between; z-index: 1; }
+  .card-title { font-size: 12px; font-weight: 500; color: rgba(255,255,255,.82); }
+  .card-big { font-size: 26px; font-weight: 450; letter-spacing: -.03em; line-height: 1; display: flex; align-items: baseline; gap: 5px; }
+  .card-big small { font-size: 12px; font-weight: 400; color: rgba(255,255,255,.72); }
+
+  .ring-wrap { position: relative; width: 74px; height: 74px; align-self: center; flex: none; z-index: 1; }
+  .ring-wrap svg { width: 100%; height: 100%; }
+  .ring-val { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; font-weight: 450; color: #fff; }
+
+  .bento { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; }
+  .tile {
+    position: relative; border-radius: 22px; padding: 13px 14px; min-height: 146px;
+    border: 1px solid rgba(255,255,255,.13); overflow: hidden; text-align: left;
+    display: flex; flex-direction: column; justify-content: space-between;
+    transition: transform .25s var(--ease), border-color .25s;
+  }
+  .tile:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.28); }
+  .tile .card-title, .tile .card-big, .tile .viz { position: relative; z-index: 1; }
+  .tile .viz { width: 100%; height: 42px; display: flex; align-items: center; }
+
+  /* Card 1: sage-teal dark core aura */
+  .tile.sage {
+    background:
+      radial-gradient(64% 58% at 50% 48%, #07090b 0%, rgba(10, 14, 15, .94) 52%, transparent 80%),
+      radial-gradient(120% 100% at 50% 50%, #99b8a9 0%, #577368 62%, #24332d 100%);
+  }
+  /* Card 2: rose-magenta luminous halo */
+  .tile.rose {
+    background:
+      radial-gradient(58% 54% at 52% 48%, #5e1039 0%, rgba(168, 30, 102, .72) 48%, transparent 78%),
+      radial-gradient(120% 110% at 50% 50%, #f5b9da 0%, #d878ad 60%, #7d2c5a 100%);
+  }
+  /* Card 3: cobalt-indigo depth aura */
+  .tile.cobalt {
+    background:
+      radial-gradient(62% 58% at 48% 58%, #060b1c 0%, rgba(11, 26, 72, .92) 52%, transparent 82%),
+      radial-gradient(120% 110% at 50% 30%, #4b8bff 0%, #1c4cc7 55%, #0c1d4f 100%);
+  }
+  /* Card 4: warm amber + electric blue dual bloom */
+  .tile.amber {
+    background:
+      radial-gradient(62% 56% at 86% 62%, rgba(58, 106, 255, .92) 0%, rgba(42, 74, 210, .45) 48%, transparent 78%),
+      radial-gradient(110% 110% at 22% 24%, #e58d52 0%, #b35a2a 55%, #3d2118 100%);
+  }
+
+  .card-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; position: relative; z-index: 1; }
+  .pill-tag { font-size: 11px; color: rgba(255,255,255,.78); font-weight: 500; }
+
+  /* VIEW 2: Reminder Halo sheet (diffused pink aura) */
+  .halo-sheet {
+    flex: 1; border-radius: 30px; padding: 20px 18px 18px; position: relative; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: space-between;
+    border: 1px solid rgba(255, 220, 238, .28);
+    background:
+      radial-gradient(68% 42% at 50% 42%, #1d0714 0%, rgba(132, 18, 78, .85) 38%, rgba(235, 92, 166, .55) 62%, transparent 85%),
+      linear-gradient(180deg, #e5c6dc 0%, #efc2dc 48%, #d9b5cf 100%);
+    color: #fff;
+  }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; }
+  .sheet-head h2 { font-size: 16px; font-weight: 500; letter-spacing: -.01em; color: #fff; text-shadow: 0 1px 12px rgba(90,10,50,.28); }
+  .switch {
+    display: inline-flex; align-items: center; gap: 7px; padding: 3px 4px 3px 10px;
+    border-radius: 99px; background: rgba(255,255,255,.28); backdrop-filter: blur(8px);
+    font-size: 11.5px; font-weight: 600; color: #fff;
+  }
+  .switch i { width: 20px; height: 20px; border-radius: 50%; background: #fff; display: block; transition: transform .25s var(--ease); }
+  .switch[aria-checked="false"] { background: rgba(20,10,18,.28); }
+  .switch[aria-checked="false"] i { transform: translateX(-4px); opacity: .7; }
+
+  .halo-core { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 0; }
+  .halo-sub { font-size: 12px; color: rgba(255,255,255,.78); letter-spacing: .04em; }
+  .dots-ind { display: flex; gap: 5px; margin-top: 8px; }
+  .dots-ind span { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.35); }
+  .dots-ind span.on { background: #fff; width: 14px; border-radius: 99px; }
+
+  .halo-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 6px; }
+  .halo-list { display: flex; flex-direction: column; gap: 8px; }
+  .halo-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: rgba(40,12,28,.85); font-weight: 500; }
+  .halo-row b { font-family: var(--mono); font-size: 12.5px; color: #1b0913; }
+  .halo-dial {
+    width: 66px; height: 66px; border-radius: 50%; position: relative;
+    background: radial-gradient(circle, #fff 26%, rgba(255,255,255,.3) 58%, transparent 72%);
+    border: 1px dashed rgba(255,255,255,.65); display: grid; place-items: center;
+    transition: transform .2s var(--ease);
+  }
+  .halo-dial:active { transform: scale(.94); }
+  .halo-dial span { width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+
+  /* VIEW 3: Precision Sensor Ring */
+  .sensor-sheet {
+    flex: 1; border-radius: 30px; padding: 20px 18px 18px; position: relative; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center;
+    border: 1px solid rgba(190, 224, 210, .24);
+    background:
+      radial-gradient(66% 52% at 50% 50%, #05080b 0%, rgba(7, 13, 18, .95) 54%, transparent 82%),
+      linear-gradient(180deg, #98b9aa 0%, #6d8e82 50%, #9ab8aa 100%);
+  }
+  .sensor-sheet h2 { font-size: 15px; font-weight: 500; max-width: 210px; line-height: 1.35; color: #f4faf7; }
+  .dial-stage { position: relative; width: 250px; height: 250px; display: grid; place-items: center; }
+  .dial-stage svg { width: 100%; height: 100%; }
+  .dial-orb {
+    position: absolute; width: 82px; height: 82px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 35%, #ffffff 0%, #e7ecea 68%, #b8c6c0 100%);
+    box-shadow: 0 0 36px rgba(255,255,255,.45), 0 0 0 12px rgba(255,255,255,.07);
+    display: grid; place-items: center; color: #091012; font-size: 12px; font-weight: 650;
+    transition: transform .25s var(--ease);
+  }
+  .dial-orb:active { transform: scale(.93); }
+
+  /* shared frosted CTA pill */
+  .cta-pill {
+    margin: 0 auto; display: inline-flex; align-items: center; gap: 14px;
+    padding: 6px 7px 6px 20px; border-radius: 99px;
+    background: rgba(18, 18, 24, .42); border: 1px solid rgba(255,255,255,.24);
+    backdrop-filter: blur(12px); color: #fff; font-size: 13px; font-weight: 500;
+    transition: transform .2s var(--ease), background .2s;
+  }
+  .cta-pill:hover { background: rgba(18, 18, 24, .58); transform: translateY(-1px); }
+  .cta-pill i {
+    width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #0b0c10;
+    display: grid; place-items: center; font-style: normal; font-size: 16px; font-weight: 600;
+  }
+
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(14px);
+    padding: 8px 14px; border-radius: 99px; background: rgba(20,22,28,.92); border: 1px solid rgba(255,255,255,.18);
+    color: #fff; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .22s, transform .22s; z-index: 20;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 350px) {
+    .phone { padding: 10px 10px 14px; }
+    .day, .icon-btn { width: 30px; height: 30px; font-size: 11px; }
+    .card-big { font-size: 22px; }
+    .dial-stage { width: 210px; height: 210px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main class="phone">
+  <div class="sbar" aria-hidden="true">
+    <span>9:41</span>
+    <span class="pill-cam"></span>
+    <span class="sbar-r">
+      <svg width="15" height="10" viewBox="0 0 15 10" fill="currentColor"><rect x="0" y="6" width="2.5" height="4" rx=".8"/><rect x="4" y="4" width="2.5" height="6" rx=".8"/><rect x="8" y="2" width="2.5" height="8" rx=".8"/><rect x="12" y="0" width="2.5" height="10" rx=".8"/></svg>
+      <svg width="20" height="10" viewBox="0 0 22 11" fill="none"><rect x=".75" y=".75" width="18" height="9.5" rx="2.5" stroke="currentColor" stroke-width="1.3"/><rect x="2.6" y="2.6" width="13.5" height="5.8" rx="1.2" fill="currentColor"/><rect x="20" y="3.5" width="1.6" height="4" rx=".8" fill="currentColor"/></svg>
+    </span>
+  </div>
+
+  <div class="topbar">
+    <button class="icon-btn" id="prevDay" aria-label="Previous day">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8.5 3L4.5 7l4 4"/></svg>
+    </button>
+    <div class="days" id="days" role="group" aria-label="Weekday">
+      <button class="day" data-i="0" aria-pressed="false">M</button>
+      <button class="day" data-i="1" aria-pressed="true">T</button>
+      <button class="day" data-i="2" aria-pressed="false">W</button>
+      <button class="day" data-i="3" aria-pressed="false">T</button>
+      <button class="day" data-i="4" aria-pressed="false">F</button>
+    </div>
+  </div>
+
+  <div class="modes" role="tablist" aria-label="Screens">
+    <button class="mode-btn" role="tab" data-view="overview" aria-selected="true">Pulse</button>
+    <button class="mode-btn" role="tab" data-view="halo" aria-selected="false">Reminder</button>
+    <button class="mode-btn" role="tab" data-view="sensor" aria-selected="false">Sensor</button>
+  </div>
+
+  <!-- VIEW 1: OVERVIEW BENTO -->
+  <section class="view active" id="v-overview" aria-label="Metabolic overview">
+    <div class="hero">
+      <div class="hero-kicker">Glucose</div>
+      <div class="dot-readout" id="heroDots" aria-live="polite"></div>
+      <div class="hero-unit">mg/dL · steady</div>
+    </div>
+
+    <div class="wave-box"><canvas id="wave" aria-hidden="true"></canvas></div>
+
+    <div class="aura-wide">
+      <div class="card-meta">
+        <span class="card-title">Average Balance</span>
+        <span class="card-big"><span id="mAvg">86</span><small>mg/dL</small></span>
+      </div>
+      <div class="ring-wrap">
+        <svg viewBox="0 0 80 80" aria-hidden="true">
+          <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/>
+          <circle id="avgArc" cx="40" cy="40" r="32" fill="none" stroke="#fff0d9" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="36" transform="rotate(-90 40 40)"/>
+          <path id="avgWave" d="M18 40 Q28 32 40 40 T62 40" fill="none" stroke="rgba(255,240,217,.5)" stroke-width="1.2"/>
+        </svg>
+        <span class="ring-val" id="mAvgRing">86</span>
+      </div>
+    </div>
+
+    <div class="bento">
+      <button class="tile sage" data-note="Time in optimal 70–110 range">
+        <span class="card-title">Time in range</span>
+        <div class="viz">
+          <svg viewBox="0 0 140 36" width="100%" height="36" aria-hidden="true">
+            <line x1="6" y1="18" x2="134" y2="18" stroke="rgba(255,255,255,.2)" stroke-width="1.2"/>
+            <line id="rangeGlow" x1="18" y1="18" x2="122" y2="18" stroke="#ff8261" stroke-width="3" stroke-linecap="round"/>
+            <polygon id="rangePin" points="116,9 124,9 120,15" fill="#fff"/>
+          </svg>
+        </div>
+        <div class="card-foot"><span class="card-big"><span id="mRange">98</span><small>%</small></span></div>
+      </button>
+
+      <button class="tile rose" data-note="Low glycemic variability across meals">
+        <span class="card-title">Stability</span>
+        <div class="viz">
+          <svg id="dotPlot" viewBox="0 0 140 36" width="100%" height="36" aria-hidden="true"></svg>
+        </div>
+        <div class="card-foot"><span class="card-big"><span id="mStab">6.4</span><small>%</small></span></div>
+      </button>
+
+      <button class="tile cobalt" data-note="Daily recovery readiness index">
+        <span class="card-title">Recovery</span>
+        <div class="viz">
+          <svg id="ruler" viewBox="0 0 140 36" width="100%" height="36" aria-hidden="true"></svg>
+        </div>
+        <div class="card-foot">
+          <span class="card-big"><span id="mRec">84</span></span>
+          <span class="pill-tag" id="mRecLbl">Good</span>
+        </div>
+      </button>
+
+      <button class="tile amber" data-note="Zero post-meal spikes recorded today">
+        <span class="card-title">Spikes</span>
+        <div class="viz">
+          <svg viewBox="0 0 140 36" width="100%" height="36" aria-hidden="true">
+            <circle cx="96" cy="18" r="14" fill="rgba(76,120,255,.35)"/>
+            <circle cx="96" cy="18" r="5" fill="#9cb8ff"/>
+          </svg>
+        </div>
+        <div class="card-foot"><span class="card-big"><span id="mSpike">0</span><small>%</small></span></div>
+      </button>
+    </div>
+  </section>
+
+  <!-- VIEW 2: REMINDER HALO -->
+  <section class="view" id="v-halo" aria-label="Reminder halo">
+    <div class="halo-sheet">
+      <div class="sheet-head">
+        <h2>Reminder</h2>
+        <button class="switch" id="remToggle" role="switch" aria-checked="true">
+          <span id="remState">On</span><i></i>
+        </button>
+      </div>
+
+      <div class="halo-core">
+        <div class="dot-readout" id="haloDots"></div>
+        <span class="halo-sub" id="haloPeriod">08:00 AM · Morning check</span>
+        <div class="dots-ind" aria-hidden="true"><span></span><span class="on"></span><span></span><span></span></div>
+      </div>
+
+      <div>
+        <div class="halo-controls">
+          <div class="halo-list">
+            <div class="halo-row"><span>Fast</span><b id="fastVal">14h</b></div>
+            <div class="halo-row"><span>Cadence</span><b id="cadVal">Daily</b></div>
+          </div>
+          <button class="halo-dial" id="stepHour" aria-label="Advance reminder hour"><span></span></button>
+        </div>
+        <div style="text-align:center;margin-top:10px">
+          <button class="cta-pill" id="saveRem">Start tracking <i>+</i></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: SENSOR RING -->
+  <section class="view" id="v-sensor" aria-label="Sensor pairing">
+    <div class="sensor-sheet">
+      <h2>Hold phone closer to your Sora patch</h2>
+      <div class="dial-stage">
+        <svg id="sensorSvg" viewBox="0 0 260 260" aria-hidden="true"></svg>
+        <button class="dial-orb" id="scanBtn" aria-label="Scan patch">Scan</button>
+      </div>
+      <button class="cta-pill" id="pairBtn">Start tracking <i>+</i></button>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+
+  /* 5x7 dot-matrix font for glowing LED numerals */
+  const FONT = {
+    "0": ["01110","10001","10011","10101","11001","10001","01110"],
+    "1": ["00100","01100","00100","00100","00100","00100","01110"],
+    "2": ["01110","10001","00001","00110","01000","10000","11111"],
+    "3": ["01110","10001","00001","00110","00001","10001","01110"],
+    "4": ["00010","00110","01010","10010","11111","00010","00010"],
+    "5": ["11111","10000","11110","00001","00001","10001","01110"],
+    "6": ["01110","10000","11110","10001","10001","10001","01110"],
+    "7": ["11111","00001","00010","00100","01000","01000","01000"],
+    "8": ["01110","10001","10001","01110","10001","10001","01110"],
+    "9": ["01110","10001","10001","01111","00001","00010","01100"],
+  };
+  function renderDots(el, str, color = "#ffffff") {
+    const gap = 8, cw = 5 * gap + 10, w = str.length * cw - 10, h = 7 * gap;
+    let out = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${str}">`;
+    [...str].forEach((ch, ci) => {
+      const g = FONT[ch] || FONT["0"];
+      const ox = ci * cw;
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) {
+        const on = g[r][c] === "1";
+        out += `<circle cx="${ox + c * gap + 4}" cy="${r * gap + 4}" r="${on ? 2.6 : 1.3}" fill="${color}" opacity="${on ? 0.96 : 0.14}"/>`;
+      }
+    });
+    el.innerHTML = out + "</svg>";
+  }
+
+  const DAYS = [
+    { val: 88, avg: 84, range: 96, stab: 7.1, rec: 79, recLbl: "Steady", spike: 1, dots: [20,38,54,66,78,94,116] },
+    { val: 92, avg: 86, range: 100, stab: 6.4, rec: 84, recLbl: "Good", spike: 0, dots: [22,42,58,70,80,90,104,120] },
+    { val: 95, avg: 89, range: 94, stab: 8.2, rec: 91, recLbl: "Peak", spike: 2, dots: [18,32,48,68,84,100,118] },
+    { val: 84, avg: 82, range: 99, stab: 5.8, rec: 88, recLbl: "Good", spike: 0, dots: [26,44,60,74,88,108] },
+    { val: 90, avg: 85, range: 97, stab: 6.8, rec: 83, recLbl: "Good", spike: 0, dots: [20,36,56,70,82,96,114] },
+  ];
+
+  let dayIdx = 1, hour = 8, remOn = true, scanning = false, toastT;
+  function showToast(msg) {
+    const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2000);
+  }
+
+  function applyDay(i) {
+    dayIdx = (i + DAYS.length) % DAYS.length;
+    const d = DAYS[dayIdx];
+    $$(".day").forEach((b, idx) => b.setAttribute("aria-pressed", idx === dayIdx));
+    renderDots($("#heroDots"), String(d.val));
+    $("#mAvg").textContent = d.avg;
+    $("#mAvgRing").textContent = d.avg;
+    $("#avgArc").style.strokeDashoffset = (201 * (1 - d.avg / 120)).toFixed(1);
+    $("#mRange").textContent = d.range;
+    const px = 22 + (d.range / 100) * 102;
+    $("#rangeGlow").setAttribute("x2", px);
+    $("#rangePin").setAttribute("points", `${px - 4},9 ${px + 4},9 ${px},15`);
+    $("#mStab").textContent = d.stab.toFixed(1);
+    $("#dotPlot").innerHTML = `<line x1="8" y1="18" x2="132" y2="18" stroke="rgba(255,255,255,.18)" stroke-width="1"/>` +
+      d.dots.map((x, k) => `<circle cx="${x}" cy="18" r="${k === 3 ? 3.5 : 2.1}" fill="#fff" opacity="${k === 3 ? 1 : .78}"/>`).join("");
+    $("#mRec").textContent = d.rec;
+    $("#mRecLbl").textContent = d.recLbl;
+    const rx = 14 + (d.rec / 100) * 112;
+    let ticks = "";
+    for (let x = 12; x <= 128; x += 6) {
+      const tall = (x - 12) % 24 === 0;
+      ticks += `<line x1="${x}" y1="${tall ? 10 : 14}" x2="${x}" y2="26" stroke="rgba(255,255,255,${tall ? .42 : .2})" stroke-width="1.2"/>`;
+    }
+    ticks += `<line x1="${rx}" y1="6" x2="${rx}" y2="28" stroke="#f2e085" stroke-width="2" stroke-linecap="round"/><circle cx="${rx}" cy="6" r="2.5" fill="#fff"/>`;
+    $("#ruler").innerHTML = ticks;
+    $("#mSpike").textContent = d.spike;
+  }
+
+  /* build sensor precision tick ring */
+  function buildSensor() {
+    let s = `<circle cx="130" cy="130" r="96" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="1"/>`;
+    s += `<g id="tickRing" transform="rotate(0 130 130)">`;
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * Math.PI * 2;
+      const major = i % 5 === 0;
+      const r1 = major ? 76 : 84, r2 = 94;
+      const x1 = 130 + Math.cos(a) * r1, y1 = 130 + Math.sin(a) * r1;
+      const x2 = 130 + Math.cos(a) * r2, y2 = 130 + Math.sin(a) * r2;
+      s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#fff" stroke-width="${major ? 1.6 : 1}" opacity="${major ? .82 : .38}"/>`;
+    }
+    s += `</g>`;
+    $("#sensorSvg").innerHTML = s;
+  }
+
+  /* wire controls */
+  $$(".day").forEach((b) => b.addEventListener("click", () => applyDay(+b.dataset.i)));
+  $("#prevDay").addEventListener("click", () => applyDay(dayIdx - 1));
+  $$(".mode-btn").forEach((b) => b.addEventListener("click", () => {
+    $$(".mode-btn").forEach((x) => x.setAttribute("aria-selected", x === b));
+    $$(".view").forEach((v) => v.classList.toggle("active", v.id === "v-" + b.dataset.view));
+  }));
+  $$(".tile").forEach((t) => t.addEventListener("click", () => showToast(t.dataset.note)));
+
+  $("#remToggle").addEventListener("click", () => {
+    remOn = !remOn;
+    $("#remToggle").setAttribute("aria-checked", remOn);
+    $("#remState").textContent = remOn ? "On" : "Off";
+  });
+  $("#stepHour").addEventListener("click", () => {
+    hour = hour >= 12 ? 6 : hour + 1;
+    renderDots($("#haloDots"), String(hour));
+    $("#haloPeriod").textContent = `${String(hour).padStart(2, "0")}:00 AM · Morning check`;
+  });
+  $("#saveRem").addEventListener("click", () => showToast(`Reminder set for ${hour}:00 AM`));
+  $("#scanBtn").addEventListener("click", () => {
+    scanning = !scanning;
+    $("#scanBtn").textContent = scanning ? "Paired" : "Scan";
+    showToast(scanning ? "Patch synced · 92 mg/dL" : "Ready to scan patch");
+  });
+  $("#pairBtn").addEventListener("click", () => {
+    $$(".mode-btn")[0].click();
+    showToast("Live tracking active");
+  });
+
+  /* smooth oscillating trace + rotating sensor ring */
+  const cv = $("#wave"), ctx = cv.getContext("2d");
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  function drawWave(t) {
+    const w = cv.clientWidth || 350, h = cv.clientHeight || 42;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const mid = h * 0.54;
+    ctx.strokeStyle = "rgba(255,255,255,.22)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+
+    const amp = 8 + (DAYS[dayIdx].val - 84) * 0.4;
+    ctx.strokeStyle = "rgba(255,255,255,.78)";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 3) {
+      const env = Math.exp(-Math.pow((x - w * 0.34) / (w * 0.16), 2));
+      const y = mid + Math.sin(x * 0.09 - t * 2.4) * amp * env;
+      x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255,200,175,.35)";
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 3) {
+      const env = Math.exp(-Math.pow((x - w * 0.34) / (w * 0.18), 2));
+      const y = mid - Math.sin(x * 0.075 - t * 1.8) * (amp * 0.72) * env;
+      x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    const cx = w * 0.45 + Math.sin(t * 0.7) * 6;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.moveTo(cx - 4, mid - 9); ctx.lineTo(cx + 4, mid - 9); ctx.lineTo(cx, mid - 3); ctx.closePath(); ctx.fill();
+  }
+
+  buildSensor();
+  applyDay(1);
+  renderDots($("#haloDots"), String(hour));
+  drawWave(1.2);
+
+  if (!RM) {
+    let last = performance.now(), t = 1.2, raf = 0;
+    const loop = (now) => {
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      last = now;
+      if (!document.hidden) {
+        t += dt;
+        drawWave(t);
+        const ring = $("#tickRing");
+        if (ring) ring.setAttribute("transform", `rotate(${((t * (scanning ? 28 : 8)) % 360).toFixed(2)} 130 130)`);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    document.addEventListener("visibilitychange", () => { last = performance.now(); });
+  }
+})();
+</script>
+</body>
+</html>
